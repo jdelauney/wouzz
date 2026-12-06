@@ -1,0 +1,80 @@
+{
+  "version": 1,
+  "nom": "Studio nocturne",
+  "these": "« Studio nocturne » – famille Moderne, style « Logiciel sombre haut de gamme » : un studio calme où seul ce qui compte s'allume. Noir teinté violet-bleu (teinte ~285), surfaces en léger relief plus claires que le fond, accent rose-magenta lumineux (proche oklch(0.69 0.25 346)) réservé au bouton d'enregistrement, à l'état actif et à l'anneau par défaut ; une grotesque aux formes douces (hors polices réflexes : pas Inter, Roboto, Poppins, Montserrat, Space Grotesk, DM Sans…), arrondis moyens (2 rayons au plus), densité normale, mouvement court.",
+  "intro": "Un noir teinté violet, des surfaces à peine plus claires et un seul rose-magenta, réservé au bouton d'enregistrement, à ce qui est actif et à l'anneau : avant d'enregistrer, le créateur voit d'un coup d'œil ce qui est allumé.",
+  "projet": "Wouzz, mise en évidence du curseur et enregistrement de tutoriels sous Windows 11",
+  "famille": "Moderne",
+  "style": "Logiciel sombre haut de gamme",
+  "registre": "outil",
+  "strategie": "Sobre avec une touche",
+  "teintes": [
+    { "id": "nuit", "nom": "Nuit", "usage": "Neutres teintés violet-bleu : fonds, surfaces, textes, filets", "nuances": { "100": "oklch(0.96 0.006 285)", "300": "oklch(0.78 0.014 285)", "500": "oklch(0.6 0.018 285)", "700": "oklch(0.32 0.022 285)", "800": "oklch(0.235 0.02 285)", "900": "oklch(0.185 0.018 285)", "950": "oklch(0.14 0.014 285)" } },
+    { "id": "magenta", "nom": "Magenta", "usage": "Accent rare : bouton d'enregistrement, état actif, anneau par défaut, focus", "nuances": { "100": "oklch(0.94 0.03 346)", "300": "oklch(0.8 0.12 346)", "500": "oklch(0.69 0.25 346)", "700": "oklch(0.61 0.21 346)", "900": "oklch(0.3 0.1 346)" } },
+    { "id": "menthe", "nom": "Menthe", "usage": "Succès", "nuances": { "100": "oklch(0.95 0.04 155)", "300": "oklch(0.82 0.13 155)", "500": "oklch(0.68 0.15 155)", "700": "oklch(0.48 0.11 155)", "900": "oklch(0.28 0.06 155)" } },
+    { "id": "ambre", "nom": "Ambre", "usage": "Alerte", "nuances": { "100": "oklch(0.96 0.03 80)", "300": "oklch(0.85 0.13 80)", "500": "oklch(0.74 0.15 75)", "700": "oklch(0.52 0.11 70)", "900": "oklch(0.29 0.06 70)" } },
+    { "id": "corail", "nom": "Corail", "usage": "Erreur", "nuances": { "100": "oklch(0.95 0.02 25)", "300": "oklch(0.78 0.12 25)", "500": "oklch(0.64 0.2 25)", "700": "oklch(0.5 0.18 25)", "900": "oklch(0.29 0.08 25)" } }
+  ],
+  "roles": {
+    "fond": "nuit-950",
+    "surface": "nuit-900",
+    "surface-relief": "nuit-800",
+    "filet": "nuit-700",
+    "contour": "nuit-500",
+    "texte": "nuit-100",
+    "texte-secondaire": "nuit-300",
+    "accent": "magenta-500",
+    "accent-survol": "magenta-300",
+    "accent-actif": "magenta-700",
+    "accent-doux": "magenta-900",
+    "texte-sur-accent": "nuit-950",
+    "focus": "magenta-300",
+    "succes": "menthe-300",
+    "succes-fond": "menthe-900",
+    "alerte": "ambre-300",
+    "alerte-fond": "ambre-900",
+    "erreur": "corail-300",
+    "erreur-fond": "corail-900",
+    "desactive-fond": "nuit-800",
+    "desactive-texte": "nuit-500"
+  },
+  "usages": {
+    "accent": "Bouton « Démarrer l'enregistrement », point REC de la barre flottante, effet actif dans les réglages, anneau par défaut du préréglage « Tutoriel »"
+  },
+  "typographie": {
+    "polices": {
+      "titre": { "famille": "Onest", "secours": "\"Segoe UI Variable\", \"Segoe UI\", system-ui, sans-serif", "graisses": [600, 700] },
+      "texte": { "famille": "Onest", "secours": "\"Segoe UI Variable\", \"Segoe UI\", system-ui, sans-serif", "graisses": [400, 500, 600] }
+    },
+    "rapport": 1.25,
+    "niveaux": [
+      { "id": "titre-1", "police": "titre", "taille": 2.441, "graisse": 700, "interligne": 1.15, "approche": -0.02, "exemple": "Prêt à enregistrer" },
+      { "id": "titre-2", "police": "titre", "taille": 1.953, "graisse": 700, "interligne": 1.2, "approche": -0.015, "exemple": "Préréglage « Tutoriel »" },
+      { "id": "titre-3", "police": "titre", "taille": 1.563, "graisse": 600, "interligne": 1.25, "approche": -0.01, "exemple": "Effets à l'écran" },
+      { "id": "titre-4", "police": "texte", "taille": 1.25, "graisse": 600, "interligne": 1.3, "approche": 0, "exemple": "Anneau autour du curseur" },
+      { "id": "texte", "police": "texte", "taille": 1, "graisse": 400, "interligne": 1.55, "approche": 0, "exemple": "L'anneau entoure le curseur pendant tout l'enregistrement. Chaque clic laisse une onde brève, et les raccourcis pressés s'affichent en bas de l'écran. Les fenêtres de contrôle de Wouzz restent hors de la vidéo." },
+      { "id": "petit", "police": "texte", "taille": 0.875, "graisse": 500, "interligne": 1.45, "approche": 0, "exemple": "1080p · 30 images par seconde · micro : Casque USB" }
+    ]
+  },
+  "espacements": [4, 8, 12, 16, 24, 32, 48, 64],
+  "rayons": { "controle": 8, "carte": 14 },
+  "formes": { "cible": 44, "bouton": { "rayon": "controle", "graisse": 600 }, "champ": { "contour": 1 } },
+  "ombres": { "legere": "0 1px 2px oklch(0.08 0.01 285 / 0.5)", "flottante": "0 16px 40px oklch(0.08 0.01 285 / 0.7)" },
+  "mouvement": { "durees": { "rapide": 120, "moyenne": 200, "lente": 400 }, "courbes": { "entree": "cubic-bezier(0.25, 1, 0.5, 1)", "sortie": "cubic-bezier(0.5, 0, 0.75, 0)" }, "decalage": 40 },
+  "contenus": {
+    "marque": "Wouzz",
+    "boutons": { "principal": "Démarrer l'enregistrement", "secondaire": "Mettre en pause", "texte": "Ouvrir le dossier Vidéos\\Wouzz", "destructif": "Supprimer la vidéo", "chargement": "Finalisation de la vidéo…" },
+    "champs": {
+      "texte": { "etiquette": "Nom du préréglage", "valeur": "Tutoriel Excel", "aide": "Il apparaît dans le menu de l'icône près de l'horloge." },
+      "erreur": { "etiquette": "Raccourci pour démarrer", "valeur": "Ctrl + C", "message": "Ctrl + C sert déjà à copier. Choisissez une autre combinaison, par exemple Ctrl + Maj + R." },
+      "succes": { "etiquette": "Dossier des vidéos", "valeur": "Vidéos\\Wouzz", "message": "Dossier trouvé : 212 Go libres, environ 30 heures de vidéo en 1080p." },
+      "court": { "etiquette": "Taille de l'anneau", "valeur": "48", "aide": "En pixels, de 24 à 96." }
+    },
+    "messages": {
+      "erreur": { "titre": "Enregistrement non démarré", "texte": "Aucun micro n'est branché. Branchez le casque, ou enregistrez sans voix pour cette vidéo.", "action": "Choisir un micro" },
+      "alerte": { "titre": "Peu d'espace sur le disque", "texte": "Il reste 4 Go sur C:, soit environ 35 minutes de vidéo en 1080p." },
+      "succes": { "titre": "Vidéo enregistrée", "texte": "« TCD – épisode 1.mp4 » (12 min 40 s) est rangée dans Vidéos\\Wouzz." }
+    },
+    "vide": { "titre": "Aucune vidéo pour l'instant", "texte": "Vos tutoriels enregistrés apparaîtront ici, du plus récent au plus ancien. Lancez un premier enregistrement avec le préréglage « Tutoriel », ou appuyez sur Ctrl + Maj + R.", "action": "Démarrer l'enregistrement" }
+  }
+}

@@ -1,0 +1,148 @@
+# Choix techniques – Wouzz
+
+> Produit par `/pulse:tech` (dans `/pulse:nouveau`) le 2026-12-06. Ce document dit **avec quoi** l'outil est construit : c'est la source unique pour la spec, le plan et le code. Il reste lisible par une personne non technique.
+
+## En une phrase
+
+Wouzz est une app de bureau Windows 11 construite avec Rust et Tauri 2 (cœur natif + fenêtres de contrôle en React), distribuée par un installeur `.exe`, sans serveur ni service en ligne, pour un coût mensuel de 0 €.
+
+## Pile retenue
+
+| Élément | Choix | Version |
+|---|---|---|
+| Langage(s) | Rust (cœur : capture, encodage, son, raccourcis, calque, transcription) ; TypeScript (fenêtres de contrôle) | Rust 1.99 (MSVC), édition 2024 ; TypeScript 6.0.3 (version du modèle officiel Tauri) |
+| Framework (ou aucun) | Tauri 2 (app de bureau, WebView2) ; React + Vite ; Tailwind CSS ; shadcn/ui (composants copiés dans le projet) | `tauri` 2.13, `@tauri-apps/cli` 2.13.0, `@tauri-apps/api` 2.13.0 ; React 19.3.1 ; Vite 8.4.1 ; Tailwind 4.3.5 (`@tailwindcss/vite`) ; `shadcn` 4.24.1 (préréglage radix-nova, base Radix `radix-ui` 1.8.2, utilitaire `cn` 0.5.2, icônes `lucide-react` 1.88.0) ; polices `@fontsource/ibm-plex-sans` 5.3.1 et `@fontsource/ibm-plex-mono` 5.3.2 (embarquées, aucun chargement réseau) |
+| Calque d'effets | Fenêtre Win32 transparente, toujours au-dessus, qui laisse passer les clics, dessinée en Direct2D via `windows` (windows-rs) – hors WebView pour la fluidité | `windows` 0.101 |
+| Capture et encodage | `windows-capture` (Windows.Graphics.Capture + encodeur MP4 matériel Media Foundation, piste audio AAC) | 2.0.1 |
+| Son | `wasapi` (micro + son du PC en boucle), mixage et synchronisation dans le cœur Rust | 0.28 |
+| Écoute souris/clavier | Hooks bas niveau Win32 + UI Automation (détection des champs de mot de passe) via `windows` | 0.101 |
+| Transcription | `whisper-rs` (whisper.cpp sur processeur), sous-titres FR → `.srt` ; compilation : CMake + C++ (Build Tools) | 0.16 |
+| Données (stockage) | Fichiers locaux : réglages et préréglages en JSON dans `%APPDATA%\Wouzz\` ; vidéos et `.srt` dans `Vidéos\Wouzz\` | — |
+| Connexion des utilisateurs (ou aucune) | aucune | — |
+| Code serveur (ou aucun) | aucun | — |
+| Hébergement | aucun (app installée) ; code dans un dépôt GitHub privé | — |
+| Services externes | aucun (100 % local, aucun envoi réseau) | — |
+| Tests automatiques | Rust : `cargo test` (tests dans le fichier + `src-tauri/tests/`) ; front : Vitest + Testing Library (jsdom) ; bout en bout : aucun | Vitest 5.1.2 ; `@testing-library/react` 16.3.3 ; jsdom 31.0.1 |
+| Qualité | `cargo fmt`, `cargo clippy` ; Biome (lint + format du front, hors Markdown) ; `tsc` (types) | Biome 2.6.10 |
+| Installeur | Bundler NSIS de Tauri → `Wouzz_x.y.z_x64-setup.exe` (non signé pour l'instant : avertissement SmartScreen) | — |
+
+## Comment les pièces s'assemblent
+
+```mermaid
+flowchart LR
+  user([Créateur]) --> tray[Icône zone de notification]
+  user --> ui[Fenêtres de contrôle<br/>React + shadcn dans WebView2<br/>exclues de la capture]
+  tray --> core
+  ui <-->|commandes et événements Tauri| core[Cœur Rust]
+  core --> hooks[Hooks souris/clavier<br/>+ UI Automation]
+  hooks --> overlay[Calque d'effets<br/>Win32 + Direct2D]
+  core --> capture[windows-capture<br/>écran + calque + curseur]
+  core --> audio[wasapi<br/>micro + son du PC]
+  capture --> mp4[(Vidéos\Wouzz\*.mp4)]
+  audio --> mp4
+  core --> whisper[whisper-rs] --> srt[(*.srt)]
+  core --> settings[(%APPDATA%\Wouzz\*.json)]
+```
+
+Le cœur Rust fait tout le travail lourd et garde toutes les données sur le PC. Les fenêtres de contrôle (React) lui parlent par les commandes et événements de Tauri, et sont protégées de la capture (`set_content_protected`, qui applique `WDA_EXCLUDEFROMCAPTURE`). Le calque d'effets, lui, n'est pas protégé : il est capturé avec l'écran. Aucun secret, aucun service en ligne.
+
+## Organisation des fichiers
+
+> Projet neuf : organisation décidée ; les dossiers sont créés au fil des tâches. Tauri impose `src-tauri/` (Rust) et le front à la racine (`src/`, `index.html`, `vite.config.ts`).
+
+**Palier 2 (métier)** dans le cœur Rust : les règles (géométrie de l'anneau, durée des effets, masquage des touches, nommage des vidéos, découpage des sous-titres) se testent sans Windows ni écran. **Palier 1** pour le front : des écrans de réglages sans règle métier propre.
+
+```
+.
+├── src-tauri/                         cœur Rust (imposé par Tauri)
+│   ├── Cargo.toml, tauri.conf.json, build.rs, capabilities/, icons/
+│   ├── src/
+│   │   ├── main.rs, lib.rs            démarrage, assemblage, commandes Tauri
+│   │   ├── features/
+│   │   │   ├── overlay/               calque d'effets : domain/ (anneau, onde, bandeau), infrastructure/ (fenêtre Win32, Direct2D)
+│   │   │   ├── input/                 domain/ (raccourcis, masquage mot de passe), infrastructure/ (hooks, UI Automation)
+│   │   │   ├── recording/             domain/ (nommage, états), infrastructure/ (windows-capture, wasapi, mixage)
+│   │   │   ├── captions/              domain/ (découpage .srt), infrastructure/ (whisper-rs)
+│   │   │   ├── presets/               domain/ (préréglage « Tutoriel », validation), infrastructure/ (fichiers JSON)
+│   │   │   └── tray/                  icône et menu de la zone de notification
+│   │   └── shared/
+│   └── tests/                         tests d'intégration Rust
+├── src/                               fenêtres de contrôle (React)
+│   ├── app/                           une entrée par fenêtre : onboarding/, settings/, recording-bar/, finish/
+│   ├── features/<nom>/ui/             containers/, sections/, composites/, elements/
+│   ├── shared/ui/                     composants shadcn/ui (alias `@/shared/ui`)
+│   ├── shared/lib/                    appels au cœur (`invoke`), utilitaires partagés
+│   └── styles/theme.css               thème : nuances, rôles de `docs/design.md`, variables shadcn/Tailwind
+├── public/                            fichiers servis tels quels (icônes)
+├── index.html, vite.config.ts, tsconfig.json, biome.json, components.json, package.json
+├── docs/, aidd_docs/                  privés
+└── CLAUDE.md, README.md, .gitignore, .env.example
+```
+
+- **Nommage** : front en kebab-case avec suffixes du catalogue Pulse (`item-card.tsx`, `presets.schema.ts`) ; Rust en snake_case (imposé par le langage : `click_wave.rs`, `preset_rules.rs`), un module par fichier. Rôle lisible dans le nom : `*_rules.rs`, `*_repository.rs`, `*_adapter.rs`.
+- **Tests** : Rust dans le même fichier (`#[cfg(test)] mod tests`) et `src-tauri/tests/` pour l'intégration ; front à côté du fichier testé (`item-card.test.tsx`).
+- **Dépendances** : `domain/` n'importe ni `windows`, ni `tauri`, ni le système de fichiers.
+
+## Commandes du projet
+
+| Action | Commande |
+|---|---|
+| Installer les dépendances | `npm install` |
+| Lancer en local | `npm run tauri dev` (ouvre l'app ; l'icône apparaît près de l'horloge) |
+| Tester | `cargo test --manifest-path src-tauri/Cargo.toml` et `npm run test` |
+| Tester de bout en bout (navigateur) | aucune |
+| Contrôles automatiques (lint, format, types) | `cargo fmt --manifest-path src-tauri/Cargo.toml --check` et `cargo clippy --manifest-path src-tauri/Cargo.toml -- -D warnings` et `npm run check` |
+| Auditer les dépendances | `npm audit` et `cargo audit` (après `cargo install cargo-audit`) |
+| Construire | `npm run tauri build` (installeur produit dans le dossier bundle/nsis de src-tauri/target/release) |
+| Déployer | aucune (installeur à lancer sur le PC ; publication GitHub Releases plus tard) |
+
+## Données et contrôle d'accès
+
+- Où sont les données : sur le PC uniquement. Réglages et préréglages : `%APPDATA%\Wouzz\` (JSON). Vidéos et sous-titres : `Vidéos\Wouzz\`. Modèle de transcription : dans le dossier d'installation (fourni avec l'installeur ou copié une fois, à trancher à la spec de US-012).
+- Qui peut lire, créer, modifier, supprimer quoi : la session Windows du créateur seule (droits du système de fichiers).
+- Où ce contrôle est vérifié : par Windows (aucun serveur, aucun partage). Règles propres : les fenêtres de contrôle sont exclues de la capture ; l'affichage des touches se coupe dans un champ de mot de passe (vérifié dans le cœur Rust, pas dans l'interface).
+- Sauvegarde et restauration : aucune automatique ; un fichier de réglages abîmé est remplacé par le préréglage « Tutoriel » (US-016).
+
+## Secrets et variables d'environnement
+
+- Fichier local non versionné : aucun nécessaire ; modèle versionné aux valeurs vides : `.env.example` (vide).
+- Variables : aucune.
+- En production : sans objet (aucun service en ligne).
+
+## Hébergement et mise en ligne
+
+- Dépôt distant : GitHub, privé (à créer par vous).
+- Hébergeur : aucun ; mise en ligne = construire l'installeur et l'installer.
+- Site en ligne : sans objet.
+- Surveillance : aucune.
+- Contrôle automatique avant mise en ligne (CI) : à mettre en place avec `/pulse:cicd` (facultatif ; runner Windows).
+
+## Retour arrière
+
+- Revenir à la version précédente : réinstaller l'installeur de la version précédente (garder chaque `setup.exe`), ou revenir au commit précédent et reconstruire.
+- Revenir à l'état précédent des données : réglages dans `%APPDATA%\Wouzz\` (copie manuelle) ; les vidéos ne sont jamais modifiées par une mise à jour.
+- Après un retour arrière : corriger, reconstruire, réinstaller.
+- Répété le : jamais.
+
+## Référencement
+
+- Search Console : sans objet (pas de site).
+- Balise de vérification : aucune.
+- Sitemap : sans objet.
+- Bing Webmaster Tools : sans objet.
+- Accès aux données pour Pulse : sans objet.
+- Rapports : sans objet.
+
+## Mise en place
+
+Le squelette s'initialise selon la documentation officielle, versions fixées ; `create-tauri-app` refuse un dossier non vide : il s'initialise dans un dossier temporaire, puis ses fichiers sont rapatriés en gardant `CLAUDE.md`, `README.md` et `.gitignore` (ce qu'ils apportent d'utile y est fusionné).
+
+**État : faite le 2026-12-06** (squelette lancé avec `npm run tauri dev`, fenêtre ouverte ; contrôles et tests ✅).
+
+1. ✅ Prérequis présents sur ce PC : Rust 1.99 MSVC, Visual Studio Build Tools (C++), Node.js 26, CMake 4.4 (pour `whisper-rs`, plus tard), WebView2 (Windows 11).
+2. ✅ Squelette : `create-tauri-app` (modèle `react-ts`, npm, identifiant `ch.wouzz.app`, Tauri 2) créé dans un dossier temporaire puis rapatrié ; renommé `wouzz` / `wouzz_lib`, produit « Wouzz », cible d'installeur `nsis` ; démo « greet » retirée.
+3. ✅ Tailwind 4.3.5 (`@tailwindcss/vite`) ; shadcn/ui 4.24.1 initialisé (`-t vite -b radix -p nova`), alias `@/shared/ui`, `@/shared/lib`, `@/shared/hooks` ; composant `button` ajouté. `shadcn` échoue à installer ses dépendances lui-même (erreur npm `EALLOWSCRIPTS`) : installer d'abord la dépendance avec `npm install --save-exact <paquet>@<version>`, puis relancer `npx shadcn@4.24.1 add <composant>`.
+4. ✅ Thème : `src/styles/theme.css` (nuances, rôles, variables shadcn/Tailwind) ; polices IBM Plex Sans et Mono embarquées par `@fontsource`.
+5. ✅ Qualité et tests : Biome 2.6.10 (hors Markdown), Vitest 5.1.2, Testing Library, jsdom ; scripts `check`, `format` et `test` ; premier test `src/app/app.test.tsx`.
+6. ✅ `.gitignore` complété : `node_modules/`, `dist/`, `src-tauri/target/`, `src-tauri/gen/`.
+7. À venir : les crates natives (`windows`, `windows-capture`, `wasapi`, `whisper-rs`) s'ajoutent avec la première tâche qui en a besoin, version fixée.

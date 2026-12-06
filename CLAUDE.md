@@ -18,7 +18,22 @@ Ce projet suit la **méthode Pulse** (plugin `pulse`) : l'idée, le besoin et le
 Ce bloc est mis à jour par `/pulse:tech`. Détails (« Pile retenue », secrets, hébergement) : [docs/technical.md](docs/technical.md).
 
 <!-- pulse_pile:debut -->
-Pile non choisie : lancer `/pulse:tech`. Attendez ce choix pour installer ou coder quoi que ce soit.
+- App de bureau Windows 11 : Rust 1.99 + Tauri 2.13 (cœur natif) ; fenêtres de contrôle en React 19 + Vite 8 + Tailwind 4 + shadcn/ui, TypeScript 6.
+- Calque d'effets en Win32 + Direct2D (`windows` 0.101), hors WebView ; capture `windows-capture` 2.0.1 ; son `wasapi` 0.28 ; transcription `whisper-rs` 0.16.
+- 100 % local : aucun serveur, aucun compte, aucun service en ligne ; données en fichiers (`%APPDATA%\Wouzz\`, `Vidéos\Wouzz\`).
+- Fenêtres de contrôle exclues de la capture (`set_content_protected`) ; le calque, lui, est capturé.
+- Installeur NSIS `.exe` (Tauri) ; dépôt GitHub privé.
+
+Installer : `npm install`
+Lancer en local : `npm run tauri dev`
+Tester : `cargo test --manifest-path src-tauri/Cargo.toml` et `npm run test`
+Tester de bout en bout : aucune
+Contrôles : `cargo fmt --manifest-path src-tauri/Cargo.toml --check`, `cargo clippy --manifest-path src-tauri/Cargo.toml -- -D warnings`, `npm run check`
+Auditer : `npm audit` et `cargo audit`
+Construire : `npm run tauri build`
+Déployer : aucune
+
+Détails : `docs/technical.md`
 <!-- pulse_pile:fin -->
 
 - Pour la syntaxe ou les API de la technologie retenue, consultez toujours sa documentation officielle.
@@ -84,9 +99,9 @@ Le carnet de route, tâche par tâche : [docs/guide/index.md](docs/guide/index.m
 Le profil ci-dessous règle le niveau des explications, et le rythme de la réalisation (« à choisir » : demandé à chaque réalisation ; « rapide » : toute l'US réalisée d'abord, puis une seule fiche de test à la fin ; « complet » : un test par tâche). Il est rempli par `/pulse:init` ; la personne peut le changer en le disant simplement (« moins d'explications », « je suis développeur », « rythme complet », « demande-moi le rythme à chaque fois ») : mettez alors le bloc à jour et dites-le en une ligne.
 
 <!-- pulse_profil:debut -->
-- **Niveau** : à préciser
+- **Niveau** : Développeur
 - **Explications** : normales
-- **Rythme** : à choisir
+- **Rythme** : rapide
 <!-- pulse_profil:fin -->
 
 - Répondez en **français**, avec le **vouvoiement**, simplement. Expliquez les termes techniques selon le profil, en vous appuyant sur le lexique [docs/lexique.md](docs/lexique.md).

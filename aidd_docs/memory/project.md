@@ -2,15 +2,15 @@
 
 ## Vision
 
-- Nom du projet : mouzz-windows
-- Résumé : Clone pour Windows de Mouzz Pro (https://mouzz.dev/fr) : mise en évidence du curseur, enregistreur d'écran, sous-titres, affichage des touches, zoom
-- Public cible :
-- Problème principal résolu :
+- Nom du projet : Wouzz (dossier `mouzz-windows`)
+- Résumé : app Windows 11 tout-en-un, prête en un clic, pour enregistrer des tutoriels soignés (curseur, clics, touches, zoom, annotations, caméra, sous-titres), inspirée de Mouzz Pro (macOS, https://mouzz.dev/fr)
+- Public cible : vous d'abord, puis d'autres créateurs de tutoriels et formateurs sous Windows
+- Problème principal résolu : Mouzz n'existe pas sous Windows ; on bricole avec OBS et des plugins
 
 ## Périmètre de la première version
 
-- Inclus :
-- Exclu :
+- Inclus : US-001 à US-007 (anneau, clics, touches, enregistrement MP4 avec effets, micro, fin d'enregistrement, préréglage « Tutoriel ») – détail : `docs/prd.md`
+- Exclu : site web, licence et vente, Windows 10, app en anglais, sous-titres multilingues, transcription en ligne
 
 ## Règles produit stables
 
@@ -18,11 +18,15 @@
 - Toute nouvelle idée passe d'abord par `docs/prd.md`.
 - Le comportement attendu est défini par les user stories : le référentiel `docs/user-stories.md` et un fichier par US dans `aidd_docs/tasks/<epic>/`.
 - Les mots du métier sont définis dans `glossary.md`.
+- 100 % local : aucun envoi réseau, transcription comprise.
+- Les fenêtres de contrôle de Wouzz n'apparaissent jamais dans les vidéos ; les effets y sont incrustés pendant l'enregistrement.
+- L'affichage des touches ne révèle jamais un mot de passe.
 
 ## Outils du projet
 
-- Outil de ticketing : fichiers `aidd_docs/tasks/` <!-- ou GitHub Issues, Jira, Linear… : /pulse:us y crée aussi un ticket par US validée -->
+- Outil de ticketing : fichiers `aidd_docs/tasks/`
 
 ## Décisions importantes
 
-<!-- Une ligne datée par décision ; renvoyer vers internal/decisions/NNNN-….md quand elle existe. Supprimer ce commentaire à la première entrée. -->
+- 2026-12-06 : pas de vente ni de licence pour l'instant ; dépôt GitHub privé, ouverture en open source plus tard.
+- 2026-12-06 : Windows 11 seulement, app et sous-titres en français.

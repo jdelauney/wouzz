@@ -12,8 +12,11 @@ La pile et ses règles générales sont dans la section « Stack technique » de
 
 ## Pièges et leçons
 
-<!-- Une ligne par piège rencontré et la façon de l'éviter. Supprimer ce commentaire à la première entrée. -->
+- `npx shadcn add` échoue avec `EALLOWSCRIPTS` (réglage `allow-scripts` du `~/.npmrc` personnel) : installer d'abord la dépendance avec `npm install --save-exact`, puis relancer `shadcn add`.
+- Biome formate aussi le Markdown : il en est exclu (`biome.json`), pour ne pas réécrire `CLAUDE.md` et les documents Pulse.
 
 ## Décisions techniques
 
-<!-- Une ligne datée par décision ; renvoyer vers internal/decisions/NNNN-….md quand elle existe. Supprimer ce commentaire à la première entrée. -->
+- 2026-12-06 : Rust + Tauri 2, fenêtres de contrôle en React + shadcn/ui + Tailwind – langage maîtrisé, identité CSS reprise telle quelle ; écartés : Rust + Slint (bug de fond transparent sous Windows 11, thème à retraduire), C# .NET 10 + WPF (langage non maîtrisé, exemple de capture sur SharpDX abandonné).
+- 2026-12-06 : calque d'effets en fenêtre Win32 + Direct2D, hors WebView – fluidité à 60 i/s et clic-à-travers fiable (bug Tauri #15947 sur la bascule des événements curseur).
+- 2026-12-06 : fenêtres de contrôle exclues de la capture par `set_content_protected` (= `WDA_EXCLUDEFROMCAPTURE`, Windows 10 2004+) ; le calque n'est jamais protégé.

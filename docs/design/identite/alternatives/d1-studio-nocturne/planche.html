@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="fr" data-registre="outil">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Studio nocturne : planche d'identité, Wouzz, mise en évidence du curseur et enregistrement de tutoriels sous Windows 11</title>
+<link rel="preconnect" href="https://fonts.bunny.net">
+<link href="https://fonts.bunny.net/css?family=onest:400,500,600,700&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* Nuances (OKLCH) */
+  --nuit-100: oklch(0.96 0.006 285); --nuit-300: oklch(0.78 0.014 285); --nuit-500: oklch(0.6 0.018 285); --nuit-700: oklch(0.32 0.022 285); --nuit-800: oklch(0.235 0.02 285); --nuit-900: oklch(0.185 0.018 285); --nuit-950: oklch(0.14 0.014 285);
+  --magenta-100: oklch(0.94 0.03 346); --magenta-300: oklch(0.8 0.12 346); --magenta-500: oklch(0.69 0.25 346); --magenta-700: oklch(0.61 0.21 346); --magenta-900: oklch(0.3 0.1 346);
+  --menthe-100: oklch(0.95 0.04 155); --menthe-300: oklch(0.82 0.13 155); --menthe-500: oklch(0.68 0.15 155); --menthe-700: oklch(0.48 0.11 155); --menthe-900: oklch(0.28 0.06 155);
+  --ambre-100: oklch(0.96 0.03 80); --ambre-300: oklch(0.85 0.13 80); --ambre-500: oklch(0.74 0.15 75); --ambre-700: oklch(0.52 0.11 70); --ambre-900: oklch(0.29 0.06 70);
+  --corail-100: oklch(0.95 0.02 25); --corail-300: oklch(0.78 0.12 25); --corail-500: oklch(0.64 0.2 25); --corail-700: oklch(0.5 0.18 25); --corail-900: oklch(0.29 0.08 25);
+  /* Rôles : les composants emploient seulement ces noms */
+  --fond: var(--nuit-950);
+  --surface: var(--nuit-900);
+  --filet: var(--nuit-700);
+  --contour: var(--nuit-500);
+  --texte: var(--nuit-100);
+  --texte-secondaire: var(--nuit-300);
+  --accent: var(--magenta-500);
+  --accent-survol: var(--magenta-300);
+  --accent-actif: var(--magenta-700);
+  --accent-doux: var(--magenta-900);
+  --texte-sur-accent: var(--nuit-950);
+  --lien: var(--magenta-500);
+  --focus: var(--magenta-300);
+  --succes: var(--menthe-300);
+  --succes-fond: var(--menthe-900);
+  --alerte: var(--ambre-300);
+  --alerte-fond: var(--ambre-900);
+  --erreur: var(--corail-300);
+  --erreur-fond: var(--corail-900);
+  --desactive-fond: var(--nuit-800);
+  --desactive-texte: var(--nuit-500);
+  --surface-relief: var(--nuit-800);
+  /* Typographie */
+  --police-titre: "Onest", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  --police-texte: "Onest", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  --police-mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --typo-titre-1-police: var(--police-titre); --typo-titre-1-taille: 2.441rem; --typo-titre-1-graisse: 700; --typo-titre-1-interligne: 1.15; --typo-titre-1-approche: -0.02em;
+  --typo-titre-2-police: var(--police-titre); --typo-titre-2-taille: 1.953rem; --typo-titre-2-graisse: 700; --typo-titre-2-interligne: 1.2; --typo-titre-2-approche: -0.015em;
+  --typo-titre-3-police: var(--police-titre); --typo-titre-3-taille: 1.563rem; --typo-titre-3-graisse: 600; --typo-titre-3-interligne: 1.25; --typo-titre-3-approche: -0.01em;
+  --typo-titre-4-police: var(--police-texte); --typo-titre-4-taille: 1.25rem; --typo-titre-4-graisse: 600; --typo-titre-4-interligne: 1.3; --typo-titre-4-approche: 0em;
+  --typo-texte-police: var(--police-texte); --typo-texte-taille: 1rem; --typo-texte-graisse: 400; --typo-texte-interligne: 1.55; --typo-texte-approche: 0em;
+  --typo-petit-police: var(--police-texte); --typo-petit-taille: 0.875rem; --typo-petit-graisse: 500; --typo-petit-interligne: 1.45; --typo-petit-approche: 0em;
+  /* Espacements */
+  --e-1: 0.25rem; --e-2: 0.5rem; --e-3: 0.75rem; --e-4: 1rem; --e-5: 1.5rem; --e-6: 2rem; --e-7: 3rem; --e-8: 4rem;
+  /* Rayons et formes */
+  --rayon-pilule: 999px; --rayon-controle: 8px; --rayon-carte: 14px;
+  --rayon-bouton: var(--rayon-controle); --bouton-graisse: 600; --cible: 44px; --contour-epaisseur: 1px;
+  /* Ombres */
+  --ombre-legere: 0 1px 2px oklch(0.08 0.01 285 / 0.5);
+  --ombre-flottante: 0 16px 40px oklch(0.08 0.01 285 / 0.7);
+  /* Mouvement (regles-ui.md § 6) */
+  --duree-rapide: 120ms; --duree-moyenne: 200ms; --duree-lente: 400ms; --courbe-entree: cubic-bezier(0.25, 1, 0.5, 1); --courbe-sortie: cubic-bezier(0.5, 0, 0.75, 0); --decalage: 40ms;
+}
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; background: var(--fond); color: var(--texte); font: var(--typo-texte-graisse) var(--typo-texte-taille)/var(--typo-texte-interligne) var(--typo-texte-police); letter-spacing: var(--typo-texte-approche); }
+h1, h2, h3, h4 { margin: 0; color: var(--texte); overflow-wrap: break-word; }
+h1 { font: var(--typo-titre-1-graisse) min(var(--typo-titre-1-taille), calc(1.5rem + 4vw))/var(--typo-titre-1-interligne) var(--typo-titre-1-police); letter-spacing: var(--typo-titre-1-approche); }
+h2 { font: var(--typo-titre-2-graisse) min(var(--typo-titre-2-taille), calc(1.25rem + 3vw))/var(--typo-titre-2-interligne) var(--typo-titre-2-police); letter-spacing: var(--typo-titre-2-approche); }
+h3 { font: var(--typo-titre-3-graisse) var(--typo-titre-3-taille)/var(--typo-titre-3-interligne) var(--typo-titre-3-police); letter-spacing: var(--typo-titre-3-approche); }
+h4 { font: var(--typo-titre-4-graisse) var(--typo-titre-4-taille)/var(--typo-titre-4-interligne) var(--typo-titre-4-police); letter-spacing: var(--typo-titre-4-approche); }
+small, .petit { font: var(--typo-petit-graisse) var(--typo-petit-taille)/var(--typo-petit-interligne) var(--typo-petit-police); letter-spacing: var(--typo-petit-approche); }
+a { color: var(--lien); text-decoration-thickness: 1px; text-underline-offset: 0.2em; }
+a:hover { color: var(--accent-actif); }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; } }
+.typo-titre-1 { font: var(--typo-titre-1-graisse) min(var(--typo-titre-1-taille), calc(1.5rem + 4vw))/var(--typo-titre-1-interligne) var(--typo-titre-1-police); letter-spacing: var(--typo-titre-1-approche); }
+.typo-titre-2 { font: var(--typo-titre-2-graisse) min(var(--typo-titre-2-taille), calc(1.25rem + 3vw))/var(--typo-titre-2-interligne) var(--typo-titre-2-police); letter-spacing: var(--typo-titre-2-approche); }
+.typo-titre-3 { font: var(--typo-titre-3-graisse) var(--typo-titre-3-taille)/var(--typo-titre-3-interligne) var(--typo-titre-3-police); letter-spacing: var(--typo-titre-3-approche); }
+.typo-titre-4 { font: var(--typo-titre-4-graisse) var(--typo-titre-4-taille)/var(--typo-titre-4-interligne) var(--typo-titre-4-police); letter-spacing: var(--typo-titre-4-approche); }
+.typo-texte { font: var(--typo-texte-graisse) var(--typo-texte-taille)/var(--typo-texte-interligne) var(--typo-texte-police); letter-spacing: var(--typo-texte-approche); }
+.typo-petit { font: var(--typo-petit-graisse) var(--typo-petit-taille)/var(--typo-petit-interligne) var(--typo-petit-police); letter-spacing: var(--typo-petit-approche); }
+
+/* Planche d'identité Pulse : modèle commun à toutes les directions, rempli par « pulse-aidd brandkit planche ».
+   Téléphone d'abord ; à partir de 48rem, la mise en page d'ordinateur. */
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.cadre { max-width: 72rem; margin: 0 auto; padding-inline: var(--e-4); }
+code { font-family: var(--police-mono); font-size: 0.875em; overflow-wrap: anywhere; }
+
+/* Barre de navigation */
+.barre { background: var(--surface); border-bottom: 1px solid var(--filet); }
+.barre .cadre { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--e-5); }
+.marque { font: var(--typo-titre-4-graisse) var(--typo-titre-4-taille)/1.2 var(--typo-titre-4-police); color: var(--texte); text-decoration: none; padding-block: var(--e-3); }
+.barre ul { display: flex; gap: var(--e-1); list-style: none; margin: 0 calc(var(--e-4) * -1); padding: 0 var(--e-4); overflow-x: auto; scrollbar-width: none; width: calc(100% + var(--e-4) * 2); }
+.barre a { display: inline-flex; align-items: center; min-height: var(--cible); padding-inline: var(--e-3); color: var(--texte-secondaire); text-decoration: none; white-space: nowrap; border-bottom: 3px solid transparent; transition: background-color var(--duree-rapide) var(--courbe-entree), color var(--duree-rapide) var(--courbe-entree); }
+.barre a:hover { color: var(--texte); background: var(--accent-doux); }
+.barre a[aria-current="page"] { color: var(--texte); font-weight: var(--bouton-graisse); border-bottom-color: var(--accent); }
+
+/* En-tête et sections */
+.intro { padding-block: var(--e-7) var(--e-6); }
+.surtitre { color: var(--texte-secondaire); margin: 0 0 var(--e-2); }
+.these { margin: var(--e-4) 0 0; max-width: 65ch; font-weight: var(--bouton-graisse); }
+.intro .texte-intro { margin: var(--e-3) 0 0; max-width: 65ch; }
+.details { margin: var(--e-3) 0 0; color: var(--texte-secondaire); }
+section.bloc { padding-block: var(--e-7); border-top: 1px solid var(--filet); }
+section.bloc h2 { margin-bottom: var(--e-2); }
+.chapeau { color: var(--texte-secondaire); max-width: 65ch; margin: 0 0 var(--e-5); }
+.groupe { margin-top: var(--e-6); }
+.groupe:first-of-type { margin-top: 0; }
+.groupe > h3, .boutons-type > h3 { margin-bottom: var(--e-3); }
+
+/* Nuances par teinte */
+.teintes { display: grid; gap: var(--e-6); }
+.teinte-nom { font: var(--typo-titre-4-graisse) var(--typo-titre-4-taille)/var(--typo-titre-4-interligne) var(--typo-titre-4-police); margin-bottom: var(--e-3); }
+.teinte-nom span { display: block; color: var(--texte-secondaire); font: var(--typo-petit-graisse) var(--typo-petit-taille)/var(--typo-petit-interligne) var(--typo-petit-police); }
+.nuances { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--e-2); }
+.nuance { display: grid; grid-template-columns: 3.5rem 1fr; gap: var(--e-3); align-items: center; min-width: 0; }
+.pastille { display: block; height: 3.5rem; border-radius: var(--rayon-controle); border: 1px solid var(--filet); }
+.nuance-info { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--e-3); min-width: 0; }
+.nuance-info b { min-width: 2.25rem; }
+.nuance-info code, .nuance-info small { color: var(--texte-secondaire); }
+
+/* Palette par rôle et contrastes */
+.roles { width: 100%; border-collapse: collapse; }
+.roles thead { display: none; }
+.roles tr { display: grid; grid-template-columns: 4.5rem 1fr; gap: var(--e-1) var(--e-3); padding-block: var(--e-4); border-bottom: 1px solid var(--filet); }
+.roles th, .roles td { display: block; padding: 0; text-align: left; font-weight: inherit; }
+.roles th { grid-column: 1 / -1; }
+.roles th code { font-weight: 700; color: var(--texte); }
+.roles th small { display: block; color: var(--texte-secondaire); }
+.roles .col-echantillon { grid-row: span 4; }
+.roles td[data-libelle]::before { content: attr(data-libelle) " : "; color: var(--texte-secondaire); }
+.echantillon { display: inline-grid; place-items: center; width: 4.5rem; height: 2.75rem; border-radius: var(--rayon-controle); border: 1px solid var(--filet); font-weight: 700; }
+.ok { color: var(--succes); }
+.ko { color: var(--erreur); font-weight: 700; }
+.info { color: var(--texte-secondaire); }
+
+/* Typographie et échelle */
+.typo-ligne { display: grid; gap: var(--e-2); padding-block: var(--e-4); border-bottom: 1px solid var(--filet); }
+.typo-meta { margin: 0; display: grid; color: var(--texte-secondaire); }
+.typo-meta b { color: var(--texte); }
+.typo-exemple { margin: 0; max-width: 65ch; overflow-wrap: break-word; }
+
+/* Espacements et rayons */
+.espaces { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--e-4); }
+.espaces li { display: grid; justify-items: start; gap: var(--e-1); }
+.carre { display: block; background: var(--accent-doux); border: 1px solid var(--accent); }
+.rayons, .ombres { list-style: none; margin: 0 0 var(--e-4); padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: var(--e-4); }
+.rayons li { display: grid; gap: var(--e-1); }
+.forme { display: block; height: 4.5rem; background: var(--surface); border: 2px solid var(--contour); }
+.rayons small { color: var(--texte-secondaire); }
+.ombre-boite { background: var(--surface); padding: var(--e-5) var(--e-4); border-radius: var(--rayon-carte); }
+
+/* Boutons et leurs états */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--e-2); min-height: var(--cible); min-width: var(--cible); padding: 0 var(--e-5); border: var(--contour-epaisseur) solid transparent; border-radius: var(--rayon-bouton); font: var(--bouton-graisse) var(--typo-texte-taille)/1.2 var(--police-texte); cursor: pointer; text-decoration: none; transition: background-color var(--duree-rapide) var(--courbe-entree), border-color var(--duree-rapide) var(--courbe-entree), color var(--duree-rapide) var(--courbe-entree); }
+.btn svg { width: 1.25rem; height: 1.25rem; flex: none; }
+.btn-principal { background: var(--accent); color: var(--texte-sur-accent); }
+.btn-principal:hover, .btn-principal.est-survol { background: var(--accent-survol); }
+.btn-principal:active, .btn-principal.est-actif { background: var(--accent-actif); }
+.btn-secondaire { background: var(--surface); color: var(--texte); border-color: var(--contour); }
+.btn-secondaire:hover, .btn-secondaire.est-survol { background: var(--fond); border-color: var(--texte); }
+.btn-secondaire:active, .btn-secondaire.est-actif { background: var(--accent-doux); border-color: var(--texte); }
+.btn-texte { background: transparent; color: var(--lien); text-decoration: underline; text-underline-offset: 0.2em; padding-inline: var(--e-3); }
+.btn-texte:hover, .btn-texte.est-survol { background: var(--accent-doux); }
+.btn-texte:active, .btn-texte.est-actif { background: var(--accent-doux); color: var(--texte); }
+.btn-destructif { background: var(--surface); color: var(--erreur); border-color: var(--erreur); }
+.btn-destructif:hover, .btn-destructif.est-survol { background: var(--erreur-fond); }
+.btn-destructif:active, .btn-destructif.est-actif { background: var(--erreur-fond); box-shadow: inset 0 0 0 1px var(--erreur); }
+.btn.est-focus { outline: 2px solid var(--focus); outline-offset: 2px; }
+.btn:disabled { background: var(--desactive-fond); color: var(--desactive-texte); border-color: var(--desactive-fond); box-shadow: none; text-decoration: none; cursor: not-allowed; }
+.btn[aria-busy="true"] { cursor: progress; }
+.rond { width: 1.125rem; height: 1.125rem; border-radius: 50%; border: 3px solid currentColor; border-top-color: transparent; animation: tourne 800ms linear infinite; }
+@keyframes tourne { to { transform: rotate(360deg); } }
+.boutons-type + .boutons-type { margin-top: var(--e-6); }
+.etats { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--e-4) var(--e-3); }
+.etats li { display: grid; gap: var(--e-1); justify-items: start; }
+.etat-nom { margin: 0; color: var(--texte-secondaire); font: var(--typo-petit-graisse) var(--typo-petit-taille)/var(--typo-petit-interligne) var(--typo-petit-police); }
+
+/* Champs et leurs états */
+.champs { display: grid; gap: var(--e-5); }
+.champ-etat { display: grid; gap: var(--e-1); align-content: start; }
+.champ { display: grid; gap: var(--e-1); }
+.champ label { font-weight: var(--bouton-graisse); }
+.champ .aide { margin: 0; color: var(--texte-secondaire); }
+.champ input { width: 100%; min-height: var(--cible); padding: 0 var(--e-3); font: var(--typo-texte-graisse) var(--typo-texte-taille)/1.2 var(--police-texte); color: var(--texte); background: var(--surface); border: var(--contour-epaisseur) solid var(--contour); border-radius: var(--rayon-controle); transition: border-color var(--duree-rapide) var(--courbe-entree); }
+.champ input::placeholder { color: var(--texte-secondaire); opacity: 1; }
+.champ input:hover, .champ input.est-survol { border-color: var(--texte); }
+.champ input:focus-visible, .champ input.est-focus { outline: 2px solid var(--focus); outline-offset: 2px; border-color: var(--focus); }
+.champ input:disabled { background: var(--desactive-fond); color: var(--desactive-texte); border-color: var(--desactive-fond); cursor: not-allowed; }
+.champ input[aria-invalid="true"] { border-color: var(--erreur); box-shadow: inset 0 0 0 1px var(--erreur); }
+.champ input.est-valide { border-color: var(--succes); box-shadow: inset 0 0 0 1px var(--succes); }
+.champ input.court { max-width: 10rem; }
+.retour { display: flex; gap: var(--e-2); align-items: flex-start; margin: 0; font-weight: var(--bouton-graisse); }
+.retour svg { width: 1.25rem; height: 1.25rem; flex: none; margin-top: 0.15em; }
+.retour-erreur { color: var(--erreur); }
+.retour-succes { color: var(--succes); }
+
+/* Messages et état vide */
+.messages { display: grid; gap: var(--e-4); max-width: 54rem; }
+.message { display: grid; grid-template-columns: 1.5rem 1fr; gap: var(--e-3); padding: var(--e-4); border: 1px solid; border-radius: var(--rayon-carte); color: var(--texte); }
+.message .icone { width: 1.5rem; height: 1.5rem; }
+.message p { margin: 0; }
+.message .message-titre { font-weight: 700; margin-bottom: var(--e-1); }
+.message-actions { display: flex; flex-wrap: wrap; gap: var(--e-2); margin-top: var(--e-3); }
+.message-erreur { background: var(--erreur-fond); border-color: var(--erreur); }
+.message-erreur .icone, .message-erreur .message-titre { color: var(--erreur); }
+.message-alerte { background: var(--alerte-fond); border-color: var(--alerte); }
+.message-alerte .icone, .message-alerte .message-titre { color: var(--alerte); }
+.message-succes { background: var(--succes-fond); border-color: var(--succes); }
+.message-succes .icone, .message-succes .message-titre { color: var(--succes); }
+.vide { display: grid; justify-items: start; gap: var(--e-3); max-width: 54rem; padding: var(--e-7) var(--e-5); background: var(--surface); border: 1px dashed var(--contour); border-radius: var(--rayon-carte); }
+.vide .icone-vide { width: 2.5rem; height: 2.5rem; color: var(--texte-secondaire); }
+.vide p { margin: 0; max-width: 52ch; }
+.vide .vide-titre { font: var(--typo-titre-3-graisse) var(--typo-titre-3-taille)/var(--typo-titre-3-interligne) var(--typo-titre-3-police); letter-spacing: var(--typo-titre-3-approche); }
+
+.pied { padding-block: var(--e-6); border-top: 1px solid var(--filet); color: var(--texte-secondaire); }
+.pied p { margin: 0; }
+
+@media (min-width: 30rem) {
+  .etats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 48rem) {
+  .cadre { padding-inline: var(--e-6); }
+  .barre .cadre { flex-wrap: nowrap; }
+  .barre ul { margin: 0; padding: 0; width: auto; }
+  .nuances { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); }
+  .nuance { grid-template-columns: 1fr; align-items: start; gap: var(--e-2); }
+  .pastille { height: 4.5rem; }
+  .nuance-info { flex-direction: column; gap: 0; }
+  .roles thead { display: table-header-group; }
+  .roles tr { display: table-row; }
+  .roles th, .roles td { display: table-cell; padding: var(--e-3) var(--e-3) var(--e-3) 0; border-bottom: 1px solid var(--filet); vertical-align: middle; }
+  .roles thead th { color: var(--texte-secondaire); font-weight: 600; white-space: nowrap; }
+  .roles td[data-libelle]::before { content: none; }
+  .typo-ligne { grid-template-columns: 15rem 1fr; gap: var(--e-6); align-items: baseline; }
+  .champs { grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); }
+}
+@media (min-width: 64rem) {
+  .etats { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .etats .btn { width: 100%; }
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+<symbol id="i-erreur" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7.5v5.5M12 16.2v.3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+<symbol id="i-alerte" viewBox="0 0 24 24"><path d="M12 3.5 21.5 20h-19z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 10v4.5M12 17.2v.3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+<symbol id="i-ok" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="m7.5 12.5 3 3 6-6.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+<symbol id="i-vide" viewBox="0 0 24 24"><path d="M3.5 6.5h6l2 2.5h9v9.5h-17z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+</defs></svg>
+<header class="barre">
+  <div class="cadre">
+    <a class="marque" href="#haut">Wouzz</a>
+    <nav aria-label="Sections de la planche">
+      <ul>
+        <li><a href="#nuances" aria-current="page">Nuances</a></li>
+        <li><a href="#roles">Rôles</a></li>
+        <li><a href="#typo">Typographie</a></li>
+        <li><a href="#espaces">Espacements</a></li>
+        <li><a href="#boutons">Boutons</a></li>
+        <li><a href="#champs">Champs</a></li>
+        <li><a href="#messages">Messages</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+
+<main id="haut">
+<div class="cadre intro">
+  <p class="surtitre">Planche d'identité · Moderne · style Logiciel sombre haut de gamme</p>
+  <h1>Studio nocturne</h1>
+  <p class="these">« Studio nocturne » – famille Moderne, style « Logiciel sombre haut de gamme » : un studio calme où seul ce qui compte s'allume. Noir teinté violet-bleu (teinte ~285), surfaces en léger relief plus claires que le fond, accent rose-magenta lumineux (proche oklch(0.69 0.25 346)) réservé au bouton d'enregistrement, à l'état actif et à l'anneau par défaut ; une grotesque aux formes douces (hors polices réflexes : pas Inter, Roboto, Poppins, Montserrat, Space Grotesk, DM Sans…), arrondis moyens (2 rayons au plus), densité normale, mouvement court.</p>
+  <p class="texte-intro">Un noir teinté violet, des surfaces à peine plus claires et un seul rose-magenta, réservé au bouton d'enregistrement, à ce qui est actif et à l'anneau : avant d'enregistrer, le créateur voit d'un coup d'œil ce qui est allumé.</p>
+  <p class="details">Stratégie de couleur : Sobre avec une touche ; registre : outil.</p>
+</div>
+
+<section class="bloc" id="nuances" aria-labelledby="t-nuances">
+  <div class="cadre">
+    <h2 id="t-nuances">Nuances par teinte</h2>
+    <p class="chapeau">Cinq nuances par teinte, de la plus claire (100) à la plus foncée (900) : la teinte reste fixe, la luminosité change. Chaque valeur est écrite en OKLCH (luminosité, intensité, teinte) ; l'hexadécimal est donné pour information.</p>
+    <div class="teintes">
+<div class="teinte">
+<h3 class="teinte-nom">Nuit<span>Neutres teintés violet-bleu : fonds, surfaces, textes, filets</span></h3>
+<ol class="nuances" style="--n:7">
+<li class="nuance"><span class="pastille" style="background:var(--nuit-100)"></span><span class="nuance-info"><b>100</b><code>oklch(0.96 0.006 285)</code><code>#f1f1f6</code></span></li>
+<li class="nuance"><span class="pastille" style="background:var(--nuit-300)"></span><span class="nuance-info"><b>300</b><code>oklch(0.78 0.014 285)</code><code>#b6b6c0</code></span></li>
+<li class="nuance"><span class="pastille" style="background:var(--nuit-500)"></span><span class="nuance-info"><b>500</b><code>oklch(0.6 0.018 285)</code><code>#7f7f8b</code></span></li>
+<li class="nuance"><span class="pastille" style="background:var(--nuit-700)"></span><span class="nuance-info"><b>700</b><code>oklch(0.32 0.022 285)</code><code>#31313e</code></span></li>
+<li class="nuance"><span class="pastille" style="background:var(--nuit-800)"></span><span class="nuance-info"><b>800</b><code>oklch(0.235 0.02 285)</code><code>#1d1d27</code></span></li>
+<li class="nuance"><span class="pastille" style="background:var(--nuit-900)"></span><span class="nuance-info"><b>900</b><code>oklch(0.185 0.018 285)</code><code>#12121a</code></span></li>
+<li class="nuance"><span class="pastille" style="background:var(--nuit-950)"></span><span class="nuance-info"><b>950</b><code>oklch(0.14 0.014 285)</code><code>#08080f</code></span></li>
+</ol>
+</div>
+<div class="teinte">
+<h3 class="teinte-nom">Magenta<span>Accent rare : bouton d'enregistrement, état actif, anneau par défaut, focus</span></h3>
+<ol class="nuances" style="--n:5">
+<li class="nuance"><span class="pastille" style="background:var(--magenta-100)"></span><span class="nuance-info"><b>100</b><code>oklch(0.94 0.03 346)</code><code>#fbe4ef</code></span></li>
+<li class="nuance"><span class="pastille" style="background:var(--magenta-300)"></span><span class="nuance-info"><b>300</b><code>oklch(0.8 0.12 346)</code><code>#f69ece</code></span></li>
+<li class="nuance"><span class="pastille" style="background:var(--magenta-500)"></span><span class="nuance-info"><b>500</b><code>oklch(0.69 0.25 346)</code><code>#fe40bb</code></span></li>
+<li class="nuance"><span class="pastille" style="background:var(--magenta-700)"></span><span class="nuance-info"><b>700</b><code>oklch(0.61 0.21 346)</code><code>#d43c9d</code></span></li>
+<li class="nuance"><span class="pastille" style="background:var(--magenta-900)"></span><span class="nuance-info"><b>900</b><code>oklch(0.3 0.1 346)</code><code>#4e1238</code></span></li>
+</ol>
+</div>
+<div class="teinte">
+<h3 class="teinte-nom">Menthe<span>Succès</span></h3>
+<ol class="nuances" style="--n:5">
+<li class="nuance"><span class="pastille" style="background:var(--menthe-100)"></span><span class="nuance-info"><b>100</b><code>oklch(0.95 0.04 155)</code><code>#daf7e3</code></span></li>
+<li class="nuance"><span class="pastille" style="background:var(--menthe-300)"></span><span class="nuance-info"><b>300</b><code>oklch(0.82 0.13 155)</code><code>#79dd9f</code></span></li>
+<li class="nuance"><span class="pastille" style="background:var(--menthe-500)"></span><span class="nuance-info"><b>500</b><code>oklch(0.68 0.15 155)</code><code>#32b36e</code></span></li>
+<li class="nuance"><span class="pastille" style="background:var(--menthe-700)"></span><span class="nuance-info"><b>700</b><code>oklch(0.48 0.11 155)</code><code>#156f41</code></span></li>
+<li class="nuance"><span class="pastille" style="background:var(--menthe-900)"></span><span class="nuance-info"><b>900</b><code>oklch(0.28 0.06 155)</code><code>#09311b</code></span></li>
+</ol>
+</div>
+<div class="teinte">
+<h3 class="teinte-nom">Ambre<span>Alerte</span></h3>
+<ol class="nuances" style="--n:5">
+<li class="nuance"><span class="pastille" style="background:var(--ambre-100)"></span><span class="nuance-info"><b>100</b><code>oklch(0.96 0.03 80)</code><code>#fdf0dc</code></span></li>
+<li class="nuance"><span class="pastille" style="background:var(--ambre-300)"></span><span class="nuance-info"><b>300</b><code>oklch(0.85 0.13 80)</code><code>#fac463</code></span></li>
+<li class="nuance"><span class="pastille" style="background:var(--ambre-500)"></span><span class="nuance-info"><b>500</b><code>oklch(0.74 0.15 75)</code><code>#e19b1b</code></span></li>
+<li class="nuance"><span class="pastille" style="background:var(--ambre-700)"></span><span class="nuance-info"><b>700</b><code>oklch(0.52 0.11 70)</code><code>#915c08</code></span></li>
+<li class="nuance"><span class="pastille" style="background:var(--ambre-900)"></span><span class="nuance-info"><b>900</b><code>oklch(0.29 0.06 70)</code><code>#3e2503</code></span></li>
+</ol>
+</div>
+<div class="teinte">
+<h3 class="teinte-nom">Corail<span>Erreur</span></h3>
+<ol class="nuances" style="--n:5">
+<li class="nuance"><span class="pastille" style="background:var(--corail-100)"></span><span class="nuance-info"><b>100</b><code>oklch(0.95 0.02 25)</code><code>#fceae8</code></span></li>
+<li class="nuance"><span class="pastille" style="background:var(--corail-300)"></span><span class="nuance-info"><b>300</b><code>oklch(0.78 0.12 25)</code><code>#fb9890</code></span></li>
+<li class="nuance"><span class="pastille" style="background:var(--corail-500)"></span><span class="nuance-info"><b>500</b><code>oklch(0.64 0.2 25)</code><code>#ed4a49</code></span></li>
+<li class="nuance"><span class="pastille" style="background:var(--corail-700)"></span><span class="nuance-info"><b>700</b><code>oklch(0.5 0.18 25)</code><code>#b32228</code></span></li>
+<li class="nuance"><span class="pastille" style="background:var(--corail-900)"></span><span class="nuance-info"><b>900</b><code>oklch(0.29 0.08 25)</code><code>#4c1716</code></span></li>
+</ol>
+</div>
+    </div>
+  </div>
+</section>
+
+<section class="bloc" id="roles" aria-labelledby="t-roles">
+  <div class="cadre">
+    <h2 id="t-roles">Palette par rôle et contrastes</h2>
+    <p class="chapeau">Chaque rôle cite une nuance ; les écrans emploient seulement les rôles. Contrastes mesurés par Pulse : 4,5:1 au moins pour le texte, 3:1 pour les contours de champs et le focus.</p>
+<table class="roles">
+<caption class="sr">Rôles de couleur : nuance, valeur OKLCH, hexadécimal et contraste mesuré</caption>
+<thead><tr><th scope="col">Rôle</th><th scope="col">Échantillon</th><th scope="col">Nuance</th><th scope="col">OKLCH</th><th scope="col">Hexadécimal</th><th scope="col">Contraste mesuré</th></tr></thead>
+<tbody>
+<tr><th scope="row"><code>--fond</code><small>Fond de la page</small></th><td class="col-echantillon"><span class="echantillon" style="background:var(--fond);color:var(--texte)">Aa</span></td><td data-libelle="Nuance"><code>nuit-950</code></td><td data-libelle="OKLCH"><code>oklch(0.14 0.014 285)</code></td><td data-libelle="Hexadécimal"><code>#08080f</code></td><td data-libelle="Contraste"><span class="ok">texte dessus : 17,72:1 (4,5:1 requis)</span></td></tr>
+<tr><th scope="row"><code>--surface</code><small>Cartes, champs, zones posées sur le fond</small></th><td class="col-echantillon"><span class="echantillon" style="background:var(--surface);color:var(--texte)">Aa</span></td><td data-libelle="Nuance"><code>nuit-900</code></td><td data-libelle="OKLCH"><code>oklch(0.185 0.018 285)</code></td><td data-libelle="Hexadécimal"><code>#12121a</code></td><td data-libelle="Contraste"><span class="ok">texte dessus : 16,61:1 (4,5:1 requis)</span></td></tr>
+<tr><th scope="row"><code>--filet</code><small>Séparations décoratives</small></th><td class="col-echantillon"><span class="echantillon" style="background:var(--surface);border:2px solid var(--filet)"></span></td><td data-libelle="Nuance"><code>nuit-700</code></td><td data-libelle="OKLCH"><code>oklch(0.32 0.022 285)</code></td><td data-libelle="Hexadécimal"><code>#31313e</code></td><td data-libelle="Contraste"><span class="info">sur fond : 1,56:1 (décoratif : sans seuil)</span></td></tr>
+<tr><th scope="row"><code>--contour</code><small>Contour des champs et des boutons secondaires</small></th><td class="col-echantillon"><span class="echantillon" style="background:var(--surface);border:2px solid var(--contour)"></span></td><td data-libelle="Nuance"><code>nuit-500</code></td><td data-libelle="OKLCH"><code>oklch(0.6 0.018 285)</code></td><td data-libelle="Hexadécimal"><code>#7f7f8b</code></td><td data-libelle="Contraste"><span class="ok">sur fond : 5,02:1 (3:1 requis)</span><br><span class="ok">sur surface : 4,71:1 (3:1 requis)</span></td></tr>
+<tr><th scope="row"><code>--texte</code><small>Texte courant et titres</small></th><td class="col-echantillon"><span class="echantillon" style="background:var(--fond);color:var(--texte)">Aa</span></td><td data-libelle="Nuance"><code>nuit-100</code></td><td data-libelle="OKLCH"><code>oklch(0.96 0.006 285)</code></td><td data-libelle="Hexadécimal"><code>#f1f1f6</code></td><td data-libelle="Contraste"><span class="ok">sur fond : 17,72:1 (4,5:1 requis)</span><br><span class="ok">sur surface : 16,61:1 (4,5:1 requis)</span><br><span class="ok">sur accent-doux : 12,69:1 (4,5:1 requis)</span><br><span class="ok">sur succes-fond : 12,68:1 (4,5:1 requis)</span><br><span class="ok">sur alerte-fond : 12,68:1 (4,5:1 requis)</span><br><span class="ok">sur erreur-fond : 12,95:1 (4,5:1 requis)</span></td></tr>
+<tr><th scope="row"><code>--texte-secondaire</code><small>Aides, dates, détails</small></th><td class="col-echantillon"><span class="echantillon" style="background:var(--fond);color:var(--texte-secondaire)">Aa</span></td><td data-libelle="Nuance"><code>nuit-300</code></td><td data-libelle="OKLCH"><code>oklch(0.78 0.014 285)</code></td><td data-libelle="Hexadécimal"><code>#b6b6c0</code></td><td data-libelle="Contraste"><span class="ok">sur fond : 9,93:1 (4,5:1 requis)</span><br><span class="ok">sur surface : 9,30:1 (4,5:1 requis)</span></td></tr>
+<tr><th scope="row"><code>--accent</code><small>Bouton « Démarrer l'enregistrement », point REC de la barre flottante, effet actif dans les réglages, anneau par défaut du préréglage « Tutoriel »</small></th><td class="col-echantillon"><span class="echantillon" style="background:var(--accent);color:var(--texte-sur-accent)">Aa</span></td><td data-libelle="Nuance"><code>magenta-500</code></td><td data-libelle="OKLCH"><code>oklch(0.69 0.25 346)</code></td><td data-libelle="Hexadécimal"><code>#fe40bb</code></td><td data-libelle="Contraste"><span class="ok">texte-sur-accent dessus : 6,32:1 (4,5:1 requis)</span></td></tr>
+<tr><th scope="row"><code>--accent-survol</code><small>Bouton principal au survol</small></th><td class="col-echantillon"><span class="echantillon" style="background:var(--accent-survol);color:var(--texte-sur-accent)">Aa</span></td><td data-libelle="Nuance"><code>magenta-300</code></td><td data-libelle="OKLCH"><code>oklch(0.8 0.12 346)</code></td><td data-libelle="Hexadécimal"><code>#f69ece</code></td><td data-libelle="Contraste"><span class="ok">texte-sur-accent dessus : 10,11:1 (4,5:1 requis)</span></td></tr>
+<tr><th scope="row"><code>--accent-actif</code><small>Bouton principal pressé</small></th><td class="col-echantillon"><span class="echantillon" style="background:var(--accent-actif);color:var(--texte-sur-accent)">Aa</span></td><td data-libelle="Nuance"><code>magenta-700</code></td><td data-libelle="OKLCH"><code>oklch(0.61 0.21 346)</code></td><td data-libelle="Hexadécimal"><code>#d43c9d</code></td><td data-libelle="Contraste"><span class="ok">texte-sur-accent dessus : 4,69:1 (4,5:1 requis)</span></td></tr>
+<tr><th scope="row"><code>--accent-doux</code><small>Fond d'un élément choisi, survol discret</small></th><td class="col-echantillon"><span class="echantillon" style="background:var(--accent-doux);color:var(--texte)">Aa</span></td><td data-libelle="Nuance"><code>magenta-900</code></td><td data-libelle="OKLCH"><code>oklch(0.3 0.1 346)</code></td><td data-libelle="Hexadécimal"><code>#4e1238</code></td><td data-libelle="Contraste"><span class="ok">texte dessus : 12,69:1 (4,5:1 requis)</span></td></tr>
+<tr><th scope="row"><code>--texte-sur-accent</code><small>Texte posé sur l'accent</small></th><td class="col-echantillon"><span class="echantillon" style="background:var(--accent);color:var(--texte-sur-accent)">Aa</span></td><td data-libelle="Nuance"><code>nuit-950</code></td><td data-libelle="OKLCH"><code>oklch(0.14 0.014 285)</code></td><td data-libelle="Hexadécimal"><code>#08080f</code></td><td data-libelle="Contraste"><span class="ok">sur accent : 6,32:1 (4,5:1 requis)</span><br><span class="ok">sur accent-survol : 10,11:1 (4,5:1 requis)</span><br><span class="ok">sur accent-actif : 4,69:1 (4,5:1 requis)</span></td></tr>
+<tr><th scope="row"><code>--lien</code><small>Liens dans le texte</small></th><td class="col-echantillon"><span class="echantillon" style="background:var(--fond);color:var(--lien)">Aa</span></td><td data-libelle="Nuance"><code>magenta-500</code></td><td data-libelle="OKLCH"><code>oklch(0.69 0.25 346)</code></td><td data-libelle="Hexadécimal"><code>#fe40bb</code></td><td data-libelle="Contraste"><span class="ok">sur fond : 6,32:1 (4,5:1 requis)</span><br><span class="ok">sur accent-doux : 4,52:1 (4,5:1 requis)</span></td></tr>
+<tr><th scope="row"><code>--focus</code><small>Contour du focus clavier</small></th><td class="col-echantillon"><span class="echantillon" style="background:var(--surface);outline:2px solid var(--focus);outline-offset:2px"></span></td><td data-libelle="Nuance"><code>magenta-300</code></td><td data-libelle="OKLCH"><code>oklch(0.8 0.12 346)</code></td><td data-libelle="Hexadécimal"><code>#f69ece</code></td><td data-libelle="Contraste"><span class="ok">sur fond : 10,11:1 (3:1 requis)</span><br><span class="ok">sur surface : 9,47:1 (3:1 requis)</span></td></tr>
+<tr><th scope="row"><code>--succes</code><small>Texte et icône de succès</small></th><td class="col-echantillon"><span class="echantillon" style="background:var(--fond);color:var(--succes)">Aa</span></td><td data-libelle="Nuance"><code>menthe-300</code></td><td data-libelle="OKLCH"><code>oklch(0.82 0.13 155)</code></td><td data-libelle="Hexadécimal"><code>#79dd9f</code></td><td data-libelle="Contraste"><span class="ok">sur fond : 12,00:1 (4,5:1 requis)</span><br><span class="ok">sur succes-fond : 8,59:1 (4,5:1 requis)</span></td></tr>
+<tr><th scope="row"><code>--succes-fond</code><small>Fond d'un message de succès</small></th><td class="col-echantillon"><span class="echantillon" style="background:var(--succes-fond);color:var(--texte)">Aa</span></td><td data-libelle="Nuance"><code>menthe-900</code></td><td data-libelle="OKLCH"><code>oklch(0.28 0.06 155)</code></td><td data-libelle="Hexadécimal"><code>#09311b</code></td><td data-libelle="Contraste"><span class="ok">texte dessus : 12,68:1 (4,5:1 requis)</span></td></tr>
+<tr><th scope="row"><code>--alerte</code><small>Texte et icône d'alerte</small></th><td class="col-echantillon"><span class="echantillon" style="background:var(--alerte-fond);color:var(--alerte)">Aa</span></td><td data-libelle="Nuance"><code>ambre-300</code></td><td data-libelle="OKLCH"><code>oklch(0.85 0.13 80)</code></td><td data-libelle="Hexadécimal"><code>#fac463</code></td><td data-libelle="Contraste"><span class="ok">sur alerte-fond : 8,92:1 (4,5:1 requis)</span></td></tr>
+<tr><th scope="row"><code>--alerte-fond</code><small>Fond d'un message d'alerte</small></th><td class="col-echantillon"><span class="echantillon" style="background:var(--alerte-fond);color:var(--texte)">Aa</span></td><td data-libelle="Nuance"><code>ambre-900</code></td><td data-libelle="OKLCH"><code>oklch(0.29 0.06 70)</code></td><td data-libelle="Hexadécimal"><code>#3e2503</code></td><td data-libelle="Contraste"><span class="ok">texte dessus : 12,68:1 (4,5:1 requis)</span></td></tr>
+<tr><th scope="row"><code>--erreur</code><small>Texte et icône d'erreur, action destructive</small></th><td class="col-echantillon"><span class="echantillon" style="background:var(--fond);color:var(--erreur)">Aa</span></td><td data-libelle="Nuance"><code>corail-300</code></td><td data-libelle="OKLCH"><code>oklch(0.78 0.12 25)</code></td><td data-libelle="Hexadécimal"><code>#fb9890</code></td><td data-libelle="Contraste"><span class="ok">sur fond : 9,48:1 (4,5:1 requis)</span><br><span class="ok">sur surface : 8,88:1 (4,5:1 requis)</span><br><span class="ok">sur erreur-fond : 6,93:1 (4,5:1 requis)</span></td></tr>
+<tr><th scope="row"><code>--erreur-fond</code><small>Fond d'un message d'erreur</small></th><td class="col-echantillon"><span class="echantillon" style="background:var(--erreur-fond);color:var(--texte)">Aa</span></td><td data-libelle="Nuance"><code>corail-900</code></td><td data-libelle="OKLCH"><code>oklch(0.29 0.08 25)</code></td><td data-libelle="Hexadécimal"><code>#4c1716</code></td><td data-libelle="Contraste"><span class="ok">texte dessus : 12,95:1 (4,5:1 requis)</span></td></tr>
+<tr><th scope="row"><code>--desactive-fond</code><small>Fond d'un bouton ou d'un champ désactivé</small></th><td class="col-echantillon"><span class="echantillon" style="background:var(--desactive-fond);color:var(--desactive-texte)">Aa</span></td><td data-libelle="Nuance"><code>nuit-800</code></td><td data-libelle="OKLCH"><code>oklch(0.235 0.02 285)</code></td><td data-libelle="Hexadécimal"><code>#1d1d27</code></td><td data-libelle="Contraste"><span class="info">desactive-texte dessus : 4,22:1 (désactivé : sans seuil)</span></td></tr>
+<tr><th scope="row"><code>--desactive-texte</code><small>Texte désactivé</small></th><td class="col-echantillon"><span class="echantillon" style="background:var(--desactive-fond);color:var(--desactive-texte)">Aa</span></td><td data-libelle="Nuance"><code>nuit-500</code></td><td data-libelle="OKLCH"><code>oklch(0.6 0.018 285)</code></td><td data-libelle="Hexadécimal"><code>#7f7f8b</code></td><td data-libelle="Contraste"><span class="info">sur desactive-fond : 4,22:1 (désactivé : sans seuil)</span></td></tr>
+<tr><th scope="row"><code>--surface-relief</code></th><td class="col-echantillon"><span class="echantillon" style="background:var(--surface-relief)"></span></td><td data-libelle="Nuance"><code>nuit-800</code></td><td data-libelle="OKLCH"><code>oklch(0.235 0.02 285)</code></td><td data-libelle="Hexadécimal"><code>#1d1d27</code></td><td data-libelle="Contraste">—</td></tr>
+</tbody>
+</table>
+  </div>
+</section>
+
+<section class="bloc" id="typo" aria-labelledby="t-typo">
+  <div class="cadre">
+    <h2 id="t-typo">Typographie et échelle</h2>
+    <p class="chapeau">Titres : Onest ; texte : Onest. Rapport de 1,25 entre deux niveaux. Police de secours : &quot;Segoe UI Variable&quot;, &quot;Segoe UI&quot;, system-ui, sans-serif.</p>
+<div class="typo-ligne"><p class="typo-meta"><b>Titre de page</b><span>39.1 px · 2,441 rem · graisse 700 · interligne 1,15 · lettres -0,02 em</span><span>Onest</span></p><p class="typo-exemple typo-titre-1">Prêt à enregistrer</p></div>
+<div class="typo-ligne"><p class="typo-meta"><b>Titre de section</b><span>31.2 px · 1,953 rem · graisse 700 · interligne 1,2 · lettres -0,015 em</span><span>Onest</span></p><p class="typo-exemple typo-titre-2">Préréglage « Tutoriel »</p></div>
+<div class="typo-ligne"><p class="typo-meta"><b>Sous-titre</b><span>25 px · 1,563 rem · graisse 600 · interligne 1,25 · lettres -0,01 em</span><span>Onest</span></p><p class="typo-exemple typo-titre-3">Effets à l'écran</p></div>
+<div class="typo-ligne"><p class="typo-meta"><b>Petit titre</b><span>20 px · 1,25 rem · graisse 600 · interligne 1,3</span><span>Onest</span></p><p class="typo-exemple typo-titre-4">Anneau autour du curseur</p></div>
+<div class="typo-ligne"><p class="typo-meta"><b>Texte courant</b><span>16 px · 1 rem · graisse 400 · interligne 1,55</span><span>Onest</span></p><p class="typo-exemple typo-texte">L'anneau entoure le curseur pendant tout l'enregistrement. Chaque clic laisse une onde brève, et les raccourcis pressés s'affichent en bas de l'écran. Les fenêtres de contrôle de Wouzz restent hors de la vidéo.</p></div>
+<div class="typo-ligne"><p class="typo-meta"><b>Petit texte</b><span>14 px · 0,875 rem · graisse 500 · interligne 1,45</span><span>Onest</span></p><p class="typo-exemple typo-petit">1080p · 30 images par seconde · micro : Casque USB</p></div>
+<div class="typo-ligne"><p class="typo-meta"><b>Lien</b><span>couleur du lien, soulignement décalé</span></p><p class="typo-exemple"><a href="#typo">Ouvrir le dossier Vidéos\Wouzz</a></p></div>
+  </div>
+</section>
+
+<section class="bloc" id="espaces" aria-labelledby="t-espaces">
+  <div class="cadre">
+    <h2 id="t-espaces">Espacements et rayons</h2>
+    <p class="chapeau">Les marges et les écarts prennent seulement ces valeurs ; les arrondis aussi.</p>
+<div class="groupe">
+<h3>Espacements</h3>
+<ol class="espaces">
+<li><span class="carre" style="width:4px;height:4px"></span><code>--e-1</code><small>4 px</small></li>
+<li><span class="carre" style="width:8px;height:8px"></span><code>--e-2</code><small>8 px</small></li>
+<li><span class="carre" style="width:12px;height:12px"></span><code>--e-3</code><small>12 px</small></li>
+<li><span class="carre" style="width:16px;height:16px"></span><code>--e-4</code><small>16 px</small></li>
+<li><span class="carre" style="width:24px;height:24px"></span><code>--e-5</code><small>24 px</small></li>
+<li><span class="carre" style="width:32px;height:32px"></span><code>--e-6</code><small>32 px</small></li>
+<li><span class="carre" style="width:48px;height:48px"></span><code>--e-7</code><small>48 px</small></li>
+<li><span class="carre" style="width:64px;height:64px"></span><code>--e-8</code><small>64 px</small></li>
+</ol>
+</div>
+<div class="groupe">
+<h3>Rayons</h3>
+<ul class="rayons">
+<li><span class="forme" style="border-radius:var(--rayon-controle)"></span><code>--rayon-controle</code><small>8 px · Champs · Boutons</small></li>
+<li><span class="forme" style="border-radius:var(--rayon-carte)"></span><code>--rayon-carte</code><small>14 px · Cartes et messages</small></li>
+<li><span class="forme" style="border-radius:var(--rayon-pilule)"></span><code>--rayon-pilule</code><small>arrondi complet · Badges</small></li>
+</ul>
+<p class="chapeau">Hauteur des boutons et des champs : 44 px. Contour des champs : 1 px.</p>
+</div>
+<div class="groupe">
+<h3>Ombres</h3>
+<ul class="ombres"><li class="ombre-boite" style="box-shadow:var(--ombre-legere)"><code>--ombre-legere</code></li><li class="ombre-boite" style="box-shadow:var(--ombre-flottante)"><code>--ombre-flottante</code></li></ul>
+</div>
+  </div>
+</section>
+
+<section class="bloc" id="boutons" aria-labelledby="t-boutons">
+  <div class="cadre">
+    <h2 id="t-boutons">Boutons et leurs états</h2>
+    <p class="chapeau">Un seul bouton principal par écran. Les états sont figés ici pour être comparés ; au clavier et à la souris, les vrais états fonctionnent aussi.</p>
+<div class="boutons-type">
+<h3>Principal</h3>
+<ul class="etats">
+<li><button type="button" class="btn btn-principal">Démarrer l'enregistrement</button><span class="etat-nom">Repos</span></li>
+<li><button type="button" class="btn btn-principal est-survol">Démarrer l'enregistrement</button><span class="etat-nom">Survol</span></li>
+<li><button type="button" class="btn btn-principal est-focus">Démarrer l'enregistrement</button><span class="etat-nom">Focus clavier</span></li>
+<li><button type="button" class="btn btn-principal est-actif">Démarrer l'enregistrement</button><span class="etat-nom">Actif (pressé)</span></li>
+<li><button type="button" class="btn btn-principal" disabled>Démarrer l'enregistrement</button><span class="etat-nom">Désactivé</span></li>
+</ul>
+</div>
+<div class="boutons-type">
+<h3>Secondaire</h3>
+<ul class="etats">
+<li><button type="button" class="btn btn-secondaire">Mettre en pause</button><span class="etat-nom">Repos</span></li>
+<li><button type="button" class="btn btn-secondaire est-survol">Mettre en pause</button><span class="etat-nom">Survol</span></li>
+<li><button type="button" class="btn btn-secondaire est-focus">Mettre en pause</button><span class="etat-nom">Focus clavier</span></li>
+<li><button type="button" class="btn btn-secondaire est-actif">Mettre en pause</button><span class="etat-nom">Actif (pressé)</span></li>
+<li><button type="button" class="btn btn-secondaire" disabled>Mettre en pause</button><span class="etat-nom">Désactivé</span></li>
+</ul>
+</div>
+<div class="boutons-type">
+<h3>Texte</h3>
+<ul class="etats">
+<li><button type="button" class="btn btn-texte">Ouvrir le dossier Vidéos\Wouzz</button><span class="etat-nom">Repos</span></li>
+<li><button type="button" class="btn btn-texte est-survol">Ouvrir le dossier Vidéos\Wouzz</button><span class="etat-nom">Survol</span></li>
+<li><button type="button" class="btn btn-texte est-focus">Ouvrir le dossier Vidéos\Wouzz</button><span class="etat-nom">Focus clavier</span></li>
+<li><button type="button" class="btn btn-texte est-actif">Ouvrir le dossier Vidéos\Wouzz</button><span class="etat-nom">Actif (pressé)</span></li>
+<li><button type="button" class="btn btn-texte" disabled>Ouvrir le dossier Vidéos\Wouzz</button><span class="etat-nom">Désactivé</span></li>
+</ul>
+</div>
+<div class="boutons-type">
+<h3>Destructif</h3>
+<ul class="etats">
+<li><button type="button" class="btn btn-destructif">Supprimer la vidéo</button><span class="etat-nom">Repos</span></li>
+<li><button type="button" class="btn btn-destructif est-survol">Supprimer la vidéo</button><span class="etat-nom">Survol</span></li>
+<li><button type="button" class="btn btn-destructif est-focus">Supprimer la vidéo</button><span class="etat-nom">Focus clavier</span></li>
+<li><button type="button" class="btn btn-destructif est-actif">Supprimer la vidéo</button><span class="etat-nom">Actif (pressé)</span></li>
+<li><button type="button" class="btn btn-destructif" disabled>Supprimer la vidéo</button><span class="etat-nom">Désactivé</span></li>
+</ul>
+</div>
+<div class="boutons-type">
+<h3>Chargement</h3>
+<ul class="etats">
+<li><button type="button" class="btn btn-principal" aria-busy="true"><span class="rond" aria-hidden="true"></span>Finalisation de la vidéo…</button><span class="etat-nom">En cours</span></li>
+<li><button type="button" class="btn btn-principal"><svg class="" aria-hidden="true"><use href="#i-plus"/></svg>Démarrer l'enregistrement</button><span class="etat-nom">Avec icône</span></li>
+</ul>
+</div>
+  </div>
+</section>
+
+<section class="bloc" id="champs" aria-labelledby="t-champs">
+  <div class="cadre">
+    <h2 id="t-champs">Champs et leurs états</h2>
+    <p class="chapeau">Une étiquette toujours visible, une aide reliée au champ, un message qui dit comment corriger. La largeur suit la saisie attendue.</p>
+    <div class="champs">
+<div class="champ-etat"><p class="etat-nom">Repos</p><div class="champ"><label for="c1">Nom du préréglage</label><input id="c1" type="text" value="Tutoriel Excel" aria-describedby="a1"><p class="aide" id="a1">Il apparaît dans le menu de l'icône près de l'horloge.</p></div></div>
+<div class="champ-etat"><p class="etat-nom">Survol</p><div class="champ"><label for="c2">Nom du préréglage</label><input id="c2" type="text" value="Tutoriel Excel" class="est-survol" aria-describedby="a2"><p class="aide" id="a2">Il apparaît dans le menu de l'icône près de l'horloge.</p></div></div>
+<div class="champ-etat"><p class="etat-nom">Focus clavier</p><div class="champ"><label for="c3">Nom du préréglage</label><input id="c3" type="text" value="Tutoriel Excel" class="est-focus" aria-describedby="a3"><p class="aide" id="a3">Il apparaît dans le menu de l'icône près de l'horloge.</p></div></div>
+<div class="champ-etat"><p class="etat-nom">Vide, avec un exemple</p><div class="champ"><label for="c4">Nom du préréglage</label><input id="c4" type="text" placeholder="Tutoriel Excel" aria-describedby="a4"><p class="aide" id="a4">Il apparaît dans le menu de l'icône près de l'horloge.</p></div></div>
+<div class="champ-etat"><p class="etat-nom">Désactivé</p><div class="champ"><label for="c5">Nom du préréglage</label><input id="c5" type="text" value="Tutoriel Excel" disabled aria-describedby="a5"><p class="aide" id="a5">Il apparaît dans le menu de l'icône près de l'horloge.</p></div></div>
+<div class="champ-etat"><p class="etat-nom">Erreur</p><div class="champ"><label for="c6">Raccourci pour démarrer</label><input id="c6" type="text" value="Ctrl + C" aria-invalid="true" aria-describedby="a6"><p class="retour retour-erreur" id="a6"><svg class="" aria-hidden="true"><use href="#i-erreur"/></svg>Ctrl + C sert déjà à copier. Choisissez une autre combinaison, par exemple Ctrl + Maj + R.</p></div></div>
+<div class="champ-etat"><p class="etat-nom">Valide</p><div class="champ"><label for="c7">Dossier des vidéos</label><input id="c7" type="text" value="Vidéos\Wouzz" class="est-valide" aria-describedby="a7"><p class="retour retour-succes" id="a7"><svg class="" aria-hidden="true"><use href="#i-ok"/></svg>Dossier trouvé : 212 Go libres, environ 30 heures de vidéo en 1080p.</p></div></div>
+<div class="champ-etat"><p class="etat-nom">Champ court</p><div class="champ"><label for="c8">Taille de l'anneau</label><input id="c8" type="text" value="48" class="court" aria-describedby="a8"><p class="aide" id="a8">En pixels, de 24 à 96.</p></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="bloc" id="messages" aria-labelledby="t-messages">
+  <div class="cadre">
+    <h2 id="t-messages">Messages et état vide</h2>
+    <p class="chapeau">Un message dit ce qui s'est passé et ce que l'on peut faire. La couleur est toujours doublée d'une icône et d'un titre.</p>
+<div class="groupe">
+<h3>Messages</h3>
+<div class="messages">
+<div class="message message-erreur" role="alert"><svg class="icone" aria-hidden="true"><use href="#i-erreur"/></svg><div><p class="message-titre">Enregistrement non démarré</p><p>Aucun micro n'est branché. Branchez le casque, ou enregistrez sans voix pour cette vidéo.</p><div class="message-actions"><button type="button" class="btn btn-secondaire">Choisir un micro</button></div></div></div>
+<div class="message message-alerte" role="status"><svg class="icone" aria-hidden="true"><use href="#i-alerte"/></svg><div><p class="message-titre">Peu d'espace sur le disque</p><p>Il reste 4 Go sur C:, soit environ 35 minutes de vidéo en 1080p.</p></div></div>
+<div class="message message-succes" role="status"><svg class="icone" aria-hidden="true"><use href="#i-ok"/></svg><div><p class="message-titre">Vidéo enregistrée</p><p>« TCD – épisode 1.mp4 » (12 min 40 s) est rangée dans Vidéos\Wouzz.</p></div></div>
+</div>
+</div>
+<div class="groupe">
+<h3>État vide</h3>
+<div class="vide"><svg class="icone-vide" aria-hidden="true"><use href="#i-vide"/></svg><p class="vide-titre">Aucune vidéo pour l'instant</p><p>Vos tutoriels enregistrés apparaîtront ici, du plus récent au plus ancien. Lancez un premier enregistrement avec le préréglage « Tutoriel », ou appuyez sur Ctrl + Maj + R.</p><button type="button" class="btn btn-principal"><svg class="" aria-hidden="true"><use href="#i-plus"/></svg>Démarrer l'enregistrement</button></div>
+</div>
+  </div>
+</section>
+</main>
+
+<footer class="pied">
+  <div class="cadre">
+    <p>Planche générée par Pulse depuis brandkit.json. Les personnes et les contenus cités sont fictifs.</p>
+  </div>
+</footer>
+</body>
+</html>

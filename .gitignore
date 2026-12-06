@@ -29,3 +29,14 @@ Thumbs.db
 
 # Les fichiers générés propres à la pile retenue (dépendances installées, constructions…)
 # sont ajoutés par /pulse:tech lors de la mise en place.
+
+# --- Pile Tauri + React (ajouté par /pulse:tech) ---
+node_modules/
+dist/
+dist-ssr/
+*.local
+src-tauri/target/
+src-tauri/gen/
+.vscode/*
+!.vscode/extensions.json
+.idea/
