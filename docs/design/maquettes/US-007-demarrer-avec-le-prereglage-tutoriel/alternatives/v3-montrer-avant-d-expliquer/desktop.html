@@ -1,0 +1,586 @@
+<!doctype html>
+<html lang="fr" data-registre="outil">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Accueil du premier lancement · US-007 · v3 Montrer avant d'expliquer · ordinateur</title>
+<link rel="preconnect" href="https://fonts.bunny.net">
+<link href="https://fonts.bunny.net/css?family=ibm-plex-sans:400,500,600|ibm-plex-mono:400,500&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* Nuances (OKLCH) */
+  --graphite-50: oklch(0.97 0.004 286); --graphite-100: oklch(0.93 0.005 286); --graphite-300: oklch(0.72 0.02 296); --graphite-500: oklch(0.58 0.008 286); --graphite-700: oklch(0.31 0.008 286); --graphite-800: oklch(0.22 0.006 286); --graphite-900: oklch(0.18 0.006 286); --graphite-950: oklch(0.141 0.005 285.8);
+  --violet-100: oklch(0.94 0.03 308); --violet-300: oklch(0.82 0.1 308); --violet-400: oklch(0.74 0.17 309); --violet-500: oklch(0.65 0.22 310); --violet-700: oklch(0.5 0.2 308); --violet-900: oklch(0.24 0.08 306);
+  --vert-100: oklch(0.95 0.04 150); --vert-300: oklch(0.82 0.13 150); --vert-500: oklch(0.66 0.15 150); --vert-700: oklch(0.48 0.11 150); --vert-900: oklch(0.28 0.05 150);
+  --ambre-100: oklch(0.96 0.035 80); --ambre-300: oklch(0.86 0.13 80); --ambre-500: oklch(0.76 0.15 75); --ambre-700: oklch(0.52 0.1 70); --ambre-900: oklch(0.3 0.05 70);
+  --rouge-100: oklch(0.95 0.018 25); --rouge-300: oklch(0.78 0.12 25); --rouge-500: oklch(0.64 0.19 25); --rouge-700: oklch(0.48 0.16 25); --rouge-900: oklch(0.3 0.08 25);
+  /* Rôles : les composants emploient seulement ces noms */
+  --fond: var(--graphite-950);
+  --surface: var(--graphite-900);
+  --filet: var(--graphite-700);
+  --contour: var(--graphite-500);
+  --texte: var(--graphite-50);
+  --texte-secondaire: var(--graphite-300);
+  --accent: var(--violet-500);
+  --accent-survol: var(--violet-400);
+  --accent-actif: var(--violet-300);
+  --accent-doux: var(--violet-900);
+  --texte-sur-accent: var(--graphite-950);
+  --lien: var(--violet-500);
+  --focus: var(--violet-300);
+  --succes: var(--vert-300);
+  --succes-fond: var(--vert-900);
+  --alerte: var(--ambre-300);
+  --alerte-fond: var(--ambre-900);
+  --erreur: var(--rouge-300);
+  --erreur-fond: var(--rouge-900);
+  --desactive-fond: var(--graphite-800);
+  --desactive-texte: var(--graphite-500);
+  --surface-relevee: var(--graphite-800);
+  /* Typographie */
+  --police-titre: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --police-texte: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --police-mono: "IBM Plex Mono", Consolas, "Cascadia Mono", monospace;
+  --typo-titre-1-police: var(--police-titre); --typo-titre-1-taille: 2.074rem; --typo-titre-1-graisse: 600; --typo-titre-1-interligne: 1.15; --typo-titre-1-approche: -0.02em;
+  --typo-titre-2-police: var(--police-titre); --typo-titre-2-taille: 1.728rem; --typo-titre-2-graisse: 600; --typo-titre-2-interligne: 1.2; --typo-titre-2-approche: -0.015em;
+  --typo-titre-3-police: var(--police-titre); --typo-titre-3-taille: 1.44rem; --typo-titre-3-graisse: 600; --typo-titre-3-interligne: 1.25; --typo-titre-3-approche: -0.01em;
+  --typo-titre-4-police: var(--police-texte); --typo-titre-4-taille: 1.2rem; --typo-titre-4-graisse: 600; --typo-titre-4-interligne: 1.3; --typo-titre-4-approche: 0em;
+  --typo-texte-police: var(--police-texte); --typo-texte-taille: 1rem; --typo-texte-graisse: 400; --typo-texte-interligne: 1.5; --typo-texte-approche: 0em;
+  --typo-petit-police: var(--police-texte); --typo-petit-taille: 0.875rem; --typo-petit-graisse: 400; --typo-petit-interligne: 1.45; --typo-petit-approche: 0em;
+  /* Espacements */
+  --e-1: 0.25rem; --e-2: 0.5rem; --e-3: 0.75rem; --e-4: 1rem; --e-5: 1.25rem; --e-6: 1.5rem; --e-7: 2rem; --e-8: 3rem;
+  /* Rayons et formes */
+  --rayon-pilule: 999px; --rayon-controle: 4px; --rayon-carte: 6px;
+  --rayon-bouton: var(--rayon-controle); --bouton-graisse: 500; --cible: 44px; --contour-epaisseur: 1px;
+  /* Ombres */
+  --ombre-legere: 0 1px 0 oklch(0.1 0.005 286 / 0.6);
+  --ombre-flottante: 0 12px 32px oklch(0.08 0.005 286 / 0.7), 0 0 0 1px oklch(0.31 0.008 286);
+  /* Mouvement (regles-ui.md § 6) */
+  --duree-rapide: 120ms; --duree-moyenne: 200ms; --duree-lente: 400ms; --courbe-entree: cubic-bezier(0.25, 1, 0.5, 1); --courbe-sortie: cubic-bezier(0.5, 0, 0.75, 0); --decalage: 40ms;
+}
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; background: var(--fond); color: var(--texte); font: var(--typo-texte-graisse) var(--typo-texte-taille)/var(--typo-texte-interligne) var(--typo-texte-police); letter-spacing: var(--typo-texte-approche); }
+h1, h2, h3, h4 { margin: 0; color: var(--texte); overflow-wrap: break-word; }
+h1 { font: var(--typo-titre-1-graisse) min(var(--typo-titre-1-taille), calc(1.5rem + 4vw))/var(--typo-titre-1-interligne) var(--typo-titre-1-police); letter-spacing: var(--typo-titre-1-approche); }
+h2 { font: var(--typo-titre-2-graisse) min(var(--typo-titre-2-taille), calc(1.25rem + 3vw))/var(--typo-titre-2-interligne) var(--typo-titre-2-police); letter-spacing: var(--typo-titre-2-approche); }
+h3 { font: var(--typo-titre-3-graisse) var(--typo-titre-3-taille)/var(--typo-titre-3-interligne) var(--typo-titre-3-police); letter-spacing: var(--typo-titre-3-approche); }
+h4 { font: var(--typo-titre-4-graisse) var(--typo-titre-4-taille)/var(--typo-titre-4-interligne) var(--typo-titre-4-police); letter-spacing: var(--typo-titre-4-approche); }
+small, .petit { font: var(--typo-petit-graisse) var(--typo-petit-taille)/var(--typo-petit-interligne) var(--typo-petit-police); letter-spacing: var(--typo-petit-approche); }
+a { color: var(--lien); text-decoration-thickness: 1px; text-underline-offset: 0.2em; }
+a:hover { color: var(--accent-actif); }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; } }
+</style>
+<style>
+/* Valeurs de composant : la capture fictive (Excel), les effets, l'aperçu */
+:root {
+  --scene-fond: var(--graphite-50);
+  --scene-entete: var(--graphite-100);
+  --scene-bord: var(--graphite-300);
+  --scene-texte: var(--graphite-950);
+  --scene-texte-secondaire: var(--graphite-700);
+  --scene-marque: var(--vert-700);
+  --scene-sur-marque: var(--graphite-50);
+  --scene-plage: var(--vert-700);
+  --scene-plage-fond: var(--vert-100);
+  --anneau: var(--accent);
+  --anneau-lisere: var(--graphite-950);
+  --duree-boucle: 6000ms;
+  --duree-parole: 2400ms;
+  --duree-voix: 900ms;
+  --duree-tour: 900ms;
+  --duree-squelette: 1200ms;
+  --page-max: 80rem;
+  --fenetre-max: 70rem;
+  --barre-titre-hauteur: 2.75rem;
+  --colonne-etapes: minmax(24rem, 5fr);
+  --colonne-apercu: 7fr;
+  --ecran-ratio: 16 / 9;
+  --pointeur-taille: 3rem;
+}
+
+.visuellement-cache { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* En-tête de la maquette (hors fenêtre) */
+.page { max-width: var(--page-max); margin: 0 auto; padding: var(--e-7) var(--e-7) var(--e-8); }
+.entete { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: var(--e-4); max-width: var(--fenetre-max); margin: 0 auto var(--e-7); }
+.entete p { margin: var(--e-1) 0 0; color: var(--texte-secondaire); max-width: 60ch; }
+.entete .mono { font-family: var(--police-mono); color: var(--texte); }
+.etats { display: flex; flex-wrap: wrap; gap: var(--e-1); padding: var(--e-1); background: var(--surface); border-radius: var(--rayon-carte); }
+.etats button {
+  min-height: var(--cible); padding: 0 var(--e-3); border: 0; border-radius: var(--rayon-controle);
+  background: transparent; color: var(--texte-secondaire); font: var(--bouton-graisse) var(--typo-petit-taille)/1 var(--police-texte); cursor: pointer;
+  transition: background-color var(--duree-rapide) var(--courbe-entree), color var(--duree-rapide) var(--courbe-entree), transform var(--duree-rapide) var(--courbe-entree);
+}
+.etats button:hover { background: var(--surface-relevee); color: var(--texte); }
+.etats button:active { transform: scale(0.97); }
+.etats button[aria-pressed="true"] { background: var(--accent-doux); color: var(--texte); box-shadow: inset 0 -2px 0 var(--accent); }
+
+/* Affichage par état (l'état ne change que l'étape 2) */
+body[data-etat="normal"] [data-montre]:not([data-montre~="normal"]),
+body[data-etat="vide"] [data-montre]:not([data-montre~="vide"]),
+body[data-etat="chargement"] [data-montre]:not([data-montre~="chargement"]),
+body[data-etat="erreur"] [data-montre]:not([data-montre~="erreur"]) { display: none; }
+
+main { max-width: var(--fenetre-max); margin: 0 auto; }
+.reperes { margin: var(--e-8) 0 var(--e-3); color: var(--texte-secondaire); }
+.reperes:first-of-type { margin-top: 0; }
+
+/* La fenêtre de contrôle (Windows 11, thème sombre) */
+.fenetre { background: var(--fond); border-radius: var(--rayon-carte); box-shadow: var(--ombre-flottante); overflow: hidden; scroll-margin-top: var(--e-6); }
+.barre-titre { display: flex; align-items: center; gap: var(--e-2); height: var(--barre-titre-hauteur); padding-left: var(--e-4); border-bottom: 1px solid var(--filet); font: var(--typo-petit-graisse) var(--typo-petit-taille)/1 var(--police-texte); color: var(--texte-secondaire); }
+.barre-titre .logo { width: var(--e-4); height: var(--e-4); flex: none; }
+.barre-titre .nom-app { color: var(--texte); }
+.fermer {
+  display: grid; place-items: center; margin-left: auto; width: calc(var(--cible) + var(--e-1)); height: var(--barre-titre-hauteur); min-height: var(--cible);
+  border: 0; background: transparent; color: var(--texte-secondaire); cursor: pointer;
+  transition: background-color var(--duree-rapide) var(--courbe-entree), color var(--duree-rapide) var(--courbe-entree);
+}
+.fermer svg { width: var(--e-3); height: var(--e-3); }
+.fermer:hover { background: var(--erreur-fond); color: var(--texte); }
+.fermer:active { background: var(--surface-relevee); }
+.fermer:focus-visible { outline-offset: -3px; }
+
+.corps { display: grid; grid-template-columns: var(--colonne-etapes) var(--colonne-apercu); }
+
+/* Colonne de gauche : les étapes et leurs contrôles */
+.colonne-etapes { display: flex; flex-direction: column; gap: var(--e-5); padding: var(--e-7) var(--e-7) var(--e-6); }
+.etapes { display: flex; gap: var(--e-4); margin: 0; padding: 0; list-style: none; font: var(--typo-petit-graisse) var(--typo-petit-taille)/1 var(--police-texte); color: var(--texte-secondaire); }
+.etapes li { display: flex; align-items: center; gap: var(--e-2); }
+.etapes .num { display: grid; place-items: center; width: var(--e-6); height: var(--e-6); border-radius: var(--rayon-pilule); box-shadow: inset 0 0 0 1px var(--contour); font: 500 var(--typo-petit-taille)/1 var(--police-mono); }
+.etapes .faite .num { background: var(--surface-relevee); box-shadow: none; color: var(--succes); }
+.etapes [aria-current="step"] { color: var(--texte); font-weight: 500; }
+.etapes [aria-current="step"] .num { background: var(--accent); color: var(--texte-sur-accent); box-shadow: none; }
+.etapes .liaison { align-self: center; width: var(--e-7); height: 1px; background: var(--filet); }
+
+.colonne-etapes h2 { font-size: var(--typo-titre-1-taille); line-height: var(--typo-titre-1-interligne); letter-spacing: var(--typo-titre-1-approche); text-wrap: balance; }
+.intro { margin: calc(var(--e-2) * -1) 0 0; color: var(--texte-secondaire); max-width: 42ch; }
+
+/* La carte du préréglage, déjà choisie */
+.choix { margin: 0; padding: 0; border: 0; min-width: 0; }
+.carte-prereglage { position: relative; padding: var(--e-3) var(--e-5) var(--e-5); background: var(--accent-doux); border-radius: var(--rayon-carte); box-shadow: inset 0 0 0 2px var(--accent); }
+.carte-prereglage input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.carte-prereglage .tete { display: flex; align-items: center; justify-content: space-between; gap: var(--e-3); min-height: var(--cible); cursor: pointer; }
+.carte-prereglage .nom { font: var(--typo-titre-3-graisse) var(--typo-titre-3-taille)/var(--typo-titre-3-interligne) var(--police-titre); letter-spacing: var(--typo-titre-3-approche); }
+.carte-prereglage .choisi { display: inline-flex; align-items: center; gap: var(--e-1); font: 500 var(--typo-petit-taille)/1 var(--police-texte); color: var(--texte); }
+.carte-prereglage .choisi svg { width: var(--e-5); height: var(--e-5); color: var(--accent-actif); }
+.carte-prereglage:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 3px; }
+.active-liste { display: grid; grid-template-columns: 1fr; gap: 0; margin: var(--e-2) 0 0; padding: 0; list-style: none; font: var(--typo-texte-graisse) var(--typo-texte-taille)/var(--typo-texte-interligne) var(--police-texte); }
+.active-liste li { display: flex; align-items: center; gap: var(--e-3); padding: var(--e-2) 0; border-top: 1px solid var(--filet); transition: transform var(--duree-rapide) var(--courbe-entree); }
+.active-liste li svg { width: var(--e-4); height: var(--e-4); flex: none; color: var(--accent-actif); }
+.active-liste li[data-effet] { cursor: default; }
+.active-liste li[data-effet]:hover { transform: translateX(var(--e-1)); }
+.active-liste .mono { font-family: var(--police-mono); }
+.active-liste .voir { margin-left: auto; color: var(--texte-secondaire); font-size: var(--typo-petit-taille); opacity: 0; transition: opacity var(--duree-rapide) var(--courbe-entree); }
+.active-liste li[data-effet]:hover .voir { opacity: 1; }
+
+/* Actions en pied de colonne */
+.actions { display: flex; align-items: center; justify-content: space-between; gap: var(--e-3); margin-top: auto; padding-top: var(--e-4); border-top: 1px solid var(--filet); }
+.actions .petit { margin: 0; color: var(--texte-secondaire); }
+.actions .groupe { display: flex; gap: var(--e-2); margin-left: auto; }
+
+.bouton-principal, .bouton-secondaire {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--e-2); min-height: var(--cible); padding: 0 var(--e-5);
+  border-radius: var(--rayon-bouton); font: var(--bouton-graisse) var(--typo-texte-taille)/1 var(--police-texte); text-decoration: none; white-space: nowrap; cursor: pointer;
+  transition: background-color var(--duree-rapide) var(--courbe-entree), transform var(--duree-rapide) var(--courbe-entree);
+}
+.bouton-principal { border: 0; background: var(--accent); color: var(--texte-sur-accent); }
+.bouton-principal svg { width: var(--e-4); height: var(--e-4); transition: transform var(--duree-rapide) var(--courbe-entree); }
+.bouton-principal:hover { background: var(--accent-survol); color: var(--texte-sur-accent); transform: translateY(-1px); }
+.bouton-principal:hover svg { transform: translateX(3px); }
+.bouton-principal:active { background: var(--accent-actif); transform: scale(0.98); }
+.bouton-principal:disabled { background: var(--desactive-fond); color: var(--desactive-texte); cursor: not-allowed; transform: none; }
+.bouton-secondaire { border: 1px solid var(--contour); background: transparent; color: var(--texte); }
+.bouton-secondaire svg { width: var(--e-4); height: var(--e-4); }
+.bouton-secondaire:hover { background: var(--surface-relevee); color: var(--texte); }
+.bouton-secondaire:active { transform: scale(0.98); }
+.bouton-secondaire.petit-bouton { font-size: var(--typo-petit-taille); padding: 0 var(--e-4); }
+
+/* Étape 2 : le micro */
+.micro { display: grid; gap: var(--e-3); }
+.micro-nom { display: flex; align-items: center; gap: var(--e-3); }
+.micro-nom > svg { width: var(--e-7); height: var(--e-7); flex: none; color: var(--texte-secondaire); }
+.micro-nom strong { display: block; font: var(--typo-titre-4-graisse) var(--typo-titre-4-taille)/var(--typo-titre-4-interligne) var(--police-texte); }
+.micro-nom span { display: block; color: var(--texte-secondaire); font-size: var(--typo-petit-taille); line-height: var(--typo-petit-interligne); }
+.jauge { position: relative; height: var(--e-5); border-radius: var(--rayon-controle); background: var(--surface-relevee); overflow: hidden; }
+.jauge .niveau { position: absolute; inset: 0; background: var(--accent); transform-origin: left center; transform: scaleX(0.58); animation: parole var(--duree-parole) linear infinite; }
+.jauge::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 calc(var(--e-3) - 2px), var(--fond) calc(var(--e-3) - 2px) var(--e-3)); }
+@keyframes parole { 0% { transform: scaleX(0.12); } 9% { transform: scaleX(0.62); } 18% { transform: scaleX(0.4); } 30% { transform: scaleX(0.78); } 41% { transform: scaleX(0.3); } 55% { transform: scaleX(0.66); } 68% { transform: scaleX(0.18); } 82% { transform: scaleX(0.52); } 100% { transform: scaleX(0.12); } }
+.jauge-legende { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--e-1) var(--e-3); margin: 0; color: var(--texte-secondaire); font-size: var(--typo-petit-taille); line-height: var(--typo-petit-interligne); }
+.statut-ok { white-space: nowrap; display: inline-flex; align-items: center; gap: var(--e-1); color: var(--succes); font-weight: 500; }
+.statut-ok svg { width: var(--e-4); height: var(--e-4); }
+
+.message { display: grid; grid-template-columns: auto 1fr; gap: var(--e-1) var(--e-3); padding: var(--e-4); border-radius: var(--rayon-carte); }
+.message > svg { width: var(--e-5); height: var(--e-5); margin-top: 2px; }
+.message h3 { font: 600 var(--typo-texte-taille)/var(--typo-texte-interligne) var(--police-texte); letter-spacing: 0; }
+.message p, .message ol { grid-column: 2; margin: 0; font-size: var(--typo-petit-taille); line-height: var(--typo-petit-interligne); color: var(--texte); }
+.message ol { padding-left: var(--e-5); }
+.message .bouton-secondaire { grid-column: 2; justify-self: start; margin-top: var(--e-2); }
+.message.alerte { background: var(--alerte-fond); }
+.message.alerte > svg { color: var(--alerte); }
+.message.erreur { background: var(--erreur-fond); }
+.message.erreur > svg { color: var(--erreur); }
+.message.erreur .bouton-secondaire { border-color: var(--erreur); }
+.message.erreur .bouton-secondaire:hover, .message.alerte .bouton-secondaire:hover { background: var(--fond); }
+
+.verification { display: flex; align-items: center; gap: var(--e-3); }
+.roue { width: var(--e-6); height: var(--e-6); border-radius: var(--rayon-pilule); box-shadow: inset 0 0 0 3px var(--filet); border: 3px solid transparent; border-top-color: var(--accent); animation: tour var(--duree-tour) linear infinite; flex: none; }
+@keyframes tour { to { transform: rotate(1turn); } }
+.verification strong { display: block; font-weight: 500; }
+.verification span { display: block; color: var(--texte-secondaire); font-size: var(--typo-petit-taille); line-height: var(--typo-petit-interligne); }
+.squelette { height: var(--e-5); border-radius: var(--rayon-controle); background: var(--surface-relevee); animation: squelette var(--duree-squelette) ease-in-out infinite alternate; }
+@keyframes squelette { from { opacity: 1; } to { opacity: 0.45; } }
+
+.rappel { display: grid; grid-template-columns: auto 1fr; gap: var(--e-3); align-items: start; padding-top: var(--e-4); border-top: 1px solid var(--filet); line-height: 1.7; }
+.rappel p { margin: 0; }
+.rappel .icone-horloge { width: var(--e-6); height: var(--e-6); color: var(--accent-actif); }
+kbd { display: inline-block; min-width: 1.6em; padding: 0 var(--e-1); border-radius: var(--rayon-controle); box-shadow: inset 0 0 0 1px var(--contour), 0 1px 0 var(--contour); background: var(--surface); color: var(--texte); font: 500 var(--typo-petit-taille)/1.5 var(--police-mono); text-align: center; }
+
+/* Colonne de droite : l'aperçu de la vidéo */
+.apercu { display: flex; flex-direction: column; gap: var(--e-4); margin: 0; padding: var(--e-6); background: var(--surface); border-left: 1px solid var(--filet); }
+.apercu-tete { display: flex; align-items: center; justify-content: space-between; gap: var(--e-3); }
+.apercu-titre { display: flex; align-items: center; gap: var(--e-2); margin: 0; font: 500 var(--typo-petit-taille)/1.2 var(--police-texte); }
+.apercu-titre .format { font-family: var(--police-mono); color: var(--texte-secondaire); font-weight: 400; }
+.apercu-titre .point { width: var(--e-2); height: var(--e-2); border-radius: var(--rayon-pilule); background: var(--accent); }
+.pause { display: inline-flex; align-items: center; gap: var(--e-2); min-height: var(--cible); padding: 0 var(--e-3); border-radius: var(--rayon-bouton); color: var(--texte-secondaire); font: 500 var(--typo-petit-taille)/1 var(--police-texte); cursor: pointer; transition: background-color var(--duree-rapide) var(--courbe-entree), color var(--duree-rapide) var(--courbe-entree); }
+.pause:hover { background: var(--surface-relevee); color: var(--texte); }
+.pause:active { transform: scale(0.97); }
+.pause:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+.pause svg { width: var(--e-4); height: var(--e-4); }
+.pause .lire, .pause:has(input:checked) .arreter { display: none; }
+.pause:has(input:checked) .lire { display: inline-flex; }
+.pause span { display: inline-flex; align-items: center; gap: var(--e-2); }
+.apercu:has(.pause input:checked) * { animation-play-state: paused !important; }
+@media (prefers-reduced-motion: reduce) { .pause { display: none; } }
+
+/* L'écran fictif (ce que le spectateur verra) */
+.ecran { position: relative; aspect-ratio: var(--ecran-ratio); overflow: hidden; background: var(--scene-fond); color: var(--scene-texte); display: grid; grid-template-rows: auto auto 1fr auto; font: 400 var(--typo-petit-taille)/1.3 var(--police-texte); box-shadow: 0 0 0 1px var(--filet); }
+.xl-titre { display: flex; align-items: center; gap: var(--e-2); padding: var(--e-1) var(--e-3); background: var(--scene-marque); color: var(--scene-sur-marque); }
+.xl-titre .marque { display: grid; place-items: center; width: var(--e-4); height: var(--e-4); border-radius: 2px; background: var(--scene-sur-marque); color: var(--scene-marque); font-weight: 700; }
+.xl-titre .nom { flex: 1; text-align: center; }
+.xl-ruban { display: flex; gap: var(--e-4); padding: var(--e-1) var(--e-3); background: var(--scene-entete); border-bottom: 1px solid var(--scene-bord); color: var(--scene-texte-secondaire); white-space: nowrap; overflow: hidden; }
+.xl-ruban .courant { color: var(--scene-texte); font-weight: 600; }
+.xl-grille { position: relative; overflow: hidden; }
+.xl-grille table { border-collapse: collapse; width: 100%; table-layout: fixed; font-variant-numeric: tabular-nums; }
+.xl-grille th, .xl-grille td { border: 1px solid var(--scene-entete); padding: 3px var(--e-2); white-space: nowrap; overflow: hidden; text-overflow: clip; }
+.xl-grille thead th, .xl-grille tbody th { background: var(--scene-entete); color: var(--scene-texte-secondaire); font-weight: 400; text-align: center; border-color: var(--scene-bord); }
+.xl-grille .col-ligne { width: 2rem; }
+.xl-grille .col-session { width: 36%; }
+.xl-grille td.n { text-align: right; }
+.xl-grille .ligne-entete td { font-weight: 600; }
+.dans-plage td { position: relative; }
+.dans-plage td::after { content: ""; position: absolute; inset: 0; background: var(--scene-plage-fond); mix-blend-mode: multiply; box-shadow: inset 0 -1px 0 var(--scene-plage); animation: plage var(--duree-boucle) linear infinite; }
+.ligne-entete.dans-plage td::after { box-shadow: inset 0 -2px 0 var(--scene-plage); }
+.taches { display: flex; align-items: center; justify-content: space-between; gap: var(--e-2); padding: var(--e-1) var(--e-3); background: var(--scene-entete); border-top: 1px solid var(--scene-bord); }
+.taches .apps { display: flex; gap: var(--e-2); margin: 0 auto; }
+.taches .apps i { display: block; width: var(--e-5); height: var(--e-5); border-radius: 2px; background: var(--scene-bord); }
+.taches .apps i.xl { background: var(--scene-marque); }
+.taches .zone-notif { display: flex; align-items: center; gap: var(--e-2); font-size: 0.75rem; line-height: 1.15; text-align: right; }
+.icone-tray { display: grid; place-items: center; width: var(--e-5); height: var(--e-5); }
+.icone-tray svg { width: 100%; height: 100%; }
+
+/* Effets dans la vidéo : anneau, onde de clic, bandeau des touches, info-bulle */
+.effet { position: absolute; pointer-events: none; transition: opacity var(--duree-rapide) var(--courbe-entree); }
+.pointeur { width: var(--pointeur-taille); height: var(--pointeur-taille); transform: translate(-50%, -50%); }
+.pointeur .bouge { position: absolute; inset: 0; animation: arrivee var(--duree-boucle) var(--courbe-entree) infinite; }
+.pointeur .anneau { position: absolute; inset: 0; border-radius: var(--rayon-pilule); border: 4px solid var(--anneau); box-shadow: 0 0 0 1px var(--anneau-lisere), inset 0 0 0 1px var(--anneau-lisere); }
+.pointeur svg { position: absolute; left: 50%; top: 50%; width: var(--e-5); height: var(--e-6); }
+@keyframes arrivee {
+  0% { opacity: 0; transform: translate(-10rem, 5rem); }
+  6% { opacity: 1; transform: translate(-10rem, 5rem); }
+  32% { opacity: 1; transform: translate(0, 0); }
+  92% { opacity: 1; transform: translate(0, 0); }
+  100% { opacity: 0; transform: translate(0, 0); }
+}
+.onde { width: var(--pointeur-taille); height: var(--pointeur-taille); transform: translate(-50%, -50%); }
+.onde span { position: absolute; inset: 0; border-radius: var(--rayon-pilule); border: 3px solid var(--anneau); box-shadow: 0 0 0 1px var(--anneau-lisere); opacity: 0.7; transform: scale(1.35); animation: onde var(--duree-boucle) var(--courbe-entree) infinite; }
+@keyframes onde { 0%, 33% { opacity: 0; transform: scale(0.4); } 34% { opacity: 1; transform: scale(0.5); } 46% { opacity: 0; transform: scale(1.8); } 100% { opacity: 0; transform: scale(1.8); } }
+.bandeau { left: 50%; bottom: calc(var(--e-8) + var(--e-2)); transform: translateX(-50%); }
+.bandeau .contenu { display: inline-flex; align-items: center; gap: var(--e-2); padding: var(--e-2) var(--e-4); border-radius: var(--rayon-carte); background: var(--surface); color: var(--texte); box-shadow: 0 0 0 1px var(--anneau-lisere); font: 500 var(--typo-titre-4-taille)/1 var(--police-mono); white-space: nowrap; animation: bandeau var(--duree-boucle) var(--courbe-entree) infinite; }
+.bandeau .plus { color: var(--texte-secondaire); }
+.bandeau kbd { font-size: var(--typo-titre-4-taille); padding: var(--e-1) var(--e-2); }
+@keyframes bandeau { 0%, 48% { opacity: 0; transform: translateY(var(--e-2)); } 54% { opacity: 1; transform: none; } 84% { opacity: 1; transform: none; } 94%, 100% { opacity: 0; transform: none; } }
+@keyframes plage { 0%, 52% { opacity: 0; } 56%, 90% { opacity: 1; } 96%, 100% { opacity: 0; } }
+.xl-grille td.ancre { overflow: visible; }
+.ancre .effet, .icone-tray .effet { left: 4rem; top: 50%; z-index: 2; }
+.icone-tray { position: relative; }
+.icone-tray .effet { left: 50%; }
+.info-bulle { right: var(--e-3); bottom: calc(var(--e-8) - var(--e-1)); }
+.info-bulle .contenu { display: block; padding: var(--e-1) var(--e-2); border-radius: var(--rayon-controle); background: var(--scene-fond); color: var(--scene-texte); box-shadow: 0 0 0 1px var(--scene-bord); font-size: var(--typo-petit-taille); white-space: nowrap; animation: bandeau var(--duree-boucle) var(--courbe-entree) infinite; }
+
+/* Survol d'une ligne de la carte : l'effet correspondant ressort dans l'aperçu */
+.fenetre:has([data-effet]:hover) [data-cible] { opacity: 0.2; }
+.fenetre:has([data-effet="anneau"]:hover) [data-cible="anneau"],
+.fenetre:has([data-effet="clic"]:hover) [data-cible="clic"],
+.fenetre:has([data-effet="touches"]:hover) [data-cible="touches"] { opacity: 1; }
+
+/* Piste de la voix, sous l'écran */
+.piste { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: var(--e-3); min-height: var(--cible); padding: var(--e-2) var(--e-4); border-radius: var(--rayon-controle); background: var(--fond); }
+.piste > svg { width: var(--e-5); height: var(--e-5); color: var(--texte-secondaire); }
+.ondes { display: flex; align-items: center; gap: 3px; height: var(--e-7); }
+.ondes i { flex: 1; height: 40%; border-radius: 1px; background: var(--accent); transform-origin: center; animation: voix var(--duree-voix) ease-in-out infinite alternate; }
+.ondes i:nth-child(3n) { height: 85%; animation-delay: calc(var(--decalage) * 3); }
+.ondes i:nth-child(3n+1) { height: 55%; animation-delay: calc(var(--decalage) * 7); }
+.ondes i:nth-child(4n) { height: 100%; animation-delay: calc(var(--decalage) * 5); }
+.ondes i:nth-child(7n) { height: 25%; animation-delay: calc(var(--decalage) * 2); }
+.ondes i:nth-child(n+19):nth-child(-n+22) { height: 12%; }
+@keyframes voix { from { transform: scaleY(0.35); } to { transform: scaleY(1); } }
+.piste .muette { display: flex; align-items: center; gap: var(--e-3); margin: 0; color: var(--texte-secondaire); font-size: var(--typo-petit-taille); line-height: 1.3; }
+.piste .muette::before { content: ""; flex: 0 0 var(--e-8); height: 2px; background: var(--contour); }
+.piste .muette strong { color: var(--texte); font-weight: 500; }
+.ondes.attente i { background: var(--surface-relevee); animation: squelette var(--duree-squelette) ease-in-out infinite alternate; height: 30%; }
+
+.legende-apercu { margin: 0; color: var(--texte-secondaire); font-size: var(--typo-petit-taille); line-height: var(--typo-petit-interligne); max-width: 60ch; }
+.legende-apercu strong { color: var(--texte); font-weight: 500; }
+
+/* Fenêtre plus étroite (repli) */
+@media (max-width: 60rem) {
+  .corps { grid-template-columns: 1fr; }
+  .apercu { order: -1; border-left: 0; border-bottom: 1px solid var(--filet); }
+}
+</style>
+</head>
+<body data-etat="normal">
+<div class="page">
+  <header class="entete">
+    <div>
+      <h1>Accueil du premier lancement</h1>
+      <p>US-007, variante v3. Écran <span class="mono">1920 × 1080</span> à 100 % : fenêtre de <span class="mono">1120 × 700</span> px, centrée.</p>
+    </div>
+    <div class="etats" data-selecteur-etats role="group" aria-label="État du micro montré à l'étape 2">
+      <button type="button" data-etat="normal" aria-pressed="true">Micro trouvé</button>
+      <button type="button" data-etat="vide" aria-pressed="false">Aucun micro</button>
+      <button type="button" data-etat="chargement" aria-pressed="false">Vérification</button>
+      <button type="button" data-etat="erreur" aria-pressed="false">Accès refusé</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- ÉTAPE 1 -->
+    <p class="reperes petit">Étape 1 sur 2</p>
+    <section id="etape-1" class="fenetre" aria-labelledby="titre-etape-1">
+      <div class="barre-titre">
+        <svg class="logo" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="var(--accent)" stroke-width="3"/><circle cx="12" cy="12" r="2.5" fill="var(--texte)"/></svg>
+        <span class="nom-app">Wouzz</span><span>· Bienvenue</span>
+        <button class="fermer" type="button" aria-label="Fermer l'accueil (ferme Wouzz, l'accueil reviendra au prochain lancement)" title="Fermer : Wouzz se ferme, l'accueil reviendra au prochain lancement">
+          <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M1 1l10 10M11 1L1 11" stroke="currentColor" stroke-width="1.4"/></svg>
+        </button>
+      </div>
+      <div class="corps">
+        <div class="colonne-etapes">
+          <ol class="etapes" aria-label="Étapes de l'accueil">
+            <li aria-current="step"><span class="num">1</span>Préréglage</li>
+            <li class="liaison" aria-hidden="true"></li>
+            <li><span class="num">2</span>Micro</li>
+          </ol>
+          <h2 id="titre-etape-1">Bienvenue dans Wouzz</h2>
+          <p class="intro">L'aperçu montre ce que verront vos spectateurs avec ce préréglage. Survolez une ligne pour isoler son effet.</p>
+
+          <fieldset class="choix">
+            <legend class="visuellement-cache">Préréglage de départ</legend>
+            <div class="carte-prereglage">
+              <label class="tete" for="p-tutoriel">
+                <input type="radio" id="p-tutoriel" name="prereglage" value="tutoriel" checked aria-describedby="p-tutoriel-detail">
+                <span class="nom">Tutoriel</span>
+                <span class="choisi"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="currentColor"/><path d="M6 10.5l2.6 2.5L14 7.5" fill="none" stroke="var(--fond)" stroke-width="2"/></svg>Choisi</span>
+              </label>
+              <ul class="active-liste" id="p-tutoriel-detail" aria-label="Ce que le préréglage Tutoriel active">
+                <li data-effet="anneau"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="2"/></svg>Anneau autour du curseur<span class="voir" aria-hidden="true">dans l'aperçu</span></li>
+                <li data-effet="clic"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2" fill="currentColor"/><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="2 2"/></svg>Effets de clic<span class="voir" aria-hidden="true">dans l'aperçu</span></li>
+                <li data-effet="touches"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1" y="4" width="14" height="9" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M4 10h8" stroke="currentColor" stroke-width="1.4"/></svg>Affichage des touches<span class="voir" aria-hidden="true">dans l'aperçu</span></li>
+                <li><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="1.5" width="5" height="8" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M3 8a5 5 0 0 0 10 0M8 13v2" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>Micro, votre voix dans la vidéo</li>
+                <li><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1" y="3" width="14" height="10" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M6.5 6v4l3.5-2z" fill="currentColor"/></svg>Vidéo <span class="mono">1080p · 30 i/s</span></li>
+              </ul>
+            </div>
+          </fieldset>
+
+          <div class="actions">
+            <p class="petit">Chaque effet se règle plus tard.</p>
+            <div class="groupe">
+              <a class="bouton-principal" href="#etape-2">Suivant<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9M8.5 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></a>
+            </div>
+          </div>
+        </div>
+
+        <figure class="apercu" aria-labelledby="apercu-1-titre">
+          <div class="apercu-tete">
+            <p class="apercu-titre" id="apercu-1-titre"><span class="point" aria-hidden="true"></span>Dans la vidéo <span class="format">1920 × 1080</span></p>
+            <label class="pause">
+              <input type="checkbox" class="visuellement-cache">
+              <span class="arreter"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 3v10M11.5 3v10" stroke="currentColor" stroke-width="2.2"/></svg><span class="libelle">Mettre en pause</span></span>
+              <span class="lire"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z" fill="currentColor"/></svg><span class="libelle">Reprendre l'aperçu</span></span>
+            </label>
+          </div>
+          <div class="ecran" role="img" aria-label="Aperçu animé : dans Excel, le curseur entouré de l'anneau violet clique sur la cellule A3, une onde marque le clic, puis le bandeau affiche Ctrl + T et le tableau se met en forme.">
+            <div class="xl-titre"><span class="marque" aria-hidden="true">X</span><span class="nom">Sessions formation 2027.xlsx</span></div>
+            <div class="xl-ruban"><span>Fichier</span><span class="courant">Accueil</span><span>Insertion</span><span>Mise en page</span><span>Formules</span><span>Données</span><span>Affichage</span></div>
+            <div class="xl-grille">
+              <table>
+                <thead><tr><th class="col-ligne"></th><th class="col-session">A</th><th>B</th><th>C</th><th>D</th></tr></thead>
+                <tbody>
+                  <tr><th>1</th><td colspan="4"><strong>Sessions de janvier</strong></td></tr>
+                  <tr><th>2</th><td></td><td></td><td></td><td></td></tr>
+                  <tr class="ligne-entete dans-plage"><th>3</th><td class="ancre">Session<span class="effet onde" data-cible="clic" aria-hidden="true"><span></span></span><span class="effet pointeur" data-cible="anneau" aria-hidden="true"><span class="bouge"><span class="anneau"></span><svg viewBox="0 0 20 24"><path d="M1 1 L1 19 L6 14.5 L9.5 22 L12.5 20.7 L9 13.3 L15.5 13.3 Z" fill="var(--anneau-lisere)" stroke="var(--scene-fond)" stroke-width="1.4" stroke-linejoin="round"/></svg></span></span></td><td>Date</td><td class="n">Inscrits</td><td class="n">Places</td></tr>
+                  <tr class="dans-plage"><th>4</th><td>Excel débutant</td><td>12/01</td><td class="n">14</td><td class="n">16</td></tr>
+                  <tr class="dans-plage"><th>5</th><td>Formules SI</td><td>19/01</td><td class="n">16</td><td class="n">16</td></tr>
+                  <tr class="dans-plage"><th>6</th><td>Graphiques</td><td>26/01</td><td class="n">7</td><td class="n">12</td></tr>
+                  <tr class="dans-plage"><th>7</th><td>Power Query</td><td>02/02</td><td class="n">11</td><td class="n">14</td></tr>
+                  <tr><th>8</th><td></td><td></td><td></td><td></td></tr>
+                  <tr><th>9</th><td></td><td></td><td></td><td></td></tr>
+                  <tr><th>10</th><td></td><td></td><td></td><td></td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="taches">
+              <span class="apps" aria-hidden="true"><i></i><i class="xl"></i><i></i><i></i></span>
+              <span class="zone-notif"><span class="icone-tray" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="var(--violet-700)" stroke-width="3"/><circle cx="12" cy="12" r="2.5" fill="var(--scene-texte)"/></svg></span><span>09:41<br>06/12/2026</span></span>
+            </div>
+
+            <span class="effet bandeau" data-cible="touches" aria-hidden="true"><span class="contenu"><kbd>Ctrl</kbd><span class="plus">+</span><kbd>T</kbd></span></span>
+          </div>
+          <figcaption class="legende-apercu"><strong>Anneau, effet de clic et touches</strong> sont incrustés dans la vidéo. Cette fenêtre-ci n'y apparaît jamais.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <!-- ÉTAPE 2 -->
+    <p class="reperes petit">Étape 2 sur 2</p>
+    <section id="etape-2" class="fenetre" aria-labelledby="titre-etape-2">
+      <div class="barre-titre">
+        <svg class="logo" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="var(--accent)" stroke-width="3"/><circle cx="12" cy="12" r="2.5" fill="var(--texte)"/></svg>
+        <span class="nom-app">Wouzz</span><span>· Bienvenue</span>
+        <button class="fermer" type="button" aria-label="Fermer l'accueil (ferme Wouzz, l'accueil reviendra au prochain lancement)" title="Fermer : Wouzz se ferme, l'accueil reviendra au prochain lancement">
+          <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M1 1l10 10M11 1L1 11" stroke="currentColor" stroke-width="1.4"/></svg>
+        </button>
+      </div>
+      <div class="corps">
+        <div class="colonne-etapes">
+          <ol class="etapes" aria-label="Étapes de l'accueil">
+            <li class="faite"><span class="num" aria-hidden="true">✓</span><span>Préréglage<span class="visuellement-cache"> (fait)</span></span></li>
+            <li class="liaison" aria-hidden="true"></li>
+            <li aria-current="step"><span class="num">2</span>Micro</li>
+          </ol>
+          <h2 id="titre-etape-2">Votre micro</h2>
+
+          <!-- Micro trouvé -->
+          <div class="micro" data-montre="normal">
+            <div class="micro-nom">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13v-1a8 8 0 0 1 16 0v1" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="2.5" y="13" width="4" height="6" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="17.5" y="13" width="4" height="6" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6 19c0 2 2 3 5 3" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+              <div><strong>Micro-casque USB</strong><span>Micro par défaut de Windows</span></div>
+            </div>
+            <div class="jauge" role="meter" aria-label="Niveau du micro" aria-valuemin="0" aria-valuemax="100" aria-valuenow="58" aria-valuetext="La jauge bouge : votre voix est captée"><span class="niveau"></span></div>
+            <p class="jauge-legende"><span>Dites « Bonjour » : la jauge suit votre voix.</span><span class="statut-ok"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" stroke-width="2"/></svg>Voix captée</span></p>
+          </div>
+
+          <!-- Vérification en cours -->
+          <div class="micro" data-montre="chargement" role="status">
+            <div class="verification">
+              <span class="roue" aria-hidden="true"></span>
+              <div><strong>Vérification du micro…</strong><span>Wouzz cherche le micro par défaut de Windows.</span></div>
+            </div>
+            <div class="squelette" aria-hidden="true"></div>
+          </div>
+
+          <!-- Aucun micro -->
+          <div class="message alerte" data-montre="vide" role="status">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2L19 18H1z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M10 8v4.5M10 14.5v1.2" stroke="currentColor" stroke-width="1.8"/></svg>
+            <h3>Aucun micro trouvé</h3>
+            <p>Vous pourrez enregistrer sans voix. Branchez un micro quand vous voulez : Wouzz prendra le micro par défaut de Windows.</p>
+            <button type="button" class="bouton-secondaire petit-bouton">Chercher à nouveau</button>
+          </div>
+
+          <!-- Accès refusé -->
+          <div class="message erreur" data-montre="erreur" role="alert">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M4.5 15.5l11-11" stroke="currentColor" stroke-width="1.6"/></svg>
+            <h3>Windows bloque l'accès au micro</h3>
+            <p>Vous pouvez terminer : vos vidéos seront sans voix jusqu'à ce que vous l'autorisiez.</p>
+            <ol>
+              <li>Ouvrez les paramètres du micro.</li>
+              <li>Activez « Autoriser les applications de bureau à accéder à votre microphone ».</li>
+            </ol>
+            <button type="button" class="bouton-secondaire petit-bouton">Ouvrir les paramètres du micro<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9 2h5v5M14 2L7.5 8.5M12 10v4H2V4h4" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button>
+          </div>
+
+          <div class="rappel">
+            <svg class="icone-horloge" viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="15" width="21" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="15" cy="18.5" r="1.8" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M18.5 17.5h2M18.5 19.5h2" stroke="currentColor" stroke-width="1.2"/><path d="M15 3v8M12 8l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+            <p>Démarrez un enregistrement depuis l'icône près de l'horloge, ou avec <kbd>Ctrl</kbd> + <kbd>Maj</kbd> + <kbd>R</kbd></p>
+          </div>
+
+          <div class="actions">
+            <div class="groupe">
+              <a class="bouton-secondaire" href="#etape-1">Précédent</a>
+              <button type="button" class="bouton-principal" data-montre="normal vide erreur">Terminer</button>
+              <button type="button" class="bouton-principal" data-montre="chargement" disabled>Terminer</button>
+            </div>
+          </div>
+        </div>
+
+        <figure class="apercu" aria-labelledby="apercu-2-titre">
+          <div class="apercu-tete">
+            <p class="apercu-titre" id="apercu-2-titre"><span class="point" aria-hidden="true"></span>Dans la vidéo <span class="format">1920 × 1080</span></p>
+            <label class="pause">
+              <input type="checkbox" class="visuellement-cache">
+              <span class="arreter"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 3v10M11.5 3v10" stroke="currentColor" stroke-width="2.2"/></svg><span class="libelle">Mettre en pause</span></span>
+              <span class="lire"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z" fill="currentColor"/></svg><span class="libelle">Reprendre l'aperçu</span></span>
+            </label>
+          </div>
+          <div class="ecran" role="img" aria-label="Aperçu animé : le curseur entouré de l'anneau rejoint l'icône de Wouzz près de l'horloge, l'onde marque le clic, et l'info-bulle indique Démarrer l'enregistrement, Ctrl + Maj + R.">
+            <div class="xl-titre"><span class="marque" aria-hidden="true">X</span><span class="nom">Sessions formation 2027.xlsx</span></div>
+            <div class="xl-ruban"><span>Fichier</span><span class="courant">Accueil</span><span>Insertion</span><span>Mise en page</span><span>Formules</span><span>Données</span><span>Affichage</span></div>
+            <div class="xl-grille">
+              <table>
+                <thead><tr><th class="col-ligne"></th><th class="col-session">A</th><th>B</th><th>C</th><th>D</th></tr></thead>
+                <tbody>
+                  <tr><th>1</th><td colspan="4"><strong>Sessions de janvier</strong></td></tr>
+                  <tr><th>2</th><td></td><td></td><td></td><td></td></tr>
+                  <tr class="ligne-entete"><th>3</th><td>Session</td><td>Date</td><td class="n">Inscrits</td><td class="n">Places</td></tr>
+                  <tr><th>4</th><td>Excel débutant</td><td>12/01</td><td class="n">14</td><td class="n">16</td></tr>
+                  <tr><th>5</th><td>Formules SI</td><td>19/01</td><td class="n">16</td><td class="n">16</td></tr>
+                  <tr><th>6</th><td>Graphiques</td><td>26/01</td><td class="n">7</td><td class="n">12</td></tr>
+                  <tr><th>7</th><td>Power Query</td><td>02/02</td><td class="n">11</td><td class="n">14</td></tr>
+                  <tr><th>8</th><td></td><td></td><td></td><td></td></tr>
+                  <tr><th>9</th><td></td><td></td><td></td><td></td></tr>
+                  <tr><th>10</th><td></td><td></td><td></td><td></td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="taches">
+              <span class="apps" aria-hidden="true"><i></i><i class="xl"></i><i></i><i></i></span>
+              <span class="zone-notif"><span class="icone-tray" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="var(--violet-700)" stroke-width="3"/><circle cx="12" cy="12" r="2.5" fill="var(--scene-texte)"/></svg>
+                <span class="effet onde"><span></span></span>
+                <span class="effet pointeur"><span class="bouge"><span class="anneau"></span><svg viewBox="0 0 20 24"><path d="M1 1 L1 19 L6 14.5 L9.5 22 L12.5 20.7 L9 13.3 L15.5 13.3 Z" fill="var(--anneau-lisere)" stroke="var(--scene-fond)" stroke-width="1.4" stroke-linejoin="round"/></svg></span></span>
+              </span><span>09:41<br>06/12/2026</span></span>
+            </div>
+
+            <span class="effet info-bulle" aria-hidden="true"><span class="contenu">Wouzz : démarrer l'enregistrement (Ctrl+Maj+R)</span></span>
+          </div>
+
+          <div class="piste">
+            <svg viewBox="0 0 24 24" aria-hidden="true" data-montre="normal chargement"><rect x="8.5" y="2.5" width="7" height="12" rx="3.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+            <svg viewBox="0 0 24 24" aria-hidden="true" data-montre="vide erreur"><rect x="8.5" y="2.5" width="7" height="12" rx="3.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5M3 3l18 18" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+            <div class="ondes" data-montre="normal" role="img" aria-label="Piste de la voix : elle suit ce que vous dites"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+            <div class="ondes attente" data-montre="chargement" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+            <p class="muette" data-montre="vide erreur"><span><strong>Vidéo sans voix</strong> : l'image et les effets restent enregistrés.</span></p>
+          </div>
+          <figcaption class="legende-apercu"><span data-montre="normal chargement"><strong>Votre voix</strong> est dans la même vidéo que l'image, synchronisée du début à la fin.</span><span data-montre="vide erreur"><strong>La barre d'enregistrement</strong> montrera un micro barré tant que la vidéo est sans voix.</span></figcaption>
+        </figure>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+  (function () {
+    var selecteur = document.querySelector('[data-selecteur-etats]');
+    selecteur.addEventListener('click', function (evenement) {
+      var bouton = evenement.target.closest('[data-etat]');
+      if (!bouton) return;
+      document.body.dataset.etat = bouton.dataset.etat;
+      selecteur.querySelectorAll('[data-etat]').forEach(function (b) {
+        b.setAttribute('aria-pressed', String(b === bouton));
+      });
+    });
+  })();
+</script>
+</body>
+</html>

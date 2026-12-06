@@ -1,0 +1,467 @@
+<!doctype html>
+<html lang="fr" data-registre="outil">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Accueil du premier lancement · US-007 · v2 Un seul écran · petit portable</title>
+<link rel="preconnect" href="https://fonts.bunny.net">
+<link href="https://fonts.bunny.net/css?family=ibm-plex-sans:400,500,600|ibm-plex-mono:400,500&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* Nuances (OKLCH) */
+  --graphite-50: oklch(0.97 0.004 286); --graphite-100: oklch(0.93 0.005 286); --graphite-300: oklch(0.72 0.02 296); --graphite-500: oklch(0.58 0.008 286); --graphite-700: oklch(0.31 0.008 286); --graphite-800: oklch(0.22 0.006 286); --graphite-900: oklch(0.18 0.006 286); --graphite-950: oklch(0.141 0.005 285.8);
+  --violet-100: oklch(0.94 0.03 308); --violet-300: oklch(0.82 0.1 308); --violet-400: oklch(0.74 0.17 309); --violet-500: oklch(0.65 0.22 310); --violet-700: oklch(0.5 0.2 308); --violet-900: oklch(0.24 0.08 306);
+  --vert-100: oklch(0.95 0.04 150); --vert-300: oklch(0.82 0.13 150); --vert-500: oklch(0.66 0.15 150); --vert-700: oklch(0.48 0.11 150); --vert-900: oklch(0.28 0.05 150);
+  --ambre-100: oklch(0.96 0.035 80); --ambre-300: oklch(0.86 0.13 80); --ambre-500: oklch(0.76 0.15 75); --ambre-700: oklch(0.52 0.1 70); --ambre-900: oklch(0.3 0.05 70);
+  --rouge-100: oklch(0.95 0.018 25); --rouge-300: oklch(0.78 0.12 25); --rouge-500: oklch(0.64 0.19 25); --rouge-700: oklch(0.48 0.16 25); --rouge-900: oklch(0.3 0.08 25);
+  /* Rôles : les composants emploient seulement ces noms */
+  --fond: var(--graphite-950);
+  --surface: var(--graphite-900);
+  --filet: var(--graphite-700);
+  --contour: var(--graphite-500);
+  --texte: var(--graphite-50);
+  --texte-secondaire: var(--graphite-300);
+  --accent: var(--violet-500);
+  --accent-survol: var(--violet-400);
+  --accent-actif: var(--violet-300);
+  --accent-doux: var(--violet-900);
+  --texte-sur-accent: var(--graphite-950);
+  --lien: var(--violet-500);
+  --focus: var(--violet-300);
+  --succes: var(--vert-300);
+  --succes-fond: var(--vert-900);
+  --alerte: var(--ambre-300);
+  --alerte-fond: var(--ambre-900);
+  --erreur: var(--rouge-300);
+  --erreur-fond: var(--rouge-900);
+  --desactive-fond: var(--graphite-800);
+  --desactive-texte: var(--graphite-500);
+  --surface-relevee: var(--graphite-800);
+  /* Typographie */
+  --police-titre: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --police-texte: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --police-mono: "IBM Plex Mono", Consolas, "Cascadia Mono", monospace;
+  --typo-titre-1-police: var(--police-titre); --typo-titre-1-taille: 2.074rem; --typo-titre-1-graisse: 600; --typo-titre-1-interligne: 1.15; --typo-titre-1-approche: -0.02em;
+  --typo-titre-2-police: var(--police-titre); --typo-titre-2-taille: 1.728rem; --typo-titre-2-graisse: 600; --typo-titre-2-interligne: 1.2; --typo-titre-2-approche: -0.015em;
+  --typo-titre-3-police: var(--police-titre); --typo-titre-3-taille: 1.44rem; --typo-titre-3-graisse: 600; --typo-titre-3-interligne: 1.25; --typo-titre-3-approche: -0.01em;
+  --typo-titre-4-police: var(--police-texte); --typo-titre-4-taille: 1.2rem; --typo-titre-4-graisse: 600; --typo-titre-4-interligne: 1.3; --typo-titre-4-approche: 0em;
+  --typo-texte-police: var(--police-texte); --typo-texte-taille: 1rem; --typo-texte-graisse: 400; --typo-texte-interligne: 1.5; --typo-texte-approche: 0em;
+  --typo-petit-police: var(--police-texte); --typo-petit-taille: 0.875rem; --typo-petit-graisse: 400; --typo-petit-interligne: 1.45; --typo-petit-approche: 0em;
+  /* Espacements */
+  --e-1: 0.25rem; --e-2: 0.5rem; --e-3: 0.75rem; --e-4: 1rem; --e-5: 1.25rem; --e-6: 1.5rem; --e-7: 2rem; --e-8: 3rem;
+  /* Rayons et formes */
+  --rayon-pilule: 999px; --rayon-controle: 4px; --rayon-carte: 6px;
+  --rayon-bouton: var(--rayon-controle); --bouton-graisse: 500; --cible: 44px; --contour-epaisseur: 1px;
+  /* Ombres */
+  --ombre-legere: 0 1px 0 oklch(0.1 0.005 286 / 0.6);
+  --ombre-flottante: 0 12px 32px oklch(0.08 0.005 286 / 0.7), 0 0 0 1px oklch(0.31 0.008 286);
+  /* Mouvement (regles-ui.md § 6) */
+  --duree-rapide: 120ms; --duree-moyenne: 200ms; --duree-lente: 400ms; --courbe-entree: cubic-bezier(0.25, 1, 0.5, 1); --courbe-sortie: cubic-bezier(0.5, 0, 0.75, 0); --decalage: 40ms;
+}
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; background: var(--fond); color: var(--texte); font: var(--typo-texte-graisse) var(--typo-texte-taille)/var(--typo-texte-interligne) var(--typo-texte-police); letter-spacing: var(--typo-texte-approche); }
+h1, h2, h3, h4 { margin: 0; color: var(--texte); overflow-wrap: break-word; }
+h1 { font: var(--typo-titre-1-graisse) min(var(--typo-titre-1-taille), calc(1.5rem + 4vw))/var(--typo-titre-1-interligne) var(--typo-titre-1-police); letter-spacing: var(--typo-titre-1-approche); }
+h2 { font: var(--typo-titre-2-graisse) min(var(--typo-titre-2-taille), calc(1.25rem + 3vw))/var(--typo-titre-2-interligne) var(--typo-titre-2-police); letter-spacing: var(--typo-titre-2-approche); }
+h3 { font: var(--typo-titre-3-graisse) var(--typo-titre-3-taille)/var(--typo-titre-3-interligne) var(--typo-titre-3-police); letter-spacing: var(--typo-titre-3-approche); }
+h4 { font: var(--typo-titre-4-graisse) var(--typo-titre-4-taille)/var(--typo-titre-4-interligne) var(--typo-titre-4-police); letter-spacing: var(--typo-titre-4-approche); }
+small, .petit { font: var(--typo-petit-graisse) var(--typo-petit-taille)/var(--typo-petit-interligne) var(--typo-petit-police); letter-spacing: var(--typo-petit-approche); }
+a { color: var(--lien); text-decoration-thickness: 1px; text-underline-offset: 0.2em; }
+a:hover { color: var(--accent-actif); }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; } }
+</style>
+<style>
+/* Valeurs de composant */
+:root {
+  --repere: 1.75rem;
+  --fenetre-largeur: 37.5rem;
+  --barre-titre-hauteur: 2.5rem;
+  --jauge-hauteur: 0.625rem;
+  --duree-jauge: 1600ms;
+  --duree-roue: 900ms;
+  --niveau-repos: 0.58;
+}
+
+.visuellement-cache { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.secondaire { color: var(--texte-secondaire); }
+p { margin: 0; }
+svg { flex: none; }
+
+/* En-tête de la maquette (hors de l'écran simulé) */
+.maquette { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--e-3); padding: var(--e-3) var(--e-4); border-bottom: 1px solid var(--filet); }
+.maquette-titre { font-weight: 600; }
+.maquette .petit { color: var(--texte-secondaire); }
+.etats { display: flex; flex-wrap: wrap; gap: var(--e-1); padding: var(--e-1); background: var(--surface); border-radius: var(--rayon-carte); }
+.etats button {
+  min-height: var(--cible); padding: 0 var(--e-3); border: 0; border-radius: var(--rayon-controle);
+  background: transparent; color: var(--texte-secondaire); font: var(--bouton-graisse) var(--typo-petit-taille)/1 var(--police-texte); cursor: pointer;
+  transition: background-color var(--duree-rapide) var(--courbe-entree), color var(--duree-rapide) var(--courbe-entree), transform var(--duree-rapide) var(--courbe-entree);
+}
+.etats button:hover { background: var(--surface-relevee); color: var(--texte); }
+.etats button:active { transform: scale(0.97); }
+.etats button[aria-pressed="true"] { background: var(--accent-doux); color: var(--texte); box-shadow: inset 0 -2px 0 var(--accent); }
+
+/* Affichage par état */
+body[data-etat="normal"] [data-montre]:not([data-montre~="normal"]),
+body[data-etat="vide"] [data-montre]:not([data-montre~="vide"]),
+body[data-etat="chargement"] [data-montre]:not([data-montre~="chargement"]),
+body[data-etat="erreur"] [data-montre]:not([data-montre~="erreur"]) { display: none; }
+
+/* L'écran du portable : la fenêtre d'accueil posée sur le bureau */
+.bureau { padding: var(--e-4) var(--e-3) 0; }
+.fenetre {
+  max-width: var(--fenetre-largeur); margin: 0 auto; background: var(--surface);
+  border-radius: var(--rayon-carte) var(--rayon-carte) 0 0; box-shadow: var(--ombre-flottante);
+}
+.barre-titre {
+  display: flex; align-items: center; gap: var(--e-2); min-height: var(--barre-titre-hauteur);
+  padding-left: var(--e-4); border-bottom: 1px solid var(--filet);
+}
+.barre-titre .marque { display: flex; align-items: center; gap: var(--e-2); font: 500 var(--typo-petit-taille)/1 var(--police-texte); color: var(--texte-secondaire); }
+.barre-titre .marque svg { color: var(--accent); }
+.fermer {
+  margin-left: auto; width: var(--cible); min-height: var(--cible); border: 0; border-top-right-radius: var(--rayon-carte);
+  display: grid; place-items: center; background: transparent; color: var(--texte-secondaire); cursor: pointer;
+  transition: background-color var(--duree-rapide) var(--courbe-entree), color var(--duree-rapide) var(--courbe-entree);
+}
+.fermer:hover { background: var(--erreur-fond); color: var(--texte); }
+.fermer:active svg { transform: scale(0.9); }
+.fermer:focus-visible { outline-offset: -3px; }
+
+.contenu { padding: var(--e-6) var(--e-5) var(--e-6); }
+.ouverture { margin-bottom: var(--e-6); }
+.ouverture h1 { text-wrap: balance; }
+.ouverture p { margin-top: var(--e-2); color: var(--texte-secondaire); max-width: 58ch; }
+
+/* Les deux sections numérotées, reliées par un rail */
+.sections { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--e-7); }
+.section { position: relative; display: grid; grid-template-columns: var(--repere) 1fr; column-gap: var(--e-4); }
+.repere {
+  width: var(--repere); height: var(--repere); border-radius: var(--rayon-pilule); display: grid; place-items: center;
+  font: 500 var(--typo-petit-taille)/1 var(--police-mono); position: relative; z-index: 1;
+}
+.section.fait .repere { background: var(--accent); color: var(--texte-sur-accent); }
+.section.en-cours .repere { background: var(--surface); color: var(--texte); box-shadow: inset 0 0 0 2px var(--accent); }
+/* Rail : la section 1 choisie ouvre la section 2 */
+.section.fait::after {
+  content: ""; position: absolute; left: calc(var(--repere) / 2 - 1px); top: var(--repere); width: 2px;
+  height: calc(100% - var(--repere) + var(--e-7)); background: var(--accent);
+  transform-origin: top; animation: rail var(--duree-lente) var(--courbe-entree) both;
+}
+@keyframes rail { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+
+.section-entete { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--e-1) var(--e-3); min-height: var(--repere); margin-bottom: var(--e-3); }
+.section-titre { font: var(--typo-titre-4-graisse) var(--typo-titre-4-taille)/var(--typo-titre-4-interligne) var(--typo-titre-4-police); }
+.section-etat { color: var(--texte-secondaire); }
+
+/* Section 1 : la carte du préréglage, déjà choisie */
+fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.prereglage {
+  display: block; position: relative; padding: var(--e-4); border-radius: var(--rayon-carte); cursor: pointer;
+  background: var(--accent-doux); box-shadow: inset 0 0 0 1px var(--accent);
+  transition: transform var(--duree-rapide) var(--courbe-entree);
+}
+.prereglage:hover { transform: translateY(-1px); }
+.prereglage:active { transform: scale(0.99); }
+.prereglage:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+.prereglage input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.prereglage-tete { display: flex; align-items: center; justify-content: space-between; gap: var(--e-3); }
+.prereglage-nom { font: 600 var(--typo-titre-4-taille)/var(--typo-titre-4-interligne) var(--police-titre); }
+.choisi { display: inline-flex; align-items: center; gap: var(--e-1); font: 500 var(--typo-petit-taille)/1 var(--police-texte); }
+.choisi svg { color: var(--accent-actif); }
+.prereglage-resume { margin-top: var(--e-1); color: var(--texte-secondaire); }
+.active { list-style: none; margin: var(--e-3) 0 0; padding: var(--e-3) 0 0; border-top: 1px solid var(--filet); display: grid; gap: var(--e-2); }
+.active li { display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: var(--e-3); }
+.active svg { color: var(--accent-actif); }
+.active .detail { grid-column: 2; color: var(--texte-secondaire); font-size: var(--typo-petit-taille); }
+.mono { font-family: var(--police-mono); }
+.aide { margin-top: var(--e-3); color: var(--texte-secondaire); }
+
+/* Section 2 : le micro */
+.micro > [data-montre] { animation: apparition var(--duree-moyenne) var(--courbe-entree) both; }
+@keyframes apparition { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.micro-ligne { display: flex; align-items: center; gap: var(--e-3); padding-bottom: var(--e-3); border-bottom: 1px solid var(--filet); }
+.micro-ligne > svg { color: var(--texte-secondaire); }
+.micro-nom { font-weight: 500; }
+.statut { margin-left: auto; display: inline-flex; align-items: center; gap: var(--e-1); font: 500 var(--typo-petit-taille)/1 var(--police-texte); white-space: nowrap; }
+.statut.succes { color: var(--succes); }
+
+.jauge-bloc { padding-top: var(--e-3); }
+.jauge-libelle { display: flex; justify-content: space-between; gap: var(--e-3); margin-bottom: var(--e-2); }
+.jauge {
+  height: var(--jauge-hauteur); border-radius: var(--rayon-pilule); background: var(--surface-relevee); overflow: hidden;
+}
+.jauge-niveau {
+  display: block; height: 100%; background: var(--accent); border-radius: inherit;
+  transform-origin: left; transform: scaleX(var(--niveau-repos));
+  animation: voix var(--duree-jauge) linear infinite;
+}
+@keyframes voix {
+  0% { transform: scaleX(0.08); } 12% { transform: scaleX(0.55); } 22% { transform: scaleX(0.32); }
+  34% { transform: scaleX(0.78); } 46% { transform: scaleX(0.4); } 58% { transform: scaleX(0.66); }
+  70% { transform: scaleX(0.2); } 82% { transform: scaleX(0.6); } 100% { transform: scaleX(0.08); }
+}
+.jauge.attente .jauge-niveau { animation: none; transform: scaleX(0); }
+
+.roue {
+  width: 1.25rem; height: 1.25rem; border-radius: var(--rayon-pilule); flex: none;
+  box-shadow: inset 0 0 0 2px var(--surface-relevee); border: 2px solid transparent; border-top-color: var(--accent);
+  animation: tourne var(--duree-roue) linear infinite;
+}
+@keyframes tourne { to { transform: rotate(1turn); } }
+
+/* Messages (alerte, erreur) : fond teinté, icône et mot */
+.message { display: grid; grid-template-columns: auto 1fr; gap: var(--e-3); padding: var(--e-4); border-radius: var(--rayon-carte); }
+.message.alerte { background: var(--alerte-fond); }
+.message.alerte > svg { color: var(--alerte); }
+.message.erreur { background: var(--erreur-fond); }
+.message.erreur > svg { color: var(--erreur); }
+.message-titre { font-weight: 600; }
+.message.alerte .message-titre { color: var(--alerte); }
+.message.erreur .message-titre { color: var(--erreur); }
+.message p + p, .message p + ol { margin-top: var(--e-1); }
+.message ol { margin: var(--e-2) 0 0; padding-left: var(--e-5); display: grid; gap: var(--e-1); }
+.message .actions { display: flex; flex-wrap: wrap; gap: var(--e-2); margin-top: var(--e-3); }
+
+/* Boutons */
+.bouton {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--e-2);
+  min-height: var(--cible); padding: 0 var(--e-4); border-radius: var(--rayon-bouton); cursor: pointer;
+  font: var(--bouton-graisse) var(--typo-texte-taille)/1 var(--police-texte);
+  transition: background-color var(--duree-rapide) var(--courbe-entree), color var(--duree-rapide) var(--courbe-entree), transform var(--duree-rapide) var(--courbe-entree);
+}
+.bouton:hover { transform: translateY(-1px); }
+.bouton:active { transform: scale(0.98); }
+.bouton.principal { border: 0; background: var(--accent); color: var(--texte-sur-accent); padding: 0 var(--e-6); }
+.bouton.principal:hover { background: var(--accent-survol); }
+.bouton.principal:active { background: var(--accent-actif); }
+.bouton.second { border: var(--contour-epaisseur) solid var(--contour); background: var(--surface); color: var(--texte); }
+.bouton.second:hover { background: var(--surface-relevee); }
+.bouton.discret { border: 0; background: transparent; color: var(--texte); text-decoration: underline; text-decoration-color: var(--contour); text-underline-offset: 0.25em; }
+.bouton.discret:hover { text-decoration-color: var(--texte); }
+.bouton .fleche { transition: transform var(--duree-rapide) var(--courbe-entree); }
+.bouton:hover .fleche { transform: translateX(2px); }
+
+/* Pied fixe : le rappel et l'action principale restent visibles sur un écran bas */
+.pied {
+  position: sticky; bottom: 0; z-index: 2; display: grid; gap: var(--e-3);
+  padding: var(--e-4) var(--e-5); background: var(--surface); border-top: 1px solid var(--filet);
+}
+.rappel { display: flex; gap: var(--e-3); align-items: flex-start; }
+.rappel > svg { color: var(--texte-secondaire); margin-top: 2px; }
+kbd {
+  display: inline-block; min-width: 1.75em; padding: 0 var(--e-1); border-radius: var(--rayon-controle);
+  background: var(--surface-relevee); box-shadow: inset 0 -1px 0 var(--filet); color: var(--texte);
+  font: 500 var(--typo-petit-taille)/1.6 var(--police-mono); text-align: center;
+}
+.pied-action { display: flex; flex-direction: column; gap: var(--e-2); }
+.pied-action .bouton { width: 100%; }
+.pied-note { color: var(--texte-secondaire); }
+
+/* Largeur du portable (911 points) : le pied passe sur une ligne */
+@media (min-width: 40rem) {
+  .bureau { padding: var(--e-5) var(--e-6) 0; }
+  .contenu { padding: var(--e-6) var(--e-7) var(--e-6); }
+  .active { grid-template-columns: 1fr 1fr; column-gap: var(--e-6); }
+  .pied { grid-template-columns: 1fr auto; align-items: center; column-gap: var(--e-6); padding: var(--e-4) var(--e-7); }
+  .pied-action { align-items: flex-end; text-align: right; }
+  .pied-action .bouton { width: auto; }
+}
+</style>
+</head>
+<body data-etat="normal">
+
+<header class="maquette">
+  <div>
+    <p class="maquette-titre">Accueil du premier lancement · v2 Un seul écran</p>
+    <p class="petit">Petit portable : écran 1366 × 768 à 150 %, soit 911 × 512 points visibles.</p>
+  </div>
+  <div class="etats" data-selecteur-etats role="group" aria-label="État de la vérification du micro">
+    <button type="button" data-etat="normal" aria-pressed="true">Micro trouvé</button>
+    <button type="button" data-etat="vide" aria-pressed="false">Aucun micro</button>
+    <button type="button" data-etat="chargement" aria-pressed="false">Vérification</button>
+    <button type="button" data-etat="erreur" aria-pressed="false">Accès refusé</button>
+  </div>
+</header>
+
+<main class="bureau">
+  <section class="fenetre" aria-labelledby="titre-accueil">
+    <div class="barre-titre">
+      <span class="marque">
+        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="8" cy="8" r="2" fill="currentColor"/></svg>
+        Wouzz
+      </span>
+      <button type="button" class="fermer" aria-label="Fermer l'accueil et quitter Wouzz" title="Fermer : Wouzz se ferme, l'accueil reviendra au prochain lancement">
+        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+
+    <div class="contenu">
+      <div class="ouverture">
+        <h1 id="titre-accueil">Bienvenue dans Wouzz</h1>
+        <p>Un préréglage, un micro, et votre premier tutoriel peut démarrer.</p>
+      </div>
+
+      <ol class="sections">
+        <!-- Section 1 : le préréglage -->
+        <li class="section fait" aria-labelledby="titre-s1">
+          <span class="repere" aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 14 14"><path d="M2.5 7.2l3 3 6-6.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </span>
+          <div>
+            <div class="section-entete">
+              <h2 class="section-titre" id="titre-s1"><span class="visuellement-cache">Étape 1 : </span>Le préréglage</h2>
+              <span class="section-etat petit">Le seul de cette version</span>
+            </div>
+            <fieldset>
+              <legend class="visuellement-cache">Préréglage de départ</legend>
+              <label class="prereglage">
+                <input type="radio" name="prereglage" value="tutoriel" checked aria-describedby="resume-tutoriel">
+                <span class="prereglage-tete">
+                  <span class="prereglage-nom">Tutoriel</span>
+                  <span class="choisi">
+                    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="8" cy="8" r="3" fill="currentColor"/></svg>
+                    Choisi
+                  </span>
+                </span>
+                <span class="prereglage-resume petit" id="resume-tutoriel">Ce qu'il active dès la fin de l'accueil :</span>
+                <ul class="active">
+                  <li>
+                    <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8.5 7.5l5 2-2.2.8-.8 2.2z" fill="currentColor"/></svg>
+                    <span>Anneau autour du curseur</span>
+                  </li>
+                  <li>
+                    <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M9 8l7 3-3 1-1 3z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M6 3.5v2M2.5 7h2M3.5 4l1.5 1.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                    <span>Effets de clic</span>
+                  </li>
+                  <li>
+                    <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="5" width="16" height="10" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5 8.5h1M8 8.5h1M11 8.5h1M14 8.5h1M6.5 12h7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                    <span>Affichage des touches</span>
+                  </li>
+                  <li>
+                    <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><rect x="7.5" y="2.5" width="5" height="9" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M4.5 9.5a5.5 5.5 0 0011 0M10 15v2.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                    <span>Voix du micro</span>
+                    <span class="detail" data-montre="vide erreur">sans voix pour l'instant</span>
+                  </li>
+                  <li>
+                    <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="4" width="16" height="12" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8.5 7.5v5l4-2.5z" fill="currentColor"/></svg>
+                    <span>Vidéo <span class="mono">1080p</span>, <span class="mono">30</span> images par seconde</span>
+                  </li>
+                </ul>
+              </label>
+            </fieldset>
+            <p class="aide petit">Chaque effet se règle plus tard, depuis l'icône près de l'horloge.</p>
+          </div>
+        </li>
+
+        <!-- Section 2 : le micro -->
+        <li class="section en-cours" aria-labelledby="titre-s2">
+          <span class="repere" aria-hidden="true">2</span>
+          <div>
+            <div class="section-entete">
+              <h2 class="section-titre" id="titre-s2"><span class="visuellement-cache">Étape 2 : </span>Le micro</h2>
+              <span class="section-etat petit">Micro par défaut de Windows</span>
+            </div>
+
+            <div class="micro" aria-live="polite">
+              <!-- Normal : micro trouvé, jauge qui suit la voix -->
+              <div data-montre="normal">
+                <div class="micro-ligne">
+                  <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 11a6 6 0 0112 0" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="2.5" y="10.5" width="3" height="5" rx="1" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="14.5" y="10.5" width="3" height="5" rx="1" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5.5 15.5c1 1.5 2.5 2 4.5 2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                  <div>
+                    <p class="micro-nom">Micro-casque USB</p>
+                    <p class="petit secondaire">Branché sur ce PC</p>
+                  </div>
+                  <p class="statut succes">
+                    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.3l3 3 7-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    Prêt
+                  </p>
+                </div>
+                <div class="jauge-bloc">
+                  <p class="jauge-libelle petit"><span id="libelle-jauge">Niveau de votre voix</span><span class="secondaire">Dites « Bonjour »</span></p>
+                  <div class="jauge" role="meter" aria-labelledby="libelle-jauge" aria-valuemin="0" aria-valuemax="100" aria-valuenow="58"><span class="jauge-niveau"></span></div>
+                  <p class="aide petit">La jauge reste immobile ? Choisissez un autre micro par défaut dans les paramètres du son de Windows.</p>
+                </div>
+              </div>
+
+              <!-- Chargement : vérification en cours -->
+              <div data-montre="chargement">
+                <div class="micro-ligne" role="status">
+                  <span class="roue" aria-hidden="true"></span>
+                  <div>
+                    <p class="micro-nom">Recherche du micro par défaut…</p>
+                    <p class="petit secondaire">Quelques secondes. Vous pouvez déjà terminer.</p>
+                  </div>
+                </div>
+                <div class="jauge-bloc">
+                  <p class="jauge-libelle petit"><span class="secondaire">Niveau de votre voix</span></p>
+                  <div class="jauge attente" aria-hidden="true"><span class="jauge-niveau"></span></div>
+                </div>
+              </div>
+
+              <!-- Vide : aucun micro branché -->
+              <div data-montre="vide">
+                <div class="message alerte" role="status">
+                  <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><rect x="7.5" y="2.5" width="5" height="9" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M4.5 9.5a5.5 5.5 0 0011 0M10 15v2.5M3 3l14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                  <div>
+                    <p class="message-titre">Aucun micro trouvé</p>
+                    <p>Vous pourrez enregistrer sans voix. Branchez un micro quand vous voulez : Wouzz le prendra au prochain enregistrement.</p>
+                    <div class="actions">
+                      <button type="button" class="bouton second">Chercher de nouveau</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Erreur : accès refusé par Windows -->
+              <div data-montre="erreur">
+                <div class="message erreur" role="alert">
+                  <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><rect x="4" y="9" width="12" height="8.5" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6.5 9V6.5a3.5 3.5 0 017 0V9" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10 12v2.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                  <div>
+                    <p class="message-titre">Windows bloque l'accès au micro</p>
+                    <p>Vos vidéos seront sans voix tant que l'accès reste fermé. Pour l'ouvrir :</p>
+                    <ol>
+                      <li>Ouvrez les paramètres du micro.</li>
+                      <li>Activez « Autoriser les applications de bureau à accéder à votre microphone ».</li>
+                      <li>Revenez ici et vérifiez de nouveau.</li>
+                    </ol>
+                    <div class="actions">
+                      <button type="button" class="bouton second">Ouvrir les paramètres du micro
+                        <svg class="fleche" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5h6.5V10M12.5 3.5l-8 8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                      </button>
+                      <button type="button" class="bouton discret">Vérifier de nouveau</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </li>
+      </ol>
+    </div>
+
+    <footer class="pied">
+      <p class="rappel">
+        <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="12" width="16" height="5" rx="1" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="14.5" cy="14.5" r="1" fill="currentColor"/><path d="M10 3v6M7.5 6.5L10 9l2.5-2.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span>Démarrez un enregistrement depuis l'icône près de l'horloge, ou avec <kbd>Ctrl</kbd> + <kbd>Maj</kbd> + <kbd>R</kbd></span>
+      </p>
+      <div class="pied-action">
+        <button type="button" class="bouton principal">Terminer</button>
+        <p class="pied-note petit" data-montre="vide erreur">Wouzz enregistrera sans voix.</p>
+      </div>
+    </footer>
+  </section>
+</main>
+
+<script>
+  const selecteur = document.querySelector('[data-selecteur-etats]');
+  selecteur.addEventListener('click', (evenement) => {
+    const bouton = evenement.target.closest('[data-etat]');
+    if (!bouton) return;
+    document.body.dataset.etat = bouton.dataset.etat;
+    selecteur.querySelectorAll('[data-etat]').forEach((b) => b.setAttribute('aria-pressed', String(b === bouton)));
+  });
+</script>
+</body>
+</html>

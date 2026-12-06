@@ -1,0 +1,488 @@
+<!doctype html>
+<html lang="fr" data-registre="outil">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Accueil du premier lancement · v1 Assistant pas à pas · écran Full HD à 150 % · Wouzz</title>
+<link rel="preconnect" href="https://fonts.bunny.net">
+<link href="https://fonts.bunny.net/css?family=ibm-plex-sans:400,500,600|ibm-plex-mono:400,500&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* Nuances (OKLCH) */
+  --graphite-50: oklch(0.97 0.004 286); --graphite-100: oklch(0.93 0.005 286); --graphite-300: oklch(0.72 0.02 296); --graphite-500: oklch(0.58 0.008 286); --graphite-700: oklch(0.31 0.008 286); --graphite-800: oklch(0.22 0.006 286); --graphite-900: oklch(0.18 0.006 286); --graphite-950: oklch(0.141 0.005 285.8);
+  --violet-100: oklch(0.94 0.03 308); --violet-300: oklch(0.82 0.1 308); --violet-400: oklch(0.74 0.17 309); --violet-500: oklch(0.65 0.22 310); --violet-700: oklch(0.5 0.2 308); --violet-900: oklch(0.24 0.08 306);
+  --vert-100: oklch(0.95 0.04 150); --vert-300: oklch(0.82 0.13 150); --vert-500: oklch(0.66 0.15 150); --vert-700: oklch(0.48 0.11 150); --vert-900: oklch(0.28 0.05 150);
+  --ambre-100: oklch(0.96 0.035 80); --ambre-300: oklch(0.86 0.13 80); --ambre-500: oklch(0.76 0.15 75); --ambre-700: oklch(0.52 0.1 70); --ambre-900: oklch(0.3 0.05 70);
+  --rouge-100: oklch(0.95 0.018 25); --rouge-300: oklch(0.78 0.12 25); --rouge-500: oklch(0.64 0.19 25); --rouge-700: oklch(0.48 0.16 25); --rouge-900: oklch(0.3 0.08 25);
+  /* Rôles : les composants emploient seulement ces noms */
+  --fond: var(--graphite-950);
+  --surface: var(--graphite-900);
+  --filet: var(--graphite-700);
+  --contour: var(--graphite-500);
+  --texte: var(--graphite-50);
+  --texte-secondaire: var(--graphite-300);
+  --accent: var(--violet-500);
+  --accent-survol: var(--violet-400);
+  --accent-actif: var(--violet-300);
+  --accent-doux: var(--violet-900);
+  --texte-sur-accent: var(--graphite-950);
+  --lien: var(--violet-500);
+  --focus: var(--violet-300);
+  --succes: var(--vert-300);
+  --succes-fond: var(--vert-900);
+  --alerte: var(--ambre-300);
+  --alerte-fond: var(--ambre-900);
+  --erreur: var(--rouge-300);
+  --erreur-fond: var(--rouge-900);
+  --desactive-fond: var(--graphite-800);
+  --desactive-texte: var(--graphite-500);
+  --surface-relevee: var(--graphite-800);
+  /* Typographie */
+  --police-titre: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --police-texte: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --police-mono: "IBM Plex Mono", Consolas, "Cascadia Mono", monospace;
+  --typo-titre-1-police: var(--police-titre); --typo-titre-1-taille: 2.074rem; --typo-titre-1-graisse: 600; --typo-titre-1-interligne: 1.15; --typo-titre-1-approche: -0.02em;
+  --typo-titre-2-police: var(--police-titre); --typo-titre-2-taille: 1.728rem; --typo-titre-2-graisse: 600; --typo-titre-2-interligne: 1.2; --typo-titre-2-approche: -0.015em;
+  --typo-titre-3-police: var(--police-titre); --typo-titre-3-taille: 1.44rem; --typo-titre-3-graisse: 600; --typo-titre-3-interligne: 1.25; --typo-titre-3-approche: -0.01em;
+  --typo-titre-4-police: var(--police-texte); --typo-titre-4-taille: 1.2rem; --typo-titre-4-graisse: 600; --typo-titre-4-interligne: 1.3; --typo-titre-4-approche: 0em;
+  --typo-texte-police: var(--police-texte); --typo-texte-taille: 1rem; --typo-texte-graisse: 400; --typo-texte-interligne: 1.5; --typo-texte-approche: 0em;
+  --typo-petit-police: var(--police-texte); --typo-petit-taille: 0.875rem; --typo-petit-graisse: 400; --typo-petit-interligne: 1.45; --typo-petit-approche: 0em;
+  /* Espacements */
+  --e-1: 0.25rem; --e-2: 0.5rem; --e-3: 0.75rem; --e-4: 1rem; --e-5: 1.25rem; --e-6: 1.5rem; --e-7: 2rem; --e-8: 3rem;
+  /* Rayons et formes */
+  --rayon-pilule: 999px; --rayon-controle: 4px; --rayon-carte: 6px;
+  --rayon-bouton: var(--rayon-controle); --bouton-graisse: 500; --cible: 44px; --contour-epaisseur: 1px;
+  /* Ombres */
+  --ombre-legere: 0 1px 0 oklch(0.1 0.005 286 / 0.6);
+  --ombre-flottante: 0 12px 32px oklch(0.08 0.005 286 / 0.7), 0 0 0 1px oklch(0.31 0.008 286);
+  /* Mouvement (regles-ui.md § 6) */
+  --duree-rapide: 120ms; --duree-moyenne: 200ms; --duree-lente: 400ms; --courbe-entree: cubic-bezier(0.25, 1, 0.5, 1); --courbe-sortie: cubic-bezier(0.5, 0, 0.75, 0); --decalage: 40ms;
+}
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; background: var(--fond); color: var(--texte); font: var(--typo-texte-graisse) var(--typo-texte-taille)/var(--typo-texte-interligne) var(--typo-texte-police); letter-spacing: var(--typo-texte-approche); }
+h1, h2, h3, h4 { margin: 0; color: var(--texte); overflow-wrap: break-word; }
+h1 { font: var(--typo-titre-1-graisse) min(var(--typo-titre-1-taille), calc(1.5rem + 4vw))/var(--typo-titre-1-interligne) var(--typo-titre-1-police); letter-spacing: var(--typo-titre-1-approche); }
+h2 { font: var(--typo-titre-2-graisse) min(var(--typo-titre-2-taille), calc(1.25rem + 3vw))/var(--typo-titre-2-interligne) var(--typo-titre-2-police); letter-spacing: var(--typo-titre-2-approche); }
+h3 { font: var(--typo-titre-3-graisse) var(--typo-titre-3-taille)/var(--typo-titre-3-interligne) var(--typo-titre-3-police); letter-spacing: var(--typo-titre-3-approche); }
+h4 { font: var(--typo-titre-4-graisse) var(--typo-titre-4-taille)/var(--typo-titre-4-interligne) var(--typo-titre-4-police); letter-spacing: var(--typo-titre-4-approche); }
+small, .petit { font: var(--typo-petit-graisse) var(--typo-petit-taille)/var(--typo-petit-interligne) var(--typo-petit-police); letter-spacing: var(--typo-petit-approche); }
+a { color: var(--lien); text-decoration-thickness: 1px; text-underline-offset: 0.2em; }
+a:hover { color: var(--accent-actif); }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; } }
+</style>
+<style>
+/* Valeurs propres à cette maquette */
+:root {
+  /* Écran simulé : écran Full HD 1920 × 1080 avec mise à l'échelle Windows à 150 % = 1280 × 720 px utiles */
+  --scene-largeur: 80rem;
+  --scene-hauteur: 45rem;
+  --barre-taches-hauteur: 3rem;
+  --fenetre-largeur: 34rem;
+  --fenetre-hauteur-max: 40rem;
+  --barre-titre-hauteur: 2.75rem;
+  --jauge-hauteur: 1rem;
+  --index-ligne: 2.5rem;
+  --page-largeur: 82rem;
+  /* Bureau fictif de Windows 11 (thème sombre) */
+  --bureau-fond: oklch(0.32 0.03 250);
+  --bureau-texte: oklch(0.93 0.005 260);
+  --bureau-dossier: oklch(0.8 0.12 85);
+  --barre-taches-fond: oklch(0.2 0.008 260);
+  --barre-taches-texte: oklch(0.93 0.005 260);
+  --barre-taches-icone: oklch(0.45 0.012 260);
+  --barre-taches-demarrer: oklch(0.7 0.12 240);
+}
+
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.mono { font-family: var(--police-mono); }
+.secondaire { color: var(--texte-secondaire); }
+svg.icone { width: 1.25rem; height: 1.25rem; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+svg.icone.petite { width: 1rem; height: 1rem; }
+
+/* En-tête de la maquette (hors de l'app) */
+.entete { display: grid; grid-template-columns: 7fr 5fr; gap: var(--e-3) var(--e-8); align-items: end; padding: var(--e-7) var(--e-4) var(--e-6); max-width: var(--page-largeur); margin: 0 auto; }
+.entete-texte { display: grid; gap: var(--e-3); }
+.entete h1 { font-size: var(--typo-titre-3-taille); line-height: var(--typo-titre-3-interligne); }
+.entete p { margin: 0; color: var(--texte-secondaire); max-width: 70ch; }
+.entete .contexte { font-family: var(--police-mono); font-size: var(--typo-petit-taille); }
+.selecteur { display: flex; flex-wrap: wrap; gap: var(--e-2); justify-content: end; }
+.selecteur button {
+  min-height: var(--cible); padding: 0 var(--e-4); border: var(--contour-epaisseur) solid var(--contour); border-radius: var(--rayon-bouton);
+  background: var(--surface); color: var(--texte); font: var(--bouton-graisse) var(--typo-petit-taille)/1 var(--police-texte); cursor: pointer;
+  transition: background-color var(--duree-rapide) var(--courbe-entree), transform var(--duree-rapide) var(--courbe-entree);
+}
+.selecteur button:hover { background: var(--surface-relevee); }
+.selecteur button:active { transform: scale(0.98); }
+.selecteur button[aria-pressed="true"] { background: var(--accent-doux); border-color: var(--accent); }
+
+/* Une étape = un écran simulé */
+.etape { max-width: var(--page-largeur); margin: 0 auto; padding: var(--e-4) var(--e-4) var(--e-8); scroll-margin-top: var(--e-4); }
+.etape-legende { margin: 0 0 var(--e-2); color: var(--texte-secondaire); }
+.etape-legende b { color: var(--texte); font-weight: 500; }
+
+.bureau {
+  position: relative; width: 100%; max-width: var(--scene-largeur); height: var(--scene-hauteur);
+  background: var(--bureau-fond); border-radius: var(--rayon-carte); overflow: hidden;
+  display: grid; grid-template-rows: 1fr var(--barre-taches-hauteur);
+}
+.bureau-icones { position: absolute; top: var(--e-4); left: var(--e-4); display: grid; gap: var(--e-5); }
+.bureau-icone { display: grid; justify-items: center; gap: var(--e-1); width: 4.5rem; color: var(--bureau-texte); font: var(--typo-petit-graisse) 0.75rem/1.3 "Segoe UI", system-ui, sans-serif; text-align: center; }
+.bureau-icone i { display: block; width: 2rem; height: 1.625rem; border-radius: var(--rayon-controle); background: var(--bureau-dossier); }
+.bureau-icone i.corbeille { width: 1.5rem; height: 1.875rem; background: var(--barre-taches-icone); }
+.bureau-zone { display: grid; place-items: center; padding: var(--e-4); min-height: 0; }
+
+.barre-taches {
+  display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 0 var(--e-3);
+  background: var(--barre-taches-fond); color: var(--barre-taches-texte); font: 0.75rem/1.3 "Segoe UI", system-ui, sans-serif;
+}
+.barre-taches .applis { grid-column: 2; display: flex; gap: var(--e-2); }
+.barre-taches .applis i { display: block; width: 1.5rem; height: 1.5rem; border-radius: var(--rayon-controle); background: var(--barre-taches-icone); }
+.barre-taches .applis i.demarrer { background: var(--barre-taches-demarrer); }
+.barre-taches .zone-notif { grid-column: 3; justify-self: end; display: flex; align-items: center; gap: var(--e-3); }
+.barre-taches .zone-notif .chevron { width: 0.5rem; height: 0.5rem; border-top: 1.5px solid currentColor; border-left: 1.5px solid currentColor; transform: rotate(45deg) translate(2px, 2px); }
+.barre-taches .zone-notif .reseau { width: 1rem; height: 0.75rem; border: 1.5px solid currentColor; border-bottom: 0; border-radius: 1rem 1rem 0 0; }
+.barre-taches .horloge { text-align: right; }
+
+/* La fenêtre de contrôle « Accueil » */
+.fenetre {
+  width: min(var(--fenetre-largeur), 100%); max-height: var(--fenetre-hauteur-max);
+  display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto;
+  background: var(--fond); border-radius: var(--rayon-carte); box-shadow: var(--ombre-flottante); overflow: hidden;
+  animation: fenetre-entree var(--duree-lente) var(--courbe-entree) both;
+}
+@keyframes fenetre-entree { from { opacity: 0; transform: translateY(0.5rem) scale(0.99); } to { opacity: 1; transform: none; } }
+
+.barre-titre { display: flex; align-items: center; justify-content: space-between; height: var(--barre-titre-hauteur); padding-left: var(--e-4); background: var(--surface); border-bottom: var(--contour-epaisseur) solid var(--filet); }
+.marque { display: inline-flex; align-items: center; gap: var(--e-2); font: var(--bouton-graisse) var(--typo-petit-taille)/1 var(--police-texte); }
+.marque svg { color: var(--accent); }
+.fermer {
+  display: grid; place-items: center; width: 2.875rem; height: var(--barre-titre-hauteur); border: 0; background: transparent; color: var(--texte-secondaire); cursor: pointer;
+  transition: background-color var(--duree-rapide) var(--courbe-entree), color var(--duree-rapide) var(--courbe-entree);
+}
+.fermer:hover { background: var(--erreur-fond); color: var(--texte); }
+.fermer:active svg { transform: scale(0.9); }
+.fermer:focus-visible { outline-offset: -3px; }
+
+.progression { display: flex; align-items: center; gap: var(--e-3); padding: var(--e-4) var(--e-6) 0; }
+.progression p { margin: 0; display: flex; align-items: baseline; gap: var(--e-2); }
+.progression .numero { font: 500 var(--typo-petit-taille)/1 var(--police-mono); color: var(--texte); }
+.progression .nom-etape { color: var(--texte-secondaire); }
+.progression ol { list-style: none; margin: 0 0 0 auto; padding: 0; display: flex; gap: var(--e-1); }
+.progression li { width: 2.25rem; height: 0.25rem; border-radius: var(--rayon-pilule); background: var(--filet); }
+.progression li.fait { background: var(--accent); }
+
+.corps { padding: var(--e-5) var(--e-6) var(--e-6); overflow-y: auto; display: grid; align-content: start; gap: var(--e-4); }
+.corps h2 { font-size: var(--typo-titre-1-taille); line-height: var(--typo-titre-1-interligne); letter-spacing: var(--typo-titre-1-approche); text-wrap: balance; }
+.intro { margin: calc(-1 * var(--e-2)) 0 0; color: var(--texte-secondaire); max-width: 60ch; }
+.note { margin: 0; color: var(--texte-secondaire); }
+
+/* Étape 1 : la carte « Tutoriel » (un seul choix, déjà coché) */
+.choix { border: 0; margin: var(--e-1) 0 0; padding: 0; min-width: 0; }
+.carte-prereglage {
+  display: grid; gap: var(--e-3); padding: var(--e-4) var(--e-5) var(--e-3); cursor: pointer;
+  background: var(--accent-doux); border: var(--contour-epaisseur) solid var(--accent); border-radius: var(--rayon-carte);
+  transition: transform var(--duree-rapide) var(--courbe-entree);
+}
+.carte-prereglage:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+.carte-prereglage input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.carte-prereglage:active { transform: scale(0.995); }
+.carte-tete { display: flex; align-items: center; justify-content: space-between; gap: var(--e-3); }
+.carte-nom { font: var(--typo-titre-4-graisse) var(--typo-titre-4-taille)/var(--typo-titre-4-interligne) var(--police-titre); }
+.choisi { display: inline-flex; align-items: center; gap: var(--e-1); font: var(--bouton-graisse) var(--typo-petit-taille)/1 var(--police-texte); color: var(--texte); }
+.choisi .pastille { display: grid; place-items: center; width: 1.25rem; height: 1.25rem; border-radius: var(--rayon-pilule); background: var(--accent); color: var(--texte-sur-accent); }
+.choisi .pastille svg { width: 0.875rem; height: 0.875rem; stroke-width: 2.5; }
+.index { display: grid; }
+.index > span { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--e-3); min-height: var(--index-ligne); border-top: var(--contour-epaisseur) solid var(--filet); }
+.index .index-nom { font-weight: 500; }
+.index .index-detail { color: var(--texte-secondaire); font-size: var(--typo-petit-taille); text-align: right; }
+.index .index-detail.mono { font-size: 0.8125rem; }
+.index svg { color: var(--texte-secondaire); }
+
+/* Étape 2 : le micro */
+.micro { display: grid; gap: var(--e-3); padding: var(--e-4) var(--e-5) var(--e-5); background: var(--surface); border: var(--contour-epaisseur) solid var(--filet); border-radius: var(--rayon-carte); }
+.micro-tete { display: flex; align-items: center; gap: var(--e-3); }
+.micro-tete .nom { display: grid; flex: 1; min-width: 0; }
+.micro-tete .nom strong { font-weight: 600; }
+.micro-tete > svg { color: var(--texte); }
+.statut { display: inline-flex; align-items: center; gap: var(--e-1); font: var(--bouton-graisse) var(--typo-petit-taille)/1 var(--police-texte); white-space: nowrap; }
+.statut-ok { color: var(--succes); }
+.jauge-libelle { margin: 0; font-size: var(--typo-petit-taille); }
+.jauge { position: relative; height: var(--jauge-hauteur); border-radius: var(--rayon-controle); background: var(--surface-relevee); overflow: hidden; }
+.jauge-niveau { position: absolute; inset: 0; background: var(--accent); transform-origin: left center; transform: scaleX(0.62); animation: voix 1.8s steps(1, end) infinite; }
+.jauge::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 0.75rem, var(--surface) 0.75rem 0.875rem); }
+@keyframes voix {
+  0% { transform: scaleX(0.12); } 8% { transform: scaleX(0.46); } 16% { transform: scaleX(0.71); } 24% { transform: scaleX(0.55); }
+  32% { transform: scaleX(0.83); } 40% { transform: scaleX(0.38); } 48% { transform: scaleX(0.64); } 56% { transform: scaleX(0.2); }
+  64% { transform: scaleX(0.08); } 72% { transform: scaleX(0.52); } 80% { transform: scaleX(0.77); } 88% { transform: scaleX(0.43); } 100% { transform: scaleX(0.12); }
+}
+.jauge-echelle { display: flex; justify-content: space-between; margin-top: calc(-1 * var(--e-2)); font: 0.75rem/1.3 var(--police-mono); color: var(--texte-secondaire); }
+
+.micro[aria-busy="true"] .jauge { animation: attente 1.2s linear infinite alternate; }
+.micro[aria-busy="true"] .jauge::after { display: none; }
+@keyframes attente { from { opacity: 0.55; } to { opacity: 1; } }
+.roue { width: 1.25rem; height: 1.25rem; flex: none; border-radius: var(--rayon-pilule); border: 2px solid var(--filet); border-top-color: var(--accent); animation: tourne 0.9s linear infinite; }
+@keyframes tourne { to { transform: rotate(360deg); } }
+
+.message { display: grid; grid-template-columns: auto 1fr; gap: var(--e-1) var(--e-3); padding: var(--e-4) var(--e-5); border-radius: var(--rayon-carte); }
+.message > svg { margin-top: 0.125rem; }
+.message p, .message ol { margin: 0; grid-column: 2; }
+.message .message-titre { grid-column: 2; grid-row: 1; font-weight: 600; }
+.message ol { padding-left: var(--e-5); display: grid; gap: var(--e-1); font-size: var(--typo-petit-taille); margin-top: var(--e-1); }
+.message-alerte { background: var(--alerte-fond); }
+.message-alerte > svg, .message-alerte .message-titre { color: var(--alerte); }
+.message-erreur { background: var(--erreur-fond); }
+.message-erreur > svg, .message-erreur .message-titre { color: var(--erreur); }
+.chemin { font-family: var(--police-mono); font-size: 0.8125rem; }
+
+.actions-ligne { display: flex; flex-wrap: wrap; gap: var(--e-2); }
+
+/* Rappel du démarrage, sous un filet */
+.rappel { display: flex; gap: var(--e-3); align-items: flex-start; margin: var(--e-2) 0 0; padding-top: var(--e-4); border-top: var(--contour-epaisseur) solid var(--filet); }
+.rappel > svg { color: var(--accent); margin-top: 0.125rem; }
+.raccourci { white-space: nowrap; }
+kbd { display: inline-block; min-width: 1.5rem; padding: 0 var(--e-1); border: var(--contour-epaisseur) solid var(--contour); border-bottom-width: 2px; border-radius: var(--rayon-controle); background: var(--surface-relevee); font: 500 0.8125rem/1.45 var(--police-mono); text-align: center; color: var(--texte); white-space: nowrap; }
+
+/* Pied de la fenêtre : « Précédent » discret à gauche, action principale à droite */
+.pied { display: flex; align-items: center; gap: var(--e-3); padding: var(--e-4) var(--e-6); border-top: var(--contour-epaisseur) solid var(--filet); background: var(--fond); }
+.pied .principal-zone { margin-left: auto; display: flex; }
+
+.bouton {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--e-2); min-height: var(--cible); padding: 0 var(--e-5);
+  border: var(--contour-epaisseur) solid transparent; border-radius: var(--rayon-bouton);
+  font: var(--bouton-graisse) var(--typo-texte-taille)/1 var(--police-texte); text-decoration: none; cursor: pointer; white-space: nowrap;
+  transition: background-color var(--duree-rapide) var(--courbe-entree), color var(--duree-rapide) var(--courbe-entree), transform var(--duree-rapide) var(--courbe-entree);
+}
+.bouton svg { transition: transform var(--duree-rapide) var(--courbe-entree); }
+.bouton:active { transform: scale(0.98); }
+.bouton-principal { background: var(--accent); color: var(--texte-sur-accent); min-width: 8.5rem; }
+.bouton-principal:hover { background: var(--accent-survol); color: var(--texte-sur-accent); transform: translateY(-1px); }
+.bouton-principal:active { background: var(--accent-actif); transform: scale(0.98); }
+.bouton-principal:hover svg { transform: translateX(2px); }
+.bouton-principal:disabled { background: var(--desactive-fond); color: var(--desactive-texte); cursor: not-allowed; transform: none; }
+.bouton-secondaire { background: var(--surface); color: var(--texte); border-color: var(--contour); font-size: var(--typo-petit-taille); padding: 0 var(--e-4); }
+.bouton-secondaire:hover { background: var(--surface-relevee); }
+.bouton-discret { background: transparent; color: var(--texte-secondaire); padding: 0 var(--e-3); font-size: var(--typo-petit-taille); }
+.bouton-discret:hover { background: var(--surface); color: var(--texte); }
+.bouton-discret:hover svg { transform: translateX(-2px); }
+
+/* États de l'étape 2 (sélecteur en haut de page) */
+[data-pour] { display: none; }
+body[data-etat="normal"] [data-pour~="normal"],
+body[data-etat="vide"] [data-pour~="vide"],
+body[data-etat="chargement"] [data-pour~="chargement"],
+body[data-etat="erreur"] [data-pour~="erreur"] { display: grid; animation: apparition 250ms var(--courbe-entree) both; }
+body [data-pour].en-ligne { display: none; }
+body[data-etat="normal"] .en-ligne[data-pour~="normal"],
+body[data-etat="vide"] .en-ligne[data-pour~="vide"],
+body[data-etat="chargement"] .en-ligne[data-pour~="chargement"],
+body[data-etat="erreur"] .en-ligne[data-pour~="erreur"] { display: inline-flex; animation: none; }
+@keyframes apparition { from { opacity: 0; transform: translateY(0.25rem); } to { opacity: 1; transform: none; } }
+
+@media (max-width: 60rem) {
+  .entete { grid-template-columns: 1fr; }
+  .selecteur { justify-content: start; }
+}
+@media (max-width: 40rem) {
+  .bureau { height: auto; min-height: 32rem; }
+  .bureau-icones { display: none; }
+  .bureau-zone { padding: var(--e-4) var(--e-2); }
+  .fenetre { max-height: none; }
+  .barre-taches .applis { display: none; }
+  .barre-taches { grid-template-columns: 1fr; }
+  .barre-taches .zone-notif { grid-column: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .jauge-niveau { transform: scaleX(0.62); }
+}
+</style>
+</head>
+<body data-etat="normal">
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="i-wouzz" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-anneau" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M10 8.5l6 3.2-2.6.9-1.2 2.6z"/></symbol>
+  <symbol id="i-clic" viewBox="0 0 24 24"><path d="M10 10l9 3.6-4 1.4-1.5 4z"/><path d="M4 4l2 2M9 2.5v2.5M2.5 9H5"/></symbol>
+  <symbol id="i-clavier" viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6.5 10h.01M10 10h.01M14 10h.01M17.5 10h.01M7.5 14h9"/></symbol>
+  <symbol id="i-micro" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/></symbol>
+  <symbol id="i-micro-barre" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6M4 4l16 16"/></symbol>
+  <symbol id="i-video" viewBox="0 0 24 24"><rect x="2.5" y="6" width="13.5" height="12" rx="2"/><path d="M16 10.5l5.5-3v9l-5.5-3"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-fermer" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></symbol>
+  <symbol id="i-fleche-d" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-fleche-g" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></symbol>
+  <symbol id="i-bloque" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></symbol>
+  <symbol id="i-externe" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol>
+  <symbol id="i-actualiser" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4.5V11h-6.5"/></symbol>
+</svg>
+
+<header class="entete">
+  <div class="entete-texte">
+    <h1>Accueil du premier lancement · v1 Assistant pas à pas</h1>
+    <p class="contexte">Écran Full HD 1920 × 1080, mise à l'échelle Windows 150 % : 1280 × 720 px utiles</p>
+    <p>Une petite fenêtre centrée, un sujet par étape. L'étape 1 présente le préréglage « Tutoriel », l'étape 2 vérifie le micro. Le sélecteur change la situation du micro.</p>
+  </div>
+  <div class="selecteur" data-selecteur-etats role="group" aria-label="Situation du micro à l'étape 2">
+    <button type="button" data-etat="normal" aria-pressed="true">Micro trouvé</button>
+    <button type="button" data-etat="vide" aria-pressed="false">Aucun micro</button>
+    <button type="button" data-etat="chargement" aria-pressed="false">Vérification en cours</button>
+    <button type="button" data-etat="erreur" aria-pressed="false">Accès refusé par Windows</button>
+  </div>
+</header>
+
+<main>
+  <!-- Étape 1 : le préréglage -->
+  <section class="etape" id="etape-1" aria-label="Étape 1 : le préréglage">
+    <p class="etape-legende petit"><b>Étape 1</b> · le préréglage, au premier lancement de Wouzz</p>
+    <div class="bureau">
+      <div class="bureau-icones" aria-hidden="true">
+        <span class="bureau-icone"><i class="corbeille"></i>Corbeille</span>
+        <span class="bureau-icone"><i></i>Tutos Excel</span>
+        <span class="bureau-icone"><i></i>Formation Word</span>
+      </div>
+      <div class="bureau-zone">
+        <article class="fenetre" aria-labelledby="titre-1" aria-describedby="intro-1">
+          <header class="barre-titre">
+            <span class="marque"><svg class="icone" aria-hidden="true"><use href="#i-wouzz"/></svg>Wouzz</span>
+            <button class="fermer" type="button" aria-label="Fermer l'accueil (Wouzz se ferme, l'accueil reviendra au prochain lancement)" title="Fermer : Wouzz se ferme"><svg class="icone petite" aria-hidden="true"><use href="#i-fermer"/></svg></button>
+          </header>
+          <div class="progression">
+            <p><span class="numero" aria-label="Étape 1 sur 2">1 / 2</span><span class="nom-etape petit">Le préréglage</span></p>
+            <ol aria-hidden="true"><li class="fait"></li><li></li></ol>
+          </div>
+          <div class="corps">
+            <h2 id="titre-1">Bienvenue dans Wouzz</h2>
+            <p class="intro" id="intro-1">Un préréglage règle les effets et la vidéo d'un seul coup.</p>
+            <fieldset class="choix">
+              <legend class="sr-only">Préréglage de départ</legend>
+              <label class="carte-prereglage">
+                <input type="radio" name="prereglage-1" value="tutoriel" checked>
+                <span class="carte-tete">
+                  <span class="carte-nom">Tutoriel</span>
+                  <span class="choisi"><span class="pastille" aria-hidden="true"><svg class="icone"><use href="#i-check"/></svg></span>Choisi</span>
+                </span>
+                <span class="index" role="list" aria-label="Ce que le préréglage active">
+                  <span role="listitem"><svg class="icone petite" aria-hidden="true"><use href="#i-anneau"/></svg><span class="index-nom">Anneau</span><span class="index-detail">autour du curseur</span></span>
+                  <span role="listitem"><svg class="icone petite" aria-hidden="true"><use href="#i-clic"/></svg><span class="index-nom">Effets de clic</span><span class="index-detail">gauche et droit</span></span>
+                  <span role="listitem"><svg class="icone petite" aria-hidden="true"><use href="#i-clavier"/></svg><span class="index-nom">Affichage des touches</span><span class="index-detail">raccourcis à l'écran</span></span>
+                  <span role="listitem"><svg class="icone petite" aria-hidden="true"><use href="#i-micro"/></svg><span class="index-nom">Micro</span><span class="index-detail">votre voix</span></span>
+                  <span role="listitem"><svg class="icone petite" aria-hidden="true"><use href="#i-video"/></svg><span class="index-nom">Vidéo</span><span class="index-detail mono">MP4 · 1080p · 30 i/s</span></span>
+                </span>
+              </label>
+            </fieldset>
+            <p class="note petit">Wouzz garde ce choix pour les lancements suivants.</p>
+          </div>
+          <footer class="pied">
+            <div class="principal-zone">
+              <a class="bouton bouton-principal" href="#etape-2">Suivant<svg class="icone" aria-hidden="true"><use href="#i-fleche-d"/></svg></a>
+            </div>
+          </footer>
+        </article>
+      </div>
+      <div class="barre-taches" aria-hidden="true">
+        <div class="applis"><i class="demarrer"></i><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="zone-notif"><span class="chevron"></span><span class="reseau"></span><span class="horloge mono">09:42<br>06/12/2026</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Étape 2 : le micro -->
+  <section class="etape" id="etape-2" aria-label="Étape 2 : le micro">
+    <p class="etape-legende petit"><b>Étape 2</b> · le micro par défaut de Windows</p>
+    <div class="bureau">
+      <div class="bureau-icones" aria-hidden="true">
+        <span class="bureau-icone"><i class="corbeille"></i>Corbeille</span>
+        <span class="bureau-icone"><i></i>Tutos Excel</span>
+        <span class="bureau-icone"><i></i>Formation Word</span>
+      </div>
+      <div class="bureau-zone">
+        <article class="fenetre" aria-labelledby="titre-2" aria-describedby="intro-2">
+          <header class="barre-titre">
+            <span class="marque"><svg class="icone" aria-hidden="true"><use href="#i-wouzz"/></svg>Wouzz</span>
+            <button class="fermer" type="button" aria-label="Fermer l'accueil (Wouzz se ferme, l'accueil reviendra au prochain lancement)" title="Fermer : Wouzz se ferme"><svg class="icone petite" aria-hidden="true"><use href="#i-fermer"/></svg></button>
+          </header>
+          <div class="progression">
+            <p><span class="numero" aria-label="Étape 2 sur 2">2 / 2</span><span class="nom-etape petit">Le micro</span></p>
+            <ol aria-hidden="true"><li class="fait"></li><li class="fait"></li></ol>
+          </div>
+          <div class="corps">
+            <h2 id="titre-2">Votre micro</h2>
+            <p class="intro" id="intro-2">Wouzz enregistre votre voix avec le micro par défaut de Windows.</p>
+
+            <!-- Normal : micro trouvé, jauge qui bouge -->
+            <div class="micro" data-pour="normal">
+              <div class="micro-tete">
+                <svg class="icone" aria-hidden="true"><use href="#i-micro"/></svg>
+                <span class="nom"><strong>Micro-casque USB</strong><span class="petit secondaire">Micro par défaut de Windows</span></span>
+                <span class="statut statut-ok"><svg class="icone petite" aria-hidden="true"><use href="#i-check"/></svg>Trouvé</span>
+              </div>
+              <p class="jauge-libelle" id="jauge-libelle">Dites « Bonjour » : la jauge bouge quand le micro vous entend.</p>
+              <div class="jauge" role="meter" aria-labelledby="jauge-libelle" aria-valuemin="0" aria-valuemax="100" aria-valuenow="62" aria-valuetext="Le micro capte votre voix"><span class="jauge-niveau"></span></div>
+              <div class="jauge-echelle" aria-hidden="true"><span>silence</span><span>voix forte</span></div>
+            </div>
+
+            <!-- Chargement : vérification en cours -->
+            <div class="micro" data-pour="chargement" aria-busy="true">
+              <div class="micro-tete">
+                <span class="roue" aria-hidden="true"></span>
+                <span class="nom" role="status"><strong>Vérification du micro…</strong><span class="petit secondaire">Wouzz cherche le micro par défaut de Windows. Quelques instants.</span></span>
+              </div>
+              <div class="jauge" aria-hidden="true"></div>
+            </div>
+
+            <!-- Vide : aucun micro trouvé -->
+            <div class="message message-alerte" data-pour="vide" role="status">
+              <svg class="icone" aria-hidden="true"><use href="#i-micro-barre"/></svg>
+              <p class="message-titre">Aucun micro trouvé</p>
+              <p>Vous pourrez enregistrer sans voix. Pour ajouter votre voix, branchez un micro, puis vérifiez de nouveau.</p>
+            </div>
+            <div class="actions-etat" data-pour="vide"><div class="actions-ligne">
+              <button class="bouton bouton-secondaire" type="button"><svg class="icone petite" aria-hidden="true"><use href="#i-actualiser"/></svg>Vérifier de nouveau</button>
+            </div></div>
+
+            <!-- Erreur : accès refusé par Windows -->
+            <div class="message message-erreur" data-pour="erreur" role="alert">
+              <svg class="icone" aria-hidden="true"><use href="#i-bloque"/></svg>
+              <p class="message-titre">Windows bloque l'accès au micro</p>
+              <p class="petit">Wouzz fonctionne, sans voix dans les vidéos. Pour autoriser le micro :</p>
+              <ol>
+                <li>Ouvrez les paramètres du micro <span class="chemin">(Confidentialité et sécurité › Microphone)</span>.</li>
+                <li>Activez « Autoriser les applications de bureau à accéder à votre microphone ».</li>
+                <li>Revenez ici et vérifiez de nouveau.</li>
+              </ol>
+            </div>
+            <div class="actions-etat" data-pour="erreur"><div class="actions-ligne">
+              <button class="bouton bouton-secondaire" type="button">Ouvrir les paramètres du micro<svg class="icone petite" aria-hidden="true"><use href="#i-externe"/></svg></button>
+              <button class="bouton bouton-discret" type="button"><svg class="icone petite" aria-hidden="true"><use href="#i-actualiser"/></svg>Vérifier de nouveau</button>
+            </div></div>
+
+            <p class="rappel petit"><svg class="icone" aria-hidden="true"><use href="#i-wouzz"/></svg><span>Démarrez un enregistrement depuis l'icône près de l'horloge, ou avec <span class="raccourci"><kbd>Ctrl</kbd> + <kbd>Maj</kbd> + <kbd>R</kbd></span></span></p>
+          </div>
+          <footer class="pied">
+            <a class="bouton bouton-discret" href="#etape-1"><svg class="icone petite" aria-hidden="true"><use href="#i-fleche-g"/></svg>Précédent</a>
+            <div class="principal-zone">
+              <button class="bouton bouton-principal en-ligne" type="button" data-pour="normal vide erreur">Terminer</button>
+              <button class="bouton bouton-principal en-ligne" type="button" data-pour="chargement" disabled>Terminer</button>
+            </div>
+          </footer>
+        </article>
+      </div>
+      <div class="barre-taches" aria-hidden="true">
+        <div class="applis"><i class="demarrer"></i><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="zone-notif"><span class="chevron"></span><span class="reseau"></span><span class="horloge mono">09:43<br>06/12/2026</span></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+  const boutons = document.querySelectorAll('[data-selecteur-etats] [data-etat]');
+  boutons.forEach((bouton) => {
+    bouton.addEventListener('click', () => {
+      document.body.dataset.etat = bouton.dataset.etat;
+      boutons.forEach((b) => b.setAttribute('aria-pressed', String(b === bouton)));
+    });
+  });
+</script>
+</body>
+</html>
