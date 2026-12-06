@@ -12,8 +12,7 @@ use std::time::{Duration, Instant};
 
 use super::ring::Color;
 use super::typed_line::TypedLine;
-use crate::features::input::domain::field_state::{FocusConfirmation, FocusStamp};
-use crate::features::input::domain::key_display_rules::TypingEdit;
+use crate::features::input::{FocusConfirmation, FocusStamp, TypingEdit};
 
 /// Durée d'affichage d'un raccourci (« environ deux secondes »).
 const DISPLAY_DURATION: Duration = Duration::from_secs(2);

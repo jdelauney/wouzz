@@ -11,8 +11,7 @@ use windows::core::Result;
 use super::banner_canvas::BannerCanvas;
 use super::layered_window::LayeredWindow;
 use super::screen::{STANDARD_DPI, monitor_dpi, work_area};
-use crate::features::input::KeyEvent;
-use crate::features::input::domain::field_state::SharedFieldState;
+use crate::features::input::{KeyEvent, SharedFieldState};
 use crate::features::overlay::domain::keys_banner::{BannerMetrics, KeysBanner};
 
 pub struct KeysBannerLayer {

@@ -26,8 +26,7 @@ use super::layered_window::LayeredWindow;
 use super::ring_bitmap::RingBitmap;
 use super::screen::{STANDARD_DPI, cursor_position, is_cursor_visible, monitor_dpi};
 use super::wave_layer::WaveLayer;
-use crate::features::input::domain::field_state::SharedFieldState;
-use crate::features::input::{ClickEvent, KeyEvent};
+use crate::features::input::{ClickEvent, KeyEvent, SharedFieldState};
 use crate::features::overlay::EffectsState;
 use crate::features::overlay::domain::ring::Ring;
 
@@ -195,7 +194,7 @@ impl OverlayLoop {
         }
     }
 
-    /// Montre le dernier raccourci reçu dans le bandeau, sur l'écran du curseur.
+    /// Fait passer au bandeau les raccourcis et le texte tapé reçus, puis le dessine sur l'écran du curseur.
     fn draw_keys(&mut self, keys: &Receiver<KeyEvent>) {
         while let Ok(event) = keys.try_recv() {
             self.keys.show(event);

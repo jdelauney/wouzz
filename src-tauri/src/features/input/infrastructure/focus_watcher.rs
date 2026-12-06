@@ -27,12 +27,12 @@ use windows::Win32::UI::Accessibility::{
     UnhookWinEvent,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    EVENT_OBJECT_FOCUS, KillTimer, PostThreadMessageW, SetTimer, WINEVENT_OUTOFCONTEXT,
-    WINEVENT_SKIPOWNPROCESS, WM_QUIT,
+    DispatchMessageW, EVENT_OBJECT_FOCUS, GetMessageW, KillTimer, MSG, PostThreadMessageW,
+    SetTimer, TranslateMessage, WINEVENT_OUTOFCONTEXT, WINEVENT_SKIPOWNPROCESS, WM_QUIT,
 };
 use windows::core::Result;
 
-use super::hook_thread::{run_message_loop, thread_id_with_queue};
+use super::hook_thread::thread_id_with_queue;
 use crate::features::input::domain::field_state::{FieldState, SharedFieldState};
 
 /// Relève de secours : rattrape un événement de focus manqué, et fournit la relecture du champ que
@@ -140,8 +140,25 @@ fn watch(ready: &Sender<std::result::Result<u32, String>>) {
     let timer = unsafe { SetTimer(None, 0, SAFETY_POLL_MS, Some(on_safety_timer)) };
     publish_current_field();
     let _ = ready.send(Ok(thread_id_with_queue()));
-    run_message_loop();
+    run_dispatch_loop();
     release(hook, timer);
+}
+
+/// Pompe les messages ET les distribue : c'est `DispatchMessageW` qui appelle le minuteur de secours
+/// et le hook d'événements de focus (`WINEVENT_OUTOFCONTEXT`). Sans elle, ces rappels ne tournent
+/// jamais. S'arrête au `WM_QUIT` (valeur 0) ou sur erreur (valeur -1).
+fn run_dispatch_loop() {
+    let mut message = MSG::default();
+    loop {
+        // SAFETY : `message` vit pendant toute la boucle ; `GetMessageW` le remplit.
+        let result = unsafe { GetMessageW(&mut message, None, 0, 0) };
+        if result.0 <= 0 {
+            return;
+        }
+        // SAFETY : `message` vient d'être rempli par `GetMessageW` ; ces appels ne lisent que lui.
+        let _ = unsafe { TranslateMessage(&message) };
+        let _ = unsafe { DispatchMessageW(&message) };
+    }
 }
 
 fn release(hook: HWINEVENTHOOK, timer: usize) {

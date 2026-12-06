@@ -10,15 +10,14 @@
 use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
-use crate::features::input::domain::field_state::{Confirmation, FocusConfirmation, FocusStamp};
-use crate::features::input::domain::key_display_rules::TypingEdit;
+use crate::features::input::{Confirmation, FocusConfirmation, FocusStamp, TypingEdit};
 
 /// Le texte s'efface environ deux secondes après la dernière touche.
 const DISPLAY_DURATION: Duration = Duration::from_secs(2);
 
-/// Attente minimale avant d'afficher un caractère : laisse à Windows le temps de livrer
-/// l'événement de focus d'un changement qui précède la touche (quelques ms en pratique, jusqu'à
-/// quelques dizaines sous charge). Elle double la relecture du champ, qui reste exigée.
+/// Délai minimal avant d'afficher un caractère : la relecture qui le confirme doit avoir COMMENCÉ
+/// au moins ce délai après l'appui. Laisse à Windows le temps de livrer l'événement de focus d'un
+/// changement qui précède la touche (quelques ms en pratique, jusqu'à quelques dizaines sous charge).
 const CONFIRMATION_DELAY: Duration = Duration::from_millis(150);
 
 /// Sans relecture du champ dans ce délai (suivi bloqué, application qui ne répond pas), la
@@ -57,11 +56,11 @@ impl TypedLine {
     pub fn confirm_pending(&mut self, now: Instant, focus: &impl FocusConfirmation) {
         while let Some(&pending) = self.pending.front() {
             let age = now.saturating_duration_since(pending.at);
-            match focus.confirm(&pending.stamp) {
+            let read_after = pending.at + CONFIRMATION_DELAY;
+            match focus.confirm(&pending.stamp, read_after) {
                 Confirmation::Rejected => return self.clear(),
                 Confirmation::Waiting if age >= CONFIRMATION_TIMEOUT => return self.clear(),
                 Confirmation::Waiting => return,
-                Confirmation::Confirmed if age < CONFIRMATION_DELAY => return,
                 Confirmation::Confirmed => {}
             }
             self.pending.pop_front();

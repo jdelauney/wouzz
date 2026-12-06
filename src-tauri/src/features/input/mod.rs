@@ -3,8 +3,9 @@
 
 use std::time::Instant;
 
-use domain::field_state::FocusStamp;
-use domain::key_display_rules::TypingEdit;
+// Types que `overlay` utilise : réexportés ici pour qu'il ne touche pas aux fichiers internes.
+pub use domain::field_state::{Confirmation, FocusConfirmation, FocusStamp, SharedFieldState};
+pub use domain::key_display_rules::TypingEdit;
 
 pub mod domain {
     pub mod field_state;

@@ -3,6 +3,7 @@
 // focus est remplacé par une doublure de `FocusProbe`. Aucun `Debug` sur les touches : on compare
 // avec `==`, jamais avec `assert_eq!`.
 
+use std::thread;
 use std::time::{Duration, Instant};
 
 use wouzz_lib::features::input::domain::field_state::{FieldState, FocusProbe, SharedFieldState};
@@ -50,6 +51,7 @@ fn is_nothing(decision: &KeyDecision) -> bool {
     *decision == KeyDecision::Nothing
 }
 
+// US-003-2 – Mot de passe tapé dans un champ de mot de passe : aucune touche ne s'affiche
 #[test]
 fn password_typed_in_password_field_shows_nothing() {
     let field = FixedField(FieldState::Password);
@@ -58,6 +60,7 @@ fn password_typed_in_password_field_shows_nothing() {
     }
 }
 
+// US-003-2 – Raccourci pressé dans un champ de mot de passe : il ne s'affiche pas non plus
 #[test]
 fn shortcut_in_password_field_is_not_shown_either() {
     let field = FixedField(FieldState::Password);
@@ -65,6 +68,7 @@ fn shortcut_in_password_field_is_not_shown_either() {
     assert!(is_nothing(&decide(&field, VK_RETURN, Modifiers::default())));
 }
 
+// US-003-2 – Sortie du champ de mot de passe : les raccourcis s'affichent de nouveau
 #[test]
 fn shortcuts_show_again_after_leaving_password_field() {
     let focus = SharedFieldState::new();
@@ -108,6 +112,7 @@ fn confirm_read(focus: &SharedFieldState, state: FieldState) {
     focus.finish_read(state);
 }
 
+// US-003-2 – Option « Afficher aussi la frappe » cochée et champ de mot de passe : rien ne s'affiche
 #[test]
 fn typing_option_checked_in_password_field_shows_nothing() {
     let focus = SharedFieldState::new();
@@ -147,6 +152,8 @@ fn typed_character_is_shown_once_the_field_is_read_after_the_key() {
     banner.confirm_typing(later, &focus);
     assert!(banner.text_at(later).is_none());
 
+    // Relecture commencée à appui + 160 ms, donc après le délai de confirmation (150 ms).
+    thread::sleep(Duration::from_millis(160));
     confirm_read(&focus, FieldState::NotPassword);
     banner.confirm_typing(later, &focus);
     assert!(banner.text_at(later) == Some("S".to_string()));
@@ -205,6 +212,8 @@ fn typed_text_is_erased_about_two_seconds_after_the_last_key() {
     banner.show_typing(TypingEdit::Char('T'), stamp, pressed_at);
     banner.show_typing(TypingEdit::Backspace, stamp, pressed_at);
     banner.show_typing(TypingEdit::Char('o'), stamp, pressed_at);
+    // Relecture commencée à appui + 160 ms, donc après le délai de confirmation (150 ms).
+    thread::sleep(Duration::from_millis(160));
     confirm_read(&focus, FieldState::NotPassword);
 
     let shown = pressed_at + Duration::from_millis(300);
@@ -215,4 +224,40 @@ fn typed_text_is_erased_about_two_seconds_after_the_last_key() {
             .text_at(pressed_at + Duration::from_millis(2100))
             .is_none()
     );
+}
+
+// Confirmation du texte tapé : une relecture ne confirme un caractère que si elle a COMMENCÉ au moins
+// 150 ms après l'appui (une relecture plus proche peut avoir lu l'ancien champ).
+
+#[test]
+fn typed_character_is_not_shown_when_read_started_before_the_delay() {
+    let focus = SharedFieldState::new();
+    confirm_read(&focus, FieldState::NotPassword);
+    let mut banner = KeysBanner::default();
+    let pressed_at = Instant::now();
+    let stamp = focus.stamp().expect("champ ordinaire confirmé");
+    banner.show_typing(TypingEdit::Char('S'), stamp, pressed_at);
+
+    // Relecture commencée juste après l'appui, donc avant appui + 150 ms : elle ne confirme rien.
+    confirm_read(&focus, FieldState::NotPassword);
+    let later = pressed_at + Duration::from_millis(400);
+    banner.confirm_typing(later, &focus);
+    assert!(banner.text_at(later).is_none());
+}
+
+#[test]
+fn typed_character_is_shown_when_read_started_after_the_delay() {
+    let focus = SharedFieldState::new();
+    confirm_read(&focus, FieldState::NotPassword);
+    let mut banner = KeysBanner::default();
+    let pressed_at = Instant::now();
+    let stamp = focus.stamp().expect("champ ordinaire confirmé");
+    banner.show_typing(TypingEdit::Char('S'), stamp, pressed_at);
+
+    // Relecture commencée à appui + 160 ms, donc après le délai : elle confirme le caractère.
+    thread::sleep(Duration::from_millis(160));
+    confirm_read(&focus, FieldState::NotPassword);
+    let later = pressed_at + Duration::from_millis(400);
+    banner.confirm_typing(later, &focus);
+    assert!(banner.text_at(later) == Some("S".to_string()));
 }

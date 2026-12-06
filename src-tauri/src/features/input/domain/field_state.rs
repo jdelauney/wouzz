@@ -8,11 +8,14 @@
 // Pour le texte tapé (option « Afficher aussi la frappe »), l'état ne suffit pas : entre le vrai
 // changement de focus et son traitement par le suivi, une touche peut être jugée avec l'ancien
 // état. L'état porte donc aussi un numéro de génération (changé à chaque événement de focus et à
-// chaque changement d'état) et un compteur de relectures du champ : un caractère n'est montré que
-// si, après son appui, le champ a été relu et confirmé ordinaire, sans changement entre-temps.
+// chaque changement d'état) et l'instant de début de la dernière relecture terminée : un caractère
+// n'est montré que si une relecture, commencée assez tard après son appui, a confirmé le champ
+// ordinaire, sans changement entre-temps. Une relecture commencée avant ce délai peut encore lire
+// l'ancien champ.
 
-use std::sync::Arc;
 use std::sync::atomic::{AtomicU8, AtomicU64, Ordering};
+use std::sync::{Arc, OnceLock};
+use std::time::Instant;
 
 /// Ce qu'on sait du champ qui a le focus. Pas de `Debug`, comme les touches : rien à journaliser.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -52,26 +55,40 @@ const CODE_NOT_PASSWORD: u8 = 0;
 const CODE_PASSWORD: u8 = 1;
 const CODE_UNKNOWN: u8 = 2;
 
+/// Valeur de « aucune relecture terminée » : plus grande que tout instant borné par `nanos_since_base`.
+const NO_READ: u64 = u64::MAX;
+
+/// Repère commun des instants stockés dans les variables atomiques. Initialisé par
+/// `SharedFieldState::new`, avant toute touche : un instant pris ensuite ne lui est jamais antérieur.
+fn clock_base() -> Instant {
+    static BASE: OnceLock<Instant> = OnceLock::new();
+    *BASE.get_or_init(Instant::now)
+}
+
+/// Nanosecondes depuis `clock_base`, bornées pour que `NO_READ` reste distinct.
+fn nanos_since_base(instant: Instant) -> u64 {
+    let nanos = instant.saturating_duration_since(clock_base()).as_nanos();
+    u64::try_from(nanos).map_or(NO_READ - 1, |value| value.min(NO_READ - 1))
+}
+
 /// « Le champ actif est-il un mot de passe ? » : la question que posent les règles, quel que soit
 /// celui qui y répond (suivi UI Automation en production, doublure dans les tests).
 pub trait FocusProbe {
     fn field_state(&self) -> FieldState;
 }
 
-/// Cliché pris à l'appui d'une touche : la génération du focus et le nombre de relectures déjà
-/// commencées. Pas de `Debug` : il accompagne une touche.
+/// Cliché pris à l'appui d'une touche : la génération du focus. Pas de `Debug` : il accompagne une touche.
 #[derive(Clone, Copy)]
 pub struct FocusStamp {
     generation: u64,
-    reads_started: u64,
 }
 
 /// Verdict sur un caractère tapé, une fois son cliché comparé à l'état courant.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Confirmation {
-    /// Le champ a été relu après l'appui, sans changement : le caractère peut s'afficher.
+    /// Une relecture commencée assez tard après l'appui a confirmé le champ : le caractère peut s'afficher.
     Confirmed,
-    /// Pas encore de relecture postérieure à l'appui : on attend.
+    /// Pas encore de relecture commencée assez tard : on attend.
     Waiting,
     /// Le focus a bougé, ou le champ n'est plus confirmé ordinaire : le caractère est jeté.
     Rejected,
@@ -79,7 +96,8 @@ pub enum Confirmation {
 
 /// « Ce caractère tapé tout à l'heure peut-il s'afficher ? » : la question que pose le texte tapé.
 pub trait FocusConfirmation {
-    fn confirm(&self, stamp: &FocusStamp) -> Confirmation;
+    /// `read_after` : instant à partir duquel une relecture doit avoir commencé (appui + délai).
+    fn confirm(&self, stamp: &FocusStamp, read_after: Instant) -> Confirmation;
 }
 
 /// Ce que partagent le fil de suivi (seul écrivain) et ses lecteurs, en variables atomiques :
@@ -87,8 +105,10 @@ pub trait FocusConfirmation {
 struct Shared {
     code: AtomicU8,
     generation: AtomicU64,
-    reads_started: AtomicU64,
-    reads_done: AtomicU64,
+    /// Début de la relecture en cours (nanosecondes depuis `clock_base`).
+    current_read_start_ns: AtomicU64,
+    /// Début de la dernière relecture terminée, `NO_READ` tant qu'il n'y en a pas.
+    last_read_start_ns: AtomicU64,
 }
 
 /// État du champ partagé entre le fil de suivi (qui l'écrit) et le hook clavier (qui le lit).
@@ -100,12 +120,13 @@ pub struct SharedFieldState {
 impl SharedFieldState {
     /// Au départ l'état est « inconnu » : rien ne s'affiche tant que le suivi n'a rien confirmé.
     pub fn new() -> Self {
+        clock_base();
         Self {
             shared: Arc::new(Shared {
                 code: AtomicU8::new(CODE_UNKNOWN),
                 generation: AtomicU64::new(0),
-                reads_started: AtomicU64::new(0),
-                reads_done: AtomicU64::new(0),
+                current_read_start_ns: AtomicU64::new(0),
+                last_read_start_ns: AtomicU64::new(NO_READ),
             }),
         }
     }
@@ -126,15 +147,21 @@ impl SharedFieldState {
         self.shared.code.store(CODE_UNKNOWN, Ordering::SeqCst);
     }
 
-    /// Le suivi commence à relire le champ au focus.
+    /// Le suivi commence à relire le champ au focus : l'instant de début est noté.
     pub fn begin_read(&self) {
-        self.shared.reads_started.fetch_add(1, Ordering::SeqCst);
+        let started = nanos_since_base(Instant::now());
+        self.shared
+            .current_read_start_ns
+            .store(started, Ordering::SeqCst);
     }
 
-    /// Le suivi a fini de relire le champ : il publie l'état lu, puis compte la relecture.
+    /// Le suivi a fini de relire le champ : il publie l'état lu, puis note le début de cette relecture.
     pub fn finish_read(&self, state: FieldState) {
         self.set(state);
-        self.shared.reads_done.fetch_add(1, Ordering::SeqCst);
+        let started = self.shared.current_read_start_ns.load(Ordering::SeqCst);
+        self.shared
+            .last_read_start_ns
+            .store(started, Ordering::SeqCst);
     }
 
     /// Cliché à prendre à l'appui d'une touche ; `None` si le champ n'est pas confirmé ordinaire
@@ -142,11 +169,9 @@ impl SharedFieldState {
     /// changement entre les deux lectures donne un cliché périmé, donc un caractère jeté.
     pub fn stamp(&self) -> Option<FocusStamp> {
         let generation = self.shared.generation.load(Ordering::SeqCst);
-        let reads_started = self.shared.reads_started.load(Ordering::SeqCst);
-        self.field_state().allows_display().then_some(FocusStamp {
-            generation,
-            reads_started,
-        })
+        self.field_state()
+            .allows_display()
+            .then_some(FocusStamp { generation })
     }
 }
 
@@ -163,16 +188,19 @@ impl FocusProbe for SharedFieldState {
 }
 
 impl FocusConfirmation for SharedFieldState {
-    /// Confirmé seulement si une relecture commencée APRÈS l'appui est terminée, que le champ y a
-    /// été lu ordinaire, et que le focus n'a pas bougé depuis l'appui. Une relecture déjà en cours
-    /// à l'appui ne compte pas : elle a pu lire l'ancien champ.
-    fn confirm(&self, stamp: &FocusStamp) -> Confirmation {
-        let reads_done = self.shared.reads_done.load(Ordering::SeqCst);
+    /// Confirmé seulement si la dernière relecture terminée a COMMENCÉ à `read_after` ou après (appui
+    /// + délai), que le champ y a été lu ordinaire, et que le focus n'a pas bougé depuis l'appui.
+    ///
+    /// Une relecture commencée plus tôt peut avoir lu l'ancien champ : elle ne compte pas.
+    fn confirm(&self, stamp: &FocusStamp, read_after: Instant) -> Confirmation {
+        let last_read_start = self.shared.last_read_start_ns.load(Ordering::SeqCst);
         let is_ordinary = self.field_state().allows_display();
         let generation = self.shared.generation.load(Ordering::SeqCst);
+        let is_read_after =
+            last_read_start != NO_READ && last_read_start >= nanos_since_base(read_after);
         if generation != stamp.generation || !is_ordinary {
             Confirmation::Rejected
-        } else if reads_done > stamp.reads_started {
+        } else if is_read_after {
             Confirmation::Confirmed
         } else {
             Confirmation::Waiting
