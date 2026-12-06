@@ -101,7 +101,6 @@ fn run(
             overlay.run(effects, stop_requested);
         }
         Err(error) => {
-            eprintln!("calque d'effets indisponible : {error}");
             let _ = ready.send(Err(error.to_string()));
         }
     }
@@ -237,6 +236,7 @@ fn pump_messages() {
     let mut message = MSG::default();
     // SAFETY : `message` vit pendant toute la boucle ; les messages sont ceux de ce fil.
     while unsafe { PeekMessageW(&mut message, None, 0, 0, PM_REMOVE) }.as_bool() {
+        // SAFETY : message reçu par ce fil, valide pendant l'appel.
         unsafe {
             let _ = TranslateMessage(&message);
             DispatchMessageW(&message);
