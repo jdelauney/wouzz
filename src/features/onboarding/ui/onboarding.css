@@ -14,3 +14,31 @@
     transform: none;
   }
 }
+
+/* Étape 2 : le nouveau bloc du micro arrive en 250 ms (fondu et glissement de 4 px) */
+@keyframes mic-enter {
+  from {
+    opacity: 0;
+    transform: translateY(0.25rem);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Vérification du micro : une roue à vitesse constante, la jauge vide qui pulse doucement */
+@keyframes mic-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes mic-wait {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 1;
+  }
+}

@@ -16,6 +16,7 @@ use wasapi::{
     StreamMode, WasapiError, WaveFormat, initialize_mta,
 };
 
+use super::microphone_open_error::classify_open_error;
 use crate::features::recording::domain::av_clock::VOICE_SAMPLE_RATE;
 use crate::features::recording::{
     AudioPacket, AudioSink, Microphone, MicrophoneError, MicrophoneRead, SharedClock, VoiceFeed,
@@ -29,37 +30,14 @@ const OPEN_TIMEOUT: Duration = Duration::from_secs(5);
 /// Octets d'un échantillon mono 16 bits.
 const BYTES_PER_FRAME: usize = 2;
 
-// Codes d'erreur Windows (HRESULT) qui disent pourquoi le micro ne s'ouvre pas.
-/// `E_ACCESSDENIED` : les paramètres de confidentialité bloquent le micro.
-const HRESULT_ACCESS_DENIED: i32 = 0x8007_0005_u32 as i32;
-/// `E_NOTFOUND` : aucun périphérique de capture par défaut.
-const HRESULT_NOT_FOUND: i32 = 0x8007_0490_u32 as i32;
-/// `AUDCLNT_E_DEVICE_INVALIDATED` : le périphérique vient d'être débranché.
-const HRESULT_DEVICE_INVALIDATED: i32 = 0x8889_0004_u32 as i32;
-
-/// Ce que dit le code d'erreur de Windows sur l'échec d'ouverture du micro.
-fn classify_hresult(code: i32) -> MicrophoneError {
-    match code {
-        HRESULT_ACCESS_DENIED => MicrophoneError::AccessDenied,
-        HRESULT_NOT_FOUND | HRESULT_DEVICE_INVALIDATED => MicrophoneError::NoDevice,
-        _ => MicrophoneError::Open,
-    }
-}
-
-fn classify_open_error(error: &WasapiError) -> MicrophoneError {
-    match error {
-        WasapiError::DeviceNotFound(_) => MicrophoneError::NoDevice,
-        WasapiError::Windows(windows_error) => classify_hresult(windows_error.code().0),
-        _ => MicrophoneError::Open,
-    }
-}
-
 /// Le micro ouvert, prêt à lire ; le flux ne démarre qu'à la première lecture.
 pub struct WasapiMicrophone {
     client: AudioClient,
     capture: AudioCaptureClient,
     event: Handle,
     started: bool,
+    /// Le nom du micro, pour l'accueil seulement : jamais écrit ni journalisé.
+    device_name: String,
 }
 
 impl WasapiMicrophone {
@@ -82,6 +60,7 @@ impl WasapiMicrophone {
             .or_else(|_| {
                 enumerator.get_default_device_for_role(Direction::Capture, Role::Console)
             })?;
+        let device_name = device.get_friendlyname().unwrap_or_default();
         let mut client = device.get_iaudioclient()?;
         let format = WaveFormat::new(16, 16, SampleType::Int, VOICE_SAMPLE_RATE as usize, 1, None);
         let (period, _) = client.get_device_period()?;
@@ -97,7 +76,12 @@ impl WasapiMicrophone {
             capture,
             event,
             started: false,
+            device_name,
         })
+    }
+
+    pub fn device_name(&self) -> &str {
+        &self.device_name
     }
 
     /// Lit le paquet prêt, s'il y en a un. Un `timestamp_error` de Windows rend son heure douteuse.
@@ -268,37 +252,4 @@ fn voice_main(
 /// Seule la raison technique va au journal, sans nom de périphérique.
 fn log_failure(reason: &str) {
     eprintln!("micro : {reason}");
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn reconnait_l_acces_refuse_par_windows() {
-        assert_eq!(
-            classify_hresult(HRESULT_ACCESS_DENIED),
-            MicrophoneError::AccessDenied
-        );
-    }
-
-    #[test]
-    fn reconnait_l_absence_de_micro() {
-        assert_eq!(
-            classify_hresult(HRESULT_NOT_FOUND),
-            MicrophoneError::NoDevice
-        );
-        assert_eq!(
-            classify_hresult(HRESULT_DEVICE_INVALIDATED),
-            MicrophoneError::NoDevice
-        );
-    }
-
-    #[test]
-    fn un_autre_code_reste_une_ouverture_impossible() {
-        assert_eq!(
-            classify_hresult(0x8000_4005_u32 as i32),
-            MicrophoneError::Open
-        );
-    }
 }

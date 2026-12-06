@@ -29,8 +29,10 @@ pub mod infrastructure {
     pub mod control_windows;
     pub mod disk_space;
     pub mod frame_scaler;
+    pub mod mic_level;
     pub mod mic_warning_window;
     pub mod microphone;
+    pub mod microphone_open_error;
     pub mod microphone_probe;
     pub mod screen_recorder;
     pub mod system_context;

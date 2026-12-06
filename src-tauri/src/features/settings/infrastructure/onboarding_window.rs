@@ -10,6 +10,7 @@ use std::sync::Arc;
 
 use tauri::{AppHandle, Manager, WindowEvent};
 
+use super::mic_check::MicCheck;
 use crate::features::overlay::EffectsState;
 use crate::features::recording::infrastructure::control_windows::{
     Anchor, ControlWindows, WindowSpec,
@@ -35,6 +36,7 @@ const ONBOARDING_WINDOW: WindowSpec = WindowSpec {
 pub fn launch(app: &tauri::App, status: StartupStatus) -> tauri::Result<()> {
     app.manage(status);
     app.manage(Arc::new(OnboardingSession::default()));
+    app.manage(MicCheck::default());
     let is_needed = app.state::<SettingsService>().is_onboarding_needed();
     if is_needed {
         match open_hidden(app) {
@@ -57,6 +59,7 @@ fn open_hidden(app: &tauri::App) -> Result<(), String> {
     let handle = app.handle().clone();
     window.on_window_event(move |event| {
         if matches!(event, WindowEvent::Destroyed) {
+            close_mic_check(&handle);
             quit_unless_finished(&handle);
         }
     });
@@ -74,7 +77,7 @@ fn quit_unless_finished(app: &AppHandle) {
 }
 
 /// Seule la fenêtre d'accueil peut commander ; son nom vient de Tauri, jamais de la page.
-fn is_onboarding(window: &tauri::Window) -> bool {
+pub fn is_onboarding(window: &tauri::Window) -> bool {
     window.label() == ONBOARDING_LABEL
 }
 
@@ -131,5 +134,12 @@ fn start_after_onboarding(app: &AppHandle) {
 pub fn quit_onboarding(window: tauri::Window) {
     if is_onboarding(&window) {
         let _ = window.destroy();
+    }
+}
+
+/// L'accueil est fermé (« Terminer », croix, Alt + F4) : le micro de la vérification se ferme avec lui.
+fn close_mic_check(app: &AppHandle) {
+    if let Some(check) = app.try_state::<MicCheck>() {
+        check.stop();
     }
 }

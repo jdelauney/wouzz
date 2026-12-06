@@ -30,6 +30,7 @@ use features::recording::{
     DiskGuard, MicrophoneGate, Notice, Notifier, RecordingService, SharedRecording,
 };
 use features::settings::SettingsService;
+use features::settings::infrastructure::mic_check as mic;
 use features::settings::infrastructure::onboarding_window::{
     finish_onboarding, onboarding_ready, quit_onboarding,
 };
@@ -272,7 +273,10 @@ pub fn run() {
             open_microphone_settings,
             onboarding_ready,
             finish_onboarding,
-            quit_onboarding
+            quit_onboarding,
+            mic::start_mic_check,
+            mic::stop_mic_check,
+            mic::open_mic_settings
         ])
         .setup(setup)
         .build(tauri::generate_context!())

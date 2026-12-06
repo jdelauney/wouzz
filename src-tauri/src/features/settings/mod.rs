@@ -15,6 +15,7 @@ pub mod domain {
 }
 
 pub mod infrastructure {
+    pub mod mic_check;
     pub mod onboarding_window;
     pub mod settings_store;
 }

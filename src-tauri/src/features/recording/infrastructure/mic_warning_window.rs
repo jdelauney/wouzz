@@ -189,7 +189,7 @@ pub fn open_microphone_settings(window: tauri::Window, warning: State<'_, MicWar
 }
 
 /// Ouvre `ms-settings:privacy-microphone` par le shell de Windows : adresse fixe, rien ne vient de la page.
-fn open_privacy_settings() -> Result<(), String> {
+pub fn open_privacy_settings() -> Result<(), String> {
     // SAFETY : les chaînes sont des littéraux UTF-16 terminés par zéro, valides pendant l'appel ;
     // aucune fenêtre parente ni paramètre, le shell lance seul la page des paramètres.
     let result = unsafe {

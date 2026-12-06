@@ -52,27 +52,27 @@ Statut : ✅ terminée · US-007
 
 ### T19 – Vérifier son micro à l'étape 2, ou savoir comment l'autoriser
 
-Statut : ⬜ à faire · US-007
+Statut : ✅ terminée · US-007
 
 > à l'étape 2, le nom du micro par défaut et une jauge qui bouge quand le créateur parle ; pendant la vérification, une roue et « Terminer » inactif ; sans micro : « Aucun micro trouvé, vous pourrez enregistrer sans voix » ; accès refusé : l'explication et « Ouvrir les paramètres du micro » ; dans les deux cas, « Terminer » reste possible et Wouzz fonctionne sans voix
 
 - ⚠️ Action de votre part : Tests : aucun (rythme rapide : « Étape 2 : la jauge bouge quand Claire parle, et le raccourci est rappelé », « Micro bloqué par Windows pendant l'accueil : on termine quand même » sont `@manuel`)
-- [ ] 🔵 Réaliser
+- [x] 🔵 Réaliser
   ```
   /pulse:implement US-007 T19
   ```
-- [ ] 🔵 Relire, puis tester vous-même
+- [x] 🔵 Relire, puis tester vous-même
   ```
   /pulse:review T19
   ```
-- [ ] 🔵 Enregistrer la version
+- [x] 🔵 Enregistrer la version
   ```
   /pulse:commit
   ```
 - ⚪ Ou les trois d'un coup, avec des points d'arrêt : `/pulse:spirc US-007 T19`
 
 🧪 Ce que vous vérifierez : US-007 critère 1 – dire « Bonjour » à l'étape 2 : la jauge bouge ; US-007 critère 3 – micro bloqué dans les paramètres de confidentialité : explication, le bouton ouvre la page du micro, « Terminer » : icône près de l'horloge, enregistrement sans voix ; reproduit les quatre états du micro de la maquette retenue (normal, vide, chargement, erreur)
-📄 Fichiers concernés : à créer : `src/app/onboarding/mic-check.tsx` · à modifier : `src-tauri/src/features/recording/infrastructure/microphone.rs`, `src-tauri/src/lib.rs`
+📄 Fichiers concernés : à créer : `src/features/onboarding/ui/` (`sections/mic-check.tsx`, composites `mic-*`, `containers/use-mic-check.ts`, `mic-check-state.ts` et son test, `elements/action-button.tsx`), `src-tauri/src/features/recording/infrastructure/mic_level.rs`, `src-tauri/src/features/recording/infrastructure/microphone_open_error.rs`, `src-tauri/src/features/settings/infrastructure/mic_check.rs` · à modifier : `src-tauri/src/features/recording/infrastructure/microphone.rs`, `src-tauri/src/lib.rs`, `src-tauri/src/features/recording/mod.rs`, `src-tauri/src/features/recording/infrastructure/mic_warning_window.rs`, `src-tauri/src/features/settings/mod.rs`, `src-tauri/src/features/settings/infrastructure/onboarding_window.rs`, `src/shared/lib/onboarding-api.ts`, `src/features/onboarding/ui/` (accueil, pied, pictogrammes, CSS, test)
 
 ## Fin de US-007
 

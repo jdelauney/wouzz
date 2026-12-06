@@ -8,6 +8,10 @@ export type GlyphName =
   | "microphone"
   | "video"
   | "check"
+  | "microphone-off"
+  | "blocked"
+  | "external"
+  | "refresh"
   | "close"
   | "arrow-right"
   | "arrow-left";
@@ -51,6 +55,22 @@ const GLYPHS: Record<GlyphName, ReactNode> = {
     </>
   ),
   check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
+  "microphone-off": (
+    <>
+      <rect x="9" y="3" width="6" height="11" rx="3" />
+      <path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6M4 4l16 16" />
+    </>
+  ),
+  blocked: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M5.6 5.6l12.8 12.8" />
+    </>
+  ),
+  external: (
+    <path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
+  ),
+  refresh: <path d="M20 11a8 8 0 1 0-2.3 5.7M20 4.5V11h-6.5" />,
   close: <path d="M6.5 6.5l11 11M17.5 6.5l-11 11" />,
   "arrow-right": <path d="M5 12h14M13 6l6 6-6 6" />,
   "arrow-left": <path d="M19 12H5M11 6l-6 6 6 6" />,

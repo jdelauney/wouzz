@@ -2,14 +2,17 @@ import { useEffect, useState } from "react";
 import {
   finishOnboarding,
   notifyOnboardingReady,
+  openMicSettings,
   quitOnboarding,
 } from "@/shared/lib/onboarding-api";
 import { OnboardingFooter } from "../composites/onboarding-footer";
 import { OnboardingProgress } from "../composites/onboarding-progress";
 import { OnboardingTitleBar } from "../composites/onboarding-title-bar";
+import { MicCheck } from "../sections/mic-check";
 import { MicStep } from "../sections/mic-step";
 import { PresetStep } from "../sections/preset-step";
 import { STEP_INTRO_ID, STEP_TITLE_ID } from "../step-ids";
+import { useMicCheck } from "./use-mic-check";
 import "../../../recording/ui/recording.css";
 import "../onboarding.css";
 
@@ -44,6 +47,12 @@ export function Onboarding() {
   };
 
   const isLast = step === STEP_COUNT;
+  const { state: mic, recheck } = useMicCheck(isLast);
+  const openSettings = () => {
+    openMicSettings().catch((error) => {
+      console.error("accueil : paramètres du micro non ouverts", error);
+    });
+  };
   return (
     <div
       role="dialog"
@@ -62,11 +71,22 @@ export function Onboarding() {
         stepName={STEP_NAMES[step - 1]}
       />
       <main className="grid content-start gap-4 overflow-y-auto px-6 pt-5 pb-6">
-        {isLast ? <MicStep /> : <PresetStep />}
+        {isLast ? (
+          <MicStep>
+            <MicCheck
+              state={mic}
+              onRecheck={recheck}
+              onOpenSettings={openSettings}
+            />
+          </MicStep>
+        ) : (
+          <PresetStep />
+        )}
       </main>
       <OnboardingFooter
         isFirst={step === 1}
         isLast={isLast}
+        isFinishDisabled={mic.status === "checking"}
         isBusy={isBusy}
         onPrevious={() => setStep(step - 1)}
         onNext={() => setStep(step + 1)}
