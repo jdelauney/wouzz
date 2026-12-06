@@ -5,31 +5,60 @@
 // l'arrêt : l'encodeur attend des données sur chaque piste ouverte, l'image ne doit jamais l'attendre.
 
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use super::domain::av_clock::{AvClock, duration_ticks};
-use super::{AudioPacket, AudioSink, Microphone, MicrophoneError, MicrophoneRead};
+use super::domain::av_clock::{AvClock, TICKS_PER_SECOND, VOICE_SAMPLE_RATE, duration_ticks};
+use super::{AudioPacket, AudioSink, Microphone, MicrophoneError, MicrophoneRead, VoiceLossKind};
 
 /// L'horloge partagée entre le fil de la voix et le fil des images (qui fixe l'origine).
 pub type SharedClock = Arc<Mutex<AvClock>>;
 
 /// Pas du silence de remplacement : assez court pour que l'encodeur ne manque jamais de son.
 const SILENCE_STEP: Duration = Duration::from_millis(20);
+/// Silence écrit d'un coup : 20 ms, pour ne jamais allouer un grand tableau.
+const SILENCE_CHUNK_FRAMES: usize = VOICE_SAMPLE_RATE as usize / 50;
+/// Silence inséré au plus pour un paquet (2 s) : au-delà, le son rattrape son retard peu à peu.
+const MAX_SILENCE_PER_PACKET: i64 = 2 * TICKS_PER_SECOND;
+/// Attente de l'encodeur par tranches, pour voir l'arrêt ou la perte de la voix.
+const SINK_POLL: Duration = Duration::from_millis(100);
 
-/// « Le micro a disparu » : posé par le fil de la voix, lu par la surveillance qui prévient le
-/// créateur. Les copies partagent le même drapeau.
+/// « La voix ne va plus à la vidéo », avec sa raison : posé par le fil de la voix quand le micro
+/// disparaît, ou par la capture quand l'encodeur refuse la piste. Les copies partagent la même case.
 #[derive(Clone, Default)]
-pub struct VoiceLoss(Arc<AtomicBool>);
+pub struct VoiceLoss(Arc<Mutex<Option<VoiceLossKind>>>);
 
 impl VoiceLoss {
-    pub fn mark(&self) {
-        self.0.store(true, Ordering::Release);
+    /// Garde la première raison posée : une voix déjà indisponible ne devient pas « disparue ».
+    pub fn mark(&self, kind: VoiceLossKind) {
+        let mut reason = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        reason.get_or_insert(kind);
+    }
+
+    pub fn kind(&self) -> Option<VoiceLossKind> {
+        *self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     pub fn is_lost(&self) -> bool {
-        self.0.load(Ordering::Acquire)
+        self.kind().is_some()
+    }
+}
+
+/// Attend l'encodeur que la capture dépose sur le port. Rend `None` si rien ne viendra : arrêt
+/// demandé, voix refusée par l'encodeur (`loss` posé), ou port fermé.
+pub fn wait_for_sink(
+    sinks: &Receiver<Box<dyn AudioSink>>,
+    stop: &AtomicBool,
+    loss: &VoiceLoss,
+) -> Option<Box<dyn AudioSink>> {
+    loop {
+        match sinks.recv_timeout(SINK_POLL) {
+            Ok(sink) => return Some(sink),
+            Err(RecvTimeoutError::Timeout) if !stop.load(Ordering::Acquire) && !loss.is_lost() => {}
+            Err(_) => return None,
+        }
     }
 }
 
@@ -65,7 +94,8 @@ impl VoiceFeed {
     ) -> Result<(), MicrophoneError> {
         while !stop.load(Ordering::Acquire) {
             match microphone.read() {
-                Ok(MicrophoneRead::Packet(packet)) => self.feed(&packet)?,
+                Ok(MicrophoneRead::Packet(packet)) => self.feed(&packet, true)?,
+                Ok(MicrophoneRead::DoubtfulTime(packet)) => self.feed(&packet, false)?,
                 Ok(MicrophoneRead::Idle) => {}
                 Ok(MicrophoneRead::Ended) => break,
                 Err(_) => return self.continue_in_silence(stop),
@@ -75,14 +105,14 @@ impl VoiceFeed {
     }
 
     /// Écrit le silence du trou éventuel, puis ce qui reste du paquet une fois recalé.
-    fn feed(&mut self, packet: &AudioPacket) -> Result<(), MicrophoneError> {
-        let alignment = self
-            .lock_clock()
-            .align_packet(packet.qpc_start, packet.samples.len());
-        if alignment.silence_frames > 0 {
-            let silence = vec![0i16; alignment.silence_frames as usize];
-            self.sink.write(&silence)?;
-        }
+    /// `stamp_known` : l'heure du paquet est-elle sûre ?
+    fn feed(&mut self, packet: &AudioPacket, stamp_known: bool) -> Result<(), MicrophoneError> {
+        let alignment = {
+            let mut clock = self.lock_clock();
+            let qpc = placement_qpc(&clock, packet.qpc_start, stamp_known);
+            clock.align_packet(qpc, packet.samples.len())
+        };
+        self.write_silence(alignment.silence_frames)?;
         let kept = &packet.samples[alignment.skip_frames..];
         if kept.is_empty() {
             return Ok(());
@@ -93,21 +123,121 @@ impl VoiceFeed {
     /// Le micro a disparu : la piste son continue, muette, au rythme de l'horloge (et non d'un
     /// compte d'échantillons) jusqu'à l'arrêt, pour que la vidéo reste complète et synchronisée.
     fn continue_in_silence(&mut self, stop: &AtomicBool) -> Result<(), MicrophoneError> {
-        self.loss.mark();
+        self.loss.mark(VoiceLossKind::Disappeared);
         let lost_at = Instant::now();
         let base = self.lock_clock().audio_position();
         while !stop.load(Ordering::Acquire) {
             thread::sleep(SILENCE_STEP);
             let wanted = base + duration_ticks(lost_at.elapsed());
             let frames = self.lock_clock().fill_silence_to(wanted);
-            if frames > 0 {
-                self.sink.write(&vec![0i16; frames as usize])?;
-            }
+            self.write_silence(frames)?;
+        }
+        Ok(())
+    }
+
+    /// Écrit `frames` échantillons de silence, par tranches de 20 ms.
+    fn write_silence(&mut self, mut frames: u64) -> Result<(), MicrophoneError> {
+        let silence = [0i16; SILENCE_CHUNK_FRAMES];
+        while frames > 0 {
+            let chunk = frames.min(SILENCE_CHUNK_FRAMES as u64) as usize;
+            self.sink.write(&silence[..chunk])?;
+            frames -= chunk as u64;
         }
         Ok(())
     }
 
     fn lock_clock(&self) -> MutexGuard<'_, AvClock> {
         self.clock.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+/// Date (100 ns) à donner à `align_packet`. Heure douteuse : le compte courant, donc ni trou ni
+/// recalage. Trou au-delà de `MAX_SILENCE_PER_PACKET` : date ramenée à ce trou maximal. Sans origine,
+/// la date est gardée : `align_packet` écarte alors le paquet.
+fn placement_qpc(clock: &AvClock, packet_qpc: i64, stamp_known: bool) -> i64 {
+    let Some(now) = clock.current_qpc() else {
+        return packet_qpc;
+    };
+    if !stamp_known {
+        return now;
+    }
+    if packet_qpc - now > MAX_SILENCE_PER_PACKET {
+        now + MAX_SILENCE_PER_PACKET
+    } else {
+        packet_qpc
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Ce que le sink a reçu : les échantillons, et la plus grande écriture d'un coup.
+    #[derive(Default)]
+    struct Spy {
+        samples: Vec<i16>,
+        largest_write: usize,
+    }
+
+    struct SpySink(Arc<Mutex<Spy>>);
+
+    impl AudioSink for SpySink {
+        fn write(&mut self, samples: &[i16]) -> Result<(), MicrophoneError> {
+            let mut spy = self.0.lock().expect("espion");
+            spy.largest_write = spy.largest_write.max(samples.len());
+            spy.samples.extend_from_slice(samples);
+            Ok(())
+        }
+    }
+
+    /// Une voix d'origine `origin` ; les paquets de « voix » valent 1, le silence vaut 0.
+    fn feed_from(origin: i64) -> (VoiceFeed, Arc<Mutex<Spy>>) {
+        let mut clock = AvClock::new(VOICE_SAMPLE_RATE);
+        clock.set_origin(origin);
+        let spy = Arc::new(Mutex::new(Spy::default()));
+        let sink = SpySink(Arc::clone(&spy));
+        let feed = VoiceFeed::new(Arc::new(Mutex::new(clock)), Box::new(sink));
+        (feed, spy)
+    }
+
+    fn packet(qpc_start: i64, frames: usize) -> AudioPacket {
+        AudioPacket {
+            qpc_start,
+            samples: vec![1; frames],
+        }
+    }
+
+    #[test]
+    fn doubtful_timestamp_is_placed_right_after_the_sound_written() {
+        let (mut feed, spy) = feed_from(0);
+        feed.feed(&packet(0, 480), true).expect("premier paquet");
+        // Une heure absurde : le paquet suit le son déjà écrit, sans trou ni recalage.
+        feed.feed(&packet(i64::MAX / 2, 480), false)
+            .expect("paquet à l'heure douteuse");
+        let spy = spy.lock().expect("espion");
+        assert_eq!(spy.samples.len(), 960);
+        assert!(spy.samples.iter().all(|&sample| sample == 1));
+    }
+
+    #[test]
+    fn the_first_loss_reason_is_kept() {
+        let loss = VoiceLoss::default();
+        loss.mark(VoiceLossKind::Unavailable);
+        loss.mark(VoiceLossKind::Disappeared);
+        assert_eq!(loss.kind(), Some(VoiceLossKind::Unavailable));
+    }
+
+    #[test]
+    fn hole_is_capped_per_packet_and_written_in_small_chunks() {
+        let (mut feed, spy) = feed_from(0);
+        feed.feed(&packet(0, 480), true).expect("premier paquet");
+        // Trou de 10 s : 2 s de silence au plus pour ce paquet, écrits par tranches de 20 ms.
+        feed.feed(&packet(10 * TICKS_PER_SECOND, 480), true)
+            .expect("paquet après un long trou");
+        let spy = spy.lock().expect("espion");
+        let silence = spy.samples.iter().filter(|&&sample| sample == 0).count();
+        assert_eq!(silence, 2 * VOICE_SAMPLE_RATE as usize);
+        assert_eq!(spy.samples.len(), 480 + silence + 480);
+        assert!(spy.largest_write <= SILENCE_CHUNK_FRAMES);
     }
 }

@@ -13,6 +13,7 @@ use std::time::Duration;
 
 use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
 use windows_capture::capture::{Context, GraphicsCaptureApiHandler};
+use windows_capture::encoder::VideoEncoder;
 use windows_capture::frame::Frame;
 use windows_capture::graphics_capture_api::InternalCaptureControl;
 use windows_capture::monitor::Monitor;
@@ -26,7 +27,9 @@ use super::microphone::{SinkPort, VoiceThread};
 use super::video_encoding::{EncoderSink, SharedEncoder, create_encoder, lock_encoder};
 use crate::features::recording::domain::av_clock::{AvClock, VOICE_SAMPLE_RATE};
 use crate::features::recording::domain::video_format::{FRAME_RATE, VideoFormat, VideoSize};
-use crate::features::recording::{Recorder, RecorderError, ScreenTarget, SharedClock};
+use crate::features::recording::{
+    Recorder, RecorderError, ScreenTarget, SharedClock, VoiceLoss, VoiceLossKind,
+};
 
 type BoxError = Box<dyn Error + Send + Sync>;
 
@@ -38,6 +41,7 @@ const MIN_FRAME_INTERVAL: Duration = Duration::from_millis(1000 / FRAME_RATE as 
 struct VoiceLink {
     clock: SharedClock,
     sink_port: SinkPort,
+    loss: VoiceLoss,
 }
 
 /// Ce que le fil de capture reçoit au démarrage.
@@ -111,17 +115,7 @@ impl GraphicsCaptureApiHandler for FrameWriter {
 
     fn new(context: Context<Self::Flags>) -> Result<Self, Self::Error> {
         let job = context.flags;
-        let mut voice = job.voice.as_ref();
-        let encoder = match create_encoder(&job.file, job.size, voice.is_some()) {
-            Ok(encoder) => encoder,
-            // Une voix qui empêcherait la vidéo de démarrer ne vaut pas la vidéo : on la retire.
-            Err(error) if voice.is_some() => {
-                log_failure(&format!("piste de voix refusée, vidéo sans voix ({error})"));
-                voice = None;
-                create_encoder(&job.file, job.size, false)?
-            }
-            Err(error) => return Err(error.into()),
-        };
+        let (encoder, voice) = create_encoder_or_silent(&job)?;
         let encoder: SharedEncoder = Arc::new(Mutex::new(Some(encoder)));
         let clock = voice.map(|link| {
             let sink = EncoderSink {
@@ -188,7 +182,47 @@ fn open_voice() -> Option<(VoiceThread, VoiceLink)> {
     let clock: SharedClock = Arc::new(Mutex::new(AvClock::new(VOICE_SAMPLE_RATE)));
     let thread = VoiceThread::open(Arc::clone(&clock)).ok()?;
     let sink_port = thread.sink_port()?;
-    Some((thread, VoiceLink { clock, sink_port }))
+    let loss = thread.loss.clone();
+    let link = VoiceLink {
+        clock,
+        sink_port,
+        loss,
+    };
+    Some((thread, link))
+}
+
+/// Crée l'encodeur avec la piste de voix prévue. Si l'encodeur la refuse, la vidéo part sans voix :
+/// la voix est marquée perdue (la barre se barre, le fil de la voix s'arrête).
+fn create_encoder_or_silent(
+    job: &CaptureJob,
+) -> Result<(VideoEncoder, Option<&VoiceLink>), BoxError> {
+    let voice = job.voice.as_ref();
+    match create_encoder(&job.file, job.size, voice.is_some()) {
+        Ok(encoder) => Ok((encoder, voice)),
+        // Une voix qui empêcherait la vidéo de démarrer ne vaut pas la vidéo : on la retire.
+        Err(error) if voice.is_some() => {
+            log_failure(&format!("piste de voix refusée, vidéo sans voix ({error})"));
+            if let Some(link) = voice {
+                link.loss.mark(VoiceLossKind::Unavailable);
+            }
+            Ok((create_encoder(&job.file, job.size, false)?, None))
+        }
+        Err(error) => Err(error.into()),
+    }
+}
+
+/// Réglages de la capture : curseur visible, sans liseré, au plus une image par 1/30 de seconde.
+fn capture_settings(monitor: Monitor, job: CaptureJob) -> Settings<CaptureJob, Monitor> {
+    Settings::new(
+        monitor,
+        CursorCaptureSettings::WithCursor,
+        DrawBorderSettings::WithoutBorder,
+        SecondaryWindowSettings::Default,
+        MinimumUpdateIntervalSettings::Custom(MIN_FRAME_INTERVAL),
+        DirtyRegionSettings::Default,
+        ColorFormat::Bgra8,
+        job,
+    )
 }
 
 impl Recorder for ScreenRecorder {
@@ -208,16 +242,7 @@ impl Recorder for ScreenRecorder {
             size: VideoFormat::output_size(screen.width, screen.height),
             voice: link,
         };
-        let settings = Settings::new(
-            monitor,
-            CursorCaptureSettings::WithCursor,
-            DrawBorderSettings::WithoutBorder,
-            SecondaryWindowSettings::Default,
-            MinimumUpdateIntervalSettings::Custom(MIN_FRAME_INTERVAL),
-            DirtyRegionSettings::Default,
-            ColorFormat::Bgra8,
-            job,
-        );
+        let settings = capture_settings(monitor, job);
         let capture = FrameWriter::start_free_threaded(settings).map_err(|error| {
             log_failure(&error.to_string());
             RecorderError::Start
@@ -265,6 +290,15 @@ impl Recorder for ScreenRecorder {
     /// Sans voix demandée, sans micro à la réouverture ou micro disparu : non.
     fn has_voice(&self) -> bool {
         self.voice.as_ref().is_some_and(|voice| !voice.is_lost())
+    }
+
+    /// Le micro a disparu, ou il ne s'est pas ouvert alors que la voix était demandée.
+    fn voice_loss(&self) -> Option<VoiceLossKind> {
+        match &self.voice {
+            Some(voice) => voice.loss.kind(),
+            None if self.is_voice_enabled => Some(VoiceLossKind::Unavailable),
+            None => None,
+        }
     }
 }
 

@@ -12,7 +12,9 @@ use super::capture_watch::CaptureWatch;
 use super::infrastructure::system_context;
 use super::session::{RecordingSession, SessionError, StartContext};
 use super::shared_recording::SharedRecording;
-use super::{MicrophoneGate, Notice, Notifier, RecorderError, RecordingControls, VoicePlan};
+use super::{
+    MicrophoneGate, Notice, Notifier, RecorderError, RecordingControls, VoiceLossKind, VoicePlan,
+};
 
 /// Mesure de la capture, deux fois par seconde : un écran débranché se voit en moins d'une seconde.
 const CAPTURE_CHECK_INTERVAL: Duration = Duration::from_millis(500);
@@ -189,6 +191,7 @@ impl RecordingService {
     /// notification le dit. Elle ne bloque pas l'enregistrement, qui continue sans voix.
     fn start_voice_watch(&self) -> CaptureWatch {
         let shared = self.shared.clone();
+        let announced = self.shared.clone();
         let controls = Arc::clone(&self.controls);
         let notifier = Arc::clone(&self.notifier);
         CaptureWatch::start(
@@ -196,7 +199,9 @@ impl RecordingService {
             move || shared.has_lost_voice(),
             move || {
                 controls.set_voice(false);
-                notifier.notify(Notice::MicrophoneLost);
+                if let Some(kind) = announced.voice_loss_waiting() {
+                    notifier.notify(voice_notice(kind));
+                }
             },
         )
     }
@@ -248,6 +253,15 @@ impl RecordingService {
                 ToggleOutcome::Failed(error)
             }
         }
+    }
+}
+
+/// Le message qui dit pourquoi la voix manque : micro débranché en cours de route, ou voix
+/// indisponible dès le départ (la vidéo part alors sans voix).
+fn voice_notice(kind: VoiceLossKind) -> Notice {
+    match kind {
+        VoiceLossKind::Disappeared => Notice::MicrophoneLost,
+        VoiceLossKind::Unavailable => Notice::VoiceUnavailable,
     }
 }
 

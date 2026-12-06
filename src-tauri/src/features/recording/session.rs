@@ -11,7 +11,7 @@ use super::disk_guard::{DiskGuard, DiskWatch, OnFull};
 use super::domain::recording_state::RecordingState;
 use super::domain::video_naming::LocalMoment;
 use super::infrastructure::video_folder;
-use super::{Recorder, RecorderError, RecordingControls, ScreenTarget};
+use super::{Recorder, RecorderError, RecordingControls, ScreenTarget, VoiceLossKind};
 
 /// Pourquoi un démarrage ou un arrêt n'a pas eu lieu.
 #[derive(Debug)]
@@ -103,9 +103,18 @@ impl RecordingSession {
         self.has_voice && !self.has_lost_voice()
     }
 
+    /// Pourquoi la voix voulue ne va pas à la vidéo : le micro a disparu, ou il n'a jamais pu démarrer.
+    pub fn voice_loss(&self) -> Option<VoiceLossKind> {
+        if self.state.is_recording() && self.has_voice {
+            self.recorder.voice_loss()
+        } else {
+            None
+        }
+    }
+
     /// Le créateur voulait la voix, et le micro est absent ou a disparu depuis le départ.
     pub fn has_lost_voice(&self) -> bool {
-        self.state.is_recording() && self.has_voice && !self.recorder.has_voice()
+        self.voice_loss().is_some()
     }
 
     pub fn state(&self) -> RecordingState {

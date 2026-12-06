@@ -15,7 +15,7 @@ pub use microphone_gate::{
 pub use recording_service::{RecordingService, StopAction, ToggleOutcome};
 pub use session::{RecordingSession, SessionError, StartContext};
 pub use shared_recording::SharedRecording;
-pub use voice_feed::{SharedClock, VoiceFeed, VoiceLoss};
+pub use voice_feed::{SharedClock, VoiceFeed, VoiceLoss, wait_for_sink};
 
 pub mod domain {
     pub mod av_clock;
@@ -93,6 +93,18 @@ pub trait Recorder: Send {
     fn has_voice(&self) -> bool {
         true
     }
+    /// Pourquoi la voix ne va pas à la vidéo, s'il y a une raison. Par défaut : le micro a disparu.
+    fn voice_loss(&self) -> Option<VoiceLossKind> {
+        (!self.has_voice()).then_some(VoiceLossKind::Disappeared)
+    }
+}
+
+/// Pourquoi la voix ne va pas à la vidéo : le micro a disparu en cours d'enregistrement, ou la voix
+/// n'a jamais pu démarrer (encodeur qui refuse la piste, micro qui ne se rouvre pas).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VoiceLossKind {
+    Disappeared,
+    Unavailable,
 }
 
 /// Les fenêtres de contrôle d'un enregistrement (compte à rebours, barre). Elles sont
@@ -133,6 +145,8 @@ pub struct AudioPacket {
 /// Ce qu'un appel de lecture du micro a rapporté.
 pub enum MicrophoneRead {
     Packet(AudioPacket),
+    /// Un paquet dont Windows signale l'heure douteuse (`timestamp_error`) : sa date n'est pas sûre.
+    DoubtfulTime(AudioPacket),
     /// Rien de nouveau pour l'instant : l'appelant peut vérifier s'il doit s'arrêter.
     Idle,
     /// Le flux est terminé (doublures de test ; un vrai micro ne se termine pas seul).

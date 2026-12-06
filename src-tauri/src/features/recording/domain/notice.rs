@@ -14,6 +14,8 @@ pub enum Notice {
     CaptureStopped,
     /// Le micro a disparu (débranché) : l'image continue, la suite de la vidéo est sans voix.
     MicrophoneLost,
+    /// La voix n'a pas pu démarrer (micro absent ou refusé, encodeur) : la vidéo part sans voix.
+    VoiceUnavailable,
 }
 
 impl Notice {
@@ -23,6 +25,7 @@ impl Notice {
             Self::HotkeyTaken => "Raccourci indisponible",
             Self::CaptureStopped => "Enregistrement arrêté",
             Self::MicrophoneLost => "Micro débranché",
+            Self::VoiceUnavailable => "Enregistrement sans voix",
         }
     }
 
@@ -43,6 +46,9 @@ impl Notice {
             Self::MicrophoneLost => {
                 "Le micro n'est plus disponible. L'enregistrement continue, mais la suite de la vidéo n'aura pas de voix."
             }
+            Self::VoiceUnavailable => {
+                "La voix ne peut pas être enregistrée. L'enregistrement continue, sans voix."
+            }
         }
     }
 }
@@ -51,13 +57,21 @@ impl Notice {
 mod tests {
     use super::*;
 
-    const ALL: [Notice; 5] = [
+    const ALL: [Notice; 6] = [
         Notice::DiskFullAtStart,
         Notice::DiskFullStopped,
         Notice::HotkeyTaken,
         Notice::CaptureStopped,
         Notice::MicrophoneLost,
+        Notice::VoiceUnavailable,
     ];
+
+    #[test]
+    fn voice_unavailable_says_the_recording_goes_on_without_voice() {
+        let body = Notice::VoiceUnavailable.body();
+        assert!(body.contains("L'enregistrement continue, sans voix"));
+        assert_eq!(Notice::VoiceUnavailable.title(), "Enregistrement sans voix");
+    }
 
     #[test]
     fn messages_never_show_a_system_path() {

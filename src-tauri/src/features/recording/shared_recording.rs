@@ -4,6 +4,7 @@
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, TryLockError};
 
 use super::Recorder;
+use super::VoiceLossKind;
 use super::disk_guard::DiskGuard;
 use super::infrastructure::screen_recorder::ScreenRecorder;
 use super::session::RecordingSession;
@@ -44,6 +45,12 @@ impl SharedRecording {
     pub fn has_lost_voice(&self) -> bool {
         self.try_lock()
             .is_some_and(|session| session.has_lost_voice())
+    }
+
+    /// La raison de la voix perdue, si elle l'est. Attend la session : sert à choisir la notification,
+    /// depuis un fil de surveillance qui ne tient aucun verrou.
+    pub fn voice_loss_waiting(&self) -> Option<VoiceLossKind> {
+        self.lock_waiting().voice_loss()
     }
 
     /// Prend la session et attend qu'un démarrage ou un arrêt en cours se termine.

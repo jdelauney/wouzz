@@ -65,6 +65,12 @@ impl AvClock {
         self.frames_to_ticks(self.frames_written)
     }
 
+    /// Date absolue (QPC) où en est le son déjà écrit : l'origine plus la position du son. `None`
+    /// tant qu'il n'y a pas d'origine. Un paquet daté ici tombe juste après le son écrit.
+    pub fn current_qpc(&self) -> Option<i64> {
+        self.origin.map(|origin| origin + self.audio_position())
+    }
+
     /// Place un paquet de `frames` échantillons capturé à l'instant `packet_qpc`, et compte ce qui
     /// sera écrit (silence puis paquet amputé). Sans origine, le paquet est entièrement écarté :
     /// il est antérieur à la première image.
@@ -134,6 +140,15 @@ mod tests {
         let alignment = clock.align_packet(5, PACKET);
         assert_eq!(alignment.skip_frames, PACKET);
         assert_eq!(clock.audio_position(), 0);
+    }
+
+    #[test]
+    fn current_position_follows_the_sound_written() {
+        let mut clock = clock_at(1_000);
+        assert_eq!(clock.current_qpc(), Some(1_000));
+        clock.align_packet(1_000, PACKET);
+        assert_eq!(clock.current_qpc(), Some(1_000 + TEN_MS));
+        assert_eq!(AvClock::new(VOICE_SAMPLE_RATE).current_qpc(), None);
     }
 
     #[test]

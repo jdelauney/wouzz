@@ -19,7 +19,7 @@ use wasapi::{
 use crate::features::recording::domain::av_clock::VOICE_SAMPLE_RATE;
 use crate::features::recording::{
     AudioPacket, AudioSink, Microphone, MicrophoneError, MicrophoneRead, SharedClock, VoiceFeed,
-    VoiceLoss,
+    VoiceLoss, wait_for_sink,
 };
 
 /// Attente maximale d'un paquet avant de rendre la main pour vérifier l'arrêt.
@@ -100,8 +100,8 @@ impl WasapiMicrophone {
         })
     }
 
-    /// Lit le paquet prêt, s'il y en a un.
-    fn read_ready_packet(&self) -> Result<Option<AudioPacket>, WasapiError> {
+    /// Lit le paquet prêt, s'il y en a un. Un `timestamp_error` de Windows rend son heure douteuse.
+    fn read_ready_packet(&self) -> Result<Option<MicrophoneRead>, WasapiError> {
         let frames = self.capture.get_next_packet_size()?.unwrap_or(0) as usize;
         if frames == 0 {
             return Ok(None);
@@ -114,9 +114,14 @@ impl WasapiMicrophone {
             .iter()
             .map(|&pair| i16::from_le_bytes(pair))
             .collect();
-        Ok(Some(AudioPacket {
+        let packet = AudioPacket {
             qpc_start: info.timestamp as i64,
             samples,
+        };
+        Ok(Some(if info.flags.timestamp_error {
+            MicrophoneRead::DoubtfulTime(packet)
+        } else {
+            MicrophoneRead::Packet(packet)
         }))
     }
 
@@ -126,13 +131,11 @@ impl WasapiMicrophone {
             self.started = true;
         }
         // Un paquet déjà prêt se lit sans attendre : l'événement ne signale que les nouveaux.
-        if let Some(packet) = self.read_ready_packet()? {
-            return Ok(MicrophoneRead::Packet(packet));
+        if let Some(read) = self.read_ready_packet()? {
+            return Ok(read);
         }
         match self.event.wait_for_event(READ_TIMEOUT_MS) {
-            Ok(()) => Ok(self
-                .read_ready_packet()?
-                .map_or(MicrophoneRead::Idle, MicrophoneRead::Packet)),
+            Ok(()) => Ok(self.read_ready_packet()?.unwrap_or(MicrophoneRead::Idle)),
             Err(WasapiError::EventTimeout) => Ok(MicrophoneRead::Idle),
             Err(error) => Err(error),
         }
@@ -162,7 +165,8 @@ pub type SinkPort = Sender<Box<dyn AudioSink>>;
 /// Le fil de la voix : ouvre le micro, attend l'encodeur, puis lit jusqu'à l'arrêt.
 pub struct VoiceThread {
     stop: Arc<AtomicBool>,
-    loss: VoiceLoss,
+    /// « La voix ne va plus à la vidéo » ; la capture le lève si l'encodeur refuse la piste.
+    pub loss: VoiceLoss,
     sink_port: Option<SinkPort>,
     handle: Option<JoinHandle<()>>,
 }
@@ -181,7 +185,7 @@ impl VoiceThread {
             stop: Arc::clone(&stop),
         };
         let handle = thread::spawn(move || voice_main(job, &opened_tx, &sink_rx));
-        let thread = Self {
+        let mut thread = Self {
             stop,
             loss,
             sink_port: Some(sink_port),
@@ -190,7 +194,13 @@ impl VoiceThread {
         match opened_rx.recv_timeout(OPEN_TIMEOUT) {
             Ok(Ok(())) => Ok(thread),
             Ok(Err(error)) => Err(error),
-            Err(_) => Err(MicrophoneError::Open),
+            Err(_) => {
+                // Le fil reste bloqué à l'ouverture : on le détache sans l'attendre. Il s'arrêtera
+                // seul (arrêt demandé, port fermé) et n'écrira jamais dans un encodeur.
+                thread.stop.store(true, Ordering::Release);
+                thread.handle = None;
+                Err(MicrophoneError::Open)
+            }
         }
     }
 
@@ -245,8 +255,10 @@ fn voice_main(
         }
     };
     let _ = opened.send(Ok(()));
-    // Sans encodeur (le démarrage a échoué), le port se ferme et le fil s'arrête ici.
-    let Ok(sink) = sinks.recv() else { return };
+    // Sans encodeur (démarrage échoué, voix refusée, arrêt), le fil s'arrête ici.
+    let Some(sink) = wait_for_sink(sinks, &job.stop, &job.loss) else {
+        return;
+    };
     let mut feed = VoiceFeed::new(job.clock, sink).with_loss(job.loss);
     if let Err(error) = feed.run(&mut microphone, &job.stop) {
         log_failure(&format!("la voix s'arrête ({error:?})"));

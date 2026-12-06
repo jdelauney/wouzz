@@ -1,11 +1,21 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
-  "identifier": "default",
-  "description": "Droits des fenêtres de contrôle de l'enregistrement (compte à rebours, barre et avertissement du micro) : écouter le départ du chrono et déplacer la barre, rien d'autre",
-  "windows": ["countdown", "recording-bar", "mic-warning"],
-  "permissions": [
-    "core:event:allow-listen",
-    "core:event:allow-unlisten",
-    "core:window:allow-start-dragging"
+  "capabilities": [
+    {
+      "identifier": "default",
+      "description": "Droits des fenêtres de contrôle de l'enregistrement (compte à rebours et barre) : écouter le départ du chrono et déplacer la barre, rien d'autre",
+      "windows": ["countdown", "recording-bar"],
+      "permissions": [
+        "core:event:allow-listen",
+        "core:event:allow-unlisten",
+        "core:window:allow-start-dragging"
+      ]
+    },
+    {
+      "identifier": "mic-warning",
+      "description": "Fenêtre de l'avertissement du micro : elle n'écoute aucun événement et ne se déplace pas ; ses commandes sont celles de l'app, sans permission Tauri",
+      "windows": ["mic-warning"],
+      "permissions": []
+    }
   ]
 }
