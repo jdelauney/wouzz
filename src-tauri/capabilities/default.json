@@ -16,6 +16,12 @@
       "description": "Fenêtre de l'avertissement du micro : elle n'écoute aucun événement et ne se déplace pas ; ses commandes sont celles de l'app, sans permission Tauri",
       "windows": ["mic-warning"],
       "permissions": []
+    },
+    {
+      "identifier": "onboarding",
+      "description": "Fenêtre d'accueil du premier lancement : elle se déplace par sa barre de titre, rien d'autre ; ses commandes sont celles de l'app, sans permission Tauri",
+      "windows": ["onboarding"],
+      "permissions": ["core:window:allow-start-dragging"]
     }
   ]
 }

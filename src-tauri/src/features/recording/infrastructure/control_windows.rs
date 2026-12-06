@@ -33,20 +33,20 @@ const READY_TIMEOUT: Duration = Duration::from_secs(3);
 
 /// Où se pose une fenêtre sur l'écran enregistré.
 #[derive(Clone, Copy)]
-pub(super) enum Anchor {
+pub(crate) enum Anchor {
     Center,
     TopCenter,
 }
 
 /// Une fenêtre de contrôle : taille logique (points) et comportement.
-pub(super) struct WindowSpec {
-    pub(super) label: &'static str,
-    pub(super) width: f64,
-    pub(super) height: f64,
-    pub(super) anchor: Anchor,
+pub(crate) struct WindowSpec {
+    pub(crate) label: &'static str,
+    pub(crate) width: f64,
+    pub(crate) height: f64,
+    pub(crate) anchor: Anchor,
     /// Le compte à rebours laisse passer les clics et ne prend pas le focus ; la barre, elle,
     /// reçoit la souris et le clavier (déplacement, bouton « Arrêter »).
-    pub(super) is_interactive: bool,
+    pub(crate) is_interactive: bool,
 }
 
 // Tailles : la pilule de la maquette fait 44 px de haut (≈ 195 px de large), le compte à rebours
@@ -101,7 +101,7 @@ impl ReadySignals {
 /// Adaptateur Tauri de `RecordingControls`.
 #[derive(Clone)]
 pub struct ControlWindows {
-    pub(super) app: AppHandle,
+    pub(crate) app: AppHandle,
     signals: Arc<ReadySignals>,
 }
 
@@ -115,7 +115,7 @@ impl ControlWindows {
 
     /// Crée la fenêtre cachée, la protège de la capture, la place sur l'écran : elle charge son
     /// contenu sans que personne (ni la vidéo) ne la voie.
-    pub(super) fn open_hidden(
+    pub(crate) fn open_hidden(
         &self,
         spec: &WindowSpec,
         monitor: &Monitor,

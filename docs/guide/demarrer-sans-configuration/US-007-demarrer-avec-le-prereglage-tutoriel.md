@@ -28,27 +28,27 @@ Statut : ✅ terminée · US-007
 
 ### T18 – Être accueilli en 2 étapes au premier lancement
 
-Statut : ⬜ à faire · US-007
+Statut : ✅ terminée · US-007
 
 > au premier lancement, la fenêtre d'accueil montre l'étape 1 (carte « Tutoriel » déjà choisie, ce qu'elle active), « Suivant », puis l'étape 2 avec le rappel « Démarrez un enregistrement depuis l'icône près de l'horloge, ou avec Ctrl + Maj + R » et « Terminer » ; « Terminer » mémorise l'accueil et montre l'icône ; fermer l'accueil avant ferme Wouzz
 
 - ⚠️ Action de votre part : Tests : « Accueil fermé avant « Terminer » : Wouzz se ferme, l'accueil revient au lancement suivant » (intégration) ; « Premier lancement, « Tutoriel » choisi : prêt à enregistrer » est `@manuel`
-- [ ] 🔵 Réaliser
+- [x] 🔵 Réaliser
   ```
   /pulse:implement US-007 T18
   ```
-- [ ] 🔵 Relire, puis tester vous-même
+- [x] 🔵 Relire, puis tester vous-même
   ```
   /pulse:review T18
   ```
-- [ ] 🔵 Enregistrer la version
+- [x] 🔵 Enregistrer la version
   ```
   /pulse:commit
   ```
 - ⚪ Ou les trois d'un coup, avec des points d'arrêt : `/pulse:spirc US-007 T18`
 
 🧪 Ce que vous vérifierez : US-007 critère 1 – supprimer `settings.json`, lancer : accueil ; « Suivant », « Terminer » : icône près de l'horloge, anneau, clics et touches actifs ; fermer l'accueil à l'étape 2 puis relancer : l'accueil revient ; reproduit `docs/design/maquettes/US-007-demarrer-avec-le-prereglage-tutoriel/retenue/` : étapes 1 et 2, indicateur « 1 / 2 », « Précédent », focus de la carte, sur 1366 × 768 à 150 % et 1920 × 1080 à 150 %
-📄 Fichiers concernés : à créer : `src/app/onboarding/onboarding.tsx` · à modifier : `src/main.tsx`, `src-tauri/src/lib.rs`
+📄 Fichiers concernés : à créer : `src/app/onboarding/onboarding.tsx`, `src/features/onboarding/ui/` (composites, containers, sections, elements, `onboarding.css`, `step-ids.ts`), `src/shared/lib/onboarding-api.ts`, `src-tauri/src/features/settings/domain/onboarding_session.rs`, `src-tauri/src/features/settings/infrastructure/onboarding_window.rs`, `src-tauri/tests/onboarding.rs` · à modifier : `src/main.tsx`, `src-tauri/src/lib.rs`, `src-tauri/src/features/settings/mod.rs`, `src-tauri/src/features/overlay/mod.rs`, `src-tauri/src/features/recording/infrastructure/control_windows.rs`, `src-tauri/capabilities/default.json`
 
 ### T19 – Vérifier son micro à l'étape 2, ou savoir comment l'autoriser
 
@@ -56,7 +56,6 @@ Statut : ⬜ à faire · US-007
 
 > à l'étape 2, le nom du micro par défaut et une jauge qui bouge quand le créateur parle ; pendant la vérification, une roue et « Terminer » inactif ; sans micro : « Aucun micro trouvé, vous pourrez enregistrer sans voix » ; accès refusé : l'explication et « Ouvrir les paramètres du micro » ; dans les deux cas, « Terminer » reste possible et Wouzz fonctionne sans voix
 
-- ⚠️ Avant : terminer et enregistrer T18 – Être accueilli en 2 étapes au premier lancement.
 - ⚠️ Action de votre part : Tests : aucun (rythme rapide : « Étape 2 : la jauge bouge quand Claire parle, et le raccourci est rappelé », « Micro bloqué par Windows pendant l'accueil : on termine quand même » sont `@manuel`)
 - [ ] 🔵 Réaliser
   ```

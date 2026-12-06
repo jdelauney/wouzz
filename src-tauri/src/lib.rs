@@ -30,6 +30,9 @@ use features::recording::{
     DiskGuard, MicrophoneGate, Notice, Notifier, RecordingService, SharedRecording,
 };
 use features::settings::SettingsService;
+use features::settings::infrastructure::onboarding_window::{
+    finish_onboarding, onboarding_ready, quit_onboarding,
+};
 use features::tray::{MenuCaptureGuard, StartupStatus};
 use std::sync::Arc;
 use std::sync::mpsc::{self, Sender};
@@ -170,9 +173,9 @@ fn start_hotkey(app: &tauri::App, notifier: &dyn Notifier) -> bool {
 /// Démarre les écoutes, le calque et l'icône. Un échec n'arrête pas Wouzz : l'icône prévient le créateur.
 fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     // Les réglages d'abord : le préréglage actif (« Tutoriel » si le fichier manque ou est abîmé)
-    // décide des effets montrés dès le lancement. T18 en tire l'accueil (`is_onboarding_needed`).
+    // décide des effets montrés dès le lancement ; pendant l'accueil ils restent éteints.
     let settings = SettingsService::load_from_app_data();
-    let effects = EffectsState::with_active(settings.active_preset().has_effects());
+    let effects = EffectsState::with_active(settings.has_effects_at_launch());
     app.manage(settings);
     let (click_sender, click_receiver) = mpsc::channel();
     let (key_sender, key_receiver) = mpsc::channel();
@@ -200,7 +203,8 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         keys,
         hotkey,
     };
-    features::tray::start(app.handle(), status)?;
+    // L'accueil (premier lancement) montre l'icône à « Terminer » ; sinon elle est là tout de suite.
+    features::settings::infrastructure::onboarding_window::launch(app, status)?;
     Ok(())
 }
 
@@ -265,7 +269,10 @@ pub fn run() {
             stop_recording,
             mic_warning_kind,
             answer_mic_warning,
-            open_microphone_settings
+            open_microphone_settings,
+            onboarding_ready,
+            finish_onboarding,
+            quit_onboarding
         ])
         .setup(setup)
         .build(tauri::generate_context!())

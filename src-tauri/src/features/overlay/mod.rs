@@ -47,6 +47,11 @@ impl EffectsState {
         self.effects_active.load(Ordering::Relaxed)
     }
 
+    /// Allume ou éteint les effets (« Terminer » à l'accueil les allume).
+    pub fn set_active(&self, is_active: bool) {
+        self.effects_active.store(is_active, Ordering::Relaxed);
+    }
+
     /// Inverse l'état d'un seul geste (sans lecture puis écriture séparées) et renvoie le nouvel état.
     pub fn toggle(&self) -> bool {
         !self.effects_active.fetch_xor(true, Ordering::Relaxed)

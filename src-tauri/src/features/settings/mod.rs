@@ -10,10 +10,12 @@ use domain::presets::{Preset, TUTORIAL_PRESET_NAME};
 use infrastructure::settings_store::FileSettingsStore;
 
 pub mod domain {
+    pub mod onboarding_session;
     pub mod presets;
 }
 
 pub mod infrastructure {
+    pub mod onboarding_window;
     pub mod settings_store;
 }
 
@@ -61,7 +63,7 @@ pub trait SettingsStore: Send + Sync {
     fn save(&self, settings: &Settings) -> io::Result<()>;
 }
 
-/// Les réglages en cours de Wouzz, lus une fois au lancement. Géré par Tauri : l'accueil (T18)
+/// Les réglages en cours de Wouzz, lus une fois au lancement. Géré par Tauri : l'accueil
 /// demande `is_onboarding_needed` et écrit « Terminer » par `mark_onboarding_done`.
 pub struct SettingsService {
     store: Arc<dyn SettingsStore>,
@@ -85,6 +87,12 @@ impl SettingsService {
 
     pub fn active_preset(&self) -> Preset {
         self.snapshot().preset()
+    }
+
+    /// Les effets sont montrés dès le lancement, sauf pendant l'accueil : ils s'allument à
+    /// « Terminer » (l'anneau ne suit pas le curseur sur l'accueil).
+    pub fn has_effects_at_launch(&self) -> bool {
+        !self.is_onboarding_needed() && self.active_preset().has_effects()
     }
 
     /// Mémorise la fin de l'accueil : écrit d'abord, retient ensuite, pour que l'état en mémoire

@@ -5,9 +5,9 @@
 
 ## Où en êtes-vous ?
 
-Première version (US Indispensables planifiées) : 17/22 tâche(s) terminée(s).
+Première version (US Indispensables planifiées) : 18/22 tâche(s) terminée(s).
 
-Prochaine commande à copier : US-007 a des tâches à réaliser, à commencer par T18 – Être accueilli en 2 étapes au premier lancement.
+Prochaine commande à copier : US-007 a des tâches à réaliser, à commencer par T19 – Vérifier son micro à l'étape 2, ou savoir comment l'autoriser.
 
 ```
 /pulse:spirc US-007
@@ -15,7 +15,7 @@ Prochaine commande à copier : US-007 a des tâches à réaliser, à commencer p
 
 C'est la même que `/pulse:status`, sauf une fois le site en ligne ou quand des versions enregistrées ne sont pas encore envoyées : tapez alors `/pulse:status` pour l'étape à jour.
 
-Tâche à reprendre : **T18 – Être accueilli en 2 étapes au premier lancement** (⬜ à faire), US `US-007`, dans [demarrer-sans-configuration/US-007-demarrer-avec-le-prereglage-tutoriel.md](demarrer-sans-configuration/US-007-demarrer-avec-le-prereglage-tutoriel.md).
+Tâche à reprendre : **T19 – Vérifier son micro à l'étape 2, ou savoir comment l'autoriser** (⬜ à faire), US `US-007`, dans [demarrer-sans-configuration/US-007-demarrer-avec-le-prereglage-tutoriel.md](demarrer-sans-configuration/US-007-demarrer-avec-le-prereglage-tutoriel.md).
 
 ## Avant de construire
 
@@ -37,7 +37,7 @@ Tâche à reprendre : **T18 – Être accueilli en 2 étapes au premier lancemen
 | curseur-en-evidence | US-003 – Afficher les touches pressées | Indispensable | 4 | 4/4 | [curseur-en-evidence/US-003-afficher-les-touches-pressees.md](curseur-en-evidence/US-003-afficher-les-touches-pressees.md) |
 | enregistrer-une-video | US-004 – Enregistrer l'écran avec les effets | Indispensable | 4 | 4/4 | [enregistrer-une-video/US-004-enregistrer-l-ecran-avec-les-effets.md](enregistrer-une-video/US-004-enregistrer-l-ecran-avec-les-effets.md) |
 | enregistrer-une-video | US-005 – Ajouter la voix du micro | Indispensable | 3 | 3/3 | [enregistrer-une-video/US-005-ajouter-la-voix-du-micro.md](enregistrer-une-video/US-005-ajouter-la-voix-du-micro.md) |
-| demarrer-sans-configuration | US-007 – Démarrer avec le préréglage « Tutoriel » | Indispensable | 3 | 1/3 | [demarrer-sans-configuration/US-007-demarrer-avec-le-prereglage-tutoriel.md](demarrer-sans-configuration/US-007-demarrer-avec-le-prereglage-tutoriel.md) |
+| demarrer-sans-configuration | US-007 – Démarrer avec le préréglage « Tutoriel » | Indispensable | 3 | 2/3 | [demarrer-sans-configuration/US-007-demarrer-avec-le-prereglage-tutoriel.md](demarrer-sans-configuration/US-007-demarrer-avec-le-prereglage-tutoriel.md) |
 | enregistrer-une-video | US-006 – Retrouver la vidéo à la fin | Indispensable | 3 | 0/3 | [enregistrer-une-video/US-006-retrouver-la-video-a-la-fin.md](enregistrer-une-video/US-006-retrouver-la-video-a-la-fin.md) |
 
 ## Conventions
