@@ -29,45 +29,44 @@ Statut : ✅ terminée · US-001
 
 ### T2 – Couper, réactiver les effets et quitter depuis l'icône près de l'horloge
 
-Statut : ⬜ à faire · US-001
+Statut : ✅ terminée · US-001
 
 > l'icône de Wouzz apparaît près de l'horloge ; son menu propose « Couper les effets » ou « Activer les effets » selon l'état, et « Quitter Wouzz »
 
 - ⚠️ Action de votre part : Tests : aucun (rythme rapide : « Couper les effets… », « Réactiver les effets… », « Quitter Wouzz… » sont `@manuel`)
-- [ ] 🔵 Réaliser
+- [x] 🔵 Réaliser
   ```
   /pulse:implement US-001 T2
   ```
-- [ ] 🔵 Relire, puis tester vous-même
+- [x] 🔵 Relire, puis tester vous-même
   ```
   /pulse:review T2
   ```
-- [ ] 🔵 Enregistrer la version
+- [x] 🔵 Enregistrer la version
   ```
   /pulse:commit
   ```
 - ⚪ Ou les trois d'un coup, avec des points d'arrêt : `/pulse:spirc US-001 T2`
 
 🧪 Ce que vous vérifierez : US-001 critère 4 – « Couper les effets » : l'anneau disparaît et le menu propose « Activer les effets » ; « Activer les effets » : il revient ; « Quitter Wouzz » : l'icône et l'anneau disparaissent ; relancer Wouzz deux fois : une seule icône, un seul anneau
-📄 Fichiers concernés : à créer : `src-tauri/src/features/tray/mod.rs` · à modifier : `src-tauri/src/lib.rs`, `src-tauri/Cargo.toml`
+📄 Fichiers concernés : à créer : `src-tauri/src/features/tray/mod.rs` · à modifier : `src-tauri/src/lib.rs`, `src-tauri/Cargo.toml`, `src-tauri/src/features/overlay/mod.rs`
 
 ### T3 – Garder l'anneau sur tous les écrans, au-dessus de tout, masqué avec le curseur
 
-Statut : ⬜ à faire · US-001
+Statut : ✅ terminée · US-001
 
 > l'anneau suit le curseur d'un écran à l'autre (même taille apparente quelle que soit l'échelle de l'écran), reste visible par-dessus le menu Démarrer et la barre des tâches, et disparaît quand Windows masque le curseur
 
-- ⚠️ Avant : terminer et enregistrer T2 – Couper, réactiver les effets et quitter depuis l'icône près de l'horloge.
 - ⚠️ Action de votre part : Tests : aucun (rythme rapide : « Deux écrans… », « Menu Démarrer ouvert… », « Curseur masqué par Windows… » sont `@manuel`)
-- [ ] 🔵 Réaliser
+- [x] 🔵 Réaliser
   ```
   /pulse:implement US-001 T3
   ```
-- [ ] 🔵 Relire, puis tester vous-même
+- [x] 🔵 Relire, puis tester vous-même
   ```
   /pulse:review T3
   ```
-- [ ] 🔵 Enregistrer la version
+- [x] 🔵 Enregistrer la version
   ```
   /pulse:commit
   ```

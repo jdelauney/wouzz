@@ -60,6 +60,17 @@ impl Default for Ring {
 }
 
 impl Ring {
+    /// Anneau agrandi (ou réduit) d'un facteur : sur un écran à 150 %, `scaled(1.5)` garde
+    /// la même taille apparente qu'à 100 %.
+    pub fn scaled(&self, factor: f32) -> Self {
+        Self {
+            radius: self.radius * factor,
+            thickness: self.thickness * factor,
+            outline_width: self.outline_width * factor,
+            ..*self
+        }
+    }
+
     /// Côté du carré qui contient l'anneau entier, liseré et marge compris.
     pub fn canvas_size(&self) -> i32 {
         let outer_radius = self.radius + self.thickness / 2.0 + self.outline_width + CANVAS_MARGIN;

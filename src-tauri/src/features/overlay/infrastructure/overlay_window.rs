@@ -7,7 +7,7 @@ use std::ptr::null_mut;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::{self, JoinHandle};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use windows::Foundation::Numerics::Vector2;
 use windows::Win32::Foundation::{
@@ -26,17 +26,19 @@ use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM;
 use windows::Win32::Graphics::Gdi::{
     AC_SRC_ALPHA, AC_SRC_OVER, BI_RGB, BITMAPINFO, BITMAPINFOHEADER, BLENDFUNCTION,
     CreateCompatibleDC, CreateDIBSection, DIB_RGB_COLORS, DeleteDC, DeleteObject, HBITMAP, HDC,
-    HGDIOBJ, SelectObject,
+    HGDIOBJ, MONITOR_DEFAULTTONEAREST, MonitorFromPoint, SelectObject,
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::HiDpi::{
-    DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetThreadDpiAwarenessContext,
+    DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, GetDpiForMonitor, MDT_EFFECTIVE_DPI,
+    SetThreadDpiAwarenessContext,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetCursorPos, MSG, PM_REMOVE,
-    PeekMessageW, RegisterClassExW, SW_HIDE, SW_SHOWNOACTIVATE, ShowWindow, TranslateMessage,
-    ULW_ALPHA, UnregisterClassW, UpdateLayeredWindow, WNDCLASSEXW, WS_EX_LAYERED, WS_EX_NOACTIVATE,
-    WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_POPUP,
+    CURSOR_SHOWING, CURSORINFO, CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW,
+    GetCursorInfo, GetCursorPos, HWND_TOPMOST, MSG, PM_REMOVE, PeekMessageW, RegisterClassExW,
+    SW_HIDE, SW_SHOWNOACTIVATE, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SetWindowPos, ShowWindow,
+    TranslateMessage, ULW_ALPHA, UnregisterClassW, UpdateLayeredWindow, WNDCLASSEXW, WS_EX_LAYERED,
+    WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_POPUP,
 };
 use windows::core::{Error, PCWSTR, Result, w};
 
@@ -48,6 +50,10 @@ const WINDOW_CLASS_NAME: PCWSTR = w!("WouzzOverlayWindow");
 const FALLBACK_FRAME_DELAY: Duration = Duration::from_millis(16);
 /// Pause entre deux vérifications quand les effets sont coupés.
 const HIDDEN_POLL_DELAY: Duration = Duration::from_millis(50);
+/// Délai entre deux remises du calque au premier plan.
+const RAISE_INTERVAL: Duration = Duration::from_millis(100);
+/// Résolution d'un écran à 100 % d'échelle.
+const STANDARD_DPI: u32 = 96;
 const FULLY_OPAQUE: u8 = 255;
 const TRANSPARENT: D2D1_COLOR_F = D2D1_COLOR_F {
     r: 0.0,
@@ -95,14 +101,21 @@ fn run(ring: &Ring, effects: &EffectsState, stop_requested: &AtomicBool) -> Resu
     // Le calque doit connaître les pixels réels de chaque écran, quelle que soit son échelle.
     unsafe { SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
 
-    let bitmap = RingBitmap::render(ring)?;
     let window = LayeredWindow::create(ring.canvas_size())?;
+    let mut rendering = ScaledRing::render(ring, STANDARD_DPI)?;
     let mut is_shown = false;
+    let mut last_raise = Instant::now();
 
     while !stop_requested.load(Ordering::Relaxed) {
         pump_messages();
         if effects.is_active() {
-            follow_cursor(&window, &bitmap, ring, &mut is_shown);
+            follow_cursor(
+                &window,
+                ring,
+                &mut rendering,
+                &mut is_shown,
+                &mut last_raise,
+            );
             wait_for_next_frame();
         } else {
             hide(&window, &mut is_shown);
@@ -113,19 +126,65 @@ fn run(ring: &Ring, effects: &EffectsState, stop_requested: &AtomicBool) -> Resu
 }
 
 /// Place l'anneau sur le curseur, et l'affiche s'il ne l'était pas encore.
-fn follow_cursor(window: &LayeredWindow, bitmap: &RingBitmap, ring: &Ring, is_shown: &mut bool) {
+/// Masqué tant que Windows masque le curseur ; repasse au premier plan à intervalle régulier.
+fn follow_cursor(
+    window: &LayeredWindow,
+    ring: &Ring,
+    rendering: &mut ScaledRing,
+    is_shown: &mut bool,
+    last_raise: &mut Instant,
+) {
     let mut cursor = POINT::default();
     // Échec possible sur un bureau verrouillé : l'image est sautée, la suivante réessaie.
     if unsafe { GetCursorPos(&mut cursor) }.is_err() {
         return;
     }
-    let bounds = ring.bounds_around(cursor.x, cursor.y);
-    if window.present(bitmap, bounds).is_err() {
+    if !is_cursor_visible() {
+        hide(window, is_shown);
+        return;
+    }
+    // L'échelle de l'écran sous le curseur : le trait se redessine quand elle change.
+    let dpi = monitor_dpi(cursor);
+    if dpi != rendering.dpi {
+        // Échec de dessin : on garde l'ancienne image, la suivante réessaie.
+        if let Ok(new_rendering) = ScaledRing::render(ring, dpi) {
+            *rendering = new_rendering;
+        }
+    }
+    let bounds = rendering.ring.bounds_around(cursor.x, cursor.y);
+    if window.present(&rendering.bitmap, bounds).is_err() {
         return;
     }
     if !*is_shown {
         window.show();
         *is_shown = true;
+    }
+    if last_raise.elapsed() >= RAISE_INTERVAL {
+        window.raise();
+        *last_raise = Instant::now();
+    }
+}
+
+/// Windows masque le curseur (vidéo plein écran, saisie) : l'anneau le suit.
+/// En cas d'échec de lecture, on le considère visible plutôt que de faire disparaître l'anneau.
+fn is_cursor_visible() -> bool {
+    let mut info = CURSORINFO {
+        cbSize: size_of::<CURSORINFO>() as u32,
+        ..Default::default()
+    };
+    match unsafe { GetCursorInfo(&mut info) } {
+        Ok(()) => info.flags.0 & CURSOR_SHOWING.0 != 0,
+        Err(_) => true,
+    }
+}
+
+/// Résolution (en ppp) de l'écran qui contient le point ; 96 si Windows ne la donne pas.
+fn monitor_dpi(point: POINT) -> u32 {
+    let monitor = unsafe { MonitorFromPoint(point, MONITOR_DEFAULTTONEAREST) };
+    let (mut dpi_x, mut dpi_y) = (0, 0);
+    match unsafe { GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &mut dpi_x, &mut dpi_y) } {
+        Ok(()) if dpi_x > 0 => dpi_x,
+        _ => STANDARD_DPI,
     }
 }
 
@@ -251,6 +310,22 @@ impl LayeredWindow {
     fn hide(&self) {
         let _ = unsafe { ShowWindow(self.handle, SW_HIDE) };
     }
+
+    /// Remet le calque au premier plan sans l'activer : le menu Démarrer ou la barre des
+    /// tâches l'ont peut-être recouvert.
+    fn raise(&self) {
+        let _ = unsafe {
+            SetWindowPos(
+                self.handle,
+                Some(HWND_TOPMOST),
+                0,
+                0,
+                0,
+                0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
+            )
+        };
+    }
 }
 
 impl Drop for LayeredWindow {
@@ -259,6 +334,21 @@ impl Drop for LayeredWindow {
             let _ = DestroyWindow(self.handle);
             let _ = UnregisterClassW(WINDOW_CLASS_NAME, Some(self.instance));
         }
+    }
+}
+
+/// Anneau et son image, pour l'échelle d'un écran donné.
+struct ScaledRing {
+    dpi: u32,
+    ring: Ring,
+    bitmap: RingBitmap,
+}
+
+impl ScaledRing {
+    fn render(base: &Ring, dpi: u32) -> Result<Self> {
+        let ring = base.scaled(dpi as f32 / STANDARD_DPI as f32);
+        let bitmap = RingBitmap::render(&ring)?;
+        Ok(Self { dpi, ring, bitmap })
     }
 }
 
