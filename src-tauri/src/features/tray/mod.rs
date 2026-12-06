@@ -2,7 +2,7 @@
 // Le menu ne connaît pas le calque : il ne touche qu'à l'état partagé des effets et à l'option
 // « Afficher aussi la frappe » (en mémoire seulement : décochée à chaque lancement).
 
-use crate::features::input::domain::typing_option::TypingOption;
+use crate::features::input::TypingOption;
 use crate::features::overlay::EffectsState;
 use tauri::menu::{CheckMenuItem, Menu, MenuEvent, MenuItem};
 use tauri::tray::TrayIconBuilder;

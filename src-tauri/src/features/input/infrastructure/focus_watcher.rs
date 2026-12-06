@@ -36,8 +36,9 @@ use super::hook_thread::thread_id_with_queue;
 use crate::features::input::domain::field_state::{FieldState, SharedFieldState};
 
 /// Relève de secours : rattrape un événement de focus manqué, et fournit la relecture du champ que
-/// le texte tapé attend pour s'afficher (une relecture après l'appui). 100 ms garde l'affichage
-/// de la frappe vif (150 à 250 ms de retard) pour une lecture UI Automation légère.
+/// le texte tapé attend pour s'afficher (une relecture commencée au moins 150 ms après l'appui).
+/// 100 ms garde l'affichage de la frappe vif (150 à 250 ms de retard) pour une lecture UI
+/// Automation légère.
 const SAFETY_POLL_MS: u32 = 100;
 
 /// Ce que les rappels Windows utilisent : ils n'ont pas de contexte à eux, mais ils s'exécutent
@@ -194,8 +195,8 @@ unsafe extern "system" fn on_safety_timer(_window: HWND, _message: u32, _id: usi
     publish_current_field();
 }
 
-/// Relit le champ au focus et publie son état. La relecture est comptée (début, puis fin) : le
-/// texte tapé n'est confirmé que par une relecture commencée après son appui.
+/// Relit le champ au focus et publie son état. La relecture est datée par son instant de début :
+/// le texte tapé n'est confirmé que par une relecture commencée au moins 150 ms après son appui.
 fn publish_current_field() {
     CONTEXT.with(|slot| {
         if let Some(context) = slot.borrow().as_ref() {
