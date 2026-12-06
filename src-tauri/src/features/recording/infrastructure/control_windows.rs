@@ -17,7 +17,7 @@ use tauri::{
     WebviewWindow, WebviewWindowBuilder,
 };
 
-use crate::features::recording::RecordingControls;
+use crate::features::recording::{RecordingControls, ScreenTarget};
 
 const COUNTDOWN_LABEL: &str = "countdown";
 const BAR_LABEL: &str = "recording-bar";
@@ -161,15 +161,15 @@ impl ControlWindows {
         }
     }
 
-    /// L'écran qui porte le curseur à cet instant (celui que la capture enregistre), sinon
-    /// l'écran principal.
-    fn target_monitor(&self) -> Option<Monitor> {
-        let under_cursor = self
-            .app
-            .cursor_position()
-            .ok()
-            .and_then(|point| self.app.monitor_from_point(point.x, point.y).ok().flatten());
-        under_cursor.or_else(|| self.app.primary_monitor().ok().flatten())
+    /// L'écran choisi au démarrage (le même que la capture), sinon l'écran principal.
+    fn target_monitor(&self, screen: ScreenTarget) -> Option<Monitor> {
+        let chosen = self.app.available_monitors().ok().and_then(|monitors| {
+            monitors.into_iter().find(|monitor| {
+                monitor.position() == &PhysicalPosition::new(screen.left, screen.top)
+                    && monitor.size() == &PhysicalSize::new(screen.width, screen.height)
+            })
+        });
+        chosen.or_else(|| self.app.primary_monitor().ok().flatten())
     }
 
     fn show_bar_now(&self) -> Result<(), String> {
@@ -186,8 +186,8 @@ impl ControlWindows {
 }
 
 impl RecordingControls for ControlWindows {
-    fn run_countdown(&self) {
-        let Some(monitor) = self.target_monitor() else {
+    fn run_countdown(&self, screen: ScreenTarget) {
+        let Some(monitor) = self.target_monitor(screen) else {
             log_failure("aucun écran trouvé pour les fenêtres de contrôle");
             return;
         };

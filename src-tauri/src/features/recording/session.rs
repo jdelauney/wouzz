@@ -3,13 +3,13 @@
 
 use std::io;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, MutexGuard, TryLockError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, TryLockError};
 
 use super::domain::recording_state::RecordingState;
 use super::domain::video_naming::LocalMoment;
 use super::infrastructure::screen_recorder::ScreenRecorder;
 use super::infrastructure::{system_context, video_folder};
-use super::{Recorder, RecorderError, RecordingControls};
+use super::{Recorder, RecorderError, RecordingControls, ScreenTarget};
 
 /// Pourquoi un démarrage ou un arrêt n'a pas eu lieu.
 #[derive(Debug)]
@@ -42,12 +42,13 @@ impl RecordingSession {
         self.state
     }
 
-    /// Démarre un enregistrement dans `<videos_root>\Wouzz\` après le compte à rebours, et renvoie
-    /// le fichier de la vidéo.
+    /// Démarre un enregistrement de `screen` dans `<videos_root>\Wouzz\` après le compte à
+    /// rebours, et renvoie le fichier de la vidéo.
     pub fn start(
         &mut self,
         videos_root: &Path,
         moment: LocalMoment,
+        screen: ScreenTarget,
         controls: &dyn RecordingControls,
     ) -> Result<PathBuf, SessionError> {
         let counting = self
@@ -58,13 +59,13 @@ impl RecordingSession {
             video_folder::reserve_video_file(videos_root, moment).map_err(SessionError::Folder)?;
         self.state = counting;
         // Rien ne s'enregistre pendant le 3-2-1 : la vidéo commence après lui.
-        controls.run_countdown();
+        controls.run_countdown(screen);
         let started = counting
             .begin_recording()
             .map_err(|_| SessionError::NotReady)
             .and_then(|recording| {
                 self.recorder
-                    .start(file.clone())
+                    .start(file.clone(), screen)
                     .map(|()| recording)
                     .map_err(SessionError::Recorder)
             });
@@ -162,6 +163,17 @@ pub fn stop_recording(shared: &SharedRecording, controls: &dyn RecordingControls
     stop_session(&mut session, controls)
 }
 
+/// Arrête l'enregistrement en cours avant de quitter Wouzz, et garde la vidéo. Attend, au lieu
+/// d'ignorer : un démarrage ou un arrêt en cours se termine d'abord, rien ne se perd. Sans
+/// enregistrement en cours, ne fait rien.
+pub fn finish_recording(shared: &SharedRecording) -> Result<(), SessionError> {
+    let mut session = shared.0.lock().unwrap_or_else(PoisonError::into_inner);
+    if !session.state().is_recording() {
+        return Ok(());
+    }
+    session.stop().map(|_| ())
+}
+
 /// Prend la session sans attendre : si un démarrage ou un arrêt est en cours, l'appui est ignoré.
 fn lock_session(
     shared: &SharedRecording,
@@ -190,7 +202,12 @@ fn start_session(
         let missing = io::Error::new(io::ErrorKind::NotFound, "dossier Vidéos introuvable");
         return ToggleOutcome::Failed(SessionError::Folder(missing));
     };
-    match session.start(&videos, system_context::local_moment(), controls) {
+    // L'écran se choisit ici, une seule fois : la capture, le compte à rebours et la barre le partagent.
+    let Some(screen) = system_context::screen_under_cursor() else {
+        return ToggleOutcome::Failed(SessionError::Recorder(RecorderError::Start));
+    };
+    let moment = system_context::local_moment();
+    match session.start(&videos, moment, screen, controls) {
         Ok(_) => {
             controls.show_bar();
             ToggleOutcome::Started

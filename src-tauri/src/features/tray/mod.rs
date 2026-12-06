@@ -9,8 +9,8 @@ use crate::features::input::TypingOption;
 use crate::features::overlay::EffectsState;
 use crate::features::recording::infrastructure::control_windows::ControlWindows;
 use crate::features::recording::{
-    RecorderError, RecordingControls, SessionError, SharedRecording, ToggleOutcome, stop_recording,
-    toggle_recording,
+    RecorderError, RecordingControls, SessionError, SharedRecording, ToggleOutcome,
+    finish_recording, stop_recording, toggle_recording,
 };
 use tauri::menu::{CheckMenuItem, Menu, MenuEvent, MenuItem};
 use tauri::tray::TrayIconBuilder;
@@ -43,16 +43,18 @@ const TOOLTIP_CLICKS_FAILED: &str =
     "Wouzz – les effets de clic n'ont pas pu démarrer. Relancez Wouzz.";
 const TOOLTIP_KEYS_FAILED: &str =
     "Wouzz – l'affichage des touches n'a pas pu démarrer. Relancez Wouzz.";
+const TOOLTIP_HOTKEY_FAILED: &str = "Wouzz – le raccourci Ctrl + Maj + R est déjà pris par une autre application. Le menu de l'icône reste disponible.";
 
-/// Ce qui a pu démarrer : le calque, l'écoute des clics, l'écoute du clavier.
+/// Ce qui a pu démarrer : le calque, l'écoute des clics, l'écoute du clavier, le raccourci.
 #[derive(Clone, Copy)]
 pub struct StartupStatus {
     pub overlay: bool,
     pub clicks: bool,
     pub keys: bool,
+    pub hotkey: bool,
 }
 
-/// Infobulle selon ce qui a échoué au démarrage ; le calque prime sur les clics, puis sur le clavier.
+/// Infobulle selon ce qui a échoué au démarrage ; le calque prime sur les clics, puis sur le clavier, puis sur le raccourci.
 fn tooltip(status: StartupStatus) -> &'static str {
     if !status.overlay {
         TOOLTIP_OVERLAY_FAILED
@@ -60,6 +62,8 @@ fn tooltip(status: StartupStatus) -> &'static str {
         TOOLTIP_CLICKS_FAILED
     } else if !status.keys {
         TOOLTIP_KEYS_FAILED
+    } else if !status.hotkey {
+        TOOLTIP_HOTKEY_FAILED
     } else {
         TOOLTIP
     }
@@ -189,7 +193,7 @@ fn handle_menu_event<R: Runtime>(
             }
         }
         ID_TOGGLE_RECORDING => run_recording_action(app, controls, toggle_recording),
-        ID_QUIT => app.exit(0),
+        ID_QUIT => quit_wouzz(app, controls),
         _ => {}
     }
 }
@@ -199,6 +203,31 @@ fn handle_menu_event<R: Runtime>(
 pub fn stop_recording_from_bar<R: Runtime>(app: &AppHandle<R>) {
     let controls = app.state::<MenuControls<R>>();
     run_recording_action(app, &controls, stop_recording);
+}
+
+/// Ctrl + Maj + R : le même chemin que l'entrée du menu (même état, mêmes entrées et infobulle
+/// remises à jour). Un appui pendant un compte à rebours ou un arrêt est ignoré. Sans effet si
+/// l'icône n'est pas encore là.
+pub fn toggle_recording_from_hotkey<R: Runtime>(app: &AppHandle<R>) {
+    if let Some(controls) = app.try_state::<MenuControls<R>>() {
+        run_recording_action(app, &controls, toggle_recording);
+    }
+}
+
+/// « Quitter Wouzz » : un enregistrement en cours est d'abord arrêté et sa vidéo finalisée (cela
+/// peut prendre quelques secondes, d'où le fil à part), puis Wouzz quitte.
+fn quit_wouzz<R: Runtime>(app: &AppHandle<R>, controls: &MenuControls<R>) {
+    let app = app.clone();
+    let recording = controls.recording.clone();
+    let windows = controls.windows.clone();
+    thread::spawn(move || {
+        windows.close_windows();
+        if let Err(error) = finish_recording(&recording) {
+            // La vidéo déjà encodée reste dans le dossier ; seule la raison technique est journalisée.
+            eprintln!("arrêt de l'enregistrement à la sortie : {error:?}");
+        }
+        app.exit(0);
+    });
 }
 
 /// Ce qu'on fait de la session partagée et des fenêtres de contrôle (démarrer/arrêter, ou arrêter).

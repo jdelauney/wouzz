@@ -1,4 +1,4 @@
-// Écoute de la souris (et du clavier, avec l'affichage des touches) : Wouzz voit chaque clic,
+// Écoute de la souris (et du clavier, avec l'affichage des touches et le raccourci Ctrl + Maj + R) : Wouzz voit chaque clic,
 // quelle que soit l'application, sans jamais le retenir. Rien n'est enregistré ni journalisé.
 
 use std::time::Instant;
@@ -17,6 +17,7 @@ pub mod domain {
 pub mod infrastructure {
     pub mod focus_watcher;
     pub mod hook_thread;
+    pub mod hotkey;
     pub mod keyboard_hook;
     pub mod keyboard_layout;
     pub mod mouse_hook;

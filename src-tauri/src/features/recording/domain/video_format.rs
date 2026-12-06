@@ -61,6 +61,11 @@ mod tests {
     }
 
     #[test]
+    fn sixteen_ten_screen_keeps_its_proportions() {
+        assert_eq!(size(1920, 1200), (1728, 1080));
+    }
+
+    #[test]
     fn ultra_wide_keeps_its_proportions() {
         assert_eq!(size(3440, 1440), (2580, 1080));
     }

@@ -11,14 +11,15 @@ pub mod features {
 use features::input::domain::field_state::SharedFieldState;
 use features::input::domain::typing_option::TypingOption;
 use features::input::infrastructure::focus_watcher::UiaFocusWatcher;
+use features::input::infrastructure::hotkey::RecordingHotkey;
 use features::input::infrastructure::keyboard_hook::KeyboardHook;
 use features::input::infrastructure::mouse_hook::MouseHook;
 use features::input::{ClickEvent, KeyEvent};
 use features::overlay::EffectsState;
 use features::overlay::domain::ring::Ring;
 use features::overlay::infrastructure::overlay_window::{Feeds, OverlayWindow};
-use features::recording::SharedRecording;
 use features::recording::infrastructure::control_windows::{ControlWindows, window_ready};
+use features::recording::{SharedRecording, finish_recording};
 use features::tray::{MenuCaptureGuard, StartupStatus};
 use std::sync::mpsc::{self, Sender};
 
@@ -113,6 +114,22 @@ fn start_menu_protection(app: &tauri::App) {
     }
 }
 
+/// Raccourci Ctrl + Maj + R. S'il est déjà pris, le menu de l'icône reste utilisable et
+/// l'infobulle le dit (`StartupStatus`).
+fn start_hotkey(app: &tauri::App) -> bool {
+    let handle = app.handle().clone();
+    match RecordingHotkey::start(move || features::tray::toggle_recording_from_hotkey(&handle)) {
+        Ok(hotkey) => {
+            app.manage(hotkey);
+            true
+        }
+        Err(reason) => {
+            eprintln!("raccourci Ctrl + Maj + R indisponible : {reason}");
+            false
+        }
+    }
+}
+
 /// Démarre les écoutes, le calque et l'icône. Un échec n'arrête pas Wouzz : l'icône prévient le créateur.
 fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let effects = EffectsState::new();
@@ -135,10 +152,12 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     app.manage(SharedRecording::for_screen());
     app.manage(ControlWindows::new(app.handle().clone()));
     start_menu_protection(app);
+    let hotkey = start_hotkey(app);
     let status = StartupStatus {
         overlay,
         clicks,
         keys,
+        hotkey,
     };
     features::tray::start(app.handle(), status)?;
     Ok(())
@@ -146,6 +165,16 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
 
 /// Tauri quitte par `std::process::exit` : `Drop` ne tourne pas, on arrête les hooks puis le calque ici.
 fn stop_features(app: &tauri::AppHandle) {
+    // D'abord l'enregistrement : quelle que soit la façon de quitter, la vidéo est finalisée et
+    // gardée, et le calque (donc l'anneau) est encore là jusqu'à la dernière image.
+    if let Some(recording) = app.try_state::<SharedRecording>()
+        && let Err(error) = finish_recording(&recording)
+    {
+        eprintln!("arrêt de l'enregistrement à la sortie : {error:?}");
+    }
+    if let Some(hotkey) = app.try_state::<RecordingHotkey>() {
+        hotkey.stop();
+    }
     if let Some(hook) = app.try_state::<MouseHook>() {
         hook.stop();
     }

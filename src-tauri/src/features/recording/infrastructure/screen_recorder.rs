@@ -1,18 +1,15 @@
-// Capture de l'écran où se trouve le curseur et encodage en MP4 H.264 (`windows-capture` 2.0.1 :
+// Capture de l'écran choisi au démarrage et encodage en MP4 H.264 (`windows-capture` 2.0.1 :
 // Windows.Graphics.Capture + encodeur matériel de Media Foundation).
 // Le calque d'effets (anneau, ondes, touches) est une fenêtre ordinaire de l'écran : il est capturé
 // avec lui, jamais redessiné. Les fenêtres de contrôle, elles, sont exclues de la capture.
 
 use std::error::Error;
+use std::ffi::c_void;
 use std::path::PathBuf;
 use std::sync::Once;
 use std::thread;
 use std::time::Duration;
 
-use windows::Win32::Foundation::POINT;
-use windows::Win32::Graphics::Gdi::{
-    GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromPoint,
-};
 use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
 use windows_capture::capture::{Context, GraphicsCaptureApiHandler};
 use windows_capture::encoder::{
@@ -28,11 +25,10 @@ use windows_capture::settings::{
 };
 
 use super::frame_scaler::{SourceImage, scale_flipped};
-use crate::features::overlay::infrastructure::screen::cursor_position;
 use crate::features::recording::domain::video_format::{
     BITRATE, FRAME_RATE, VideoFormat, VideoSize,
 };
-use crate::features::recording::{Recorder, RecorderError};
+use crate::features::recording::{Recorder, RecorderError, ScreenTarget};
 
 type BoxError = Box<dyn Error + Send + Sync>;
 
@@ -119,7 +115,7 @@ impl GraphicsCaptureApiHandler for FrameWriter {
 /// Un enregistrement en cours : le fil de capture et son écrivain d'images.
 type Capture = windows_capture::capture::CaptureControl<FrameWriter, BoxError>;
 
-/// Enregistre l'écran du curseur dans un fichier MP4.
+/// Enregistre l'écran choisi au démarrage dans un fichier MP4.
 #[derive(Default)]
 pub struct ScreenRecorder {
     capture: Option<Capture>,
@@ -132,15 +128,12 @@ impl ScreenRecorder {
 }
 
 impl Recorder for ScreenRecorder {
-    fn start(&mut self, file: PathBuf) -> Result<(), RecorderError> {
+    fn start(&mut self, file: PathBuf, screen: ScreenTarget) -> Result<(), RecorderError> {
         if self.capture.is_some() {
             return Err(RecorderError::AlreadyRunning);
         }
         keep_com_alive();
-        let (monitor, screen) = monitor_under_cursor().ok_or_else(|| {
-            log_failure("écran du curseur introuvable");
-            RecorderError::Start
-        })?;
+        let monitor = Monitor::from_raw_hmonitor(screen.handle as *mut c_void);
         let job = CaptureJob {
             file,
             size: VideoFormat::output_size(screen.width, screen.height),
@@ -181,33 +174,6 @@ impl Recorder for ScreenRecorder {
         }
         Ok(())
     }
-}
-
-/// Taille physique de l'écran enregistré.
-struct ScreenSize {
-    width: u32,
-    height: u32,
-}
-
-/// L'écran qui porte le curseur à cet instant, avec sa taille en pixels physiques.
-fn monitor_under_cursor() -> Option<(Monitor, ScreenSize)> {
-    let point: POINT = cursor_position()?;
-    // SAFETY : appel Win32 sans pointeur à garder.
-    let handle = unsafe { MonitorFromPoint(point, MONITOR_DEFAULTTONEAREST) };
-    let mut info = MONITORINFO {
-        cbSize: size_of::<MONITORINFO>() as u32,
-        ..Default::default()
-    };
-    // SAFETY : `info` vit jusqu'au retour de l'appel, `cbSize` est renseigné.
-    if !unsafe { GetMonitorInfoW(handle, &mut info) }.as_bool() {
-        return None;
-    }
-    let bounds = info.rcMonitor;
-    let screen = ScreenSize {
-        width: u32::try_from(bounds.right - bounds.left).ok()?,
-        height: u32::try_from(bounds.bottom - bounds.top).ok()?,
-    };
-    Some((Monitor::from_raw_hmonitor(handle.0), screen))
 }
 
 /// L'encodeur de Media Foundation travaille sur des fils que la bibliothèque crée sans les

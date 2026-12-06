@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::process;
 
 use wouzz_lib::features::recording::{
-    LocalMoment, Recorder, RecorderError, RecordingControls, RecordingSession,
+    LocalMoment, Recorder, RecorderError, RecordingControls, RecordingSession, ScreenTarget,
 };
 
 const DEC_6_14_32: LocalMoment = LocalMoment {
@@ -17,6 +17,14 @@ const DEC_6_14_32: LocalMoment = LocalMoment {
     minute: 32,
 };
 
+const SCREEN: ScreenTarget = ScreenTarget {
+    handle: 1,
+    left: 0,
+    top: 0,
+    width: 1920,
+    height: 1080,
+};
+
 /// Doublure : « enregistre » en écrivant quelques octets dans le fichier à l'arrêt.
 #[derive(Default)]
 struct FakeRecorder {
@@ -24,7 +32,7 @@ struct FakeRecorder {
 }
 
 impl Recorder for FakeRecorder {
-    fn start(&mut self, file: PathBuf) -> Result<(), RecorderError> {
+    fn start(&mut self, file: PathBuf, _screen: ScreenTarget) -> Result<(), RecorderError> {
         self.file = Some(file);
         Ok(())
     }
@@ -39,7 +47,7 @@ impl Recorder for FakeRecorder {
 struct NoControls;
 
 impl RecordingControls for NoControls {
-    fn run_countdown(&self) {}
+    fn run_countdown(&self, _screen: ScreenTarget) {}
     fn show_bar(&self) {}
     fn close_windows(&self) {}
 }
@@ -69,7 +77,7 @@ impl Drop for TempVideos {
 fn record_once(videos: &Path) -> PathBuf {
     let mut session = RecordingSession::new(Box::<FakeRecorder>::default());
     session
-        .start(videos, DEC_6_14_32, &NoControls)
+        .start(videos, DEC_6_14_32, SCREEN, &NoControls)
         .expect("démarrage");
     session.stop().expect("arrêt")
 }

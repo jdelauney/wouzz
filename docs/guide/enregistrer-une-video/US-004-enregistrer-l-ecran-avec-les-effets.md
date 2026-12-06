@@ -52,27 +52,27 @@ Statut : ✅ terminée · US-004
 
 ### T12 – Démarrer et arrêter par Ctrl + Maj + R, quitter sans rien perdre, garder les proportions
 
-Statut : ⬜ à faire · US-004
+Statut : ✅ terminée · US-004
 
 > Ctrl + Maj + R démarre ou arrête ; « Quitter Wouzz » pendant un enregistrement l'arrête et garde la vidéo ; un écran qui n'est pas en 16:9 garde ses proportions à 1080 px de haut
 
 - ⚠️ Action de votre part : Tests : aucun (rythme rapide : « Ctrl + Maj + R : démarre, puis arrête l'enregistrement », « Arrêt depuis le menu de l'icône », « Quitter Wouzz pendant un enregistrement : la vidéo est gardée », « Écran de 1920 × 1200 : la vidéo garde ses proportions », « Enregistrement de 4 minutes : une vidéo MP4 en 1080p avec l'anneau, les clics et les touches », « Deux écrans, curseur sur le second : c'est le second écran qui est enregistré » sont `@manuel`)
-- [ ] 🔵 Réaliser
+- [x] 🔵 Réaliser
   ```
   /pulse:implement US-004 T12
   ```
-- [ ] 🔵 Relire, puis tester vous-même
+- [x] 🔵 Relire, puis tester vous-même
   ```
   /pulse:review T12
   ```
-- [ ] 🔵 Enregistrer la version
+- [x] 🔵 Enregistrer la version
   ```
   /pulse:commit
   ```
 - ⚪ Ou les trois d'un coup, avec des points d'arrêt : `/pulse:spirc US-004 T12`
 
 🧪 Ce que vous vérifierez : US-004 critère 1 – Ctrl + Maj + R, 10 s, Ctrl + Maj + R : vidéo de 10 s ; « Quitter Wouzz » après 1 minute : vidéo lisible jusqu'au bout ; sur un écran 1920 × 1200 : vidéo 1728 × 1080
-📄 Fichiers concernés : à créer : `src-tauri/src/features/input/infrastructure/hotkey.rs` · à modifier : `src-tauri/src/features/tray/mod.rs`, `src-tauri/src/features/recording/domain/video_format.rs`
+📄 Fichiers concernés : à créer : `src-tauri/src/features/input/infrastructure/hotkey.rs` · à modifier : `src-tauri/src/features/tray/mod.rs`, `src-tauri/src/features/recording/domain/video_format.rs`, `src-tauri/src/features/input/mod.rs`, `src-tauri/src/lib.rs`, `src-tauri/src/features/recording/mod.rs`, `src-tauri/src/features/recording/session.rs`, `src-tauri/src/features/recording/infrastructure/system_context.rs`, `src-tauri/src/features/recording/infrastructure/screen_recorder.rs`, `src-tauri/src/features/recording/infrastructure/control_windows.rs`, `src-tauri/tests/video_naming.rs`
 
 ### T13 – Arrêter proprement quand le disque est plein, et prévenir
 
@@ -80,7 +80,6 @@ Statut : ⬜ à faire · US-004
 
 > sous le seuil d'espace libre, l'enregistrement ne démarre pas, ou s'arrête en gardant une vidéo lisible ; une notification Windows l'explique
 
-- ⚠️ Avant : terminer et enregistrer T12 – Démarrer et arrêter par Ctrl + Maj + R, quitter sans rien perdre, garder les proportions.
 - [ ] 🔵 Réaliser
   ```
   /pulse:implement US-004 T13
