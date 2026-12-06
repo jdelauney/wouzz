@@ -7,6 +7,7 @@ use std::process;
 
 use wouzz_lib::features::recording::{
     LocalMoment, Recorder, RecorderError, RecordingControls, RecordingSession, ScreenTarget,
+    StartContext,
 };
 
 const DEC_6_14_32: LocalMoment = LocalMoment {
@@ -76,9 +77,12 @@ impl Drop for TempVideos {
 
 fn record_once(videos: &Path) -> PathBuf {
     let mut session = RecordingSession::new(Box::<FakeRecorder>::default());
-    session
-        .start(videos, DEC_6_14_32, SCREEN, &NoControls)
-        .expect("démarrage");
+    let context = StartContext {
+        videos_root: videos.to_path_buf(),
+        moment: DEC_6_14_32,
+        screen: SCREEN,
+    };
+    session.start(&context, &NoControls).expect("démarrage");
     session.stop().expect("arrêt")
 }
 

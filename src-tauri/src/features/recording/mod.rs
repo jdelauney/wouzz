@@ -3,14 +3,14 @@
 
 use std::path::{Path, PathBuf};
 
-pub use disk_guard::{DiskFull, DiskGuard, DiskWatch};
+pub use capture_watch::CaptureWatch;
+pub use disk_guard::{DiskFull, DiskGuard, DiskWatch, OnFull};
 pub use domain::notice::Notice;
 pub use domain::recording_state::{DiskLimits, RecordingState};
 pub use domain::video_naming::LocalMoment;
-pub use session::{
-    RecordingSession, SessionError, SharedRecording, StartContext, ToggleOutcome, finish_recording,
-    stop_recording, toggle_recording, toggle_recording_with,
-};
+pub use recording_service::{RecordingService, StopAction, ToggleOutcome};
+pub use session::{RecordingSession, SessionError, StartContext};
+pub use shared_recording::SharedRecording;
 
 pub mod domain {
     pub mod notice;
@@ -29,8 +29,11 @@ pub mod infrastructure {
     pub mod video_folder;
 }
 
+pub mod capture_watch;
 pub mod disk_guard;
+pub mod recording_service;
 pub mod session;
+pub mod shared_recording;
 
 /// L'écran à enregistrer, choisi UNE fois au moment de « Démarrer » : le compte à rebours, la barre
 /// et la capture s'y rapportent tous, même si le curseur change d'écran pendant le 3-2-1.
@@ -65,6 +68,11 @@ pub trait Recorder: Send {
     fn start(&mut self, file: PathBuf, screen: ScreenTarget) -> Result<(), RecorderError>;
     /// Arrête et clôt le fichier : la vidéo est lisible au retour.
     fn stop(&mut self) -> Result<(), RecorderError>;
+    /// La capture s'est-elle arrêtée seule (écran débranché, écriture refusée) ? Par défaut non :
+    /// une doublure de test n'a pas de capture qui s'arrête.
+    fn has_ended(&self) -> bool {
+        false
+    }
 }
 
 /// Les fenêtres de contrôle d'un enregistrement (compte à rebours, barre). Elles sont

@@ -1,0 +1,211 @@
+// Les cas d'usage d'un enregistrement : démarrer ou arrêter (menu, raccourci), arrêter seulement
+// (barre, surveillances), terminer en quittant. Le service reçoit la session partagée, les
+// fenêtres de contrôle et le notificateur ; tout ce qui dure (compte à rebours, encodeur) doit
+// être appelé hors du fil de l'interface.
+
+use std::io;
+use std::sync::{Arc, mpsc};
+use std::thread;
+use std::time::Duration;
+
+use super::capture_watch::CaptureWatch;
+use super::infrastructure::system_context;
+use super::session::{RecordingSession, SessionError, StartContext};
+use super::shared_recording::SharedRecording;
+use super::{Notice, Notifier, RecorderError, RecordingControls};
+
+/// Mesure de la capture, deux fois par seconde : un écran débranché se voit en moins d'une seconde.
+const CAPTURE_CHECK_INTERVAL: Duration = Duration::from_millis(500);
+
+/// Ce que fait une surveillance qui décide d'arrêter l'enregistrement ; dit si la vidéo a bien
+/// été finalisée (le message au créateur ne part que dans ce cas).
+pub type StopAction = Arc<dyn Fn() -> bool + Send + Sync>;
+
+/// Ce qu'a donné un « démarrer ou arrêter ».
+#[derive(Debug)]
+pub enum ToggleOutcome {
+    Started,
+    Stopped,
+    /// Un démarrage ou un arrêt était déjà en cours, ou rien à arrêter : cet appui est ignoré.
+    Busy,
+    Failed(SessionError),
+}
+
+#[derive(Clone)]
+pub struct RecordingService {
+    shared: SharedRecording,
+    controls: Arc<dyn RecordingControls>,
+    notifier: Arc<dyn Notifier>,
+    capture_check_interval: Duration,
+}
+
+impl RecordingService {
+    pub fn new(
+        shared: SharedRecording,
+        controls: Arc<dyn RecordingControls>,
+        notifier: Arc<dyn Notifier>,
+    ) -> Self {
+        Self {
+            shared,
+            controls,
+            notifier,
+            capture_check_interval: CAPTURE_CHECK_INTERVAL,
+        }
+    }
+
+    /// Espace entre deux mesures de la capture (les tests le réduisent pour ne pas attendre).
+    pub fn with_capture_check_interval(mut self, interval: Duration) -> Self {
+        self.capture_check_interval = interval;
+        self
+    }
+
+    /// Un enregistrement est-il en cours ? (Faux aussi pendant un démarrage ou un arrêt.)
+    pub fn is_recording(&self) -> bool {
+        self.shared.is_recording()
+    }
+
+    /// Ferme le compte à rebours et la barre (sortie de Wouzz).
+    pub fn close_windows(&self) {
+        self.controls.close_windows();
+    }
+
+    /// Démarre l'enregistrement s'il est prêt, l'arrête s'il est en cours.
+    pub fn toggle(&self) -> ToggleOutcome {
+        self.toggle_with(current_start_context)
+    }
+
+    /// Comme `toggle`, avec le contexte du démarrage donné par l'appelant (lu seulement quand un
+    /// démarrage a lieu : l'écran est celui du curseur à cet instant).
+    pub fn toggle_with(
+        &self,
+        context: impl FnOnce() -> Result<StartContext, SessionError>,
+    ) -> ToggleOutcome {
+        let Some(mut session) = self.shared.try_lock() else {
+            return ToggleOutcome::Busy;
+        };
+        if session.state().is_recording() {
+            return self.stop_session(&mut session);
+        }
+        match context() {
+            Ok(context) => self.start_session(&mut session, &context),
+            Err(error) => ToggleOutcome::Failed(error),
+        }
+    }
+
+    /// Arrête l'enregistrement s'il est en cours ; ne démarre jamais. Sert la barre d'enregistrement :
+    /// un double clic sur « Arrêter » ne doit pas relancer une prise. Un démarrage ou un arrêt en
+    /// cours fait ignorer l'appui.
+    pub fn stop(&self) -> ToggleOutcome {
+        match self.shared.try_lock() {
+            Some(mut session) => self.stop_if_recording(&mut session),
+            None => ToggleOutcome::Busy,
+        }
+    }
+
+    /// Comme `stop`, mais attend la fin d'un démarrage ou d'un arrêt en cours au lieu d'ignorer :
+    /// une surveillance (disque plein, capture perdue) doit vraiment arrêter, sinon rien ne
+    /// l'arrêterait.
+    pub fn stop_when_free(&self) -> ToggleOutcome {
+        let mut session = self.shared.lock_waiting();
+        self.stop_if_recording(&mut session)
+    }
+
+    /// Arrête l'enregistrement en cours avant de quitter Wouzz, et garde la vidéo. Attend, au lieu
+    /// d'ignorer : un démarrage ou un arrêt en cours se termine d'abord, rien ne se perd. Sans
+    /// enregistrement en cours, ne fait rien.
+    pub fn finish(&self) -> Result<(), SessionError> {
+        let mut session = self.shared.lock_waiting();
+        if !session.state().is_recording() {
+            return Ok(());
+        }
+        session.stop().map(|_| ())
+    }
+
+    /// Comme `finish`, mais rend la main au bout de `limit` (`None`) : sur le fil principal à la
+    /// sortie, un démarrage en cours peut attendre ce même fil pour créer ses fenêtres ; attendre
+    /// son verrou sans limite bloquerait alors Wouzz pour toujours.
+    pub fn finish_within(&self, limit: Duration) -> Option<Result<(), SessionError>> {
+        let (sender, receiver) = mpsc::channel();
+        let service = self.clone();
+        thread::spawn(move || {
+            let _ = sender.send(service.finish());
+        });
+        receiver.recv_timeout(limit).ok()
+    }
+
+    /// Surveille l'enregistrement en cours (disque et capture) ; `stop` l'arrête quand l'une des
+    /// deux le demande. Attend un démarrage ou un arrêt en cours : hors du fil de l'interface.
+    pub fn watch(&self, stop: StopAction) {
+        let mut session = self.shared.lock_waiting();
+        if !session.state().is_recording() {
+            return;
+        }
+        let disk_stop = Arc::clone(&stop);
+        session.watch_disk(Box::new(move || disk_stop()));
+        session.watch_capture(self.start_capture_watch(stop));
+    }
+
+    fn start_capture_watch(&self, stop: StopAction) -> CaptureWatch {
+        let shared = self.shared.clone();
+        let notifier = Arc::clone(&self.notifier);
+        CaptureWatch::start(
+            self.capture_check_interval,
+            move || shared.has_capture_ended(),
+            move || {
+                // Le message ne part que si la vidéo est bien gardée : il le promet.
+                if stop() {
+                    notifier.notify(Notice::CaptureStopped);
+                }
+            },
+        )
+    }
+
+    fn stop_if_recording(&self, session: &mut RecordingSession) -> ToggleOutcome {
+        if !session.state().is_recording() {
+            return ToggleOutcome::Busy;
+        }
+        self.stop_session(session)
+    }
+
+    fn stop_session(&self, session: &mut RecordingSession) -> ToggleOutcome {
+        // La barre disparaît tout de suite : l'arrêt de l'encodeur peut prendre une seconde ou deux.
+        self.controls.close_windows();
+        match session.stop() {
+            Ok(_) => ToggleOutcome::Stopped,
+            Err(error) => ToggleOutcome::Failed(error),
+        }
+    }
+
+    fn start_session(
+        &self,
+        session: &mut RecordingSession,
+        context: &StartContext,
+    ) -> ToggleOutcome {
+        match session.start(context, self.controls.as_ref()) {
+            Ok(_) => {
+                self.controls.show_bar();
+                ToggleOutcome::Started
+            }
+            Err(error) => {
+                self.controls.close_windows();
+                ToggleOutcome::Failed(error)
+            }
+        }
+    }
+}
+
+/// Ce que Windows donne maintenant : dossier Vidéos, heure locale, écran sous le curseur.
+fn current_start_context() -> Result<StartContext, SessionError> {
+    let Some(videos_root) = system_context::videos_folder() else {
+        let missing = io::Error::new(io::ErrorKind::NotFound, "dossier Vidéos introuvable");
+        return Err(SessionError::Folder(missing));
+    };
+    // L'écran se choisit ici, une seule fois : la capture, le compte à rebours et la barre le partagent.
+    let screen = system_context::screen_under_cursor()
+        .ok_or(SessionError::Recorder(RecorderError::Start))?;
+    Ok(StartContext {
+        videos_root,
+        moment: system_context::local_moment(),
+        screen,
+    })
+}

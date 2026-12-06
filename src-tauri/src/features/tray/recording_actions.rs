@@ -1,0 +1,115 @@
+// Ce que le menu, le raccourci, la barre et les surveillances font de l'enregistrement : l'action
+// se lance sur un fil à part, puis l'entrée du menu et l'infobulle sont remises à jour.
+
+use std::sync::Arc;
+use std::thread;
+
+use tauri::{AppHandle, Manager, Runtime};
+
+use super::menu_items::recording_label;
+use super::{MenuControls, TOOLTIP_RECORDING, TRAY_ID};
+use crate::features::input::infrastructure::hotkey::RecordingHotkey;
+use crate::features::recording::{RecorderError, RecordingService, SessionError, ToggleOutcome};
+
+const TOOLTIP_START_FAILED: &str =
+    "Wouzz – l'enregistrement n'a pas pu démarrer. Vérifiez votre dossier Vidéos, puis réessayez.";
+const TOOLTIP_FINISH_FAILED: &str =
+    "Wouzz – la vidéo n'a pas pu être terminée proprement. Vérifiez le dossier Vidéos\\Wouzz.";
+
+/// Ce qu'on fait du service d'enregistrement (démarrer/arrêter, arrêter, arrêter en attendant).
+pub(super) type RecordingAction = fn(&RecordingService) -> ToggleOutcome;
+
+/// Message de l'infobulle après un échec : en français, sans chemin ni erreur brute.
+fn failure_tooltip(error: &SessionError) -> Option<&'static str> {
+    match error {
+        SessionError::Folder(_) | SessionError::Recorder(RecorderError::Start) => {
+            Some(TOOLTIP_START_FAILED)
+        }
+        SessionError::Recorder(_) => Some(TOOLTIP_FINISH_FAILED),
+        // Appui ignoré : l'état ne change pas, rien à dire. Disque plein : une notification l'a déjà dit.
+        SessionError::NotReady | SessionError::NotRecording | SessionError::DiskFull => None,
+    }
+}
+
+/// Démarrer (compte à rebours compris) ou arrêter peut durer plusieurs secondes : on le fait sur un
+/// fil à part, pour que le menu et l'icône restent réactifs. Un second appui pendant ce temps est
+/// ignoré.
+pub(super) fn run_recording_action<R: Runtime>(app: &AppHandle<R>, action: RecordingAction) {
+    let app = app.clone();
+    thread::spawn(move || {
+        perform_recording_action(&app, action);
+    });
+}
+
+/// Fait l'action puis remet à jour l'entrée du menu et l'infobulle ; rend la main quand c'est
+/// fini (la vidéo est alors finalisée). Sans effet (`Busy`) si l'icône n'est pas encore là.
+fn perform_recording_action<R: Runtime>(
+    app: &AppHandle<R>,
+    action: RecordingAction,
+) -> ToggleOutcome {
+    let Some(controls) = app.try_state::<MenuControls<R>>() else {
+        return ToggleOutcome::Busy;
+    };
+    let outcome = action(&controls.service);
+    if matches!(outcome, ToggleOutcome::Busy) {
+        return outcome;
+    }
+    if matches!(outcome, ToggleOutcome::Started) {
+        watch_stops(app, &controls.service);
+    }
+    refresh_menu_and_tooltip(app, &controls, &outcome);
+    outcome
+}
+
+fn refresh_menu_and_tooltip<R: Runtime>(
+    app: &AppHandle<R>,
+    controls: &MenuControls<R>,
+    outcome: &ToggleOutcome,
+) {
+    let is_recording = controls.service.is_recording();
+    if let Err(error) = controls
+        .items
+        .record
+        .set_text(recording_label(is_recording))
+    {
+        eprintln!("Mise à jour du menu impossible : {error}");
+    }
+    let tooltip = match outcome {
+        ToggleOutcome::Failed(error) => failure_tooltip(error).unwrap_or(controls.base_tooltip),
+        _ if is_recording => TOOLTIP_RECORDING,
+        _ => controls.base_tooltip,
+    };
+    if let Some(tray) = app.tray_by_id(TRAY_ID) {
+        let _ = tray.set_tooltip(Some(tooltip));
+    }
+}
+
+/// Un disque qui se remplit, ou une capture qui s'arrête seule, arrête l'enregistrement par le même
+/// chemin que « Arrêter » : fenêtres fermées, menu et infobulle remis à « prêt ». Le message part
+/// ensuite, vidéo finalisée. L'arrêt attend un démarrage ou un arrêt en cours au lieu de l'ignorer.
+fn watch_stops<R: Runtime>(app: &AppHandle<R>, service: &RecordingService) {
+    let app = app.clone();
+    service.watch(Arc::new(move || {
+        let outcome = perform_recording_action(&app, RecordingService::stop_when_free);
+        matches!(outcome, ToggleOutcome::Stopped)
+    }));
+}
+
+/// « Quitter Wouzz » : le raccourci est coupé d'abord (aucune nouvelle prise pendant l'arrêt), puis
+/// un enregistrement en cours est arrêté et sa vidéo finalisée (cela peut prendre quelques
+/// secondes, d'où le fil à part), puis Wouzz quitte.
+pub(super) fn quit_wouzz<R: Runtime>(app: &AppHandle<R>, service: &RecordingService) {
+    let app = app.clone();
+    let service = service.clone();
+    thread::spawn(move || {
+        if let Some(hotkey) = app.try_state::<RecordingHotkey>() {
+            hotkey.stop();
+        }
+        service.close_windows();
+        if let Err(error) = service.finish() {
+            // La vidéo déjà encodée reste dans le dossier ; seule la raison technique est journalisée.
+            eprintln!("arrêt de l'enregistrement à la sortie : {error:?}");
+        }
+        app.exit(0);
+    });
+}

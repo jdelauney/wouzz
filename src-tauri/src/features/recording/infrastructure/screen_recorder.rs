@@ -159,6 +159,7 @@ impl Recorder for ScreenRecorder {
     fn stop(&mut self) -> Result<(), RecorderError> {
         let capture = self.capture.take().ok_or(RecorderError::NotRunning)?;
         let writer = capture.callback();
+        let ended_alone = capture.is_finished();
         let stopped = capture.stop();
         // Même si l'arrêt de la capture a signalé une erreur, on clôt le fichier : ce qui est déjà
         // encodé reste lisible.
@@ -169,10 +170,17 @@ impl Recorder for ScreenRecorder {
         if let Err(error) = &finished {
             log_failure(&error.to_string());
         }
-        if stopped.is_err() || finished.is_err() {
+        // Une capture arrêtée seule rend sa propre erreur à l'arrêt : c'est la cause de l'arrêt, pas
+        // un échec de la clôture ; seul le fichier clos compte alors.
+        let stop_failed = stopped.is_err() && !ended_alone;
+        if stop_failed || finished.is_err() {
             return Err(RecorderError::Finish);
         }
         Ok(())
+    }
+
+    fn has_ended(&self) -> bool {
+        self.capture.as_ref().is_some_and(Capture::is_finished)
     }
 }
 

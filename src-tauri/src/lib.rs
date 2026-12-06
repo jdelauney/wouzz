@@ -21,15 +21,19 @@ use features::overlay::infrastructure::overlay_window::{Feeds, OverlayWindow};
 use features::recording::infrastructure::control_windows::{ControlWindows, window_ready};
 use features::recording::infrastructure::disk_space::{VolumeDiskSpace, configured_limits};
 use features::recording::infrastructure::toast_notifier::ToastNotifier;
-use features::recording::{DiskGuard, Notice, Notifier, SharedRecording, finish_recording};
+use features::recording::{DiskGuard, Notice, Notifier, RecordingService, SharedRecording};
 use features::tray::{MenuCaptureGuard, StartupStatus};
 use std::sync::Arc;
 use std::sync::mpsc::{self, Sender};
+use std::time::Duration;
 
 use tauri::Manager;
 use windows::Win32::Foundation::{ERROR_ALREADY_EXISTS, GetLastError};
 use windows::Win32::System::Threading::CreateMutexW;
 use windows::core::w;
+
+/// Délai maximal laissé à la finalisation d'une vidéo quand Wouzz se ferme sans passer par le menu.
+const EXIT_FINISH_LIMIT: Duration = Duration::from_secs(10);
 
 /// Un seul Wouzz à la fois : deux anneaux décalés rendraient la vidéo illisible.
 /// Le mutex nommé reste tenu jusqu'à la fin du processus (sa poignée n'est jamais fermée).
@@ -124,8 +128,15 @@ fn manage_recording(app: &tauri::App, notifier: &Arc<dyn Notifier>) {
         Arc::clone(notifier),
         configured_limits(),
     );
-    app.manage(SharedRecording::for_screen(guard));
-    app.manage(ControlWindows::new(app.handle().clone()));
+    let windows = ControlWindows::new(app.handle().clone());
+    let shared = SharedRecording::for_screen(guard);
+    // La commande `window_ready` lit les fenêtres dans l'état de l'app ; le service en tient une copie.
+    app.manage(RecordingService::new(
+        shared,
+        Arc::new(windows.clone()),
+        Arc::clone(notifier),
+    ));
+    app.manage(windows);
 }
 
 /// Raccourci Ctrl + Maj + R. S'il est déjà pris, le menu de l'icône reste utilisable ; l'infobulle
@@ -178,18 +189,28 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
+/// Quelle que soit la façon de quitter, la vidéo en cours est finalisée et gardée, et le calque
+/// (donc l'anneau) est encore là jusqu'à la dernière image. Ceci tourne sur le fil principal : un
+/// démarrage en cours peut attendre ce fil pour créer ses fenêtres tout en tenant le verrou de la
+/// session ; l'attente est donc bornée, au lieu de bloquer Wouzz pour toujours.
+fn finish_recording_on_exit(app: &tauri::AppHandle) {
+    let Some(service) = app.try_state::<RecordingService>() else {
+        return;
+    };
+    match service.finish_within(EXIT_FINISH_LIMIT) {
+        Some(Err(error)) => eprintln!("arrêt de l'enregistrement à la sortie : {error:?}"),
+        None => eprintln!("arrêt de l'enregistrement à la sortie : délai dépassé"),
+        Some(Ok(())) => {}
+    }
+}
+
 /// Tauri quitte par `std::process::exit` : `Drop` ne tourne pas, on arrête les hooks puis le calque ici.
 fn stop_features(app: &tauri::AppHandle) {
-    // D'abord l'enregistrement : quelle que soit la façon de quitter, la vidéo est finalisée et
-    // gardée, et le calque (donc l'anneau) est encore là jusqu'à la dernière image.
-    if let Some(recording) = app.try_state::<SharedRecording>()
-        && let Err(error) = finish_recording(&recording)
-    {
-        eprintln!("arrêt de l'enregistrement à la sortie : {error:?}");
-    }
+    // Le raccourci d'abord : plus aucune prise ne peut démarrer pendant la finalisation.
     if let Some(hotkey) = app.try_state::<RecordingHotkey>() {
         hotkey.stop();
     }
+    finish_recording_on_exit(app);
     if let Some(hook) = app.try_state::<MouseHook>() {
         hook.stop();
     }
@@ -207,8 +228,10 @@ fn stop_features(app: &tauri::AppHandle) {
     }
 }
 
-/// « Arrêter » de la barre d'enregistrement. Seules les fenêtres de contrôle de Wouzz peuvent
-/// l'appeler (voir `capabilities/default.json`).
+/// « Arrêter » de la barre d'enregistrement. En Tauri 2, les commandes de l'app restent ouvertes à
+/// toutes les fenêtres tant que `app_manifest` n'est pas déclaré : les capabilities ne limitent pas
+/// celle-ci. Elle ne risque rien : sans enregistrement en cours, elle ne fait rien, et Wouzz ne
+/// charge que ses propres pages.
 #[tauri::command]
 fn stop_recording(app: tauri::AppHandle) {
     features::tray::stop_recording_from_bar(&app);

@@ -1,32 +1,5 @@
-import { invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
-import { useEffect, useState } from "react";
-import "./recording-bar.css";
-
-// Nom de l'événement envoyé par le cœur quand la capture tourne (voir `control_windows.rs`).
-const RECORDING_STARTED_EVENT = "recording-started";
-const TICK_MILLISECONDS = 250;
-const SECONDS_PER_MINUTE = 60;
-
-/** Chrono « 04:12 » : minutes et secondes écoulées, en chasse fixe. */
-export function formatChrono(totalSeconds: number): string {
-  const seconds = Math.max(0, Math.floor(totalSeconds));
-  const minutes = Math.floor(seconds / SECONDS_PER_MINUTE);
-  const rest = seconds % SECONDS_PER_MINUTE;
-  return `${String(minutes).padStart(2, "0")}:${String(rest).padStart(2, "0")}`;
-}
-
-/** Secondes écoulées depuis `startedAt` (millisecondes depuis 1970), remises à jour en continu. */
-function useElapsedSeconds(startedAt: number | null): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (startedAt === null) return;
-    setNow(Date.now());
-    const timer = setInterval(() => setNow(Date.now()), TICK_MILLISECONDS);
-    return () => clearInterval(timer);
-  }, [startedAt]);
-  return startedAt === null ? 0 : (now - startedAt) / 1000;
-}
+import { formatChrono } from "@/shared/lib/format-chrono";
+import "../recording.css";
 
 interface RecordingPillProps {
   elapsedSeconds: number;
@@ -36,7 +9,7 @@ interface RecordingPillProps {
 
 // Présentation seule : la pilule « Pilule compacte » de la maquette retenue (v1) : poignée, voyant
 // violet qui pulse, REC, chrono, icône du micro (état neutre : US-005 l'animera) et bouton « Arrêter ».
-function RecordingPill({
+export function RecordingPill({
   elapsedSeconds,
   isStopping,
   onStop,
@@ -114,60 +87,5 @@ function RecordingPill({
         </kbd>
       </span>
     </div>
-  );
-}
-
-// Orchestration : attend le départ de la capture (envoyé par le cœur), fait tourner le chrono et
-// demande l'arrêt au cœur. Fenêtre de contrôle : protégée de la capture, jamais dans la vidéo.
-export function RecordingBar() {
-  const [startedAt, setStartedAt] = useState<number | null>(null);
-  const [isStopping, setIsStopping] = useState(false);
-  const elapsedSeconds = useElapsedSeconds(startedAt);
-
-  useEffect(() => {
-    let isCancelled = false;
-    let unlisten: (() => void) | undefined;
-    // L'écouteur se pose avant de prévenir le cœur : il ne montre la barre (et n'envoie le départ)
-    // qu'ensuite, donc aucun départ n'est manqué.
-    listen<number>(RECORDING_STARTED_EVENT, (event) =>
-      setStartedAt(event.payload),
-    )
-      .then((stopListening) => {
-        if (isCancelled) {
-          stopListening();
-          return;
-        }
-        unlisten = stopListening;
-        return invoke("window_ready");
-      })
-      .catch((error) => {
-        console.error("barre d'enregistrement : démarrage impossible", error);
-      });
-    return () => {
-      isCancelled = true;
-      unlisten?.();
-    };
-  }, []);
-
-  const stop = () => {
-    setIsStopping(true);
-    invoke("stop_recording").catch((error) => {
-      console.error("barre d'enregistrement : arrêt impossible", error);
-      setIsStopping(false);
-    });
-  };
-
-  // Avant le départ, rien à montrer : la pilule apparaît (avec son animation) quand le cœur
-  // montre la fenêtre.
-  if (startedAt === null) return null;
-
-  return (
-    <main className="flex h-screen w-screen items-start justify-center pt-3">
-      <RecordingPill
-        elapsedSeconds={elapsedSeconds}
-        isStopping={isStopping}
-        onStop={stop}
-      />
-    </main>
   );
 }

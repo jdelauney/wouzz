@@ -15,6 +15,9 @@ use super::{DiskSpace, Notifier};
 /// Le contrôle de l'espace libre, une fois par seconde.
 const CHECK_INTERVAL: Duration = Duration::from_secs(1);
 
+/// Ce qui arrête l'enregistrement quand le disque est plein ; dit si la vidéo a bien été finalisée.
+pub type OnFull = Box<dyn FnOnce() -> bool + Send>;
+
 /// Il n'y a pas assez de place pour démarrer.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct DiskFull;
@@ -59,21 +62,17 @@ impl DiskGuard {
     }
 
     /// Mesure l'espace libre du disque de `folder` chaque seconde. Sous le seuil, appelle
-    /// `on_full` (qui arrête l'enregistrement) puis prévient le créateur ; la vidéo est donc
-    /// déjà finalisée quand le message arrive. Abandonner le `DiskWatch` arrête la surveillance.
-    pub fn watch(&self, folder: PathBuf, on_full: Box<dyn FnOnce() + Send>) -> DiskWatch {
+    /// `on_full` (qui arrête l'enregistrement) puis prévient le créateur, seulement si la vidéo
+    /// est bien finalisée : le message promet qu'elle est gardée. Abandonner le `DiskWatch`
+    /// arrête la surveillance.
+    pub fn watch(&self, folder: PathBuf, on_full: OnFull) -> DiskWatch {
         let (cancel, cancelled) = mpsc::channel::<()>();
         let guard = self.clone();
         thread::spawn(move || guard.run_watch(&folder, &cancelled, on_full));
         DiskWatch { _cancel: cancel }
     }
 
-    fn run_watch(
-        &self,
-        folder: &Path,
-        cancelled: &mpsc::Receiver<()>,
-        on_full: Box<dyn FnOnce() + Send>,
-    ) {
+    fn run_watch(&self, folder: &Path, cancelled: &mpsc::Receiver<()>, on_full: OnFull) {
         // Rien n'est jamais envoyé sur ce canal : seule la fermeture de l'émetteur réveille l'attente.
         while cancelled.recv_timeout(self.interval) == Err(RecvTimeoutError::Timeout) {
             let must_stop = self
@@ -81,8 +80,9 @@ impl DiskGuard {
                 .free_bytes(folder)
                 .is_some_and(|free| self.limits.must_stop(free));
             if must_stop {
-                on_full();
-                self.notifier.notify(Notice::DiskFullStopped);
+                if on_full() {
+                    self.notifier.notify(Notice::DiskFullStopped);
+                }
                 return;
             }
         }

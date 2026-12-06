@@ -1,0 +1,82 @@
+// Les entrées du menu de l'icône : leurs identifiants, leurs libellés et leur construction.
+
+use tauri::menu::{CheckMenuItem, Menu, MenuItem};
+use tauri::{AppHandle, Runtime};
+
+pub(super) const ID_TOGGLE_RECORDING: &str = "toggle_recording";
+pub(super) const ID_TOGGLE_EFFECTS: &str = "toggle_effects";
+pub(super) const ID_TOGGLE_TYPING: &str = "toggle_typing";
+pub(super) const ID_QUIT: &str = "quit";
+const LABEL_START_RECORDING: &str = "Démarrer l'enregistrement";
+const LABEL_STOP_RECORDING: &str = "Arrêter l'enregistrement";
+const LABEL_CUT_EFFECTS: &str = "Couper les effets";
+const LABEL_ENABLE_EFFECTS: &str = "Activer les effets";
+const LABEL_SHOW_TYPING: &str = "Afficher aussi la frappe";
+const LABEL_QUIT: &str = "Quitter Wouzz";
+
+/// Libellé de l'entrée qui bascule les effets, selon leur état courant.
+pub(super) fn toggle_label(effects_active: bool) -> &'static str {
+    if effects_active {
+        LABEL_CUT_EFFECTS
+    } else {
+        LABEL_ENABLE_EFFECTS
+    }
+}
+
+/// Libellé de l'entrée qui démarre ou arrête l'enregistrement.
+pub(super) fn recording_label(is_recording: bool) -> &'static str {
+    if is_recording {
+        LABEL_STOP_RECORDING
+    } else {
+        LABEL_START_RECORDING
+    }
+}
+
+/// Les entrées du menu ; les trois premières changent de libellé ou de case pendant la vie de l'app.
+pub(super) struct MenuItems<R: Runtime> {
+    pub record: MenuItem<R>,
+    pub effects: MenuItem<R>,
+    pub typing: CheckMenuItem<R>,
+    quit: MenuItem<R>,
+}
+
+impl<R: Runtime> MenuItems<R> {
+    pub fn new(
+        app: &AppHandle<R>,
+        effects_active: bool,
+        typing_enabled: bool,
+    ) -> tauri::Result<Self> {
+        Ok(Self {
+            record: MenuItem::with_id(
+                app,
+                ID_TOGGLE_RECORDING,
+                LABEL_START_RECORDING,
+                true,
+                None::<&str>,
+            )?,
+            effects: MenuItem::with_id(
+                app,
+                ID_TOGGLE_EFFECTS,
+                toggle_label(effects_active),
+                true,
+                None::<&str>,
+            )?,
+            typing: CheckMenuItem::with_id(
+                app,
+                ID_TOGGLE_TYPING,
+                LABEL_SHOW_TYPING,
+                true,
+                typing_enabled,
+                None::<&str>,
+            )?,
+            quit: MenuItem::with_id(app, ID_QUIT, LABEL_QUIT, true, None::<&str>)?,
+        })
+    }
+
+    pub fn menu(&self, app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
+        Menu::with_items(
+            app,
+            &[&self.record, &self.effects, &self.typing, &self.quit],
+        )
+    }
+}

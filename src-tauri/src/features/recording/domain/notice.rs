@@ -10,6 +10,8 @@ pub enum Notice {
     DiskFullStopped,
     /// Ctrl + Maj + R est déjà pris par une autre application.
     HotkeyTaken,
+    /// La capture s'est arrêtée seule (écran débranché, écriture refusée) : la vidéo est gardée.
+    CaptureStopped,
 }
 
 impl Notice {
@@ -17,6 +19,7 @@ impl Notice {
         match self {
             Self::DiskFullAtStart | Self::DiskFullStopped => "Disque plein",
             Self::HotkeyTaken => "Raccourci indisponible",
+            Self::CaptureStopped => "Enregistrement arrêté",
         }
     }
 
@@ -31,6 +34,9 @@ impl Notice {
             Self::HotkeyTaken => {
                 "Ctrl + Maj + R est déjà pris par une autre application. Utilisez le menu de l'icône de Wouzz pour enregistrer."
             }
+            Self::CaptureStopped => {
+                "L'enregistrement s'est arrêté : l'écran n'est plus disponible. Votre vidéo a été gardée dans Vidéos\\Wouzz."
+            }
         }
     }
 }
@@ -39,10 +45,11 @@ impl Notice {
 mod tests {
     use super::*;
 
-    const ALL: [Notice; 3] = [
+    const ALL: [Notice; 4] = [
         Notice::DiskFullAtStart,
         Notice::DiskFullStopped,
         Notice::HotkeyTaken,
+        Notice::CaptureStopped,
     ];
 
     #[test]
@@ -55,8 +62,9 @@ mod tests {
     }
 
     #[test]
-    fn disk_messages_name_the_wouzz_folder() {
+    fn kept_video_messages_name_the_wouzz_folder() {
         assert!(Notice::DiskFullAtStart.body().contains("Vidéos\\Wouzz"));
         assert!(Notice::DiskFullStopped.body().contains("Vidéos\\Wouzz"));
+        assert!(Notice::CaptureStopped.body().contains("Vidéos\\Wouzz"));
     }
 }

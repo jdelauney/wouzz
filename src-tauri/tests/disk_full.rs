@@ -12,8 +12,8 @@ use std::time::Duration;
 
 use wouzz_lib::features::recording::{
     DiskGuard, DiskLimits, DiskSpace, LocalMoment, Notice, Notifier, Recorder, RecorderError,
-    RecordingControls, RecordingSession, ScreenTarget, SessionError, SharedRecording, StartContext,
-    ToggleOutcome, stop_recording, toggle_recording_with,
+    RecordingControls, RecordingService, RecordingSession, ScreenTarget, SessionError,
+    SharedRecording, StartContext, ToggleOutcome,
 };
 
 const MEGABYTE: u64 = 1024 * 1024;
@@ -118,6 +118,7 @@ impl Drop for TempVideos {
 /// Une session branchée sur les doublures, et ce que le test observe.
 struct Setup {
     session: RecordingSession,
+    notifier: Arc<dyn Notifier>,
     notices: Receiver<Notice>,
     seconds_recorded: Arc<AtomicU64>,
     recordings_started: Arc<AtomicU64>,
@@ -127,17 +128,14 @@ fn setup(rooms: u64) -> Setup {
     let seconds_recorded = Arc::new(AtomicU64::new(0));
     let recordings_started = Arc::new(AtomicU64::new(0));
     let (sender, notices) = mpsc::channel();
+    let notifier: Arc<dyn Notifier> = Arc::new(FakeNotifier(Mutex::new(sender)));
     let disk = FakeDisk {
         rooms,
         checks: AtomicU64::new(0),
         seconds_recorded: Arc::clone(&seconds_recorded),
     };
-    let guard = DiskGuard::new(
-        Arc::new(disk),
-        Arc::new(FakeNotifier(Mutex::new(sender))),
-        DiskLimits::default(),
-    )
-    .with_interval(Duration::from_millis(1));
+    let guard = DiskGuard::new(Arc::new(disk), Arc::clone(&notifier), DiskLimits::default())
+        .with_interval(Duration::from_millis(1));
     let recorder = FakeRecorder {
         file: None,
         seconds_recorded: Arc::clone(&seconds_recorded),
@@ -145,6 +143,7 @@ fn setup(rooms: u64) -> Setup {
     };
     Setup {
         session: RecordingSession::new(Box::new(recorder)).with_disk_guard(guard),
+        notifier,
         notices,
         seconds_recorded,
         recordings_started,
@@ -166,12 +165,13 @@ fn full_disk_after_three_minutes_stops_and_keeps_the_video() {
     // 180 mesures avec de la place (celle du démarrage comprise), puis plus rien.
     let setup = setup(THREE_MINUTES_OF_CHECKS);
     let shared = SharedRecording::from_session(setup.session);
+    let service = RecordingService::new(shared, Arc::new(NoControls), setup.notifier);
 
-    let started = toggle_recording_with(&shared, &NoControls, || context(&videos));
+    let started = service.toggle_with(|| context(&videos));
     assert!(matches!(started, ToggleOutcome::Started));
-    let stopper = shared.clone();
-    shared.watch_disk_space(Box::new(move || {
-        let _ = stop_recording(&stopper, &NoControls);
+    let stopper = service.clone();
+    service.watch(Arc::new(move || {
+        matches!(stopper.stop_when_free(), ToggleOutcome::Stopped)
     }));
 
     let notice = setup
@@ -179,7 +179,7 @@ fn full_disk_after_three_minutes_stops_and_keeps_the_video() {
         .recv_timeout(WAIT)
         .expect("message du disque plein");
     assert_eq!(notice, Notice::DiskFullStopped);
-    assert!(!shared.is_recording(), "l'enregistrement doit être arrêté");
+    assert!(!service.is_recording(), "l'enregistrement doit être arrêté");
     let video = videos.0.join("Wouzz").join("2026-12-06 14-32.mp4");
     let content = fs::read_to_string(video).expect("vidéo gardée dans Wouzz");
     assert_eq!(content, "180 secondes");
@@ -192,9 +192,8 @@ fn full_disk_at_start_prevents_recording() {
     let videos = TempVideos::new("disk-full-at-start");
     let mut setup = setup(0);
 
-    let result = setup
-        .session
-        .start(&videos.0, DEC_6_14_32, SCREEN, &NoControls);
+    let start_context = context(&videos).expect("contexte de démarrage");
+    let result = setup.session.start(&start_context, &NoControls);
 
     assert!(matches!(result, Err(SessionError::DiskFull)));
     assert_eq!(setup.recordings_started.load(Ordering::SeqCst), 0);
@@ -206,4 +205,36 @@ fn full_disk_at_start_prevents_recording() {
         setup.notices.recv_timeout(WAIT).expect("message"),
         Notice::DiskFullAtStart
     );
+}
+
+// Cas limite du plan (sans scénario dans la spec) : disque plein, mais la vidéo n'a pas pu être
+// finalisée → le message « vidéo gardée » ne part pas
+#[test]
+fn full_disk_message_is_not_sent_when_the_stop_failed() {
+    let (sender, notices) = mpsc::channel();
+    let disk = FakeDisk {
+        rooms: 0,
+        checks: AtomicU64::new(0),
+        seconds_recorded: Arc::new(AtomicU64::new(0)),
+    };
+    let guard = DiskGuard::new(
+        Arc::new(disk),
+        Arc::new(FakeNotifier(Mutex::new(sender))),
+        DiskLimits::default(),
+    )
+    .with_interval(Duration::from_millis(1));
+    let (stopped_sender, stop_attempted) = mpsc::channel();
+
+    let _watch = guard.watch(
+        std::env::temp_dir(),
+        Box::new(move || {
+            let _ = stopped_sender.send(());
+            false
+        }),
+    );
+
+    stop_attempted
+        .recv_timeout(WAIT)
+        .expect("tentative d'arrêt");
+    assert!(notices.recv_timeout(Duration::from_millis(200)).is_err());
 }

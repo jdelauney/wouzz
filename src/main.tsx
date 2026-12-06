@@ -2,15 +2,15 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { App } from "@/app/app";
-import { Countdown } from "@/app/recording-bar/countdown";
-import { RecordingBar } from "@/app/recording-bar/recording-bar";
+import { CountdownWindow } from "@/app/recording-bar/countdown-window";
+import { RecordingBarWindow } from "@/app/recording-bar/recording-bar-window";
 import "@/styles/theme.css";
 
 // Une même page sert toutes les fenêtres de Wouzz : le cœur nomme chaque fenêtre qu'il crée,
 // et ce nom choisit l'écran à afficher.
 const CONTROL_SCREENS: Record<string, React.ComponentType> = {
-  countdown: Countdown,
-  "recording-bar": RecordingBar,
+  countdown: CountdownWindow,
+  "recording-bar": RecordingBarWindow,
 };
 
 // Hors de Wouzz (page ouverte dans un navigateur), il n'y a pas de fenêtre Tauri : écran par défaut.
