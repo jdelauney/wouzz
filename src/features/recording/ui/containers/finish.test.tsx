@@ -16,6 +16,7 @@ vi.mock("@/shared/lib/finish-api", () => ({
   openFinishedVideo: vi.fn(() => Promise.resolve()),
   revealFinishedVideo: vi.fn(() => Promise.resolve()),
   openVideosFolder: vi.fn(() => Promise.resolve()),
+  renameFinishedVideo: vi.fn(),
   closeFinish: vi.fn(() => Promise.resolve()),
 }));
 vi.mock("@/shared/lib/recording-api", () => ({
@@ -42,7 +43,7 @@ describe("Finish", () => {
   it("vidéo prête : nom, durée, « Ouvrir » et « Afficher dans le dossier » agissent", async () => {
     await showVideo(READY);
 
-    expect(screen.getByText("2026-12-06 14-32")).toBeDefined();
+    expect(screen.getByDisplayValue("2026-12-06 14-32")).toBeDefined();
     expect(screen.getByText("4 min 12 s")).toBeDefined();
     fireEvent.click(screen.getByRole("button", { name: "Ouvrir" }));
     expect(api.openFinishedVideo).toHaveBeenCalledOnce();
@@ -81,5 +82,80 @@ describe("Finish", () => {
 
     fireEvent.keyDown(window, { key: "Escape" });
     expect(api.closeFinish).toHaveBeenCalledOnce();
+  });
+
+  it("vidéo prête : le nom est dans un champ, sélectionné à l'ouverture", async () => {
+    await showVideo(READY);
+
+    const field = screen.getByLabelText("Nom de la vidéo") as HTMLInputElement;
+    expect(field.value).toBe("2026-12-06 14-32");
+    await waitFor(() => expect(document.activeElement).toBe(field));
+    expect(field.selectionStart).toBe(0);
+    expect(field.selectionEnd).toBe(field.value.length);
+    expect(screen.getByText(".mp4")).toBeDefined();
+  });
+
+  it("Entrée renomme, le retour « Renommée » s'affiche et le focus passe sur « Ouvrir »", async () => {
+    await showVideo(READY);
+    vi.mocked(api.renameFinishedVideo).mockResolvedValue({
+      ...READY,
+      name: "TCD – épisode 1",
+      fileName: "TCD – épisode 1.mp4",
+    });
+
+    const field = screen.getByLabelText("Nom de la vidéo");
+    fireEvent.change(field, { target: { value: "TCD – épisode 1" } });
+    fireEvent.submit(field);
+
+    expect(api.renameFinishedVideo).toHaveBeenCalledWith("TCD – épisode 1");
+    await screen.findByText("Renommée : TCD – épisode 1.mp4");
+    const open = screen.getByRole("button", { name: "Ouvrir" });
+    await waitFor(() => expect(document.activeElement).toBe(open));
+  });
+
+  it("nom refusé : la raison s'affiche sous le champ, le texte tapé reste, l'ancien nom est rappelé", async () => {
+    await showVideo(READY);
+    vi.mocked(api.renameFinishedVideo).mockRejectedValue(
+      "Le caractère « : » est interdit dans un nom de vidéo.",
+    );
+
+    const field = screen.getByLabelText("Nom de la vidéo") as HTMLInputElement;
+    fireEvent.change(field, { target: { value: "TCD : épisode 1" } });
+    fireEvent.submit(field);
+
+    await screen.findByText(/« : » est interdit/);
+    expect(screen.getByText("2026-12-06 14-32.mp4")).toBeDefined();
+    expect(field.value).toBe("TCD : épisode 1");
+    expect(field.getAttribute("aria-invalid")).toBe("true");
+    expect(field.getAttribute("aria-describedby")).toContain(
+      "video-name-feedback",
+    );
+    await waitFor(() => expect(document.activeElement).toBe(field));
+  });
+
+  it("perdre le focus renomme seulement si le nom a changé", async () => {
+    await showVideo(READY);
+    vi.mocked(api.renameFinishedVideo).mockResolvedValue({
+      ...READY,
+      name: "Autre",
+      fileName: "Autre.mp4",
+    });
+    const field = screen.getByLabelText("Nom de la vidéo");
+
+    fireEvent.blur(field);
+    expect(api.renameFinishedVideo).not.toHaveBeenCalled();
+
+    fireEvent.change(field, { target: { value: "Autre" } });
+    fireEvent.blur(field);
+    expect(api.renameFinishedVideo).toHaveBeenCalledWith("Autre");
+    await screen.findByText("Renommée : Autre.mp4");
+  });
+
+  it("finalisation ou introuvable : le champ et « Renommer » sont inactifs", async () => {
+    await showVideo({ ...READY, state: "finalizing" });
+    const field = screen.getByLabelText("Nom de la vidéo") as HTMLInputElement;
+    expect(field.disabled).toBe(true);
+    const rename = screen.getByRole("button", { name: "Renommer" });
+    expect((rename as HTMLButtonElement).disabled).toBe(true);
   });
 });

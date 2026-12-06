@@ -1,6 +1,12 @@
 import type { ReactNode } from "react";
 
-export type FinishGlyphName = "play" | "folder" | "close" | "alert" | "warning";
+export type FinishGlyphName =
+  | "play"
+  | "folder"
+  | "close"
+  | "alert"
+  | "warning"
+  | "check";
 
 // Les pictogrammes de la fenêtre de fin, recopiés de la maquette (grille de 16 ou de 18).
 const GLYPHS: Record<FinishGlyphName, { box: number; shapes: ReactNode }> = {
@@ -50,6 +56,19 @@ const GLYPHS: Record<FinishGlyphName, { box: number; shapes: ReactNode }> = {
           strokeLinecap="round"
         />
       </>
+    ),
+  },
+  check: {
+    box: 16,
+    shapes: (
+      <path
+        d="M3 8.5l3.2 3L13 4.5"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     ),
   },
   warning: {

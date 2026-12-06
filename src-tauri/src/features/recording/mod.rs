@@ -25,6 +25,7 @@ pub mod domain {
     pub mod recording_state;
     pub mod video_format;
     pub mod video_naming;
+    pub mod video_rename;
 }
 
 pub mod infrastructure {
@@ -43,6 +44,7 @@ pub mod infrastructure {
     pub mod toast_notifier;
     pub mod video_encoding;
     pub mod video_folder;
+    pub mod video_move;
 }
 
 pub mod capture_watch;

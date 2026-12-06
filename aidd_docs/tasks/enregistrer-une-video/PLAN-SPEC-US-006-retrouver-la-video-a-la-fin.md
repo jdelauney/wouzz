@@ -132,10 +132,10 @@ Classes et patrons de conception : `VideoName` (objet de valeur : un nom accept�
   - Tests : US-006-1, « Vidéo supprimée entre-temps : « Ouvrir » le dit clairement » (intégration) ; « Arrêt d'un enregistrement de 4 min 12 s… », « « Ouvrir » : la vidéo se lit dans le lecteur de Windows », « « Afficher dans le dossier »… », « Vidéo encore en finalisation : boutons inactifs » sont `@manuel`
   - Attention : la fenêtre est protégée de la capture avant d'être montrée ; elle ne vole pas le focus pendant un nouvel enregistrement
 
-- [ ] **T21 – Renommer sa vidéo au clavier, sans jamais la perdre ni en écraser une autre** · US-006
+- [x] **T21 – Renommer sa vidéo au clavier, sans jamais la perdre ni en écraser une autre** · US-006
   - Objectif : le nom est un champ, sélectionné à l'ouverture ; Entrée, « Renommer » ou la perte du focus renomment ; un nom vide, déjà pris ou interdit est refusé avec la raison sous le champ, la vidéo garde son ancien nom
   - Dépend de : T20
-  - Fichiers : à créer : `src-tauri/src/features/recording/domain/video_rename.rs` · à modifier : `src-tauri/src/features/recording/finish.rs`, `src/app/finish/finish.tsx`, `src-tauri/tests/video_finish.rs`
+  - Fichiers : à créer : `src-tauri/src/features/recording/domain/video_rename.rs`, `src-tauri/src/features/recording/infrastructure/video_move.rs`, `src/features/recording/ui/composites/rename-field.tsx` · à modifier : `src-tauri/src/features/recording/finish.rs`, `src-tauri/src/features/recording/domain/finished_video.rs`, `src-tauri/src/features/recording/infrastructure/finish_window.rs`, `src-tauri/src/features/recording/mod.rs`, `src-tauri/src/lib.rs`, `src-tauri/tests/video_finish.rs`, `src/shared/lib/finish-api.ts`, `src/features/recording/ui/` (containers, composites, elements ; `elements/video-name.tsx` supprimé)
   - Vérification : US-006 critère 2 – taper « TCD – épisode 1 », Entrée : le fichier s'appelle « TCD – épisode 1.mp4 » ; US-006 critère 3 – « TCD : épisode 1 », « Ventes/2026 », un nom déjà pris, un nom vide : message, ancien nom gardé ; reproduit les états d'erreur et « renommée » de la maquette retenue
   - Tests : US-006-2, US-006-3, « Renommer en « TCD – épisode 1 » : le fichier porte le nouveau nom », « Nom déjà pris : refusé, la vidéo garde son ancien nom », « Nom avec un caractère interdit : refusé, ancien nom gardé », « Nom vide : refusé, ancien nom gardé » (intégration)
   - Attention : jamais de vérification « existe ? » suivie d'un renommage qui écrase : le renommage lui-même doit échouer si la cible existe
@@ -157,8 +157,11 @@ Classes et patrons de conception : `VideoName` (objet de valeur : un nom accept�
 ## Choix faits par Pulse
 
 - T21 · noms comparés sans tenir compte de la casse · Autre possibilité : comparaison exacte · Raison : Windows ne distingue pas « Ventes.mp4 » de « ventes.mp4 » ; sinon le renommage écraserait.
-- T21 · noms réservés de Windows (`CON`, `PRN`, `NUL`, `COM1`…) refusés avec le message des caractères interdits · Autre possibilité : un message à part · Raison : cas rare, un seul message à comprendre.
 - T20 · une fenêtre de fin par vidéo, la plus récente devant · Autre possibilité : remplacer la précédente · Raison : ne jamais faire disparaître une vidéo pas encore renommée.
+
+- T21 · nom réservé de Windows (`CON`…) refusé avec son propre message, plutôt que celui des caractères interdits · Autre possibilité : le message des caractères interdits (plan) · Raison : message exact pour le créateur.
+- T21 · « .mp4 » tapé par le créateur retiré une fois avant d'ajouter celui de Wouzz · Autre possibilité : « x.mp4.mp4 » · Raison : nom attendu par le créateur.
+- T21 · renommage par `MoveFileExW` sans remplacement · Autre possibilité : lien dur puis suppression · Raison : une seule opération du système, aucune course, aucune double entrée.
 
 ## Points d'attention
 
@@ -176,3 +179,4 @@ Classes et patrons de conception : `VideoName` (objet de valeur : un nom accept�
 |---|---|---|---|
 | 2026-12-06 | — | — | plan validé |
 | 2026-12-07 | T20 | (ce commit) | mode autonome · test reporté au test groupé · rythme rapide · relecture de l'US à la fin ; 5 tests d'intégration `video_finish`, 2 tests de durée et 4 vitest verts ; écarts de fichiers : domaine `finished_video.rs`, adaptateur `finish_window.rs`, label de fenêtre en `Cow` (une fenêtre `finish-<n>` par vidéo), capability `finish` limitée à l'écoute ; petits choix : fenêtre ouverte dès l'arrêt en « Finalisation… », non activable pendant un nouvel enregistrement (Échap inopérant alors), commandes sans chemin reçu de la page, fenêtre de 512 × 480 px (marge pour l'ombre) ; contrôle de la maquette à l'écran reporté à l'examen de l'US ; limite : texte « introuvable » à vérifier à 150 % (hauteur fixe) |
+| 2026-12-07 | T21 | (ce commit) | mode autonome · test reporté au test groupé · rythme rapide · relecture de l'US à la fin ; 8 tests d'intégration de renommage, 8 tests unitaires et 5 vitest verts ; écarts de fichiers : `video_move.rs` (déplacement sans remplacement), champ `rename-field.tsx` à la place de `video-name.tsx` ; petits choix notés dans « Choix faits par Pulse » ; limite : `tests/video_finish.rs` à 394 lignes (au-delà de 300), message « déjà pris » sans exemple de nom ; contrôle de la maquette à l'écran reporté à l'examen de l'US |

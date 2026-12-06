@@ -22,7 +22,7 @@ use features::recording::infrastructure::control_windows::{ControlWindows, windo
 use features::recording::infrastructure::disk_space::{VolumeDiskSpace, configured_limits};
 use features::recording::infrastructure::finish_window::{
     FinishWindows, close_finish, finish_video, open_finished_video, open_videos_folder,
-    reveal_finished_video,
+    rename_finished_video, reveal_finished_video,
 };
 use features::recording::infrastructure::mic_warning_window::{
     MicWarningWindow, answer_mic_warning, mic_warning_kind, open_microphone_settings,
@@ -166,6 +166,7 @@ pub fn run() {
             stop_recording,
             finish_video,
             open_finished_video,
+            rename_finished_video,
             reveal_finished_video,
             open_videos_folder,
             close_finish,

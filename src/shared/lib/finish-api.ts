@@ -42,6 +42,15 @@ export function revealFinishedVideo(): Promise<void> {
   return invoke<void>("reveal_finished_video");
 }
 
+/**
+ * « Renommer » : `name` est le nom tapé, sans extension. Le cœur revérifie le nom, construit lui-même
+ * le fichier visé et rend la vidéo à jour ; il refuse (message en français) un nom vide, interdit,
+ * réservé ou déjà pris, et la vidéo garde alors son ancien nom.
+ */
+export function renameFinishedVideo(name: string): Promise<FinishedVideo> {
+  return invoke<FinishedVideo>("rename_finished_video", { name });
+}
+
 /** « Ouvrir le dossier Vidéos\Wouzz » : ce qui reste quand la vidéo a disparu. */
 export function openVideosFolder(): Promise<void> {
   return invoke<void>("open_videos_folder");

@@ -6,9 +6,11 @@ import {
   listenVideoReady,
   openFinishedVideo,
   openVideosFolder,
+  renameFinishedVideo,
   revealFinishedVideo,
 } from "@/shared/lib/finish-api";
 import { notifyWindowReady } from "@/shared/lib/recording-api";
+import type { NameFeedback } from "../composites/rename-field";
 
 /** Ce que la fenêtre de fin sait faire de sa vidéo, et ce qu'elle en voit. */
 export interface FinishedVideoController {
@@ -17,6 +19,10 @@ export interface FinishedVideoController {
   /** Le message du cœur après une action refusée (pas de chemin du système, pas d'erreur brute). */
   message: string | null;
   isBusy: boolean;
+  /** Le retour du cœur au dernier renommage : le refus et sa raison, ou « renommée ». */
+  nameFeedback: NameFeedback | null;
+  /** Renomme la vidéo (nom tapé, sans extension) ; `true` si elle porte le nouveau nom. */
+  rename: (name: string) => Promise<boolean>;
   open: () => void;
   reveal: () => void;
   openFolder: () => void;
@@ -29,6 +35,7 @@ export function useFinishedVideo(): FinishedVideoController {
   const [video, setVideo] = useState<FinishedVideo | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState(false);
+  const [nameFeedback, setNameFeedback] = useState<NameFeedback | null>(null);
 
   const refresh = useCallback(() => {
     return fetchFinishedVideo()
@@ -79,6 +86,30 @@ export function useFinishedVideo(): FinishedVideoController {
       .finally(() => setIsBusy(false));
   };
 
+  // Un nom inchangé ne fait rien. Un refus laisse la vidéo comme elle est (le cœur le garantit) et
+  // ne montre que sa raison ; on relit aussi l'état, la vidéo a pu devenir introuvable.
+  const rename = async (name: string): Promise<boolean> => {
+    if (video === null || name.trim() === video.name) return false;
+    setIsBusy(true);
+    try {
+      const renamed = await renameFinishedVideo(name);
+      setVideo(renamed);
+      setMessage(null);
+      setNameFeedback({ kind: "renamed", fileName: renamed.fileName });
+      return true;
+    } catch (error) {
+      const text =
+        typeof error === "string"
+          ? error
+          : "La vidéo n'a pas pu être renommée.";
+      setNameFeedback({ kind: "error", text });
+      await refresh();
+      return false;
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
   const close = () => {
     closeFinish().catch((error) => {
       console.error("fenêtre de fin : fermeture impossible", error);
@@ -89,6 +120,8 @@ export function useFinishedVideo(): FinishedVideoController {
     video,
     message,
     isBusy,
+    nameFeedback,
+    rename,
     open: () => run(openFinishedVideo),
     reveal: () => run(revealFinishedVideo),
     openFolder: () => run(openVideosFolder),

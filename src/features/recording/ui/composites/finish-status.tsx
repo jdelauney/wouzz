@@ -64,7 +64,7 @@ export function MissingNotice({ fileName }: MissingNoticeProps) {
         <strong className="block text-base">Vidéo introuvable</strong>
         <p className="mt-1">
           « {fileName} » n'est plus dans Vidéos\Wouzz : elle a été déplacée ou
-          supprimée. Wouzz ne peut plus l'ouvrir.
+          supprimée. Wouzz ne peut plus l'ouvrir ni la renommer.
         </p>
       </div>
     </div>

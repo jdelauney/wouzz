@@ -18,7 +18,10 @@ use tauri::{AppHandle, Emitter, Manager, State, WindowEvent};
 use tauri_plugin_opener::OpenerExt;
 
 use super::control_windows::{Anchor, ControlWindows, WindowSpec};
-use crate::features::recording::finish::{FinishDesk, OpenRefused, VideoFolder, VideoView};
+use super::video_move::move_without_replacing;
+use crate::features::recording::finish::{
+    FinishDesk, MoveRefused, OpenRefused, VideoFolder, VideoView,
+};
 use crate::features::recording::{
     FinishedVideo, RecordingControls, RecordingService, ScreenTarget,
 };
@@ -55,6 +58,10 @@ impl VideoFolder for SystemVideoFolder {
             .opener()
             .reveal_item_in_dir(path)
             .map_err(|error| refused(&format!("affichage dans le dossier : {error}")))
+    }
+
+    fn move_without_replacing(&self, from: &Path, to: &Path) -> Result<(), MoveRefused> {
+        move_without_replacing(from, to)
     }
 }
 
@@ -213,6 +220,22 @@ pub async fn open_finished_video(
     finish
         .desk
         .open(id, finish.folder.as_ref())
+        .map_err(|error| error.message())
+}
+
+/// « Renommer » : le nom tapé par le créateur (sans extension). Le cœur le revérifie et construit
+/// lui-même le fichier visé ; la page ne donne jamais de chemin. Rend la vidéo à jour, ou la raison
+/// du refus en français : la vidéo garde alors son ancien nom.
+#[tauri::command]
+pub async fn rename_finished_video(
+    window: tauri::Window,
+    finish: State<'_, FinishWindows>,
+    name: String,
+) -> Result<VideoView, String> {
+    let id = video_id(&window).ok_or_else(not_a_finish_window)?;
+    finish
+        .desk
+        .rename(id, &name, finish.folder.as_ref())
         .map_err(|error| error.message())
 }
 

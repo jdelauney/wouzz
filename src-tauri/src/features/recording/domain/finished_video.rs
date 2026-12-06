@@ -50,6 +50,11 @@ impl FinishedVideo {
         self.state = VideoState::Ready;
     }
 
+    /// La vidéo a été renommée : Ouvrir et Afficher dans le dossier suivent le nouveau fichier.
+    pub fn move_to(&mut self, path: PathBuf) {
+        self.path = path;
+    }
+
     /// Le nom du fichier, extension comprise (`2026-12-06 14-32.mp4`).
     pub fn file_name(&self) -> String {
         self.path
