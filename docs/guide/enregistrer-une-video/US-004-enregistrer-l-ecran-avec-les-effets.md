@@ -76,26 +76,26 @@ Statut : ✅ terminée · US-004
 
 ### T13 – Arrêter proprement quand le disque est plein, et prévenir
 
-Statut : ⬜ à faire · US-004
+Statut : ✅ terminée · US-004
 
 > sous le seuil d'espace libre, l'enregistrement ne démarre pas, ou s'arrête en gardant une vidéo lisible ; une notification Windows l'explique
 
-- [ ] 🔵 Réaliser
+- [x] 🔵 Réaliser
   ```
   /pulse:implement US-004 T13
   ```
-- [ ] 🔵 Relire, puis tester vous-même
+- [x] 🔵 Relire, puis tester vous-même
   ```
   /pulse:review T13
   ```
-- [ ] 🔵 Enregistrer la version
+- [x] 🔵 Enregistrer la version
   ```
   /pulse:commit
   ```
 - ⚪ Ou les trois d'un coup, avec des points d'arrêt : `/pulse:spirc US-004 T13`
 
 🧪 Ce que vous vérifierez : US-004 critère 3 – avec un seuil abaissé pour le test (variable de développement documentée), l'enregistrement s'arrête, la vidéo se lit jusqu'au bout, la notification s'affiche ; seuil au-dessus de l'espace libre : rien ne démarre
-📄 Fichiers concernés : à créer : `src-tauri/src/features/recording/infrastructure/disk_space.rs`, `src-tauri/tests/disk_full.rs` · à modifier : `src-tauri/src/features/recording/domain/recording_state.rs`, `src-tauri/Cargo.toml`, `src-tauri/src/lib.rs`
+📄 Fichiers concernés : à créer : `src-tauri/src/features/recording/infrastructure/disk_space.rs`, `src-tauri/tests/disk_full.rs`, `src-tauri/src/features/recording/domain/notice.rs`, `src-tauri/src/features/recording/disk_guard.rs`, `src-tauri/src/features/recording/infrastructure/toast_notifier.rs` · à modifier : `src-tauri/src/features/recording/domain/recording_state.rs`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, `src-tauri/src/lib.rs`, `src-tauri/src/features/recording/mod.rs`, `src-tauri/src/features/recording/session.rs`, `src-tauri/src/features/recording/infrastructure/video_folder.rs`, `src-tauri/src/features/tray/mod.rs`, `docs/technical.md`
 
 ## Fin de US-004
 

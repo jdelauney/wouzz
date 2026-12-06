@@ -19,8 +19,11 @@ use features::overlay::EffectsState;
 use features::overlay::domain::ring::Ring;
 use features::overlay::infrastructure::overlay_window::{Feeds, OverlayWindow};
 use features::recording::infrastructure::control_windows::{ControlWindows, window_ready};
-use features::recording::{SharedRecording, finish_recording};
+use features::recording::infrastructure::disk_space::{VolumeDiskSpace, configured_limits};
+use features::recording::infrastructure::toast_notifier::ToastNotifier;
+use features::recording::{DiskGuard, Notice, Notifier, SharedRecording, finish_recording};
 use features::tray::{MenuCaptureGuard, StartupStatus};
+use std::sync::Arc;
 use std::sync::mpsc::{self, Sender};
 
 use tauri::Manager;
@@ -114,9 +117,20 @@ fn start_menu_protection(app: &tauri::App) {
     }
 }
 
-/// Raccourci Ctrl + Maj + R. S'il est déjà pris, le menu de l'icône reste utilisable et
-/// l'infobulle le dit (`StartupStatus`).
-fn start_hotkey(app: &tauri::App) -> bool {
+/// L'enregistrement : sa session (avec la surveillance du disque) et ses fenêtres de contrôle.
+fn manage_recording(app: &tauri::App, notifier: &Arc<dyn Notifier>) {
+    let guard = DiskGuard::new(
+        Arc::new(VolumeDiskSpace),
+        Arc::clone(notifier),
+        configured_limits(),
+    );
+    app.manage(SharedRecording::for_screen(guard));
+    app.manage(ControlWindows::new(app.handle().clone()));
+}
+
+/// Raccourci Ctrl + Maj + R. S'il est déjà pris, le menu de l'icône reste utilisable ; l'infobulle
+/// le dit (`StartupStatus`) et une notification le dit une fois.
+fn start_hotkey(app: &tauri::App, notifier: &dyn Notifier) -> bool {
     let handle = app.handle().clone();
     match RecordingHotkey::start(move || features::tray::toggle_recording_from_hotkey(&handle)) {
         Ok(hotkey) => {
@@ -125,6 +139,7 @@ fn start_hotkey(app: &tauri::App) -> bool {
         }
         Err(reason) => {
             eprintln!("raccourci Ctrl + Maj + R indisponible : {reason}");
+            notifier.notify(Notice::HotkeyTaken);
             false
         }
     }
@@ -149,10 +164,10 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let overlay = start_overlay(app, feeds);
     app.manage(effects);
     app.manage(typing);
-    app.manage(SharedRecording::for_screen());
-    app.manage(ControlWindows::new(app.handle().clone()));
+    let notifier: Arc<dyn Notifier> = Arc::new(ToastNotifier::new(app.handle().clone()));
+    manage_recording(app, &notifier);
     start_menu_protection(app);
-    let hotkey = start_hotkey(app);
+    let hotkey = start_hotkey(app, notifier.as_ref());
     let status = StartupStatus {
         overlay,
         clicks,
@@ -206,6 +221,7 @@ pub fn run() {
     }
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_notification::init())
         .invoke_handler(tauri::generate_handler![window_ready, stop_recording])
         .setup(setup)
         .build(tauri::generate_context!())

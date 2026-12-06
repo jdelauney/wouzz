@@ -12,9 +12,14 @@ const FOLDER_NAME: &str = "Wouzz";
 /// Garde-fou : plus de tentatives que cela signifie un dossier anormal, pas une simple collision.
 const MAX_ATTEMPTS: usize = 1000;
 
+/// Le dossier des vidéos de Wouzz, `<videos_root>\Wouzz` (pas forcément créé encore).
+pub fn wouzz_folder(videos_root: &Path) -> PathBuf {
+    videos_root.join(FOLDER_NAME)
+}
+
 /// Réserve `<videos_root>\Wouzz\<nom libre>.mp4` (dossier créé si absent) et renvoie son chemin.
 pub fn reserve_video_file(videos_root: &Path, moment: LocalMoment) -> io::Result<PathBuf> {
-    let folder = videos_root.join(FOLDER_NAME);
+    let folder = wouzz_folder(videos_root);
     fs::create_dir_all(&folder)?;
     let mut existing = existing_names(&folder)?;
     for _ in 0..MAX_ATTEMPTS {

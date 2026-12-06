@@ -1,16 +1,19 @@
 // Enregistrement de l'écran en vidéo MP4. Le domaine (nom des vidéos, format, états) ne dépend ni
 // de Windows ni du système de fichiers ; la capture et les dossiers sont dans `infrastructure`.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
-pub use domain::recording_state::RecordingState;
+pub use disk_guard::{DiskFull, DiskGuard, DiskWatch};
+pub use domain::notice::Notice;
+pub use domain::recording_state::{DiskLimits, RecordingState};
 pub use domain::video_naming::LocalMoment;
 pub use session::{
-    RecordingSession, SessionError, SharedRecording, ToggleOutcome, finish_recording,
-    stop_recording, toggle_recording,
+    RecordingSession, SessionError, SharedRecording, StartContext, ToggleOutcome, finish_recording,
+    stop_recording, toggle_recording, toggle_recording_with,
 };
 
 pub mod domain {
+    pub mod notice;
     pub mod recording_state;
     pub mod video_format;
     pub mod video_naming;
@@ -18,12 +21,15 @@ pub mod domain {
 
 pub mod infrastructure {
     pub mod control_windows;
+    pub mod disk_space;
     pub mod frame_scaler;
     pub mod screen_recorder;
     pub mod system_context;
+    pub mod toast_notifier;
     pub mod video_folder;
 }
 
+pub mod disk_guard;
 pub mod session;
 
 /// L'écran à enregistrer, choisi UNE fois au moment de « Démarrer » : le compte à rebours, la barre
@@ -72,4 +78,17 @@ pub trait RecordingControls: Send + Sync {
     fn show_bar(&self);
     /// Ferme le compte à rebours et la barre (arrêt, ou démarrage qui n'a pas abouti).
     fn close_windows(&self);
+}
+
+/// L'espace libre d'un disque ; l'adaptateur Windows est `VolumeDiskSpace`, les tests utilisent
+/// une doublure.
+pub trait DiskSpace: Send + Sync {
+    /// Octets libres sur le disque qui porte `folder` ; `None` si la mesure est impossible.
+    fn free_bytes(&self, folder: &Path) -> Option<u64>;
+}
+
+/// Ce qui prévient le créateur par une notification Windows ; l'adaptateur est `ToastNotifier`,
+/// les tests utilisent une doublure.
+pub trait Notifier: Send + Sync {
+    fn notify(&self, notice: Notice);
 }

@@ -5,6 +5,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, TryLockError};
 
+use super::disk_guard::{DiskGuard, DiskWatch};
 use super::domain::recording_state::RecordingState;
 use super::domain::video_naming::LocalMoment;
 use super::infrastructure::screen_recorder::ScreenRecorder;
@@ -16,6 +17,8 @@ use super::{Recorder, RecorderError, RecordingControls, ScreenTarget};
 pub enum SessionError {
     /// Un enregistrement est déjà en cours (ou en train de s'arrêter).
     NotReady,
+    /// Pas assez de place sur le disque : rien ne démarre (le créateur en est déjà prévenu).
+    DiskFull,
     /// Aucun enregistrement en cours.
     NotRecording,
     /// Le dossier ou le fichier de la vidéo n'a pas pu être préparé.
@@ -23,10 +26,19 @@ pub enum SessionError {
     Recorder(RecorderError),
 }
 
+/// Ce que Windows donne au moment de « Démarrer » : où ranger la vidéo, quand, et quel écran.
+pub struct StartContext {
+    pub videos_root: PathBuf,
+    pub moment: LocalMoment,
+    pub screen: ScreenTarget,
+}
+
 pub struct RecordingSession {
     recorder: Box<dyn Recorder>,
     state: RecordingState,
     file: Option<PathBuf>,
+    disk_guard: Option<DiskGuard>,
+    disk_watch: Option<DiskWatch>,
 }
 
 impl RecordingSession {
@@ -35,6 +47,26 @@ impl RecordingSession {
             recorder,
             state: RecordingState::Ready,
             file: None,
+            disk_guard: None,
+            disk_watch: None,
+        }
+    }
+
+    /// Branche la surveillance de l'espace disque : refus au démarrage, arrêt en cours de route.
+    pub fn with_disk_guard(mut self, guard: DiskGuard) -> Self {
+        self.disk_guard = Some(guard);
+        self
+    }
+
+    /// Surveille le disque de la vidéo en cours ; `on_full` arrête l'enregistrement. Sans effet
+    /// hors enregistrement ou sans surveillance branchée.
+    pub fn watch_disk(&mut self, on_full: Box<dyn FnOnce() + Send>) {
+        if !self.state.is_recording() {
+            return;
+        }
+        let folder = self.file.as_deref().and_then(Path::parent);
+        if let (Some(guard), Some(folder)) = (&self.disk_guard, folder) {
+            self.disk_watch = Some(guard.watch(folder.to_path_buf(), on_full));
         }
     }
 
@@ -55,6 +87,12 @@ impl RecordingSession {
             .state
             .begin_countdown()
             .map_err(|_| SessionError::NotReady)?;
+        // Avant le fichier et avant le compte à rebours : un disque plein ne laisse rien derrière lui.
+        if let Some(guard) = &self.disk_guard {
+            guard
+                .check_start(&video_folder::wouzz_folder(videos_root))
+                .map_err(|_| SessionError::DiskFull)?;
+        }
         let file =
             video_folder::reserve_video_file(videos_root, moment).map_err(SessionError::Folder)?;
         self.state = counting;
@@ -86,6 +124,8 @@ impl RecordingSession {
 
     /// Arrête l'enregistrement en cours et renvoie le fichier de la vidéo, lisible.
     pub fn stop(&mut self) -> Result<PathBuf, SessionError> {
+        // Fin de la surveillance, quelle que soit la cause de l'arrêt (le fil ne tient pas ce verrou).
+        self.disk_watch = None;
         let stopping = self
             .state
             .begin_stopping()
@@ -107,13 +147,25 @@ impl RecordingSession {
 pub struct SharedRecording(Arc<Mutex<RecordingSession>>);
 
 impl SharedRecording {
-    /// Session branchée sur l'écran de Windows.
-    pub fn for_screen() -> Self {
-        Self::with_recorder(Box::new(ScreenRecorder::new()))
+    /// Session branchée sur l'écran de Windows, avec la surveillance de l'espace disque.
+    pub fn for_screen(disk_guard: DiskGuard) -> Self {
+        let session = RecordingSession::new(Box::new(ScreenRecorder::new()));
+        Self::from_session(session.with_disk_guard(disk_guard))
     }
 
     pub fn with_recorder(recorder: Box<dyn Recorder>) -> Self {
-        Self(Arc::new(Mutex::new(RecordingSession::new(recorder))))
+        Self::from_session(RecordingSession::new(recorder))
+    }
+
+    pub fn from_session(session: RecordingSession) -> Self {
+        Self(Arc::new(Mutex::new(session)))
+    }
+
+    /// Lance la surveillance du disque si un enregistrement est en cours. Attend un démarrage ou
+    /// un arrêt en cours : à appeler hors du fil de l'interface.
+    pub fn watch_disk_space(&self, on_full: Box<dyn FnOnce() + Send>) {
+        let mut session = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        session.watch_disk(on_full);
     }
 
     /// Un enregistrement est-il en cours ? (Faux aussi pendant un démarrage ou un arrêt.)
@@ -140,6 +192,16 @@ pub fn toggle_recording(
     shared: &SharedRecording,
     controls: &dyn RecordingControls,
 ) -> ToggleOutcome {
+    toggle_recording_with(shared, controls, current_start_context)
+}
+
+/// Comme `toggle_recording`, avec le contexte du démarrage donné par l'appelant (lu seulement
+/// quand un démarrage a lieu : l'écran est celui du curseur à cet instant).
+pub fn toggle_recording_with(
+    shared: &SharedRecording,
+    controls: &dyn RecordingControls,
+    context: impl FnOnce() -> Result<StartContext, SessionError>,
+) -> ToggleOutcome {
     let mut session = match lock_session(shared) {
         Ok(session) => session,
         Err(outcome) => return outcome,
@@ -147,7 +209,10 @@ pub fn toggle_recording(
     if session.state().is_recording() {
         return stop_session(&mut session, controls);
     }
-    start_session(&mut session, controls)
+    match context() {
+        Ok(context) => start_session(&mut session, controls, &context),
+        Err(error) => ToggleOutcome::Failed(error),
+    }
 }
 
 /// Arrête l'enregistrement s'il est en cours ; ne démarre jamais. Sert la barre d'enregistrement :
@@ -194,20 +259,33 @@ fn stop_session(session: &mut RecordingSession, controls: &dyn RecordingControls
     }
 }
 
+/// Ce que Windows donne maintenant : dossier Vidéos, heure locale, écran sous le curseur.
+fn current_start_context() -> Result<StartContext, SessionError> {
+    let Some(videos_root) = system_context::videos_folder() else {
+        let missing = io::Error::new(io::ErrorKind::NotFound, "dossier Vidéos introuvable");
+        return Err(SessionError::Folder(missing));
+    };
+    // L'écran se choisit ici, une seule fois : la capture, le compte à rebours et la barre le partagent.
+    let screen = system_context::screen_under_cursor()
+        .ok_or(SessionError::Recorder(RecorderError::Start))?;
+    Ok(StartContext {
+        videos_root,
+        moment: system_context::local_moment(),
+        screen,
+    })
+}
+
 fn start_session(
     session: &mut RecordingSession,
     controls: &dyn RecordingControls,
+    context: &StartContext,
 ) -> ToggleOutcome {
-    let Some(videos) = system_context::videos_folder() else {
-        let missing = io::Error::new(io::ErrorKind::NotFound, "dossier Vidéos introuvable");
-        return ToggleOutcome::Failed(SessionError::Folder(missing));
-    };
-    // L'écran se choisit ici, une seule fois : la capture, le compte à rebours et la barre le partagent.
-    let Some(screen) = system_context::screen_under_cursor() else {
-        return ToggleOutcome::Failed(SessionError::Recorder(RecorderError::Start));
-    };
-    let moment = system_context::local_moment();
-    match session.start(&videos, moment, screen, controls) {
+    match session.start(
+        &context.videos_root,
+        context.moment,
+        context.screen,
+        controls,
+    ) {
         Ok(_) => {
             controls.show_bar();
             ToggleOutcome::Started

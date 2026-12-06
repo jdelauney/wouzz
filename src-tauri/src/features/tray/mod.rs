@@ -94,8 +94,8 @@ fn failure_tooltip(error: &SessionError) -> Option<&'static str> {
             Some(TOOLTIP_START_FAILED)
         }
         SessionError::Recorder(_) => Some(TOOLTIP_FINISH_FAILED),
-        // Appui ignoré : l'état ne change pas, rien à dire.
-        SessionError::NotReady | SessionError::NotRecording => None,
+        // Appui ignoré : l'état ne change pas, rien à dire. Disque plein : une notification l'a déjà dit.
+        SessionError::NotReady | SessionError::NotRecording | SessionError::DiskFull => None,
     }
 }
 
@@ -192,7 +192,7 @@ fn handle_menu_event<R: Runtime>(
                 eprintln!("Mise à jour du menu impossible : {error}");
             }
         }
-        ID_TOGGLE_RECORDING => run_recording_action(app, controls, toggle_recording),
+        ID_TOGGLE_RECORDING => run_recording_action(app, toggle_recording),
         ID_QUIT => quit_wouzz(app, controls),
         _ => {}
     }
@@ -201,17 +201,14 @@ fn handle_menu_event<R: Runtime>(
 /// « Arrêter » de la barre d'enregistrement : le même chemin que le menu (même arrêt, mêmes
 /// entrées et infobulle remises à jour), mais qui ne démarre jamais une prise.
 pub fn stop_recording_from_bar<R: Runtime>(app: &AppHandle<R>) {
-    let controls = app.state::<MenuControls<R>>();
-    run_recording_action(app, &controls, stop_recording);
+    run_recording_action(app, stop_recording);
 }
 
 /// Ctrl + Maj + R : le même chemin que l'entrée du menu (même état, mêmes entrées et infobulle
 /// remises à jour). Un appui pendant un compte à rebours ou un arrêt est ignoré. Sans effet si
 /// l'icône n'est pas encore là.
 pub fn toggle_recording_from_hotkey<R: Runtime>(app: &AppHandle<R>) {
-    if let Some(controls) = app.try_state::<MenuControls<R>>() {
-        run_recording_action(app, &controls, toggle_recording);
-    }
+    run_recording_action(app, toggle_recording);
 }
 
 /// « Quitter Wouzz » : un enregistrement en cours est d'abord arrêté et sa vidéo finalisée (cela
@@ -236,32 +233,43 @@ type RecordingAction = fn(&SharedRecording, &dyn RecordingControls) -> ToggleOut
 /// Démarrer (compte à rebours compris) ou arrêter peut durer plusieurs secondes : on le fait sur un
 /// fil à part, pour que le menu et l'icône restent réactifs. Un second appui pendant ce temps est
 /// ignoré.
-fn run_recording_action<R: Runtime>(
-    app: &AppHandle<R>,
-    controls: &MenuControls<R>,
-    action: RecordingAction,
-) {
+fn run_recording_action<R: Runtime>(app: &AppHandle<R>, action: RecordingAction) {
     let app = app.clone();
-    let recording = controls.recording.clone();
-    let windows = controls.windows.clone();
-    let item = controls.record_item.clone();
-    let base_tooltip = controls.base_tooltip;
-    thread::spawn(move || {
-        let outcome = action(&recording, &windows);
-        if matches!(outcome, ToggleOutcome::Busy) {
-            return;
-        }
-        let is_recording = recording.is_recording();
-        if let Err(error) = item.set_text(recording_label(is_recording)) {
-            eprintln!("Mise à jour du menu impossible : {error}");
-        }
-        let tooltip = match &outcome {
-            ToggleOutcome::Failed(error) => failure_tooltip(error).unwrap_or(base_tooltip),
-            _ if is_recording => TOOLTIP_RECORDING,
-            _ => base_tooltip,
-        };
-        if let Some(tray) = app.tray_by_id(TRAY_ID) {
-            let _ = tray.set_tooltip(Some(tooltip));
-        }
-    });
+    thread::spawn(move || perform_recording_action(&app, action));
+}
+
+/// Fait l'action puis remet à jour l'entrée du menu et l'infobulle ; rend la main quand c'est
+/// fini (la vidéo est alors finalisée). Sans effet si l'icône n'est pas encore là.
+fn perform_recording_action<R: Runtime>(app: &AppHandle<R>, action: RecordingAction) {
+    let Some(controls) = app.try_state::<MenuControls<R>>() else {
+        return;
+    };
+    let outcome = action(&controls.recording, &controls.windows);
+    if matches!(outcome, ToggleOutcome::Busy) {
+        return;
+    }
+    if matches!(outcome, ToggleOutcome::Started) {
+        watch_disk_space(app, &controls.recording);
+    }
+    let is_recording = controls.recording.is_recording();
+    if let Err(error) = controls.record_item.set_text(recording_label(is_recording)) {
+        eprintln!("Mise à jour du menu impossible : {error}");
+    }
+    let tooltip = match &outcome {
+        ToggleOutcome::Failed(error) => failure_tooltip(error).unwrap_or(controls.base_tooltip),
+        _ if is_recording => TOOLTIP_RECORDING,
+        _ => controls.base_tooltip,
+    };
+    if let Some(tray) = app.tray_by_id(TRAY_ID) {
+        let _ = tray.set_tooltip(Some(tooltip));
+    }
+}
+
+/// Un disque qui se remplit arrête l'enregistrement par le même chemin que « Arrêter » : fenêtres
+/// fermées, menu et infobulle remis à « prêt ». Le message part ensuite, vidéo finalisée.
+fn watch_disk_space<R: Runtime>(app: &AppHandle<R>, recording: &SharedRecording) {
+    let app = app.clone();
+    recording.watch_disk_space(Box::new(move || {
+        perform_recording_action(&app, stop_recording);
+    }));
 }

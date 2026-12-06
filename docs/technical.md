@@ -106,7 +106,7 @@ Le cœur Rust fait tout le travail lourd et garde toutes les données sur le PC.
 ## Secrets et variables d'environnement
 
 - Fichier local non versionné : aucun nécessaire ; modèle versionné aux valeurs vides : `.env.example` (vide).
-- Variables : aucune.
+- Variables : aucune en production. En développement seulement (`npm run tauri dev`, jamais lue par l'installeur) : `WOUZZ_DISK_THRESHOLD_MB` (entier, en Mo) remplace les deux seuils d'espace libre de l'enregistrement (1 Go au démarrage, 500 Mo en cours), pour tester le disque plein à la main.
 - En production : sans objet (aucun service en ligne).
 
 ## Hébergement et mise en ligne

@@ -1,0 +1,62 @@
+// Les messages que Wouzz adresse au créateur par une notification Windows. Ils ne montrent que
+// le dossier `Vidéos\Wouzz`, jamais un chemin du système ni une erreur brute (S11).
+
+/// Ce que Wouzz a à dire par notification.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Notice {
+    /// L'espace libre est déjà insuffisant : l'enregistrement n'a pas démarré.
+    DiskFullAtStart,
+    /// Le disque s'est rempli en cours de route : l'enregistrement s'est arrêté, la vidéo est gardée.
+    DiskFullStopped,
+    /// Ctrl + Maj + R est déjà pris par une autre application.
+    HotkeyTaken,
+}
+
+impl Notice {
+    pub fn title(self) -> &'static str {
+        match self {
+            Self::DiskFullAtStart | Self::DiskFullStopped => "Disque plein",
+            Self::HotkeyTaken => "Raccourci indisponible",
+        }
+    }
+
+    pub fn body(self) -> &'static str {
+        match self {
+            Self::DiskFullAtStart => {
+                "L'enregistrement n'a pas démarré : il reste trop peu de place sur le disque. Libérez de l'espace, puis réessayez. Vos vidéos se trouvent dans Vidéos\\Wouzz."
+            }
+            Self::DiskFullStopped => {
+                "L'enregistrement s'est arrêté : le disque est plein. Votre vidéo a été gardée dans Vidéos\\Wouzz."
+            }
+            Self::HotkeyTaken => {
+                "Ctrl + Maj + R est déjà pris par une autre application. Utilisez le menu de l'icône de Wouzz pour enregistrer."
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const ALL: [Notice; 3] = [
+        Notice::DiskFullAtStart,
+        Notice::DiskFullStopped,
+        Notice::HotkeyTaken,
+    ];
+
+    #[test]
+    fn messages_never_show_a_system_path() {
+        for notice in ALL {
+            let text = format!("{} {}", notice.title(), notice.body());
+            assert!(!text.contains(":\\"), "{notice:?}");
+            assert!(!text.contains("AppData"), "{notice:?}");
+        }
+    }
+
+    #[test]
+    fn disk_messages_name_the_wouzz_folder() {
+        assert!(Notice::DiskFullAtStart.body().contains("Vidéos\\Wouzz"));
+        assert!(Notice::DiskFullStopped.body().contains("Vidéos\\Wouzz"));
+    }
+}
