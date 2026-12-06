@@ -6,9 +6,10 @@ use std::time::Instant;
 
 use super::layered_window::LayeredWindow;
 use super::wave_canvas::WaveCanvas;
-use crate::features::overlay::domain::click_wave::ClickWave;
+use crate::features::input::{ClickButton, ClickEvent};
+use crate::features::overlay::domain::click_wave::{ClickKind, ClickWave};
 
-/// Ondes simultanées au plus ; au-delà, un clic de plus n'a pas d'onde (jamais atteint à la main :
+/// Ondes simultanées au plus ; au-delà, la plus ancienne est remplacée (jamais atteint à la main :
 /// une onde dure moins d'une seconde).
 const MAX_WAVES: usize = 8;
 
@@ -26,9 +27,20 @@ pub struct WaveLayer {
 }
 
 impl WaveLayer {
-    /// Démarre une onde. Sans effet si trop d'ondes sont déjà en cours ou si la fenêtre manque.
+    /// Démarre l'onde d'un clic reçu (violette à gauche, ambre à droite) sur un écran de `dpi` ppp.
+    pub fn spawn_click(&mut self, click: &ClickEvent, dpi: u32) {
+        let kind = match click.button {
+            ClickButton::Left => ClickKind::Left,
+            ClickButton::Right => ClickKind::Right,
+        };
+        self.spawn(ClickWave::new(kind, click.x, click.y, click.at, dpi));
+    }
+
+    /// Démarre une onde. Si la réserve est pleine, la plus ancienne cède sa fenêtre : un clic
+    /// n'est jamais perdu. Sans effet si la fenêtre manque.
     pub fn spawn(&mut self, wave: ClickWave) {
         if self.active.len() >= MAX_WAVES {
+            self.replace_oldest(wave);
             return;
         }
         let window = match self.idle_windows.pop() {
@@ -43,6 +55,12 @@ impl WaveLayer {
             window,
             is_shown: false,
         });
+    }
+
+    fn replace_oldest(&mut self, wave: ClickWave) {
+        if let Some(oldest) = self.active.iter_mut().min_by_key(|a| a.wave.started_at()) {
+            oldest.wave = wave;
+        }
     }
 
     /// Redessine chaque onde à l'instant `now` ; celles qui sont finies sont masquées et rendues.

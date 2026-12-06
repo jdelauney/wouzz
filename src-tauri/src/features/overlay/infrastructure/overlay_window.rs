@@ -28,7 +28,6 @@ use super::ring_bitmap::RingBitmap;
 use super::wave_layer::WaveLayer;
 use crate::features::input::ClickEvent;
 use crate::features::overlay::EffectsState;
-use crate::features::overlay::domain::click_wave::ClickWave;
 use crate::features::overlay::domain::ring::Ring;
 
 /// Attente quand le compositeur de Windows ne donne pas le rythme (DwmFlush en échec).
@@ -57,7 +56,7 @@ pub struct OverlayWindow {
 impl OverlayWindow {
     /// Démarre le calque dans son propre fil (la boucle de messages d'une fenêtre Win32
     /// appartient au fil qui l'a créée) et attend qu'il soit prêt.
-    /// `clicks` apporte les appuis du bouton gauche, qui donnent chacun une onde.
+    /// `clicks` apporte les appuis du bouton gauche ou droit, qui donnent chacun une onde.
     /// Renvoie la raison de l'échec si la fenêtre ou l'image n'ont pas pu être créées.
     pub fn start(
         ring: Ring,
@@ -185,8 +184,7 @@ impl OverlayLoop {
                 x: click.x,
                 y: click.y,
             });
-            self.waves
-                .spawn(ClickWave::left_click(click.x, click.y, click.at, dpi));
+            self.waves.spawn_click(&click, dpi);
         }
     }
 

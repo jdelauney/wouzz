@@ -120,10 +120,10 @@ Classes et patrons de conception : `ClickWave` (valeur du domaine : type, positi
   - Tests : aucun (rythme rapide : « Clic gauche sur une cellule… », « Clic sur le second écran… », « Effets coupés… » sont `@manuel`)
   - Attention : le hook doit rendre la main immédiatement (au-delà du délai de Windows, il est retiré en silence et les clics paraissent ralentis) : aucun dessin ni verrou dans le hook, seulement un envoi dans un canal
 
-- [ ] **T5 – Distinguer le clic droit, et garder double-clic et glisser intacts** · US-002
+- [x] **T5 – Distinguer le clic droit, et garder double-clic et glisser intacts** · US-002
   - Objectif : le clic droit fait une onde ambre à double cercle ; un double-clic donne deux ondes et ouvre le fichier ; un glisser-déposer n'a qu'une onde, à l'appui ; la molette n'a aucun effet
   - Dépend de : T4
-  - Fichiers : à modifier : `src-tauri/src/features/overlay/domain/click_wave.rs`, `src-tauri/src/features/input/infrastructure/mouse_hook.rs`, `src-tauri/src/features/overlay/infrastructure/overlay_window.rs`
+  - Fichiers : à modifier : `src-tauri/src/features/overlay/domain/click_wave.rs`, `src-tauri/src/features/input/infrastructure/mouse_hook.rs`, `src-tauri/src/features/overlay/infrastructure/overlay_window.rs`, `src-tauri/src/features/input/mod.rs`, `src-tauri/src/features/overlay/infrastructure/wave_canvas.rs`, `src-tauri/src/features/overlay/infrastructure/wave_layer.rs`
   - Vérification : US-002 critère 2 – clic droit sur C7 : onde ambre à double cercle et menu d'Excel ouvert ; US-002 critère 3 – double-clic sur « Budget.xlsx » : deux ondes, le classeur s'ouvre ; glisser le fichier vers « Archives » : une seule onde ; clic de molette sur un lien : aucune onde
   - Tests : aucun (rythme rapide : « Clic droit sur une cellule… », « Double-clic sur un fichier… », « Glisser-déposer d'un fichier… », « Clic de la molette… » sont `@manuel`)
 
@@ -142,3 +142,4 @@ Classes et patrons de conception : `ClickWave` (valeur du domaine : type, positi
 |---|---|---|---|
 | 2026-12-06 | — | — | plan validé (T4 garde 5 fichiers, dont 2 de branchement : avertissement accepté) |
 | 2026-12-06 | T4 | feat(T4): marque chaque clic gauche d'une onde violette | mode autonome · test reporté · rythme rapide · relecture de l'US à la fin ; écart : une petite fenêtre en couches par onde active (réserve de 8), surface Direct2D extraite dans `pixel_surface.rs` et partagée avec l'anneau ; limite attendue : pas d'onde sur une fenêtre lancée en administrateur |
+| 2026-12-06 | T5 | feat(T5): distingue le clic droit par une onde ambre a double cercle | mode autonome · test reporté · rythme rapide · relecture de l'US à la fin ; écart : type de bouton ajouté à `ClickEvent` ; réserve pleine : la plus ancienne onde est remplacée |

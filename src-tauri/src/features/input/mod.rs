@@ -7,9 +7,17 @@ pub mod infrastructure {
     pub mod mouse_hook;
 }
 
-/// Un appui du bouton gauche, tel que le voit le hook souris.
+/// Bouton dont l'appui compte : la molette et les autres boutons sont ignorés.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ClickButton {
+    Left,
+    Right,
+}
+
+/// Un appui du bouton gauche ou droit, tel que le voit le hook souris.
 #[derive(Clone, Copy, Debug)]
 pub struct ClickEvent {
+    pub button: ClickButton,
     /// Position en pixels physiques de l'écran virtuel (tous écrans).
     pub x: i32,
     pub y: i32,

@@ -11,6 +11,14 @@ const LEFT_WAVE_COLOR: Color = Color {
     green: 0x5d,
     blue: 0xf1,
 };
+/// `--ambre-500` : le trait de l'onde du clic droit, distincte de la violette du clic gauche.
+const RIGHT_WAVE_COLOR: Color = Color {
+    red: 0xe8,
+    green: 0xa1,
+    blue: 0x27,
+};
+/// Rayon du cercle intérieur de l'onde du clic droit, en part du rayon extérieur.
+const INNER_RADIUS_RATIO: f32 = 0.55;
 /// `--graphite-950` : le liseré sombre qui garde l'onde lisible sur fond clair.
 const OUTLINE_COLOR: Color = Color {
     red: 0x09,
@@ -29,10 +37,19 @@ const CANVAS_MARGIN: f32 = 2.0;
 /// Résolution d'un écran à 100 % d'échelle.
 const STANDARD_DPI: u32 = 96;
 
+/// Bouton qui a fait l'onde : la forme et la couleur diffèrent.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ClickKind {
+    Left,
+    Right,
+}
+
 /// Allure de l'onde à un instant donné, en pixels de l'écran où elle se trouve.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct WaveLook {
     pub radius: f32,
+    /// Rayon du second cercle (clic droit : double cercle), sinon `None`.
+    pub inner_radius: Option<f32>,
     pub thickness: f32,
     pub outline_width: f32,
     /// De 1 (pleine) à 0 (disparue).
@@ -43,6 +60,7 @@ pub struct WaveLook {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ClickWave {
+    kind: ClickKind,
     x: i32,
     y: i32,
     started_at: Instant,
@@ -52,13 +70,18 @@ pub struct ClickWave {
 
 impl ClickWave {
     /// Onde née en (`x`, `y`) (pixels physiques de l'écran virtuel) sur un écran de `dpi` ppp.
-    pub fn left_click(x: i32, y: i32, started_at: Instant, dpi: u32) -> Self {
+    pub fn new(kind: ClickKind, x: i32, y: i32, started_at: Instant, dpi: u32) -> Self {
         Self {
+            kind,
             x,
             y,
             started_at,
             scale: dpi as f32 / STANDARD_DPI as f32,
         }
+    }
+
+    pub fn started_at(&self) -> Instant {
+        self.started_at
     }
 
     /// Allure à l'instant `now`, ou `None` quand l'onde est finie.
@@ -70,12 +93,18 @@ impl ClickWave {
         let progress = elapsed.as_secs_f32() / DURATION.as_secs_f32();
         // Sortie en douceur (cubique) : l'onde s'élargit vite puis ralentit en s'effaçant.
         let eased = 1.0 - (1.0 - progress).powi(3);
+        let radius = (START_RADIUS + (END_RADIUS - START_RADIUS) * eased) * self.scale;
+        let (color, inner_radius) = match self.kind {
+            ClickKind::Left => (LEFT_WAVE_COLOR, None),
+            ClickKind::Right => (RIGHT_WAVE_COLOR, Some(radius * INNER_RADIUS_RATIO)),
+        };
         Some(WaveLook {
-            radius: (START_RADIUS + (END_RADIUS - START_RADIUS) * eased) * self.scale,
+            radius,
+            inner_radius,
             thickness: THICKNESS * self.scale,
             outline_width: OUTLINE_WIDTH * self.scale,
             opacity: 1.0 - progress,
-            color: LEFT_WAVE_COLOR,
+            color,
             outline_color: OUTLINE_COLOR,
         })
     }

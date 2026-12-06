@@ -1,4 +1,5 @@
-// Hook souris bas niveau (WH_MOUSE_LL) : transmet chaque appui du bouton gauche au calque.
+// Hook souris bas niveau (WH_MOUSE_LL) : transmet chaque appui du bouton gauche ou droit au calque.
+// Relâchements, déplacements, molette et autres boutons sont ignorés (un glisser = une seule onde).
 // Windows attend la réponse du hook avant de livrer le clic : passé son délai, il retire le hook
 // en silence. Le hook ne fait donc AUCUN travail : un envoi non bloquant dans un canal, puis
 // `CallNextHookEx` aussitôt. Le clic n'est jamais retenu ni modifié.
@@ -16,11 +17,11 @@ use windows::Win32::UI::HiDpi::{
 use windows::Win32::UI::WindowsAndMessaging::{
     CallNextHookEx, GetMessageW, HC_ACTION, MSG, MSLLHOOKSTRUCT, PM_NOREMOVE, PeekMessageW,
     PostThreadMessageW, SetWindowsHookExW, UnhookWindowsHookEx, WH_MOUSE_LL, WM_LBUTTONDOWN,
-    WM_QUIT,
+    WM_QUIT, WM_RBUTTONDOWN,
 };
 use windows::core::Result;
 
-use crate::features::input::ClickEvent;
+use crate::features::input::{ClickButton, ClickEvent};
 
 /// Canal vers le calque. Le hook n'a pas de contexte à lui : le canal est donc global au processus.
 static CLICK_SENDER: OnceLock<Sender<ClickEvent>> = OnceLock::new();
@@ -115,20 +116,32 @@ fn run_message_loop() {
 
 /// Appelée par Windows à chaque événement souris, avant sa livraison à l'application visée.
 unsafe extern "system" fn hook_procedure(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
-    if code == HC_ACTION as i32 && wparam.0 as u32 == WM_LBUTTONDOWN {
+    if code == HC_ACTION as i32
+        && let Some(button) = pressed_button(wparam.0 as u32)
+    {
         // SAFETY : pour WH_MOUSE_LL et HC_ACTION, `lparam` pointe sur une `MSLLHOOKSTRUCT`
         // valide pendant cet appel.
         let info = unsafe { &*(lparam.0 as *const MSLLHOOKSTRUCT) };
-        publish_left_press(info.pt.x, info.pt.y);
+        publish_press(button, info.pt.x, info.pt.y);
     }
     // SAFETY : on transmet tels quels les paramètres reçus, sans hook précédent à désigner.
     unsafe { CallNextHookEx(None, code, wparam, lparam) }
 }
 
+/// Bouton dont c'est l'appui (messages `WM_LBUTTONDOWN` / `WM_RBUTTONDOWN`), sinon rien.
+fn pressed_button(message: u32) -> Option<ClickButton> {
+    match message {
+        WM_LBUTTONDOWN => Some(ClickButton::Left),
+        WM_RBUTTONDOWN => Some(ClickButton::Right),
+        _ => None,
+    }
+}
+
 /// Envoi non bloquant : si le calque est arrêté, l'événement est simplement perdu.
-fn publish_left_press(x: i32, y: i32) {
+fn publish_press(button: ClickButton, x: i32, y: i32) {
     if let Some(sender) = CLICK_SENDER.get() {
         let _ = sender.send(ClickEvent {
+            button,
             x,
             y,
             at: Instant::now(),

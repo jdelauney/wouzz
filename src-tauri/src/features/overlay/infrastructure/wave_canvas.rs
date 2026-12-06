@@ -32,17 +32,21 @@ impl WaveCanvas {
         self.surface.device_context()
     }
 
-    /// Efface la surface puis dessine l'onde (liseré sombre, trait par-dessus) au centre.
-    pub fn draw(&self, look: &WaveLook) -> Result<()> {
+    /// Cercle de rayon `radius` au centre de la surface.
+    fn circle(&self, radius: f32) -> D2D1_ELLIPSE {
         let center = self.surface.size() as f32 / 2.0;
-        let ellipse = D2D1_ELLIPSE {
+        D2D1_ELLIPSE {
             point: Vector2 {
                 x: center,
                 y: center,
             },
-            radiusX: look.radius,
-            radiusY: look.radius,
-        };
+            radiusX: radius,
+            radiusY: radius,
+        }
+    }
+
+    /// Efface la surface puis dessine l'onde (liseré sombre, trait par-dessus) au centre.
+    pub fn draw(&self, look: &WaveLook) -> Result<()> {
         let outline_stroke = look.thickness + 2.0 * look.outline_width;
         let outline_color = D2D1_COLOR_F {
             a: look.opacity,
@@ -58,18 +62,25 @@ impl WaveCanvas {
             let wave_brush = self.target.CreateSolidColorBrush(&wave_color, None)?;
             self.target.BeginDraw();
             self.target.Clear(Some(&TRANSPARENT));
-            self.target.DrawEllipse(
-                &ellipse,
-                &outline_brush,
-                outline_stroke,
-                None::<&ID2D1StrokeStyle>,
-            );
-            self.target.DrawEllipse(
-                &ellipse,
-                &wave_brush,
-                look.thickness,
-                None::<&ID2D1StrokeStyle>,
-            );
+            // Les liserés d'abord, puis les traits : le trait du cercle extérieur ne recouvre pas
+            // le liseré du cercle intérieur.
+            let radii = [Some(look.radius), look.inner_radius];
+            for radius in radii.into_iter().flatten() {
+                self.target.DrawEllipse(
+                    &self.circle(radius),
+                    &outline_brush,
+                    outline_stroke,
+                    None::<&ID2D1StrokeStyle>,
+                );
+            }
+            for radius in radii.into_iter().flatten() {
+                self.target.DrawEllipse(
+                    &self.circle(radius),
+                    &wave_brush,
+                    look.thickness,
+                    None::<&ID2D1StrokeStyle>,
+                );
+            }
             self.target.EndDraw(None, None)
         }
     }
