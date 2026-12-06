@@ -1,10 +1,5 @@
 import { useEffect, useState } from "react";
-import {
-  finishOnboarding,
-  notifyOnboardingReady,
-  openMicSettings,
-  quitOnboarding,
-} from "@/shared/lib/onboarding-api";
+import { notifyOnboardingReady } from "@/shared/lib/onboarding-api";
 import { OnboardingFooter } from "../composites/onboarding-footer";
 import { OnboardingProgress } from "../composites/onboarding-progress";
 import { OnboardingTitleBar } from "../composites/onboarding-title-bar";
@@ -13,6 +8,7 @@ import { MicStep } from "../sections/mic-step";
 import { PresetStep } from "../sections/preset-step";
 import { STEP_INTRO_ID, STEP_TITLE_ID } from "../step-ids";
 import { useMicCheck } from "./use-mic-check";
+import { useOnboardingCommands } from "./use-onboarding-commands";
 import "../../../recording/ui/recording.css";
 import "../onboarding.css";
 
@@ -26,7 +22,7 @@ const STEP_COUNT = STEP_NAMES.length;
 export function Onboarding() {
   const [step, setStep] = useState(1);
   const [isShown, setIsShown] = useState(false);
-  const [isBusy, setIsBusy] = useState(false);
+  const { isBusy, finish, quit, openSettings } = useOnboardingCommands();
 
   // Le cœur montre la fenêtre une fois le contenu affiché : jamais de fenêtre vide ; l'animation
   // d'ouverture démarre à ce moment, pas pendant que la fenêtre est encore cachée.
@@ -38,21 +34,8 @@ export function Onboarding() {
       });
   }, []);
 
-  const send = (command: () => Promise<void>) => {
-    setIsBusy(true);
-    command().catch((error) => {
-      console.error("accueil : commande refusée", error);
-      setIsBusy(false);
-    });
-  };
-
   const isLast = step === STEP_COUNT;
   const { state: mic, recheck } = useMicCheck(isLast);
-  const openSettings = () => {
-    openMicSettings().catch((error) => {
-      console.error("accueil : paramètres du micro non ouverts", error);
-    });
-  };
   return (
     <div
       role="dialog"
@@ -61,10 +44,7 @@ export function Onboarding() {
       aria-describedby={STEP_INTRO_ID}
       className={`grid h-screen w-screen grid-rows-[auto_auto_minmax(0,1fr)_auto] overflow-hidden rounded-(--rayon-carte) border border-(--filet) bg-(--fond) text-(--texte) ${isShown ? "[animation:onboarding-enter_var(--duree-lente)_var(--courbe-entree)_both]" : "opacity-0"}`}
     >
-      <OnboardingTitleBar
-        isBusy={isBusy}
-        onClose={() => send(quitOnboarding)}
-      />
+      <OnboardingTitleBar isBusy={isBusy} onClose={quit} />
       <OnboardingProgress
         step={step}
         stepCount={STEP_COUNT}
@@ -90,7 +70,7 @@ export function Onboarding() {
         isBusy={isBusy}
         onPrevious={() => setStep(step - 1)}
         onNext={() => setStep(step + 1)}
-        onFinish={() => send(finishOnboarding)}
+        onFinish={finish}
       />
     </div>
   );

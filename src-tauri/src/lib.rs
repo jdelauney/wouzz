@@ -9,16 +9,15 @@ pub mod features {
     pub mod tray;
 }
 
-use features::input::domain::field_state::SharedFieldState;
-use features::input::domain::typing_option::TypingOption;
+mod startup;
+
 use features::input::infrastructure::focus_watcher::UiaFocusWatcher;
 use features::input::infrastructure::hotkey::RecordingHotkey;
 use features::input::infrastructure::keyboard_hook::KeyboardHook;
 use features::input::infrastructure::mouse_hook::MouseHook;
-use features::input::{ClickEvent, KeyEvent};
 use features::overlay::EffectsState;
-use features::overlay::domain::ring::Ring;
-use features::overlay::infrastructure::overlay_window::{Feeds, OverlayWindow};
+use features::overlay::infrastructure::overlay_window::OverlayWindow;
+use features::recording::infrastructure::capture_protection::warn_if_lifted;
 use features::recording::infrastructure::control_windows::{ControlWindows, window_ready};
 use features::recording::infrastructure::disk_space::{VolumeDiskSpace, configured_limits};
 use features::recording::infrastructure::mic_warning_window::{
@@ -26,17 +25,15 @@ use features::recording::infrastructure::mic_warning_window::{
 };
 use features::recording::infrastructure::microphone_probe::WasapiProbe;
 use features::recording::infrastructure::toast_notifier::ToastNotifier;
-use features::recording::{
-    DiskGuard, MicrophoneGate, Notice, Notifier, RecordingService, SharedRecording,
-};
+use features::recording::{DiskGuard, MicrophoneGate, Notifier, RecordingService, SharedRecording};
 use features::settings::SettingsService;
 use features::settings::infrastructure::mic_check as mic;
 use features::settings::infrastructure::onboarding_window::{
     finish_onboarding, onboarding_ready, quit_onboarding,
 };
 use features::tray::{MenuCaptureGuard, StartupStatus};
+use startup::{start_hotkey, start_inputs_and_overlay, start_menu_protection};
 use std::sync::Arc;
-use std::sync::mpsc::{self, Sender};
 use std::time::Duration;
 
 use tauri::Manager;
@@ -56,81 +53,6 @@ fn is_first_instance() -> bool {
     let already_exists = unsafe { GetLastError() } == ERROR_ALREADY_EXISTS;
     // Mutex impossible à créer : mieux vaut démarrer que rester muet, on se croit seul.
     created.is_err() || !already_exists
-}
-
-/// Écoute des clics. Sans elle, les clics n'ont pas d'onde mais l'anneau et Wouzz continuent.
-/// L'état géré par Tauri garde le hook en vie tant que Wouzz tourne.
-fn start_mouse_hook(app: &tauri::App, clicks: Sender<ClickEvent>) -> bool {
-    match MouseHook::start(clicks) {
-        Ok(hook) => {
-            app.manage(hook);
-            true
-        }
-        Err(reason) => {
-            eprintln!("écoute de la souris indisponible : {reason}");
-            false
-        }
-    }
-}
-
-/// Écoute du clavier. Sans elle, aucun raccourci ne s'affiche mais le reste continue.
-/// Seule la raison technique de l'échec est écrite dans le journal, jamais une touche.
-fn start_keyboard_hook(
-    app: &tauri::App,
-    keys: Sender<KeyEvent>,
-    field: SharedFieldState,
-    typing: TypingOption,
-) -> bool {
-    match KeyboardHook::start(keys, field, typing) {
-        Ok(hook) => {
-            app.manage(hook);
-            true
-        }
-        Err(reason) => {
-            eprintln!("écoute du clavier indisponible : {reason}");
-            false
-        }
-    }
-}
-
-/// Suivi du champ actif (mot de passe ou non). Sans lui l'état reste « inconnu » et aucune touche
-/// ne s'affiche : mieux vaut un bandeau muet qu'un mot de passe à l'écran.
-fn start_focus_watcher(app: &tauri::App, field: SharedFieldState) -> bool {
-    match UiaFocusWatcher::start(field) {
-        Ok(watcher) => {
-            app.manage(watcher);
-            true
-        }
-        Err(reason) => {
-            eprintln!("suivi du champ actif indisponible : {reason}");
-            false
-        }
-    }
-}
-
-/// Le calque tourne tant que Wouzz tourne : l'état géré par Tauri le garde en vie.
-fn start_overlay(app: &tauri::App, feeds: Feeds) -> bool {
-    match OverlayWindow::start(Ring::default(), feeds) {
-        Ok(overlay) => {
-            app.manage(overlay);
-            true
-        }
-        Err(reason) => {
-            eprintln!("calque d'effets indisponible : {reason}");
-            false
-        }
-    }
-}
-
-/// Le menu de l'icône ne doit pas apparaître dans les vidéos. Sans cette protection, la vidéo
-/// pourrait le montrer : on le dit dans le journal, et l'enregistrement reste possible.
-fn start_menu_protection(app: &tauri::App) {
-    match MenuCaptureGuard::install() {
-        Ok(guard) => {
-            app.manage(guard);
-        }
-        Err(reason) => eprintln!("menu de l'icône non protégé de la capture : {reason}"),
-    }
 }
 
 /// L'enregistrement : sa session (avec la surveillance du disque) et ses fenêtres de contrôle.
@@ -154,58 +76,25 @@ fn manage_recording(app: &tauri::App, notifier: &Arc<dyn Notifier>) {
     app.manage(warning);
 }
 
-/// Raccourci Ctrl + Maj + R. S'il est déjà pris, le menu de l'icône reste utilisable ; l'infobulle
-/// le dit (`StartupStatus`) et une notification le dit une fois.
-fn start_hotkey(app: &tauri::App, notifier: &dyn Notifier) -> bool {
-    let handle = app.handle().clone();
-    match RecordingHotkey::start(move || features::tray::toggle_recording_from_hotkey(&handle)) {
-        Ok(hotkey) => {
-            app.manage(hotkey);
-            true
-        }
-        Err(reason) => {
-            eprintln!("raccourci Ctrl + Maj + R indisponible : {reason}");
-            notifier.notify(Notice::HotkeyTaken);
-            false
-        }
-    }
-}
-
 /// Démarre les écoutes, le calque et l'icône. Un échec n'arrête pas Wouzz : l'icône prévient le créateur.
 fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
+    warn_if_lifted();
     // Les réglages d'abord : le préréglage actif (« Tutoriel » si le fichier manque ou est abîmé)
     // décide des effets montrés dès le lancement ; pendant l'accueil ils restent éteints.
     let settings = SettingsService::load_from_app_data();
     let effects = EffectsState::with_active(settings.has_effects_at_launch());
     app.manage(settings);
-    let (click_sender, click_receiver) = mpsc::channel();
-    let (key_sender, key_receiver) = mpsc::channel();
-    let clicks = start_mouse_hook(app, click_sender);
-    let field = SharedFieldState::new();
-    let focus = start_focus_watcher(app, field.clone());
-    let typing = TypingOption::default();
-    let keys = start_keyboard_hook(app, key_sender, field.clone(), typing.clone()) && focus;
-    let feeds = Feeds {
-        effects: effects.clone(),
-        clicks: click_receiver,
-        keys: key_receiver,
-        field,
-    };
-    let overlay = start_overlay(app, feeds);
+    let started = start_inputs_and_overlay(app, &effects);
     app.manage(effects);
-    app.manage(typing);
     let notifier: Arc<dyn Notifier> = Arc::new(ToastNotifier::new(app.handle().clone()));
     manage_recording(app, &notifier);
     start_menu_protection(app);
     let hotkey = start_hotkey(app, notifier.as_ref());
-    let status = StartupStatus {
-        overlay,
-        clicks,
-        keys,
-        hotkey,
-    };
     // L'accueil (premier lancement) montre l'icône à « Terminer » ; sinon elle est là tout de suite.
-    features::settings::infrastructure::onboarding_window::launch(app, status)?;
+    features::settings::infrastructure::onboarding_window::launch(
+        app,
+        StartupStatus { hotkey, ..started },
+    )?;
     Ok(())
 }
 

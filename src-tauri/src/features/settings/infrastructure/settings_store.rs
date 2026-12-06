@@ -2,7 +2,7 @@
 // défaut) et écriture sûre (fichier temporaire, puis remplacement).
 
 use std::fs;
-use std::io;
+use std::io::{self, Write};
 use std::path::PathBuf;
 
 use crate::features::settings::{Settings, SettingsStore};
@@ -55,7 +55,12 @@ impl SettingsStore for FileSettingsStore {
         let text = serde_json::to_string_pretty(settings).map_err(io::Error::other)?;
         // Un arrêt brutal pendant l'écriture laisse l'ancien fichier intact : on remplace d'un coup.
         let temp = self.folder.join(TEMP_FILE);
-        fs::write(&temp, text)?;
+        // `sync_all` : le contenu est sur le disque avant le remplacement, sinon une coupure de courant
+        // pourrait laisser un fichier vide à la place de l'ancien.
+        let mut file = fs::File::create(&temp)?;
+        file.write_all(text.as_bytes())?;
+        file.sync_all()?;
+        drop(file);
         fs::rename(temp, self.folder.join(SETTINGS_FILE))
     }
 }

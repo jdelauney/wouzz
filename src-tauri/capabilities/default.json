@@ -19,9 +19,13 @@
     },
     {
       "identifier": "onboarding",
-      "description": "Fenêtre d'accueil du premier lancement : elle se déplace par sa barre de titre, rien d'autre ; ses commandes sont celles de l'app, sans permission Tauri",
+      "description": "Fenêtre d'accueil du premier lancement : écouter la vérification du micro, déplacer la fenêtre, rien d'autre ; ses commandes sont celles de l'app, sans permission Tauri",
       "windows": ["onboarding"],
-      "permissions": ["core:window:allow-start-dragging"]
+      "permissions": [
+        "core:event:allow-listen",
+        "core:event:allow-unlisten",
+        "core:window:allow-start-dragging"
+      ]
     }
   ]
 }

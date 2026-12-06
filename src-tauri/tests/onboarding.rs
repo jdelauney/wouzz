@@ -1,40 +1,12 @@
 // US-007 (@integration) : l'accueil fermé avant « Terminer » ferme Wouzz et revient au lancement
 // suivant ; « Terminer » le mémorise. Le dossier est un dossier temporaire unique.
 
-use std::fs;
-use std::path::PathBuf;
-use std::process;
-use std::sync::Arc;
-use std::sync::atomic::{AtomicU32, Ordering};
+mod common;
 
-use wouzz_lib::features::settings::SettingsService;
+use common::TempFolder;
 use wouzz_lib::features::settings::domain::onboarding_session::OnboardingSession;
-use wouzz_lib::features::settings::infrastructure::settings_store::FileSettingsStore;
 
-static NEXT_FOLDER: AtomicU32 = AtomicU32::new(0);
-
-/// Dossier temporaire propre à un test, nettoyé quand il sort de portée.
-struct TempFolder(PathBuf);
-
-impl TempFolder {
-    fn new() -> Self {
-        let id = NEXT_FOLDER.fetch_add(1, Ordering::Relaxed);
-        let path = std::env::temp_dir().join(format!("wouzz-onboarding-{}-{id}", process::id()));
-        let _ = fs::remove_dir_all(&path);
-        Self(path)
-    }
-
-    fn service(&self) -> SettingsService {
-        SettingsService::load(Arc::new(FileSettingsStore::new(self.0.clone())))
-    }
-}
-
-impl Drop for TempFolder {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
-    }
-}
-
+// US-007-2 – Accueil fermé avant « Terminer » : Wouzz se ferme, l'accueil revient au lancement suivant
 #[test]
 fn onboarding_closed_before_finish_quits_wouzz_and_comes_back_at_next_launch() {
     let folder = TempFolder::new();

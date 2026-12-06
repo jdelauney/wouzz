@@ -32,6 +32,9 @@ export function useMicCheck(isActive: boolean) {
         return startMicCheck();
       })
       .catch((error) => {
+        // Écoute ou ouverture du micro en échec : l'erreur est journalisée (jamais un nom de micro).
+        // L'état « aucun micro » n'est ici qu'un affichage de repli : il débloque « Terminer » et
+        // propose « Réessayer » ; il ne dit pas que l'ordinateur n'a pas de micro.
         console.error("accueil : vérification du micro impossible", error);
         dispatch({ kind: "no-microphone" });
       });

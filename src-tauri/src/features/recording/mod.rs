@@ -26,6 +26,7 @@ pub mod domain {
 }
 
 pub mod infrastructure {
+    pub mod capture_protection;
     pub mod control_windows;
     pub mod disk_space;
     pub mod frame_scaler;

@@ -78,12 +78,17 @@ const GLYPHS: Record<GlyphName, ReactNode> = {
 
 interface GlyphProps {
   name: GlyphName;
-  /** Classes de taille et de couleur (1,25 rem par défaut, couleur du texte). */
+  /** Classes de couleur et, si besoin, une classe `size-…` ; sans elle, la taille est de 1,25 rem. */
   className?: string;
 }
 
+const DEFAULT_SIZE = "size-5";
+// Une classe `size-…` dans `className` remplace la taille par défaut : sans taille, le SVG ferait 300 × 150.
+const SIZE_CLASS = /(^|\s)size-/;
+
 // Pictogramme décoratif : caché aux lecteurs d'écran, le texte voisin porte le sens.
-export function Glyph({ name, className = "size-5" }: GlyphProps) {
+export function Glyph({ name, className = "" }: GlyphProps) {
+  const sizeClass = SIZE_CLASS.test(className) ? "" : DEFAULT_SIZE;
   return (
     <svg
       viewBox="0 0 24 24"
@@ -93,7 +98,7 @@ export function Glyph({ name, className = "size-5" }: GlyphProps) {
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
-      className={`shrink-0 ${className}`}
+      className={`shrink-0 ${sizeClass} ${className}`}
     >
       {GLYPHS[name]}
     </svg>

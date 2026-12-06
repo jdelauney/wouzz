@@ -3,7 +3,9 @@
 // prévient à chaque ouverture d'un menu de notre processus ; on l'exclut alors de la capture
 // (`WDA_EXCLUDEFROMCAPTURE`, la même protection que les fenêtres de contrôle de Tauri).
 // Le hook se pose sur le fil principal, celui qui affiche le menu et pompe ses messages.
+// Seule la variable de développement (debug uniquement, voir `capture_protection`) lève cette protection.
 
+use crate::features::recording::infrastructure::capture_protection::capture_protection_enabled;
 use windows::Win32::Foundation::{HWND, LPARAM};
 use windows::Win32::System::Threading::{GetCurrentProcessId, GetCurrentThreadId};
 use windows::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook, UnhookWinEvent};
@@ -70,7 +72,7 @@ unsafe extern "system" fn on_menu_popup(
 }
 
 unsafe extern "system" fn protect_if_menu(window: HWND, _param: LPARAM) -> BOOL {
-    if is_menu_window(window) {
+    if capture_protection_enabled() && is_menu_window(window) {
         // SAFETY : fenêtre de notre processus (seul le propriétaire peut changer cette option).
         if let Err(error) = unsafe { SetWindowDisplayAffinity(window, WDA_EXCLUDEFROMCAPTURE) } {
             // Seule la raison technique est journalisée ; le menu reste utilisable.

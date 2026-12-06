@@ -67,7 +67,7 @@ pub struct MicLevelMeter {
 }
 
 impl MicLevelMeter {
-    /// Démarre le fil de la jauge ; `on_event` est appelé depuis ce fil, jamais après `stop`.
+    /// Démarre le fil de la jauge ; `on_event` est appelé depuis ce fil, au plus un événement après `stop`.
     pub fn start<F>(on_event: F) -> Result<Self, String>
     where
         F: Fn(MicCheckEvent) + Send + 'static,

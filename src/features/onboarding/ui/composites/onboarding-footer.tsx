@@ -69,7 +69,7 @@ export function OnboardingFooter({
           {!isLast && (
             <Glyph
               name="arrow-right"
-              className="transition-transform duration-(--duree-rapide) group-hover:translate-x-0.5"
+              className="size-4 transition-transform duration-(--duree-rapide) group-hover:translate-x-0.5"
             />
           )}
         </button>

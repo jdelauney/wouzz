@@ -17,6 +17,7 @@ use tauri::{
     WebviewWindow, WebviewWindowBuilder,
 };
 
+use super::capture_protection::capture_protection_enabled;
 use crate::features::recording::{RecordingControls, ScreenTarget};
 
 const COUNTDOWN_LABEL: &str = "countdown";
@@ -133,7 +134,7 @@ impl ControlWindows {
                 .skip_taskbar(true)
                 .focused(false)
                 .focusable(spec.is_interactive)
-                .content_protected(true)
+                .content_protected(capture_protection_enabled())
                 .visible(false)
                 .build()
                 .map_err(|error| format!("création de la fenêtre « {} » : {error}", spec.label))?;
@@ -245,7 +246,7 @@ fn protect_and_place(
     monitor: &Monitor,
 ) -> Result<(), String> {
     window
-        .set_content_protected(true)
+        .set_content_protected(capture_protection_enabled())
         .map_err(|error| format!("protection de la capture refusée : {error}"))?;
     if !spec.is_interactive {
         window
