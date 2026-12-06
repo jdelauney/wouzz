@@ -20,9 +20,12 @@ export function useMicCheck(isActive: boolean) {
   const [state, dispatch] = useReducer(micCheckReducer, FIRST_STATE);
   // Null tant que l'écoute n'est pas posée : « Vérifier de nouveau » la repose alors avant le micro.
   const stopListening = useRef<(() => void) | null>(null);
+  // Vrai tant que l'étape 2 est affichée : « Vérifier de nouveau » peut finir après que l'étape a été quittée.
+  const isStepActive = useRef(false);
 
   useEffect(() => {
     if (!isActive) return;
+    isStepActive.current = true;
     let isCancelled = false;
     dispatch({ kind: "restart" });
     // L'écoute se pose avant d'ouvrir le micro : le cœur envoie le nom dès qu'il l'a, rien n'est manqué.
@@ -40,6 +43,7 @@ export function useMicCheck(isActive: boolean) {
       });
     return () => {
       isCancelled = true;
+      isStepActive.current = false;
       stopListening.current?.();
       stopListening.current = null;
       stopMicCheck().catch((error) => {
@@ -69,6 +73,8 @@ export function useMicCheck(isActive: boolean) {
     }
     listenMicCheck(dispatch)
       .then((unlisten) => {
+        // L'étape a été quittée pendant la pose de l'écoute : on la retire, et le micro reste fermé.
+        if (!isStepActive.current) return unlisten();
         stopListening.current = unlisten;
         return startMicCheck();
       })

@@ -149,8 +149,8 @@ pub fn onboarding_ready(window: tauri::Window, app: AppHandle) -> Result<(), Str
 }
 
 /// « Terminer » : mémorise l'accueil, allume les effets du préréglage, montre l'icône (sauf si le
-/// délai de chargement l'a déjà fait), ferme la fenêtre. La commande est asynchrone : elle ne
-/// tourne pas sur le fil principal, que `destroy` doit pouvoir traverser.
+/// délai de chargement l'a déjà fait), ferme la fenêtre. La commande est asynchrone ; `destroy`
+/// ne l'attend pas (il envoie seulement le message de fermeture à la boucle d'événements).
 #[tauri::command]
 pub async fn finish_onboarding(window: tauri::Window, app: AppHandle) {
     if !is_onboarding(&window) {
@@ -187,7 +187,10 @@ fn start_wouzz_once(app: &AppHandle) {
     }
 }
 
-/// Ferme la fenêtre ; si Windows refuse, on la cache pour que l'accueil ne reste pas figé à l'écran.
+/// Ferme la fenêtre. `destroy` ne fait qu'envoyer un message à la boucle d'événements, sans attendre
+/// sa réponse : il n'échoue que si cette boucle est déjà fermée (Wouzz en train de s'arrêter). Dans ce
+/// cas seulement, on cache la fenêtre. Le vrai filet contre un accueil resté ouvert est le délai de
+/// 3 s de la page (`use-onboarding-commands.ts`), pas ce repli.
 fn close_window(window: &tauri::Window) {
     let Err(error) = window.destroy() else {
         return;
