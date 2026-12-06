@@ -1,0 +1,64 @@
+# Guide de réalisation – mouzz-windows
+
+> Généré automatiquement à partir des plans de `aidd_docs/tasks/` (`/pulse:guide`). **Ne pas le modifier à la main** : il est refait à chaque changement d'un plan.
+> Suivez-le dans l'ordre : copiez chaque commande dans Claude Code, puis passez à la suivante. Les statuts reflètent les plans.
+
+## Où en êtes-vous ?
+
+Première version (US Indispensables planifiées) : 0/3 tâche(s) terminée(s).
+
+Prochaine commande à copier : US-001 a des tâches à réaliser, à commencer par T1 – Voir un anneau autour du curseur, qui laisse passer les clics.
+
+```
+/pulse:spirc US-001
+```
+
+C'est la même que `/pulse:status`, sauf une fois le site en ligne ou quand des versions enregistrées ne sont pas encore envoyées : tapez alors `/pulse:status` pour l'étape à jour.
+
+Tâche à reprendre : **T1 – Voir un anneau autour du curseur, qui laisse passer les clics** (⬜ à faire), US `US-001`, dans [curseur-en-evidence/US-001-reperer-le-curseur-grace-a-un-anneau.md](curseur-en-evidence/US-001-reperer-le-curseur-grace-a-un-anneau.md).
+
+## Avant de construire
+
+- [x] Préparer le projet : `/pulse:init` → `CLAUDE.md`
+- [x] Raconter l'idée : `/pulse:brainstorm` → `docs/brief.md`
+- [x] Décider de la première version : `/pulse:prd` → `docs/prd.md`
+- [x] Choisir les outils : `/pulse:tech` → `docs/technical.md`
+- [x] ⚪ Définir l'identité visuelle (facultatif, avant les user stories) : `/pulse:ui identite` → `docs/design.md`
+- [x] Écrire les user stories, par groupe : `/pulse:us` → `docs/user-stories.md`
+- [x] Spécifier une US : `/pulse:spec <US-XXX>` → `aidd_docs/tasks/<epic>/SPEC-US-XXX-<nom>.md`
+- [x] Planifier sa spec : `/pulse:plan <US-XXX>` → `aidd_docs/tasks/<epic>/PLAN-SPEC-US-XXX-<nom>.md`
+
+## Les plans
+
+| Groupe | US | Priorité | Tâches | Terminées | Guide |
+|---|---|---|---|---|---|
+| curseur-en-evidence | US-001 – Repérer le curseur grâce à un anneau | Indispensable | 3 | 0/3 | [curseur-en-evidence/US-001-reperer-le-curseur-grace-a-un-anneau.md](curseur-en-evidence/US-001-reperer-le-curseur-grace-a-un-anneau.md) |
+
+## Conventions
+
+- 🔵 Étape obligatoire (le chemin normal)
+- ⚪ Étape facultative (conseillée, mais on peut s'en passer)
+- ⚠️ À faire avant (prérequis ou action manuelle de votre part)
+
+## À chaque séance
+
+```
+/pulse:status      # où en est le projet, et quoi faire maintenant
+```
+
+La première fois, ou après une mise à jour du plugin Pulse : `/pulse:init` (il prépare le projet et remet ses contrôles à jour).
+
+## Si vous êtes bloqué
+
+- Une erreur, un bouton qui ne marche pas : `/pulse:fix "<message ou description>"`
+- Le plan ne vous convient plus (une question, une tâche à changer) : `/pulse:refine <US-XXX> "<votre remarque>"`
+- Des erreurs rouges dans le code : `/pulse:auto-fix`
+- Une modification à défaire : `/pulse:annuler` (rien n'est perdu, tout se récupère)
+- Toujours bloqué après deux essais : `/pulse:get-help` prépare une demande d'aide à transmettre
+
+## Les 4 réflexes
+
+1. **Une tâche à la fois.** Petit, testé, enregistré.
+2. **C'est vous qui testez.** L'IA propose, vous validez.
+3. **Jamais de vraie donnée ni de vraie clé** dans la conversation ou dans le code.
+4. **« Si ce n'est pas interdit côté serveur, c'est autorisé. »**
