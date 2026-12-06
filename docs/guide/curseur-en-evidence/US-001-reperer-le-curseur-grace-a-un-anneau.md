@@ -5,27 +5,27 @@
 
 ### T1 – Voir un anneau autour du curseur, qui laisse passer les clics
 
-Statut : ⬜ à faire · US-001
+Statut : ✅ terminée · US-001
 
 > au lancement de Wouzz, un anneau violet bordé d'un liseré sombre entoure le curseur sur l'écran principal, le suit sans retard visible, et laisse passer clics et saisie
 
 - ⚠️ Action de votre part : Tests : aucun (rythme rapide : « Claire déplace la souris… », « Clic sur un bouton sous l'anneau… », « Saisie dans une cellule sous l'anneau… », « Lancement de Wouzz… » sont `@manuel`)
-- [ ] 🔵 Réaliser
+- [x] 🔵 Réaliser
   ```
   /pulse:implement US-001 T1
   ```
-- [ ] 🔵 Relire, puis tester vous-même
+- [x] 🔵 Relire, puis tester vous-même
   ```
   /pulse:review T1
   ```
-- [ ] 🔵 Enregistrer la version
+- [x] 🔵 Enregistrer la version
   ```
   /pulse:commit
   ```
 - ⚪ Ou les trois d'un coup, avec des points d'arrêt : `/pulse:spirc US-001 T1`
 
 🧪 Ce que vous vérifierez : US-001 critère 1 – lancer `npm run tauri dev`, déplacer la souris sur Excel (fond blanc) puis VS Code (fond sombre) : l'anneau suit, lisible sur les deux ; US-001 critère 2 – cliquer sur un bouton et taper dans une cellule sous l'anneau : tout fonctionne comme sans lui
-📄 Fichiers concernés : à créer : `src-tauri/src/features/overlay/mod.rs`, `src-tauri/src/features/overlay/domain/ring.rs`, `src-tauri/src/features/overlay/infrastructure/overlay_window.rs` · à modifier : `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, `src-tauri/src/lib.rs`
+📄 Fichiers concernés : à créer : `src-tauri/src/features/overlay/mod.rs`, `src-tauri/src/features/overlay/domain/ring.rs`, `src-tauri/src/features/overlay/infrastructure/overlay_window.rs` · à modifier : `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, `src-tauri/tauri.conf.json`, `src-tauri/src/lib.rs`
 
 ### T2 – Couper, réactiver les effets et quitter depuis l'icône près de l'horloge
 
@@ -33,7 +33,6 @@ Statut : ⬜ à faire · US-001
 
 > l'icône de Wouzz apparaît près de l'horloge ; son menu propose « Couper les effets » ou « Activer les effets » selon l'état, et « Quitter Wouzz »
 
-- ⚠️ Avant : terminer et enregistrer T1 – Voir un anneau autour du curseur, qui laisse passer les clics.
 - ⚠️ Action de votre part : Tests : aucun (rythme rapide : « Couper les effets… », « Réactiver les effets… », « Quitter Wouzz… » sont `@manuel`)
 - [ ] 🔵 Réaliser
   ```

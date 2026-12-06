@@ -119,10 +119,10 @@ Classes et patrons de conception : `Ring` (valeur du domaine : rayon, épaisseur
 
 > US terminée quand : le créateur lance Wouzz, voit l'anneau suivre son curseur sur tous ses écrans sans gêner ses clics, et le coupe, le réactive ou quitte Wouzz depuis l'icône près de l'horloge.
 
-- [ ] **T1 – Voir un anneau autour du curseur, qui laisse passer les clics** · US-001
+- [x] **T1 – Voir un anneau autour du curseur, qui laisse passer les clics** · US-001
   - Objectif : au lancement de Wouzz, un anneau violet bordé d'un liseré sombre entoure le curseur sur l'écran principal, le suit sans retard visible, et laisse passer clics et saisie
   - Dépend de : —
-  - Fichiers : à créer : `src-tauri/src/features/overlay/mod.rs`, `src-tauri/src/features/overlay/domain/ring.rs`, `src-tauri/src/features/overlay/infrastructure/overlay_window.rs` · à modifier : `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, `src-tauri/src/lib.rs`
+  - Fichiers : à créer : `src-tauri/src/features/overlay/mod.rs`, `src-tauri/src/features/overlay/domain/ring.rs`, `src-tauri/src/features/overlay/infrastructure/overlay_window.rs` · à modifier : `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, `src-tauri/tauri.conf.json`, `src-tauri/src/lib.rs`
   - Vérification : US-001 critère 1 – lancer `npm run tauri dev`, déplacer la souris sur Excel (fond blanc) puis VS Code (fond sombre) : l'anneau suit, lisible sur les deux ; US-001 critère 2 – cliquer sur un bouton et taper dans une cellule sous l'anneau : tout fonctionne comme sans lui
   - Tests : aucun (rythme rapide : « Claire déplace la souris… », « Clic sur un bouton sous l'anneau… », « Saisie dans une cellule sous l'anneau… », « Lancement de Wouzz… » sont `@manuel`)
   - Attention : la fenêtre du calque ne doit jamais devenir active ni recevoir un clic (styles « transparente aux clics », « sans activation », « fenêtre outil » absente de la barre des tâches) ; elle n'est **pas** protégée de la capture (mémoire technique)
@@ -163,3 +163,4 @@ Classes et patrons de conception : `Ring` (valeur du domaine : rayon, épaisseur
 | Date | Tâche | Commit | Remarque (écart, limite connue, idée pour plus tard) |
 |---|---|---|---|
 | 2026-12-06 | — | — | plan validé (T1 garde 6 fichiers, dont 3 de branchement : avertissement accepté) |
+| 2026-12-06 | T1 | feat(T1): entoure le curseur d'un anneau qui laisse passer les clics | mode autonome · test reporté · rythme rapide · relecture de l'US à la fin ; écart : `Cargo.lock` mis à jour par l'ajout de `windows` 0.101.0 |
