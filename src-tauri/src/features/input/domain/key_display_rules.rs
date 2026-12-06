@@ -5,6 +5,8 @@
 // Les types de ce fichier ne dérivent PAS `Debug` : une touche ne doit jamais pouvoir finir dans
 // un journal par un `{:?}` ou un `dbg!` (règle de sécurité du projet).
 
+use super::field_state::FieldState;
+
 /// Touches enfoncées au moment de l'appui, telles que le hook les lit (gauche et droite séparées :
 /// c'est ainsi qu'on reconnaît AltGr).
 #[derive(Clone, Copy, Debug, Default)]
@@ -72,6 +74,8 @@ pub struct KeyPress {
     /// Caractère de la touche dans la disposition active du clavier (AZERTY, QWERTY…), sans
     /// modificateur ; `None` si la touche n'en produit pas.
     pub character: Option<char>,
+    /// Champ de saisie actif au moment de l'appui : lu avant toute décision.
+    pub field: FieldState,
 }
 
 /// Ce que les règles décident pour une touche.
@@ -132,12 +136,16 @@ enum KeyKind {
 }
 
 /// Les règles de l'affichage des touches (fonction pure, sans état).
-/// Étendues plus tard par un paramètre « état du champ actif » et l'option « afficher la frappe » :
-/// elles s'ajouteront à `KeyPress` sans changer l'appel.
+/// L'option « afficher la frappe » s'ajoutera plus tard à `KeyPress` sans changer l'appel.
 pub struct KeyDisplayRules;
 
 impl KeyDisplayRules {
     pub fn decide(press: &KeyPress) -> KeyDecision {
+        // Sécurité d'abord : dans un mot de passe, ou un champ au type illisible, rien ne sort,
+        // raccourcis et Entrée compris. La décision se prend ici, avant tout envoi au bandeau.
+        if !press.field.allows_display() {
+            return KeyDecision::Nothing;
+        }
         let modifiers = press.modifiers;
         let name = match classify(press) {
             KeyKind::Special(name) => name,

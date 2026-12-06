@@ -4,10 +4,12 @@
 use std::time::Instant;
 
 pub mod domain {
+    pub mod field_state;
     pub mod key_display_rules;
 }
 
 pub mod infrastructure {
+    pub mod focus_watcher;
     pub mod hook_thread;
     pub mod keyboard_hook;
     pub mod mouse_hook;

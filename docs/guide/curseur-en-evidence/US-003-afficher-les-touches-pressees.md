@@ -29,26 +29,26 @@ Statut : ✅ terminée · US-003
 
 ### T7 – Ne jamais rien afficher dans un champ de mot de passe
 
-Statut : ⬜ à faire · US-003
+Statut : ✅ terminée · US-003
 
 > tant que le curseur de saisie est dans un champ de mot de passe (ou dans un champ dont le type ne se lit pas), aucune touche ne s'affiche, raccourcis et Entrée compris ; à la sortie du champ, les raccourcis s'affichent de nouveau
 
-- [ ] 🔵 Réaliser
+- [x] 🔵 Réaliser
   ```
   /pulse:implement US-003 T7
   ```
-- [ ] 🔵 Relire, puis tester vous-même
+- [x] 🔵 Relire, puis tester vous-même
   ```
   /pulse:review T7
   ```
-- [ ] 🔵 Enregistrer la version
+- [x] 🔵 Enregistrer la version
   ```
   /pulse:commit
   ```
 - ⚪ Ou les trois d'un coup, avec des points d'arrêt : `/pulse:spirc US-003 T7`
 
 🧪 Ce que vous vérifierez : US-003 critère 2 – dans le champ « Mot de passe » d'une page de connexion de démonstration, taper « Soleil-2026 », presser Ctrl + V puis Entrée : rien ne s'affiche ; passer au champ « Recherche » et presser Ctrl + A : « Ctrl + A » s'affiche
-📄 Fichiers concernés : à créer : `src-tauri/src/features/input/infrastructure/focus_watcher.rs`, `src-tauri/tests/password_masking.rs` · à modifier : `src-tauri/src/features/input/domain/key_display_rules.rs`
+📄 Fichiers concernés : à créer : `src-tauri/src/features/input/infrastructure/focus_watcher.rs`, `src-tauri/tests/password_masking.rs`, `src-tauri/src/features/input/domain/field_state.rs` · à modifier : `src-tauri/src/features/input/domain/key_display_rules.rs`, `src-tauri/Cargo.toml`, `src-tauri/src/features/input/infrastructure/keyboard_hook.rs`, `src-tauri/src/features/input/mod.rs`, `src-tauri/src/lib.rs`
 
 ### T8 – Enchaîner les raccourcis dans l'ordre, et regrouper les répétitions
 
@@ -56,7 +56,6 @@ Statut : ⬜ à faire · US-003
 
 > Ctrl + C puis Ctrl + V s'affichent dans l'ordre sans se chevaucher ; Ctrl + Z pressé trois fois s'affiche « Ctrl + Z ×3 »
 
-- ⚠️ Avant : terminer et enregistrer T7 – Ne jamais rien afficher dans un champ de mot de passe.
 - ⚠️ Action de votre part : Tests : aucun (rythme rapide : « Ctrl + C puis Ctrl + V… », « Ctrl + Z pressé trois fois… » sont `@manuel`)
 - [ ] 🔵 Réaliser
   ```

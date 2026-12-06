@@ -7,6 +7,8 @@ pub mod features {
     pub mod tray;
 }
 
+use features::input::domain::field_state::SharedFieldState;
+use features::input::infrastructure::focus_watcher::UiaFocusWatcher;
 use features::input::infrastructure::keyboard_hook::KeyboardHook;
 use features::input::infrastructure::mouse_hook::MouseHook;
 use features::input::{ClickEvent, KeyEvent};
@@ -49,14 +51,29 @@ fn start_mouse_hook(app: &tauri::App, clicks: Sender<ClickEvent>) -> bool {
 
 /// Écoute du clavier. Sans elle, aucun raccourci ne s'affiche mais le reste continue.
 /// Seule la raison technique de l'échec est écrite dans le journal, jamais une touche.
-fn start_keyboard_hook(app: &tauri::App, keys: Sender<KeyEvent>) -> bool {
-    match KeyboardHook::start(keys) {
+fn start_keyboard_hook(app: &tauri::App, keys: Sender<KeyEvent>, field: SharedFieldState) -> bool {
+    match KeyboardHook::start(keys, field) {
         Ok(hook) => {
             app.manage(hook);
             true
         }
         Err(reason) => {
             eprintln!("écoute du clavier indisponible : {reason}");
+            false
+        }
+    }
+}
+
+/// Suivi du champ actif (mot de passe ou non). Sans lui l'état reste « inconnu » et aucune touche
+/// ne s'affiche : mieux vaut un bandeau muet qu'un mot de passe à l'écran.
+fn start_focus_watcher(app: &tauri::App, field: SharedFieldState) -> bool {
+    match UiaFocusWatcher::start(field) {
+        Ok(watcher) => {
+            app.manage(watcher);
+            true
+        }
+        Err(reason) => {
+            eprintln!("suivi du champ actif indisponible : {reason}");
             false
         }
     }
@@ -87,7 +104,9 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let (click_sender, click_receiver) = mpsc::channel();
     let (key_sender, key_receiver) = mpsc::channel();
     let clicks = start_mouse_hook(app, click_sender);
-    let keys = start_keyboard_hook(app, key_sender);
+    let field = SharedFieldState::new();
+    let focus = start_focus_watcher(app, field.clone());
+    let keys = start_keyboard_hook(app, key_sender, field) && focus;
     let overlay = start_overlay(app, &effects, click_receiver, key_receiver);
     app.manage(effects);
     let status = StartupStatus {
@@ -106,6 +125,9 @@ fn stop_features(app: &tauri::AppHandle) {
     }
     if let Some(hook) = app.try_state::<KeyboardHook>() {
         hook.stop();
+    }
+    if let Some(watcher) = app.try_state::<UiaFocusWatcher>() {
+        watcher.stop();
     }
     if let Some(overlay) = app.try_state::<OverlayWindow>() {
         overlay.stop();

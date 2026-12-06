@@ -27,12 +27,16 @@ use windows::core::Result;
 
 use super::hook_thread::{run_message_loop, thread_id_with_queue};
 use crate::features::input::KeyEvent;
+use crate::features::input::domain::field_state::{FieldState, FocusProbe, SharedFieldState};
 use crate::features::input::domain::key_display_rules::{
     HeldModifiers, KeyDecision, KeyDisplayRules, KeyPress, Modifiers,
 };
 
 /// Canal vers le calque. Le hook n'a pas de contexte à lui : le canal est donc global au processus.
 static KEY_SENDER: OnceLock<Sender<KeyEvent>> = OnceLock::new();
+
+/// État du champ actif, tenu à jour par le suivi du focus (même raison : le hook n'a pas de contexte).
+static FOCUS: OnceLock<SharedFieldState> = OnceLock::new();
 
 /// Bit de poids fort de `MapVirtualKeyExW` : la touche est une touche morte (accent à venir).
 const DEAD_KEY_FLAG: u32 = 0x8000_0000;
@@ -49,10 +53,17 @@ pub struct KeyboardHook {
 impl KeyboardHook {
     /// Pose le hook et publie sur `keys` chaque raccourci ou touche spéciale à afficher.
     /// Renvoie la raison de l'échec si Windows refuse le hook ou si un hook existe déjà.
-    pub fn start(keys: Sender<KeyEvent>) -> std::result::Result<Self, String> {
+    /// `focus` dit si le champ actif est un mot de passe : le hook le lit, sans jamais interroger
+    /// une application.
+    pub fn start(
+        keys: Sender<KeyEvent>,
+        focus: SharedFieldState,
+    ) -> std::result::Result<Self, String> {
         KEY_SENDER
             .set(keys)
             .map_err(|_| "le hook clavier est déjà démarré".to_string())?;
+        // Le premier `set` a réussi : le second ne peut échouer que si `start` est appelé deux fois.
+        let _ = FOCUS.set(focus);
         let (ready_sender, ready_receiver) = mpsc::channel();
         let thread = thread::spawn(move || run(&ready_sender));
         match ready_receiver.recv() {
@@ -133,6 +144,7 @@ fn publish_if_shown(virtual_key: u32) {
         virtual_key,
         modifiers: Modifiers::from_held(&read_held_modifiers()),
         character: layout_character(virtual_key),
+        field: current_field_state(),
     };
     if let KeyDecision::Show(text) = KeyDisplayRules::decide(&press) {
         let _ = sender.send(KeyEvent {
@@ -140,6 +152,13 @@ fn publish_if_shown(virtual_key: u32) {
             at: Instant::now(),
         });
     }
+}
+
+/// Sans état partagé (démarrage manqué), le champ est « inconnu » : rien ne s'affiche.
+fn current_field_state() -> FieldState {
+    FOCUS
+        .get()
+        .map_or(FieldState::Unknown, FocusProbe::field_state)
 }
 
 fn read_held_modifiers() -> HeldModifiers {
