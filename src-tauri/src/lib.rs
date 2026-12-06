@@ -42,12 +42,16 @@ pub fn run() {
             // S'il ne démarre pas, Wouzz reste lancé et l'icône prévient le créateur.
             let (click_sender, click_receiver) = mpsc::channel();
             // Sans hook, les clics n'ont pas d'onde mais l'anneau et Wouzz continuent.
-            match MouseHook::start(click_sender) {
+            let clicks_available = match MouseHook::start(click_sender) {
                 Ok(hook) => {
                     app.manage(hook);
+                    true
                 }
-                Err(reason) => eprintln!("écoute de la souris indisponible : {reason}"),
-            }
+                Err(reason) => {
+                    eprintln!("écoute de la souris indisponible : {reason}");
+                    false
+                }
+            };
             let overlay_available =
                 match OverlayWindow::start(Ring::default(), effects.clone(), click_receiver) {
                     Ok(overlay) => {
@@ -60,7 +64,7 @@ pub fn run() {
                     }
                 };
             app.manage(effects);
-            features::tray::start(app.handle(), overlay_available)?;
+            features::tray::start(app.handle(), overlay_available, clicks_available)?;
             Ok(())
         })
         .build(tauri::generate_context!())

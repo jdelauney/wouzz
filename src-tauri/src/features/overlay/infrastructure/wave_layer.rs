@@ -2,6 +2,7 @@
 // et remise dedans quand l'onde est finie. Une onde reste là où le clic a eu lieu, même si le
 // curseur s'éloigne ; seules de petites fenêtres sont redessinées (jamais l'écran entier).
 
+use std::collections::HashMap;
 use std::time::Instant;
 
 use super::layered_window::LayeredWindow;
@@ -23,7 +24,8 @@ struct ActiveWave {
 pub struct WaveLayer {
     active: Vec<ActiveWave>,
     idle_windows: Vec<LayeredWindow>,
-    canvas: Option<WaveCanvas>,
+    /// Une surface par taille employée par une onde en cours (deux écrans d'échelles différentes).
+    canvases: HashMap<i32, WaveCanvas>,
 }
 
 impl WaveLayer {
@@ -75,6 +77,7 @@ impl WaveLayer {
                 self.idle_windows.push(finished.window);
             }
         }
+        self.prune_canvases();
     }
 
     /// Remet les ondes au premier plan, avec l'anneau, sans les activer.
@@ -90,6 +93,7 @@ impl WaveLayer {
             finished.window.hide();
             self.idle_windows.push(finished.window);
         }
+        self.prune_canvases();
     }
 
     /// Dessine l'onde `index` ; `false` quand elle est finie.
@@ -99,8 +103,9 @@ impl WaveLayer {
             return false;
         };
         // Échec de dessin : l'image est sautée, la suivante réessaie.
-        self.ensure_canvas(wave.canvas_size());
-        let Some(canvas) = self.canvas.as_ref() else {
+        let size = wave.canvas_size();
+        self.ensure_canvas(size);
+        let Some(canvas) = self.canvases.get(&size) else {
             return true;
         };
         if canvas.draw(&look).is_err() {
@@ -118,14 +123,20 @@ impl WaveLayer {
         true
     }
 
-    /// Surface de la bonne taille (recréée seulement si l'échelle de l'écran du clic change).
+    /// Surface de cette taille, créée si elle manque (l'échelle de chaque écran de clic la fixe).
     fn ensure_canvas(&mut self, size: i32) {
-        if self
-            .canvas
-            .as_ref()
-            .is_none_or(|canvas| canvas.size() != size)
-        {
-            self.canvas = WaveCanvas::create(size).ok();
+        if self.canvases.contains_key(&size) {
+            return;
         }
+        if let Ok(canvas) = WaveCanvas::create(size) {
+            self.canvases.insert(size, canvas);
+        }
+    }
+
+    /// Libère les surfaces dont plus aucune onde en cours n'a besoin.
+    fn prune_canvases(&mut self) {
+        let active = &self.active;
+        self.canvases
+            .retain(|size, _| active.iter().any(|a| a.wave.canvas_size() == *size));
     }
 }

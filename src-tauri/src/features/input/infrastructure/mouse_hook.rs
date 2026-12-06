@@ -36,7 +36,7 @@ pub struct MouseHook {
 }
 
 impl MouseHook {
-    /// Pose le hook et publie chaque appui gauche sur `clicks`.
+    /// Pose le hook et publie chaque appui gauche ou droit sur `clicks`.
     /// Renvoie la raison de l'échec si Windows refuse le hook ou si un hook existe déjà.
     pub fn start(clicks: Sender<ClickEvent>) -> std::result::Result<Self, String> {
         CLICK_SENDER
