@@ -26,10 +26,6 @@ impl WaveCanvas {
         Ok(Self { target, surface })
     }
 
-    pub fn size(&self) -> i32 {
-        self.surface.size()
-    }
-
     pub fn device_context(&self) -> HDC {
         self.surface.device_context()
     }
