@@ -256,8 +256,8 @@ fn protect_and_place(
     place(window, spec, monitor).map_err(|error| error.to_string())
 }
 
-/// Pose la fenêtre en pixels physiques sur l'écran visé. La position est posée avant et après la
-/// taille : un écran d'une autre échelle (ppp) peut redimensionner la fenêtre en l'accueillant.
+/// Pose la fenêtre en pixels physiques : centrée sur la zone de travail (hors barre des tâches) ou en
+/// haut de l'écran. Position avant et après la taille : un écran d'une autre échelle peut la changer.
 fn place(window: &WebviewWindow, spec: &WindowSpec, monitor: &Monitor) -> tauri::Result<()> {
     let scale = monitor.scale_factor();
     let size = PhysicalSize::new(
@@ -275,11 +275,13 @@ fn anchored_position(
     monitor: &Monitor,
     size: PhysicalSize<u32>,
 ) -> PhysicalPosition<i32> {
-    let origin = monitor.position();
-    let screen = monitor.size();
-    let x = origin.x + (screen.width as i32 - size.width as i32) / 2;
+    let (origin, area) = match anchor {
+        Anchor::Center => (monitor.work_area().position, monitor.work_area().size),
+        Anchor::TopCenter => (*monitor.position(), *monitor.size()),
+    };
+    let x = origin.x + (area.width as i32 - size.width as i32) / 2;
     let y = match anchor {
-        Anchor::Center => origin.y + (screen.height as i32 - size.height as i32) / 2,
+        Anchor::Center => origin.y + (area.height as i32 - size.height as i32) / 2,
         Anchor::TopCenter => origin.y,
     };
     PhysicalPosition::new(x, y)

@@ -1,7 +1,8 @@
 // La fenêtre « onboarding » : l'accueil du premier lancement. Son contenu est en React
 // (`src/app/onboarding/`) ; ce fichier la crée, la protège de la capture, la montre quand son
 // contenu est prêt, et décide de la suite : « Terminer » mémorise l'accueil, allume les effets et
-// montre l'icône près de l'horloge ; toute autre fermeture (croix, Alt + F4) ferme Wouzz.
+// montre l'icône près de l'horloge ; toute autre fermeture (croix, Alt + F4) ferme Wouzz, sauf si
+// l'icône a déjà démarré (page trop lente à s'afficher) : la croix ne ferme alors que l'accueil.
 //
 // Règle du projet : comme les autres fenêtres de contrôle, elle est protégée AVANT d'être montrée
 // (`ControlWindows::open_hidden`) ; l'accueil n'apparaît jamais dans une vidéo.
@@ -34,7 +35,7 @@ const ONBOARDING_WINDOW: WindowSpec = WindowSpec {
     is_interactive: true,
 };
 /// Temps laissé à la page de l'accueil pour s'afficher (premier chargement de WebView2 compris) ;
-/// passé ce délai sans `onboarding_ready`, Wouzz démarre sans l'accueil plutôt que de rester muet.
+/// passé ce délai sans `onboarding_ready`, l'icône et les effets démarrent sans attendre l'accueil.
 const LOAD_TIMEOUT: Duration = Duration::from_secs(10);
 /// Marge gardée sous la zone de travail de l'écran (points logiques), pour ne jamais coller au bord.
 const SCREEN_MARGIN: f64 = 32.0;
@@ -97,31 +98,23 @@ fn watch_page_load(app: AppHandle) {
     thread::spawn(move || {
         thread::sleep(LOAD_TIMEOUT);
         let handle = app.clone();
-        if let Err(error) = app.run_on_main_thread(move || give_up_onboarding(&handle)) {
+        if let Err(error) = app.run_on_main_thread(move || start_without_page(&handle)) {
             eprintln!("accueil : délai de chargement non traité : {error}");
         }
     });
 }
 
-/// Accueil jamais affiché à temps : on le détruit SANS quitter Wouzz et on démarre normalement.
-/// `onboarding_done` n'est pas écrit : l'accueil reviendra au lancement suivant.
-fn give_up_onboarding(app: &AppHandle) {
-    let Some(window) = app.get_webview_window(ONBOARDING_LABEL) else {
-        return; // déjà fermée (croix, « Terminer ») : rien à rattraper
-    };
-    if window.is_visible().unwrap_or(false) {
-        return; // la page s'est affichée : l'accueil suit son cours
+/// Accueil jamais affiché à temps : l'icône et les effets démarrent, la fenêtre reste (cachée) : si
+/// la page s'affiche enfin, l'accueil suit son cours. `onboarding_done` n'est pas écrit.
+fn start_without_page(app: &AppHandle) {
+    if app
+        .get_webview_window(ONBOARDING_LABEL)
+        .is_none_or(|window| window.is_visible().unwrap_or(false))
+    {
+        return; // fermée (croix, « Terminer ») ou page déjà affichée : rien à rattraper
     }
-    let Some(session) = app.try_state::<Arc<OnboardingSession>>() else {
-        return;
-    };
-    // Clore la session évite que la destruction ne ferme Wouzz (`quit_unless_finished`).
-    if !session.finish() {
-        return;
-    }
-    eprintln!("accueil : page non affichée à temps, Wouzz démarre sans l'accueil");
-    let _ = window.destroy();
-    start_wouzz(app);
+    eprintln!("accueil : page non affichée à temps, l'icône démarre sans l'accueil");
+    start_wouzz_once(app);
 }
 
 /// Fermée avant « Terminer » : Wouzz se ferme, sans rien écrire dans les réglages.
@@ -142,8 +135,11 @@ pub fn is_onboarding(window: &tauri::Window) -> bool {
 /// Le contenu est affiché : on montre la fenêtre (elle était cachée et déjà protégée) et on lui
 /// donne le focus, pour que le clavier serve tout de suite.
 #[tauri::command]
-pub fn onboarding_ready(window: tauri::Window) -> Result<(), String> {
-    if !is_onboarding(&window) {
+pub fn onboarding_ready(window: tauri::Window, app: AppHandle) -> Result<(), String> {
+    let is_closed = app
+        .try_state::<Arc<OnboardingSession>>()
+        .is_some_and(|session| !session.can_show_window());
+    if !is_onboarding(&window) || is_closed {
         return Ok(());
     }
     window
@@ -152,31 +148,55 @@ pub fn onboarding_ready(window: tauri::Window) -> Result<(), String> {
         .map_err(|error| format!("affichage de l'accueil : {error}"))
 }
 
-/// « Terminer » : mémorise l'accueil, allume les effets du préréglage, montre l'icône, ferme la fenêtre.
+/// « Terminer » : mémorise l'accueil, allume les effets du préréglage, montre l'icône (sauf si le
+/// délai de chargement l'a déjà fait), ferme la fenêtre. La commande est asynchrone : elle ne
+/// tourne pas sur le fil principal, que `destroy` doit pouvoir traverser.
 #[tauri::command]
-pub fn finish_onboarding(window: tauri::Window, app: AppHandle) {
+pub async fn finish_onboarding(window: tauri::Window, app: AppHandle) {
     if !is_onboarding(&window) {
         return;
     }
-    let Some(session) = app.try_state::<Arc<OnboardingSession>>() else {
-        return;
-    };
-    if !session.finish() {
-        return;
+    let is_first_finish = app
+        .try_state::<Arc<OnboardingSession>>()
+        .is_some_and(|session| session.finish());
+    if is_first_finish {
+        // Un accueil terminé mais non écrit (disque plein) ne bloque pas le créateur : Wouzz
+        // démarre, et l'accueil reviendra au prochain lancement.
+        if let Some(settings) = app.try_state::<SettingsService>()
+            && let Err(error) = settings.mark_onboarding_done()
+        {
+            eprintln!("accueil : réglages non écrits : {error}");
+        }
+        start_wouzz_once(&app);
     }
-    start_after_onboarding(&app);
-    let _ = window.destroy();
+    // Même sur un double clic, la fenêtre se ferme : jamais d'accueil resté ouvert.
+    close_window(&window);
 }
 
-/// Un accueil terminé mais non écrit (disque plein) ne bloque pas le créateur : Wouzz démarre,
-/// et l'accueil reviendra au prochain lancement.
-fn start_after_onboarding(app: &AppHandle) {
-    if let Some(settings) = app.try_state::<SettingsService>()
-        && let Err(error) = settings.mark_onboarding_done()
-    {
-        eprintln!("accueil : réglages non écrits : {error}");
+/// Démarre l'icône et les effets une seule fois, sur le fil principal (menu et icône), sans attendre.
+fn start_wouzz_once(app: &AppHandle) {
+    let is_first_start = app
+        .try_state::<Arc<OnboardingSession>>()
+        .is_some_and(|session| session.start_wouzz());
+    if !is_first_start {
+        return;
     }
-    start_wouzz(app);
+    let handle = app.clone();
+    if let Err(error) = app.run_on_main_thread(move || start_wouzz(&handle)) {
+        eprintln!("accueil : démarrage de l'icône non planifié : {error}");
+    }
+}
+
+/// Ferme la fenêtre ; si Windows refuse, on la cache pour que l'accueil ne reste pas figé à l'écran.
+fn close_window(window: &tauri::Window) {
+    let Err(error) = window.destroy() else {
+        return;
+    };
+    eprintln!("accueil : fenêtre non détruite ({error}), elle est cachée");
+    close_mic_check(window.app_handle());
+    if let Err(error) = window.hide() {
+        eprintln!("accueil : fenêtre non cachée : {error}");
+    }
 }
 
 /// Allume les effets du préréglage actif et montre l'icône près de l'horloge.
@@ -195,11 +215,12 @@ fn start_wouzz(app: &AppHandle) {
     }
 }
 
-/// La croix de la barre de titre : ferme l'accueil, donc Wouzz (voir `quit_unless_finished`).
+/// La croix de la barre de titre : ferme l'accueil, donc Wouzz tant que l'icône n'a pas démarré
+/// (voir `quit_unless_finished`).
 #[tauri::command]
-pub fn quit_onboarding(window: tauri::Window) {
+pub async fn quit_onboarding(window: tauri::Window) {
     if is_onboarding(&window) {
-        let _ = window.destroy();
+        close_window(&window);
     }
 }
 

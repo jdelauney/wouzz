@@ -30,6 +30,12 @@ describe("micCheckReducer", () => {
     });
   });
 
+  it("un échec technique n'est pas « aucun micro »", () => {
+    expect(micCheckReducer(CHECKING, { kind: "check-failed" })).toEqual({
+      status: "check-failed",
+    });
+  });
+
   it("« Vérifier de nouveau » repart de la vérification", () => {
     expect(
       micCheckReducer({ status: "access-denied" }, { kind: "restart" }),

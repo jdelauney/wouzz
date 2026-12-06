@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useReducer } from "react";
+import { useCallback, useEffect, useReducer, useRef } from "react";
 import {
   listenMicCheck,
   startMicCheck,
@@ -18,29 +18,30 @@ const FIRST_STATE: MicCheckState = { status: "checking" };
  */
 export function useMicCheck(isActive: boolean) {
   const [state, dispatch] = useReducer(micCheckReducer, FIRST_STATE);
+  // Null tant que l'écoute n'est pas posée : « Vérifier de nouveau » la repose alors avant le micro.
+  const stopListening = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     if (!isActive) return;
     let isCancelled = false;
-    let stopListening = () => {};
     dispatch({ kind: "restart" });
     // L'écoute se pose avant d'ouvrir le micro : le cœur envoie le nom dès qu'il l'a, rien n'est manqué.
     listenMicCheck(dispatch)
       .then((unlisten) => {
         if (isCancelled) return unlisten();
-        stopListening = unlisten;
+        stopListening.current = unlisten;
         return startMicCheck();
       })
       .catch((error) => {
-        // Écoute ou ouverture du micro en échec : l'erreur est journalisée (jamais un nom de micro).
-        // L'état « aucun micro » n'est ici qu'un affichage de repli : il débloque « Terminer » et
-        // propose « Réessayer » ; il ne dit pas que l'ordinateur n'a pas de micro.
+        // Écoute ou ouverture du micro en échec : journalisé (jamais un nom de micro). Ce n'est pas
+        // un constat d'absence de micro : « vérification impossible » débloque « Terminer ».
         console.error("accueil : vérification du micro impossible", error);
-        dispatch({ kind: "no-microphone" });
+        dispatch({ kind: "check-failed" });
       });
     return () => {
       isCancelled = true;
-      stopListening();
+      stopListening.current?.();
+      stopListening.current = null;
       stopMicCheck().catch((error) => {
         console.error("accueil : micro non fermé", error);
       });
@@ -58,10 +59,20 @@ export function useMicCheck(isActive: boolean) {
 
   const recheck = useCallback(() => {
     dispatch({ kind: "restart" });
-    startMicCheck().catch((error) => {
+    const fail = (error: unknown) => {
       console.error("accueil : nouvelle vérification impossible", error);
-      dispatch({ kind: "no-microphone" });
-    });
+      dispatch({ kind: "check-failed" });
+    };
+    if (stopListening.current) {
+      startMicCheck().catch(fail);
+      return;
+    }
+    listenMicCheck(dispatch)
+      .then((unlisten) => {
+        stopListening.current = unlisten;
+        return startMicCheck();
+      })
+      .catch(fail);
   }, []);
 
   return { state, recheck };

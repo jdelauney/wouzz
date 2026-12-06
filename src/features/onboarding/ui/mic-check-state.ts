@@ -8,9 +8,14 @@ export type MicCheckState =
   | { status: "checking" }
   | { status: "ready"; name: string; level: number }
   | { status: "no-microphone" }
-  | { status: "access-denied" };
+  | { status: "access-denied" }
+  // L'écoute ou l'ouverture a échoué techniquement : on ne sait pas s'il y a un micro.
+  | { status: "check-failed" };
 
-export type MicCheckAction = MicCheckEvent | { kind: "restart" };
+export type MicCheckAction =
+  | MicCheckEvent
+  | { kind: "restart" }
+  | { kind: "check-failed" };
 
 // Un niveau n'a de sens que pour un micro trouvé ; hors de ce cas, il est ignoré (événement en retard).
 export function micCheckReducer(
