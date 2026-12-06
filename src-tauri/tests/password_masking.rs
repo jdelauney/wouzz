@@ -3,10 +3,13 @@
 // focus est remplacé par une doublure de `FocusProbe`. Aucun `Debug` sur les touches : on compare
 // avec `==`, jamais avec `assert_eq!`.
 
+use std::time::{Duration, Instant};
+
 use wouzz_lib::features::input::domain::field_state::{FieldState, FocusProbe, SharedFieldState};
 use wouzz_lib::features::input::domain::key_display_rules::{
-    KeyDecision, KeyDisplayRules, KeyPress, Modifiers,
+    KeyDecision, KeyDisplayRules, KeyPress, Modifiers, TypingEdit, TypingPress,
 };
+use wouzz_lib::features::overlay::domain::keys_banner::KeysBanner;
 
 const VK_RETURN: u32 = 0x0D;
 const VK_A: u32 = 0x41;
@@ -84,4 +87,132 @@ fn field_state_is_unknown_until_the_watcher_confirms_it() {
     let focus = SharedFieldState::new();
     assert!(focus.field_state() == FieldState::Unknown);
     assert!(is_nothing(&decide(&focus, VK_A, ctrl())));
+}
+
+// Option « Afficher aussi la frappe » cochée (T9) : le texte tapé suit la même règle de sécurité,
+// et attend en plus que le champ soit relu et confirmé ordinaire APRÈS la touche.
+
+/// Décision des règles pour une lettre tapée avec l'option cochée, dans le champ que dit la sonde.
+fn decide_typing(probe: &dyn FocusProbe, virtual_key: u32) -> Option<TypingEdit> {
+    KeyDisplayRules::decide_typing(&TypingPress {
+        virtual_key,
+        modifiers: Modifiers::default(),
+        typed: char::from_u32(virtual_key),
+        field: probe.field_state(),
+    })
+}
+
+/// Le suivi du focus a relu un champ et l'a confirmé dans l'état `state`.
+fn confirm_read(focus: &SharedFieldState, state: FieldState) {
+    focus.begin_read();
+    focus.finish_read(state);
+}
+
+#[test]
+fn typing_option_checked_in_password_field_shows_nothing() {
+    let focus = SharedFieldState::new();
+    confirm_read(&focus, FieldState::Password);
+    let mut banner = KeysBanner::default();
+    let pressed_at = Instant::now();
+    for key in TYPED_SECRET {
+        assert!(decide_typing(&focus, key).is_none());
+    }
+    assert!(focus.stamp().is_none());
+    banner.confirm_typing(pressed_at + Duration::from_secs(1), &focus);
+    assert!(
+        banner
+            .text_at(pressed_at + Duration::from_secs(1))
+            .is_none()
+    );
+}
+
+#[test]
+fn typing_option_checked_with_unknown_field_shows_nothing() {
+    let focus = SharedFieldState::new();
+    assert!(decide_typing(&focus, VK_A).is_none());
+    assert!(focus.stamp().is_none());
+}
+
+#[test]
+fn typed_character_is_shown_once_the_field_is_read_after_the_key() {
+    let focus = SharedFieldState::new();
+    confirm_read(&focus, FieldState::NotPassword);
+    let mut banner = KeysBanner::default();
+    let pressed_at = Instant::now();
+    let stamp = focus.stamp().expect("champ ordinaire confirmé");
+    banner.show_typing(TypingEdit::Char('S'), stamp, pressed_at);
+
+    // Délai écoulé mais aucune relecture depuis la touche : on attend, rien ne s'affiche.
+    let later = pressed_at + Duration::from_millis(400);
+    banner.confirm_typing(later, &focus);
+    assert!(banner.text_at(later).is_none());
+
+    confirm_read(&focus, FieldState::NotPassword);
+    banner.confirm_typing(later, &focus);
+    assert!(banner.text_at(later) == Some("S".to_string()));
+}
+
+#[test]
+fn typed_character_is_discarded_when_focus_changes_before_confirmation() {
+    let focus = SharedFieldState::new();
+    confirm_read(&focus, FieldState::NotPassword);
+    let mut banner = KeysBanner::default();
+    let pressed_at = Instant::now();
+    let stamp = focus.stamp().expect("champ ordinaire confirmé");
+    banner.show_typing(TypingEdit::Char('S'), stamp, pressed_at);
+
+    // Le focus était déjà passé dans un mot de passe, l'événement arrive après la touche.
+    focus.focus_changed();
+    confirm_read(&focus, FieldState::Password);
+    // Même si le champ redevient ordinaire ensuite, ce caractère est perdu (et toute l'attente).
+    focus.focus_changed();
+    confirm_read(&focus, FieldState::NotPassword);
+
+    let later = pressed_at + Duration::from_millis(400);
+    banner.confirm_typing(later, &focus);
+    assert!(banner.text_at(later).is_none());
+}
+
+#[test]
+fn rejected_typing_drops_the_whole_pending_text() {
+    let focus = SharedFieldState::new();
+    confirm_read(&focus, FieldState::NotPassword);
+    let mut banner = KeysBanner::default();
+    let pressed_at = Instant::now();
+    let stamp = focus.stamp().expect("champ ordinaire confirmé");
+    banner.show_typing(TypingEdit::Char('S'), stamp, pressed_at);
+    focus.focus_changed();
+    confirm_read(&focus, FieldState::NotPassword);
+    // Un caractère tapé APRÈS le changement, dans le nouveau champ, suit le premier dans la file :
+    // il est jeté avec lui (toute l'attente part au premier refus).
+    let new_stamp = focus.stamp().expect("champ ordinaire confirmé");
+    banner.show_typing(TypingEdit::Char('o'), new_stamp, pressed_at);
+
+    let later = pressed_at + Duration::from_millis(400);
+    banner.confirm_typing(later, &focus);
+    confirm_read(&focus, FieldState::NotPassword);
+    banner.confirm_typing(later, &focus);
+    assert!(banner.text_at(later).is_none());
+}
+
+#[test]
+fn typed_text_is_erased_about_two_seconds_after_the_last_key() {
+    let focus = SharedFieldState::new();
+    confirm_read(&focus, FieldState::NotPassword);
+    let mut banner = KeysBanner::default();
+    let pressed_at = Instant::now();
+    let stamp = focus.stamp().expect("champ ordinaire confirmé");
+    banner.show_typing(TypingEdit::Char('T'), stamp, pressed_at);
+    banner.show_typing(TypingEdit::Backspace, stamp, pressed_at);
+    banner.show_typing(TypingEdit::Char('o'), stamp, pressed_at);
+    confirm_read(&focus, FieldState::NotPassword);
+
+    let shown = pressed_at + Duration::from_millis(300);
+    banner.confirm_typing(shown, &focus);
+    assert!(banner.text_at(shown) == Some("o".to_string()));
+    assert!(
+        banner
+            .text_at(pressed_at + Duration::from_millis(2100))
+            .is_none()
+    );
 }

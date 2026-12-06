@@ -26,6 +26,7 @@ use super::layered_window::LayeredWindow;
 use super::ring_bitmap::RingBitmap;
 use super::screen::{STANDARD_DPI, cursor_position, is_cursor_visible, monitor_dpi};
 use super::wave_layer::WaveLayer;
+use crate::features::input::domain::field_state::SharedFieldState;
 use crate::features::input::{ClickEvent, KeyEvent};
 use crate::features::overlay::EffectsState;
 use crate::features::overlay::domain::ring::Ring;
@@ -37,12 +38,13 @@ const HIDDEN_POLL_DELAY: Duration = Duration::from_millis(50);
 /// Délai entre deux remises du calque au premier plan.
 const RAISE_INTERVAL: Duration = Duration::from_millis(100);
 
-/// Ce que le calque lit à chaque image : l'état des effets, les clics à marquer et les raccourcis
-/// à montrer.
-struct Feeds {
-    effects: EffectsState,
-    clicks: Receiver<ClickEvent>,
-    keys: Receiver<KeyEvent>,
+/// Ce que le calque lit à chaque image : l'état des effets, les clics à marquer, les touches à
+/// montrer, et l'état du champ qui confirme le texte tapé.
+pub struct Feeds {
+    pub effects: EffectsState,
+    pub clicks: Receiver<ClickEvent>,
+    pub keys: Receiver<KeyEvent>,
+    pub field: SharedFieldState,
 }
 
 /// Calque d'effets en marche. `stop` (ou la destruction de l'objet) arrête et attend son fil.
@@ -56,23 +58,13 @@ pub struct OverlayWindow {
 impl OverlayWindow {
     /// Démarre le calque dans son propre fil (la boucle de messages d'une fenêtre Win32
     /// appartient au fil qui l'a créée) et attend qu'il soit prêt.
-    /// `clicks` apporte les appuis du bouton gauche ou droit, qui donnent chacun une onde ;
-    /// `keys` apporte les raccourcis à montrer dans le bandeau.
+    /// `feeds.clicks` apporte les appuis du bouton gauche ou droit, qui donnent chacun une onde ;
+    /// `feeds.keys` apporte les raccourcis et le texte tapé à montrer dans le bandeau.
     /// Renvoie la raison de l'échec si la fenêtre ou l'image n'ont pas pu être créées.
-    pub fn start(
-        ring: Ring,
-        effects: EffectsState,
-        clicks: Receiver<ClickEvent>,
-        keys: Receiver<KeyEvent>,
-    ) -> std::result::Result<Self, String> {
+    pub fn start(ring: Ring, feeds: Feeds) -> std::result::Result<Self, String> {
         let stop_requested = Arc::new(AtomicBool::new(false));
         let thread_stop = Arc::clone(&stop_requested);
         let (ready_sender, ready_receiver) = mpsc::channel();
-        let feeds = Feeds {
-            effects,
-            clicks,
-            keys,
-        };
         let thread = thread::spawn(move || {
             run(&ring, &feeds, &thread_stop, &ready_sender);
         });
@@ -115,7 +107,7 @@ fn run(
     // Le calque doit connaître les pixels réels de chaque écran, quelle que soit son échelle.
     // SAFETY : réglage du fil courant, sans pointeur.
     unsafe { SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
-    match OverlayLoop::new(ring) {
+    match OverlayLoop::new(ring, feeds.field.clone()) {
         Ok(mut overlay) => {
             let _ = ready.send(Ok(()));
             overlay.run(feeds, stop_requested);
@@ -156,13 +148,13 @@ struct OverlayLoop {
 }
 
 impl OverlayLoop {
-    fn new(base_ring: &Ring) -> Result<Self> {
+    fn new(base_ring: &Ring, field: SharedFieldState) -> Result<Self> {
         // La fenêtre de l'anneau d'abord : elle enregistre la classe que les autres réutilisent.
         let window = LayeredWindow::create(base_ring.canvas_size())?;
         Ok(Self {
             base_ring: *base_ring,
             waves: WaveLayer::default(),
-            keys: KeysBannerLayer::create()?,
+            keys: KeysBannerLayer::create(field)?,
             window,
             rendering: ScaledRing::render(base_ring, STANDARD_DPI)?,
             is_shown: false,

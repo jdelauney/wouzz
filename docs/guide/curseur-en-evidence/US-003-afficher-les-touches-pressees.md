@@ -76,27 +76,27 @@ Statut : ✅ terminée · US-003
 
 ### T9 – Afficher aussi la frappe, sur option, jamais dans un mot de passe
 
-Statut : ⬜ à faire · US-003
+Statut : ✅ terminée · US-003
 
 > la case « Afficher aussi la frappe » du menu de l'icône (décochée au lancement) fait apparaître le texte tapé au fil de la frappe, effacé environ deux secondes après la dernière touche ; rien dans un champ de mot de passe
 
 - ⚠️ Action de votre part : Tests : « Option "Afficher aussi la frappe" cochée et champ de mot de passe : rien ne s'affiche » (intégration, `@securite`) ; « Option cochée : la phrase tapée s'affiche » est `@manuel`
-- [ ] 🔵 Réaliser
+- [x] 🔵 Réaliser
   ```
   /pulse:implement US-003 T9
   ```
-- [ ] 🔵 Relire, puis tester vous-même
+- [x] 🔵 Relire, puis tester vous-même
   ```
   /pulse:review T9
   ```
-- [ ] 🔵 Enregistrer la version
+- [x] 🔵 Enregistrer la version
   ```
   /pulse:commit
   ```
 - ⚪ Ou les trois d'un coup, avec des points d'arrêt : `/pulse:spirc US-003 T9`
 
 🧪 Ce que vous vérifierez : US-003 critère 3 (option) – cocher la case, taper « Total du trimestre » : la phrase s'affiche puis s'efface ; US-003 critère 2 – dans le champ « Mot de passe », taper « Soleil-2026 » avec la case cochée : rien
-📄 Fichiers concernés : à modifier : `src-tauri/src/features/tray/mod.rs`, `src-tauri/src/features/input/domain/key_display_rules.rs`, `src-tauri/src/features/overlay/domain/keys_banner.rs`, `src-tauri/tests/password_masking.rs`
+📄 Fichiers concernés : à créer : `src-tauri/src/features/input/domain/typing_option.rs`, `src-tauri/src/features/input/infrastructure/keyboard_layout.rs`, `src-tauri/src/features/overlay/domain/typed_line.rs` · à modifier : `src-tauri/src/features/tray/mod.rs`, `src-tauri/src/features/input/domain/key_display_rules.rs`, `src-tauri/src/features/overlay/domain/keys_banner.rs`, `src-tauri/tests/password_masking.rs`, `src-tauri/src/features/input/domain/field_state.rs`, `src-tauri/src/features/input/infrastructure/focus_watcher.rs`, `src-tauri/src/features/input/infrastructure/keyboard_hook.rs`, `src-tauri/src/features/input/mod.rs`, `src-tauri/src/features/overlay/infrastructure/keys_banner_layer.rs`, `src-tauri/src/features/overlay/infrastructure/overlay_window.rs`, `src-tauri/src/features/overlay/mod.rs`, `src-tauri/src/lib.rs`
 
 ## Fin de US-003
 

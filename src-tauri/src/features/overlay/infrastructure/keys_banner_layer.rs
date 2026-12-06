@@ -12,10 +12,13 @@ use super::banner_canvas::BannerCanvas;
 use super::layered_window::LayeredWindow;
 use super::screen::{STANDARD_DPI, monitor_dpi, work_area};
 use crate::features::input::KeyEvent;
+use crate::features::input::domain::field_state::SharedFieldState;
 use crate::features::overlay::domain::keys_banner::{BannerMetrics, KeysBanner};
 
 pub struct KeysBannerLayer {
     banner: KeysBanner,
+    /// Confirme que le champ est ordinaire avant de montrer un caractère tapé.
+    focus: SharedFieldState,
     /// Dessin pour l'échelle de l'écran du curseur ; refait quand elle change.
     canvas: Option<BannerCanvas>,
     dpi: u32,
@@ -30,9 +33,10 @@ pub struct KeysBannerLayer {
 
 impl KeysBannerLayer {
     /// Crée la fenêtre du bandeau (masquée). La classe de fenêtre du calque doit déjà exister.
-    pub fn create() -> Result<Self> {
+    pub fn create(focus: SharedFieldState) -> Result<Self> {
         Ok(Self {
             banner: KeysBanner::default(),
+            focus,
             canvas: None,
             dpi: STANDARD_DPI,
             drawn_text: None,
@@ -42,9 +46,13 @@ impl KeysBannerLayer {
         })
     }
 
-    /// Ajoute le raccourci reçu à la suite de ceux en cours (ou fait monter son compteur).
+    /// Ajoute le raccourci reçu à la suite de ceux en cours (ou fait monter son compteur) ;
+    /// une modification du texte tapé attend, elle, la confirmation du champ.
     pub fn show(&mut self, event: KeyEvent) {
-        self.banner.show(event.text, event.at);
+        match event {
+            KeyEvent::Shortcut { text, at } => self.banner.show(text, at),
+            KeyEvent::Typing { edit, stamp, at } => self.banner.show_typing(edit, stamp, at),
+        }
     }
 
     /// Efface le bandeau tout de suite (effets coupés).
@@ -63,6 +71,7 @@ impl KeysBannerLayer {
     /// À chaque image : masque le bandeau quand son temps est écoulé, sinon le dessine et le pose
     /// sur l'écran du curseur.
     pub fn draw_frame(&mut self, now: Instant, cursor: POINT) {
+        self.banner.confirm_typing(now, &self.focus);
         let Some(text) = self.banner.text_at(now) else {
             self.hide();
             return;

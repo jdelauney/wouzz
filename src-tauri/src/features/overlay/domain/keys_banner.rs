@@ -1,7 +1,9 @@
 // Bandeau de l'affichage des touches : quel raccourci montrer à un instant donné, et l'allure du
 // bandeau (`docs/design.md` § 5 principe 3, § 7 et § 9). Pur calcul, sans Windows, horloge passée
 // en paramètre. Les raccourcis enchaînés se suivent sur une même pilule, le plus récent à droite ;
-// un même raccourci répété s'écrit « ×n ».
+// un même raccourci répété s'écrit « ×n ». Le texte tapé (option « Afficher aussi la frappe »,
+// `typed_line`) occupe la même pilule quand aucun raccourci n'est à l'écran : un raccourci le
+// remplace le temps de son affichage (deux secondes), puis le texte, s'il vit encore, revient.
 //
 // Pas de `Debug` sur le bandeau : il garde un texte de touche, qui ne doit jamais finir dans un journal.
 
@@ -9,6 +11,9 @@ use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
 use super::ring::Color;
+use super::typed_line::TypedLine;
+use crate::features::input::domain::field_state::{FocusConfirmation, FocusStamp};
+use crate::features::input::domain::key_display_rules::TypingEdit;
 
 /// Durée d'affichage d'un raccourci (« environ deux secondes »).
 const DISPLAY_DURATION: Duration = Duration::from_secs(2);
@@ -114,6 +119,7 @@ impl ShownShortcut {
 #[derive(Default)]
 pub struct KeysBanner {
     shown: VecDeque<ShownShortcut>,
+    typed: TypedLine,
 }
 
 impl KeysBanner {
@@ -136,8 +142,23 @@ impl KeysBanner {
         self.drop_oldest_until_it_fits();
     }
 
+    /// Met une modification du texte tapé en attente de confirmation du champ.
+    pub fn show_typing(&mut self, edit: TypingEdit, stamp: FocusStamp, pressed_at: Instant) {
+        self.typed.push(edit, stamp, pressed_at);
+    }
+
+    /// À appeler à chaque image : fait passer au texte tapé ce que le champ a confirmé.
+    pub fn confirm_typing(&mut self, now: Instant, focus: &impl FocusConfirmation) {
+        self.typed.confirm_pending(now, focus);
+    }
+
     /// Texte à montrer à l'instant `now`, `None` quand il est temps de s'effacer.
     pub fn text_at(&self, now: Instant) -> Option<String> {
+        self.shortcuts_text_at(now)
+            .or_else(|| self.typed.text_at(now))
+    }
+
+    fn shortcuts_text_at(&self, now: Instant) -> Option<String> {
         let labels: Vec<String> = self
             .shown
             .iter()
@@ -147,9 +168,10 @@ impl KeysBanner {
         (!labels.is_empty()).then(|| labels.join(SEPARATOR))
     }
 
-    /// Oublie les raccourcis en cours (effets coupés).
+    /// Oublie les raccourcis et le texte tapé en cours (effets coupés).
     pub fn clear(&mut self) {
         self.shown.clear();
+        self.typed.clear();
     }
 
     fn drop_expired(&mut self, now: Instant) {

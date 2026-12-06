@@ -3,15 +3,20 @@
 
 use std::time::Instant;
 
+use domain::field_state::FocusStamp;
+use domain::key_display_rules::TypingEdit;
+
 pub mod domain {
     pub mod field_state;
     pub mod key_display_rules;
+    pub mod typing_option;
 }
 
 pub mod infrastructure {
     pub mod focus_watcher;
     pub mod hook_thread;
     pub mod keyboard_hook;
+    pub mod keyboard_layout;
     pub mod mouse_hook;
 }
 
@@ -33,13 +38,21 @@ pub struct ClickEvent {
     pub at: Instant,
 }
 
-/// Un raccourci ou une touche spéciale à montrer, déjà décidé par les règles de l'affichage des
-/// touches : le texte est la seule chose qui sort du hook clavier.
+/// Ce que le hook clavier envoie au calque, déjà décidé par les règles de l'affichage des touches.
 /// Pas de `Debug` : une touche ne doit jamais pouvoir finir dans un journal.
 #[derive(Clone)]
-pub struct KeyEvent {
-    /// Texte du bandeau, par exemple « Ctrl + T ».
-    pub text: String,
-    /// Instant de l'appui : sert à la durée d'affichage.
-    pub at: Instant,
+pub enum KeyEvent {
+    /// Un raccourci ou une touche spéciale à montrer, tel « Ctrl + T » : seul le texte sort du hook.
+    Shortcut {
+        text: String,
+        /// Instant de l'appui : sert à la durée d'affichage.
+        at: Instant,
+    },
+    /// Une modification du texte tapé (option « Afficher aussi la frappe »). Elle attend, côté
+    /// calque, que le champ soit confirmé ordinaire après l'appui (`stamp`) avant de s'afficher.
+    Typing {
+        edit: TypingEdit,
+        stamp: FocusStamp,
+        at: Instant,
+    },
 }

@@ -78,6 +78,28 @@ pub struct KeyPress {
     pub field: FieldState,
 }
 
+/// Une touche pressée, vue pour le texte tapé (option « Afficher aussi la frappe »).
+#[derive(Clone)]
+pub struct TypingPress {
+    pub virtual_key: u32,
+    pub modifiers: Modifiers,
+    /// Caractère que la touche produit avec ses modificateurs (Maj, AltGr, majuscules verrouillées),
+    /// dans la disposition active ; `None` si elle n'en produit pas.
+    pub typed: Option<char>,
+    /// Champ de saisie actif au moment de l'appui : lu avant toute décision.
+    pub field: FieldState,
+}
+
+/// Ce qu'une touche change au texte tapé.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum TypingEdit {
+    Char(char),
+    /// Retour arrière : retire le dernier caractère affiché.
+    Backspace,
+    /// Entrée, Échap, Tab ou déplacement du curseur : la ligne est terminée, la suite en commence une autre.
+    EndLine,
+}
+
 /// Ce que les règles décident pour une touche.
 #[derive(Clone, PartialEq, Eq)]
 pub enum KeyDecision {
@@ -136,7 +158,6 @@ enum KeyKind {
 }
 
 /// Les règles de l'affichage des touches (fonction pure, sans état).
-/// L'option « afficher la frappe » s'ajoutera plus tard à `KeyPress` sans changer l'appel.
 pub struct KeyDisplayRules;
 
 impl KeyDisplayRules {
@@ -154,6 +175,28 @@ impl KeyDisplayRules {
             _ => return KeyDecision::Nothing,
         };
         KeyDecision::Show(format!("{}{name}", modifiers.prefix()))
+    }
+
+    /// Texte tapé : ce que la touche change à la ligne montrée, ou `None`. Même règle de sécurité
+    /// que `decide` : dans un mot de passe, ou un champ au type illisible, rien ne sort. Un
+    /// raccourci (Ctrl, Alt, Win) n'est pas du texte tapé ; Maj et AltGr, si.
+    pub fn decide_typing(press: &TypingPress) -> Option<TypingEdit> {
+        if !press.field.allows_display() || press.modifiers.has_command() {
+            return None;
+        }
+        let key = press.virtual_key;
+        if is_modifier(key) {
+            return None;
+        }
+        match key {
+            VK_BACK => Some(TypingEdit::Backspace),
+            VK_RETURN | VK_ESCAPE | VK_TAB => Some(TypingEdit::EndLine),
+            _ if NAVIGATION_KEYS.iter().any(|(code, _)| *code == key) => Some(TypingEdit::EndLine),
+            _ => press
+                .typed
+                .filter(|character| !character.is_control())
+                .map(TypingEdit::Char),
+        }
     }
 }
 

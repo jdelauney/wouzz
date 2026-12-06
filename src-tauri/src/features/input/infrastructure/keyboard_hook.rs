@@ -5,6 +5,12 @@
 // application : lecture de la touche, décision par les règles (calcul pur), envoi non bloquant
 // dans un canal, puis `CallNextHookEx` aussitôt. La touche n'est jamais retenue ni modifiée.
 //
+// Avec l'option « Afficher aussi la frappe », le hook envoie aussi chaque caractère tapé, avec un
+// cliché du focus (`FocusStamp`) : c'est le calque qui attend la confirmation du champ avant de
+// l'afficher. Le caractère se lit par `ToUnicodeEx` avec le drapeau « ne pas modifier l'état du
+// clavier » : sans lui, l'appel consommerait la touche morte (^, ¨) et casserait les accents de
+// l'application. Conséquence : une lettre accentuée par touche morte s'affiche sans accent.
+//
 // SÉCURITÉ : aucune touche, aucun code de touche ni aucun texte n'est écrit dans un journal, même
 // en débogage ; rien n'est gardé, sauf le texte à afficher, en mémoire, le temps de son envoi.
 
@@ -14,23 +20,20 @@ use std::thread::{self, JoinHandle};
 use std::time::Instant;
 
 use windows::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
-use windows::Win32::UI::Input::KeyboardAndMouse::{
-    GetAsyncKeyState, GetKeyboardLayout, MAPVK_VK_TO_CHAR, MapVirtualKeyExW, VIRTUAL_KEY,
-    VK_LCONTROL, VK_LMENU, VK_LWIN, VK_RCONTROL, VK_RMENU, VK_RWIN, VK_SHIFT,
-};
 use windows::Win32::UI::WindowsAndMessaging::{
-    CallNextHookEx, GetForegroundWindow, GetWindowThreadProcessId, HC_ACTION, KBDLLHOOKSTRUCT,
-    PostThreadMessageW, SetWindowsHookExW, UnhookWindowsHookEx, WH_KEYBOARD_LL, WM_KEYDOWN,
-    WM_QUIT, WM_SYSKEYDOWN,
+    CallNextHookEx, HC_ACTION, KBDLLHOOKSTRUCT, PostThreadMessageW, SetWindowsHookExW,
+    UnhookWindowsHookEx, WH_KEYBOARD_LL, WM_KEYDOWN, WM_QUIT, WM_SYSKEYDOWN,
 };
 use windows::core::Result;
 
 use super::hook_thread::{run_message_loop, thread_id_with_queue};
+use super::keyboard_layout::{layout_character, read_held_modifiers, typed_character};
 use crate::features::input::KeyEvent;
 use crate::features::input::domain::field_state::{FieldState, FocusProbe, SharedFieldState};
 use crate::features::input::domain::key_display_rules::{
-    HeldModifiers, KeyDecision, KeyDisplayRules, KeyPress, Modifiers,
+    KeyDecision, KeyDisplayRules, KeyPress, Modifiers, TypingEdit, TypingPress,
 };
+use crate::features::input::domain::typing_option::TypingOption;
 
 /// Canal vers le calque. Le hook n'a pas de contexte à lui : le canal est donc global au processus.
 static KEY_SENDER: OnceLock<Sender<KeyEvent>> = OnceLock::new();
@@ -38,8 +41,8 @@ static KEY_SENDER: OnceLock<Sender<KeyEvent>> = OnceLock::new();
 /// État du champ actif, tenu à jour par le suivi du focus (même raison : le hook n'a pas de contexte).
 static FOCUS: OnceLock<SharedFieldState> = OnceLock::new();
 
-/// Bit de poids fort de `MapVirtualKeyExW` : la touche est une touche morte (accent à venir).
-const DEAD_KEY_FLAG: u32 = 0x8000_0000;
+/// Option « Afficher aussi la frappe » : lue à chaque touche, changée par le menu de l'icône.
+static TYPING: OnceLock<TypingOption> = OnceLock::new();
 
 /// Hook clavier en marche, dans son propre fil (le hook appelle la boucle de messages du fil qui l'a
 /// posé). `stop` (ou la destruction de l'objet) retire le hook et attend le fil.
@@ -54,16 +57,18 @@ impl KeyboardHook {
     /// Pose le hook et publie sur `keys` chaque raccourci ou touche spéciale à afficher.
     /// Renvoie la raison de l'échec si Windows refuse le hook ou si un hook existe déjà.
     /// `focus` dit si le champ actif est un mot de passe : le hook le lit, sans jamais interroger
-    /// une application.
+    /// une application. `typing` dit s'il faut aussi envoyer le texte tapé.
     pub fn start(
         keys: Sender<KeyEvent>,
         focus: SharedFieldState,
+        typing: TypingOption,
     ) -> std::result::Result<Self, String> {
         KEY_SENDER
             .set(keys)
             .map_err(|_| "le hook clavier est déjà démarré".to_string())?;
-        // Le premier `set` a réussi : le second ne peut échouer que si `start` est appelé deux fois.
+        // Le premier `set` a réussi : les suivants ne peuvent échouer que si `start` est appelé deux fois.
         let _ = FOCUS.set(focus);
+        let _ = TYPING.set(typing);
         let (ready_sender, ready_receiver) = mpsc::channel();
         let thread = thread::spawn(move || run(&ready_sender));
         match ready_receiver.recv() {
@@ -123,7 +128,7 @@ unsafe extern "system" fn hook_procedure(code: i32, wparam: WPARAM, lparam: LPAR
         // SAFETY : pour WH_KEYBOARD_LL et HC_ACTION, `lparam` pointe sur une `KBDLLHOOKSTRUCT`
         // valide pendant cet appel.
         let info = unsafe { &*(lparam.0 as *const KBDLLHOOKSTRUCT) };
-        publish_if_shown(info.vkCode);
+        publish_if_shown(info.vkCode, info.scanCode);
     }
     // SAFETY : on transmet tels quels les paramètres reçus, sans hook précédent à désigner.
     unsafe { CallNextHookEx(None, code, wparam, lparam) }
@@ -136,22 +141,69 @@ fn is_key_down(message: u32) -> bool {
 }
 
 /// Décide par les règles, puis envoie sans bloquer : si le calque est arrêté, le texte est perdu.
-fn publish_if_shown(virtual_key: u32) {
+fn publish_if_shown(virtual_key: u32, scan_code: u32) {
     let Some(sender) = KEY_SENDER.get() else {
         return;
     };
+    let modifiers = Modifiers::from_held(&read_held_modifiers());
+    let field = current_field_state();
+    let edit = typing_edit(virtual_key, scan_code, modifiers, field);
+    // Option cochée : Retour arrière corrige le texte tapé, il ne s'affiche pas en plus comme raccourci.
+    let is_consumed_by_typing = matches!(edit, Some(TypingEdit::Backspace));
     let press = KeyPress {
         virtual_key,
-        modifiers: Modifiers::from_held(&read_held_modifiers()),
+        modifiers,
         character: layout_character(virtual_key),
-        field: current_field_state(),
+        field,
     };
-    if let KeyDecision::Show(text) = KeyDisplayRules::decide(&press) {
-        let _ = sender.send(KeyEvent {
+    if let KeyDecision::Show(text) = KeyDisplayRules::decide(&press)
+        && !is_consumed_by_typing
+    {
+        let _ = sender.send(KeyEvent::Shortcut {
             text,
             at: Instant::now(),
         });
     }
+    publish_typing(sender, edit);
+}
+
+/// Ce que la touche change au texte tapé, seulement si l'option est cochée ; sinon aucun calcul.
+fn typing_edit(
+    virtual_key: u32,
+    scan_code: u32,
+    modifiers: Modifiers,
+    field: FieldState,
+) -> Option<TypingEdit> {
+    if !TYPING.get().is_some_and(TypingOption::is_enabled) {
+        return None;
+    }
+    // Dans un champ non confirmé ordinaire, le caractère n'est même pas calculé.
+    let typed = field
+        .allows_display()
+        .then(|| typed_character(virtual_key, scan_code))
+        .flatten();
+    KeyDisplayRules::decide_typing(&TypingPress {
+        virtual_key,
+        modifiers,
+        typed,
+        field,
+    })
+}
+
+/// Envoie la modification avec le cliché du focus pris maintenant ; sans cliché (champ pas
+/// confirmé ordinaire), rien ne part. Le calque attend la confirmation avant d'afficher.
+fn publish_typing(sender: &Sender<KeyEvent>, edit: Option<TypingEdit>) {
+    let Some(edit) = edit else {
+        return;
+    };
+    let Some(stamp) = FOCUS.get().and_then(SharedFieldState::stamp) else {
+        return;
+    };
+    let _ = sender.send(KeyEvent::Typing {
+        edit,
+        stamp,
+        at: Instant::now(),
+    });
 }
 
 /// Sans état partagé (démarrage manqué), le champ est « inconnu » : rien ne s'affiche.
@@ -159,33 +211,4 @@ fn current_field_state() -> FieldState {
     FOCUS
         .get()
         .map_or(FieldState::Unknown, FocusProbe::field_state)
-}
-
-fn read_held_modifiers() -> HeldModifiers {
-    HeldModifiers {
-        left_ctrl: is_held(VK_LCONTROL),
-        right_ctrl: is_held(VK_RCONTROL),
-        left_alt: is_held(VK_LMENU),
-        right_alt: is_held(VK_RMENU),
-        shift: is_held(VK_SHIFT),
-        win: is_held(VK_LWIN) || is_held(VK_RWIN),
-    }
-}
-
-fn is_held(key: VIRTUAL_KEY) -> bool {
-    // SAFETY : appel Win32 sans pointeur ; le bit de poids fort (nombre négatif) dit « enfoncée ».
-    unsafe { GetAsyncKeyState(i32::from(key.0)) < 0 }
-}
-
-/// Caractère de la touche dans la disposition du clavier de l'application au premier plan
-/// (AZERTY, QWERTY…), sans modificateur. Lecture dans une table : sans effet sur les accents à venir.
-fn layout_character(virtual_key: u32) -> Option<char> {
-    // SAFETY : appels Win32 sans pointeur à garder ; sans fenêtre au premier plan, le fil 0 désigne
-    // le fil courant.
-    let mapped = unsafe {
-        let thread_id = GetWindowThreadProcessId(GetForegroundWindow(), None);
-        let layout = GetKeyboardLayout(thread_id);
-        MapVirtualKeyExW(virtual_key, MAPVK_VK_TO_CHAR, Some(layout))
-    };
-    char::from_u32(mapped & !DEAD_KEY_FLAG).filter(|character| *character != '\0')
 }

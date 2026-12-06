@@ -9,6 +9,7 @@ pub mod domain {
     pub mod click_wave;
     pub mod keys_banner;
     pub mod ring;
+    pub mod typed_line;
 }
 
 pub mod infrastructure {

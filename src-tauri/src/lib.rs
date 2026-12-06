@@ -8,15 +8,16 @@ pub mod features {
 }
 
 use features::input::domain::field_state::SharedFieldState;
+use features::input::domain::typing_option::TypingOption;
 use features::input::infrastructure::focus_watcher::UiaFocusWatcher;
 use features::input::infrastructure::keyboard_hook::KeyboardHook;
 use features::input::infrastructure::mouse_hook::MouseHook;
 use features::input::{ClickEvent, KeyEvent};
 use features::overlay::EffectsState;
 use features::overlay::domain::ring::Ring;
-use features::overlay::infrastructure::overlay_window::OverlayWindow;
+use features::overlay::infrastructure::overlay_window::{Feeds, OverlayWindow};
 use features::tray::StartupStatus;
-use std::sync::mpsc::{self, Receiver, Sender};
+use std::sync::mpsc::{self, Sender};
 
 use tauri::Manager;
 use windows::Win32::Foundation::{ERROR_ALREADY_EXISTS, GetLastError};
@@ -51,8 +52,13 @@ fn start_mouse_hook(app: &tauri::App, clicks: Sender<ClickEvent>) -> bool {
 
 /// Écoute du clavier. Sans elle, aucun raccourci ne s'affiche mais le reste continue.
 /// Seule la raison technique de l'échec est écrite dans le journal, jamais une touche.
-fn start_keyboard_hook(app: &tauri::App, keys: Sender<KeyEvent>, field: SharedFieldState) -> bool {
-    match KeyboardHook::start(keys, field) {
+fn start_keyboard_hook(
+    app: &tauri::App,
+    keys: Sender<KeyEvent>,
+    field: SharedFieldState,
+    typing: TypingOption,
+) -> bool {
+    match KeyboardHook::start(keys, field, typing) {
         Ok(hook) => {
             app.manage(hook);
             true
@@ -80,13 +86,8 @@ fn start_focus_watcher(app: &tauri::App, field: SharedFieldState) -> bool {
 }
 
 /// Le calque tourne tant que Wouzz tourne : l'état géré par Tauri le garde en vie.
-fn start_overlay(
-    app: &tauri::App,
-    effects: &EffectsState,
-    clicks: Receiver<ClickEvent>,
-    keys: Receiver<KeyEvent>,
-) -> bool {
-    match OverlayWindow::start(Ring::default(), effects.clone(), clicks, keys) {
+fn start_overlay(app: &tauri::App, feeds: Feeds) -> bool {
+    match OverlayWindow::start(Ring::default(), feeds) {
         Ok(overlay) => {
             app.manage(overlay);
             true
@@ -106,9 +107,17 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let clicks = start_mouse_hook(app, click_sender);
     let field = SharedFieldState::new();
     let focus = start_focus_watcher(app, field.clone());
-    let keys = start_keyboard_hook(app, key_sender, field) && focus;
-    let overlay = start_overlay(app, &effects, click_receiver, key_receiver);
+    let typing = TypingOption::default();
+    let keys = start_keyboard_hook(app, key_sender, field.clone(), typing.clone()) && focus;
+    let feeds = Feeds {
+        effects: effects.clone(),
+        clicks: click_receiver,
+        keys: key_receiver,
+        field,
+    };
+    let overlay = start_overlay(app, feeds);
     app.manage(effects);
+    app.manage(typing);
     let status = StartupStatus {
         overlay,
         clicks,
