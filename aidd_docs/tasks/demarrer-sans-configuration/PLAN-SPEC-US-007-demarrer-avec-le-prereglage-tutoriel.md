@@ -132,10 +132,10 @@ Classes et patrons de conception : `Settings` (domaine, valeurs par défaut) · 
 
 > US terminée quand : au premier lancement, le créateur termine l'accueil en 2 étapes et peut enregistrer aussitôt ; aux lancements suivants, Wouzz démarre directement, « Tutoriel » actif ; avec un micro bloqué, il termine quand même et sait comment l'autoriser.
 
-- [ ] **T17 – Retrouver « Tutoriel » actif à chaque lancement, même avec des réglages abîmés** · US-007
+- [x] **T17 – Retrouver « Tutoriel » actif à chaque lancement, même avec des réglages abîmés** · US-007
   - Objectif : les réglages sont gardés dans `%APPDATA%\Wouzz\settings.json` ; au lancement, le préréglage « Tutoriel » est appliqué (anneau, clics, touches, micro, 1080p) ; un fichier absent ou abîmé redonne les réglages par défaut sans planter
   - Dépend de : T3, T5, T8, T10
-  - Fichiers : à créer : `src-tauri/src/features/settings/mod.rs`, `src-tauri/src/features/settings/domain/presets.rs`, `src-tauri/src/features/settings/infrastructure/settings_store.rs`, `src-tauri/tests/settings_store.rs` · à modifier : `src-tauri/src/lib.rs`
+  - Fichiers : à créer : `src-tauri/src/features/settings/mod.rs`, `src-tauri/src/features/settings/domain/presets.rs`, `src-tauri/src/features/settings/infrastructure/settings_store.rs`, `src-tauri/tests/settings_store.rs` · à modifier : `src-tauri/src/lib.rs`, `src-tauri/src/features/overlay/mod.rs`
   - Vérification : US-007 critère 2 – avec `onboarding_done` à vrai, relancer : pas d'accueil, anneau, clics et touches actifs ; remplacer le fichier par du texte quelconque : Wouzz démarre avec « Tutoriel »
   - Tests : US-007-2, « Relance après l'accueil : pas d'accueil, « Tutoriel » toujours actif », « Réglages illisibles : Wouzz repart sur « Tutoriel » sans planter » (intégration, dossier temporaire)
   - Attention : écriture par fichier temporaire puis remplacement ; jamais de `unwrap` sur la lecture du fichier
@@ -182,3 +182,4 @@ Classes et patrons de conception : `Settings` (domaine, valeurs par défaut) · 
 | Date | Tâche | Commit | Remarque (écart, limite connue, idée pour plus tard) |
 |---|---|---|---|
 | 2026-12-06 | — | — | plan validé |
+| 2026-12-06 | T17 | (ce commit) | mode autonome · test reporté au test groupé · rythme rapide · relecture de l'US à la fin ; 5 tests d'intégration `settings_store` et 2 tests du préréglage verts ; écart de fichiers : `EffectsState::with_active` dans `overlay/mod.rs` pour appliquer le préréglage au démarrage ; petits choix : fichier de plus de 64 Kio ignoré (défaut), repli sur le dossier temporaire si `APPDATA` manque ; limite : micro et 1080p 30 i/s sont déjà ceux de « Tutoriel » dans l'enregistrement, les champs `has_microphone`, `video_height`, `frame_rate` du préréglage ne sont pas encore lus par l'enregistrement |

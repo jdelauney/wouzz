@@ -33,8 +33,13 @@ pub struct EffectsState {
 
 impl EffectsState {
     pub fn new() -> Self {
+        Self::with_active(true)
+    }
+
+    /// État de départ voulu par le préréglage actif.
+    pub fn with_active(is_active: bool) -> Self {
         Self {
-            effects_active: Arc::new(AtomicBool::new(true)),
+            effects_active: Arc::new(AtomicBool::new(is_active)),
         }
     }
 

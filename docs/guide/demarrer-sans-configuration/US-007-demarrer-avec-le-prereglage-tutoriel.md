@@ -5,26 +5,26 @@
 
 ### T17 – Retrouver « Tutoriel » actif à chaque lancement, même avec des réglages abîmés
 
-Statut : ⬜ à faire · US-007
+Statut : ✅ terminée · US-007
 
 > les réglages sont gardés dans `%APPDATA%\Wouzz\settings.json` ; au lancement, le préréglage « Tutoriel » est appliqué (anneau, clics, touches, micro, 1080p) ; un fichier absent ou abîmé redonne les réglages par défaut sans planter
 
-- [ ] 🔵 Réaliser
+- [x] 🔵 Réaliser
   ```
   /pulse:implement US-007 T17
   ```
-- [ ] 🔵 Relire, puis tester vous-même
+- [x] 🔵 Relire, puis tester vous-même
   ```
   /pulse:review T17
   ```
-- [ ] 🔵 Enregistrer la version
+- [x] 🔵 Enregistrer la version
   ```
   /pulse:commit
   ```
 - ⚪ Ou les trois d'un coup, avec des points d'arrêt : `/pulse:spirc US-007 T17`
 
 🧪 Ce que vous vérifierez : US-007 critère 2 – avec `onboarding_done` à vrai, relancer : pas d'accueil, anneau, clics et touches actifs ; remplacer le fichier par du texte quelconque : Wouzz démarre avec « Tutoriel »
-📄 Fichiers concernés : à créer : `src-tauri/src/features/settings/mod.rs`, `src-tauri/src/features/settings/domain/presets.rs`, `src-tauri/src/features/settings/infrastructure/settings_store.rs`, `src-tauri/tests/settings_store.rs` · à modifier : `src-tauri/src/lib.rs`
+📄 Fichiers concernés : à créer : `src-tauri/src/features/settings/mod.rs`, `src-tauri/src/features/settings/domain/presets.rs`, `src-tauri/src/features/settings/infrastructure/settings_store.rs`, `src-tauri/tests/settings_store.rs` · à modifier : `src-tauri/src/lib.rs`, `src-tauri/src/features/overlay/mod.rs`
 
 ### T18 – Être accueilli en 2 étapes au premier lancement
 
@@ -32,7 +32,6 @@ Statut : ⬜ à faire · US-007
 
 > au premier lancement, la fenêtre d'accueil montre l'étape 1 (carte « Tutoriel » déjà choisie, ce qu'elle active), « Suivant », puis l'étape 2 avec le rappel « Démarrez un enregistrement depuis l'icône près de l'horloge, ou avec Ctrl + Maj + R » et « Terminer » ; « Terminer » mémorise l'accueil et montre l'icône ; fermer l'accueil avant ferme Wouzz
 
-- ⚠️ Avant : terminer et enregistrer T17 – Retrouver « Tutoriel » actif à chaque lancement, même avec des réglages abîmés.
 - ⚠️ Action de votre part : Tests : « Accueil fermé avant « Terminer » : Wouzz se ferme, l'accueil revient au lancement suivant » (intégration) ; « Premier lancement, « Tutoriel » choisi : prêt à enregistrer » est `@manuel`
 - [ ] 🔵 Réaliser
   ```

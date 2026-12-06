@@ -5,6 +5,7 @@ pub mod features {
     pub mod input;
     pub mod overlay;
     pub mod recording;
+    pub mod settings;
     pub mod tray;
 }
 
@@ -28,6 +29,7 @@ use features::recording::infrastructure::toast_notifier::ToastNotifier;
 use features::recording::{
     DiskGuard, MicrophoneGate, Notice, Notifier, RecordingService, SharedRecording,
 };
+use features::settings::SettingsService;
 use features::tray::{MenuCaptureGuard, StartupStatus};
 use std::sync::Arc;
 use std::sync::mpsc::{self, Sender};
@@ -167,7 +169,11 @@ fn start_hotkey(app: &tauri::App, notifier: &dyn Notifier) -> bool {
 
 /// Démarre les écoutes, le calque et l'icône. Un échec n'arrête pas Wouzz : l'icône prévient le créateur.
 fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
-    let effects = EffectsState::new();
+    // Les réglages d'abord : le préréglage actif (« Tutoriel » si le fichier manque ou est abîmé)
+    // décide des effets montrés dès le lancement. T18 en tire l'accueil (`is_onboarding_needed`).
+    let settings = SettingsService::load_from_app_data();
+    let effects = EffectsState::with_active(settings.active_preset().has_effects());
+    app.manage(settings);
     let (click_sender, click_receiver) = mpsc::channel();
     let (key_sender, key_receiver) = mpsc::channel();
     let clicks = start_mouse_hook(app, click_sender);
