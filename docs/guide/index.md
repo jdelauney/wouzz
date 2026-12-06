@@ -5,12 +5,12 @@
 
 ## Où en êtes-vous ?
 
-Première version (US Indispensables planifiées) : 0/13 tâche(s) terminée(s).
+Première version (US Indispensables planifiées) : 0/16 tâche(s) terminée(s).
 
-Prochaine commande à copier : la spec de US-005 est validée : elle attend son plan.
+Prochaine commande à copier : la spec de US-007 est validée : elle attend son plan.
 
 ```
-/pulse:plan US-005
+/pulse:plan US-007
 ```
 
 C'est la même que `/pulse:status`, sauf une fois le site en ligne ou quand des versions enregistrées ne sont pas encore envoyées : tapez alors `/pulse:status` pour l'étape à jour.
@@ -27,7 +27,6 @@ Tâche à reprendre : **T1 – Voir un anneau autour du curseur, qui laisse pass
 - [x] Écrire les user stories, par groupe : `/pulse:us` → `docs/user-stories.md`
 - [x] Spécifier une US : `/pulse:spec <US-XXX>` → `aidd_docs/tasks/<epic>/SPEC-US-XXX-<nom>.md`
 - [x] Planifier sa spec : `/pulse:plan <US-XXX>` → `aidd_docs/tasks/<epic>/PLAN-SPEC-US-XXX-<nom>.md`
-- ⚠️ Spec sans plan : `/pulse:plan US-005`
 - ⚠️ Spec sans plan : `/pulse:plan US-006`
 - ⚠️ Spec sans plan : `/pulse:plan US-007`
 
@@ -39,6 +38,7 @@ Tâche à reprendre : **T1 – Voir un anneau autour du curseur, qui laisse pass
 | curseur-en-evidence | US-002 – Voir chaque clic | Indispensable | 2 | 0/2 | [curseur-en-evidence/US-002-voir-chaque-clic.md](curseur-en-evidence/US-002-voir-chaque-clic.md) |
 | curseur-en-evidence | US-003 – Afficher les touches pressées | Indispensable | 4 | 0/4 | [curseur-en-evidence/US-003-afficher-les-touches-pressees.md](curseur-en-evidence/US-003-afficher-les-touches-pressees.md) |
 | enregistrer-une-video | US-004 – Enregistrer l'écran avec les effets | Indispensable | 4 | 0/4 | [enregistrer-une-video/US-004-enregistrer-l-ecran-avec-les-effets.md](enregistrer-une-video/US-004-enregistrer-l-ecran-avec-les-effets.md) |
+| enregistrer-une-video | US-005 – Ajouter la voix du micro | Indispensable | 3 | 0/3 | [enregistrer-une-video/US-005-ajouter-la-voix-du-micro.md](enregistrer-une-video/US-005-ajouter-la-voix-du-micro.md) |
 
 ## Conventions
 
