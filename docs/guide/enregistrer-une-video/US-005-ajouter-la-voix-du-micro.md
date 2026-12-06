@@ -52,27 +52,27 @@ Statut : ✅ terminée · US-005
 
 ### T16 – Voir si la voix est enregistrée, et garder la vidéo si le micro se débranche
 
-Statut : ⬜ à faire · US-005
+Statut : ✅ terminée · US-005
 
 > l'icône du micro de la barre est barrée quand la vidéo est sans voix ; un micro débranché en cours : l'image continue, la suite est muette, une notification Windows le signale
 
 - ⚠️ Action de votre part : Tests : aucun (rythme rapide : « Micro débranché au bout de 2 minutes : la vidéo continue, muette ensuite », « Voyant du micro : barré quand la vidéo est sans voix » sont `@manuel`)
-- [ ] 🔵 Réaliser
+- [x] 🔵 Réaliser
   ```
   /pulse:implement US-005 T16
   ```
-- [ ] 🔵 Relire, puis tester vous-même
+- [x] 🔵 Relire, puis tester vous-même
   ```
   /pulse:review T16
   ```
-- [ ] 🔵 Enregistrer la version
+- [x] 🔵 Enregistrer la version
   ```
   /pulse:commit
   ```
 - ⚪ Ou les trois d'un coup, avec des points d'arrêt : `/pulse:spirc US-005 T16`
 
 🧪 Ce que vous vérifierez : US-005 critère 1 – débrancher le micro-casque à la 2e minute, continuer 1 minute : notification, vidéo de 3 minutes, voix pendant les 2 premières, icône barrée ensuite ; reproduit l'icône du micro de `docs/design/maquettes/US-004-enregistrer-l-ecran-avec-les-effets/retenue/` (normale et `est-coupe`)
-📄 Fichiers concernés : à modifier : `src-tauri/src/features/recording/infrastructure/microphone.rs`, `src-tauri/src/features/recording/mod.rs`, `src/app/recording-bar/recording-bar.tsx`
+📄 Fichiers concernés : à créer : `src-tauri/src/features/recording/infrastructure/microphone_probe.rs`, `src-tauri/tests/microphone_lost.rs`, `src/features/recording/ui/composites/recording-pill.test.tsx`, `src/features/recording/ui/containers/recording-bar.test.tsx` · à modifier : `src-tauri/src/features/recording/infrastructure/microphone.rs`, `src-tauri/src/features/recording/mod.rs`, `src/features/recording/ui/composites/recording-pill.tsx`, `src/features/recording/ui/containers/recording-bar.tsx`, `src/shared/lib/recording-api.ts`, `src-tauri/src/features/recording/voice_feed.rs`, `src-tauri/src/features/recording/domain/av_clock.rs`, `src-tauri/src/features/recording/domain/notice.rs`, `src-tauri/src/features/recording/infrastructure/screen_recorder.rs`, `src-tauri/src/features/recording/session.rs`, `src-tauri/src/features/recording/shared_recording.rs`, `src-tauri/src/features/recording/recording_service.rs`, `src-tauri/src/features/recording/capture_watch.rs`, `src-tauri/src/features/recording/infrastructure/control_windows.rs`, `src-tauri/src/lib.rs`
 
 ## Fin de US-005
 

@@ -1,6 +1,7 @@
 // Surveillance de la capture d'un enregistrement : si elle s'arrête seule (écran débranché,
 // écriture refusée), le créateur ne doit pas continuer à voir « REC » compter dans le vide.
 // Un fil à part interroge la capture ; il ne tient pas le verrou de la session entre deux mesures.
+// Le même sondage sert à la surveillance du micro (« la voix a-t-elle disparu ? »).
 
 use std::sync::mpsc::{self, RecvTimeoutError, Sender};
 use std::thread;

@@ -182,6 +182,23 @@ impl RecordingService {
         let disk_stop = Arc::clone(&stop);
         session.watch_disk(Box::new(move || disk_stop()));
         session.watch_capture(self.start_capture_watch(stop));
+        session.watch_voice(self.start_voice_watch());
+    }
+
+    /// Un micro qui disparaît ne coûte pas la vidéo : l'icône de la barre se barre et une
+    /// notification le dit. Elle ne bloque pas l'enregistrement, qui continue sans voix.
+    fn start_voice_watch(&self) -> CaptureWatch {
+        let shared = self.shared.clone();
+        let controls = Arc::clone(&self.controls);
+        let notifier = Arc::clone(&self.notifier);
+        CaptureWatch::start(
+            self.capture_check_interval,
+            move || shared.has_lost_voice(),
+            move || {
+                controls.set_voice(false);
+                notifier.notify(Notice::MicrophoneLost);
+            },
+        )
     }
 
     fn start_capture_watch(&self, stop: StopAction) -> CaptureWatch {
@@ -223,6 +240,7 @@ impl RecordingService {
         match session.start(context, self.controls.as_ref()) {
             Ok(_) => {
                 self.controls.show_bar();
+                self.controls.set_voice(session.has_voice());
                 ToggleOutcome::Started
             }
             Err(error) => {

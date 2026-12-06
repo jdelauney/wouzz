@@ -261,6 +261,11 @@ impl Recorder for ScreenRecorder {
     fn use_voice(&mut self, enabled: bool) {
         self.is_voice_enabled = enabled;
     }
+
+    /// Sans voix demandée, sans micro à la réouverture ou micro disparu : non.
+    fn has_voice(&self) -> bool {
+        self.voice.as_ref().is_some_and(|voice| !voice.is_lost())
+    }
 }
 
 /// L'encodeur de Media Foundation travaille sur des fils que la bibliothèque crée sans les

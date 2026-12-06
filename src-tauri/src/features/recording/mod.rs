@@ -15,7 +15,7 @@ pub use microphone_gate::{
 pub use recording_service::{RecordingService, StopAction, ToggleOutcome};
 pub use session::{RecordingSession, SessionError, StartContext};
 pub use shared_recording::SharedRecording;
-pub use voice_feed::{SharedClock, VoiceFeed};
+pub use voice_feed::{SharedClock, VoiceFeed, VoiceLoss};
 
 pub mod domain {
     pub mod av_clock;
@@ -31,6 +31,7 @@ pub mod infrastructure {
     pub mod frame_scaler;
     pub mod mic_warning_window;
     pub mod microphone;
+    pub mod microphone_probe;
     pub mod screen_recorder;
     pub mod system_context;
     pub mod toast_notifier;
@@ -87,6 +88,11 @@ pub trait Recorder: Send {
     /// La prochaine vidéo contiendra-t-elle la voix du micro ? Oui par défaut ; une doublure de test
     /// qui n'enregistre rien n'a pas à le savoir.
     fn use_voice(&mut self, _enabled: bool) {}
+    /// La vidéo en cours porte-t-elle encore la voix ? Non si le micro n'a pas pu s'ouvrir après le
+    /// compte à rebours, ou s'il a disparu depuis. Oui par défaut, pour une doublure de test.
+    fn has_voice(&self) -> bool {
+        true
+    }
 }
 
 /// Les fenêtres de contrôle d'un enregistrement (compte à rebours, barre). Elles sont
@@ -100,6 +106,8 @@ pub trait RecordingControls: Send + Sync {
     fn show_bar(&self);
     /// Ferme le compte à rebours et la barre (arrêt, ou démarrage qui n'a pas abouti).
     fn close_windows(&self);
+    /// Dit à la barre si la vidéo porte la voix (icône du micro barrée sinon). Sans effet par défaut.
+    fn set_voice(&self, _has_voice: bool) {}
 }
 
 /// L'espace libre d'un disque ; l'adaptateur Windows est `VolumeDiskSpace`, les tests utilisent

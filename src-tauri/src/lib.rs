@@ -23,7 +23,7 @@ use features::recording::infrastructure::disk_space::{VolumeDiskSpace, configure
 use features::recording::infrastructure::mic_warning_window::{
     MicWarningWindow, answer_mic_warning, mic_warning_kind, open_microphone_settings,
 };
-use features::recording::infrastructure::microphone::WasapiProbe;
+use features::recording::infrastructure::microphone_probe::WasapiProbe;
 use features::recording::infrastructure::toast_notifier::ToastNotifier;
 use features::recording::{
     DiskGuard, MicrophoneGate, Notice, Notifier, RecordingService, SharedRecording,

@@ -8,6 +8,8 @@
 // et l'écart entre sa position réelle et le nombre d'échantillons déjà écrits est rattrapé en
 // insérant du silence (trou) ou en écartant des échantillons (carte son plus rapide).
 
+use std::time::Duration;
+
 /// Pas du compteur de performance utilisé par Windows pour dater images et sons (100 ns).
 pub const TICKS_PER_SECOND: i64 = 10_000_000;
 /// Échantillons par seconde de la voix enregistrée.
@@ -15,6 +17,11 @@ pub const VOICE_SAMPLE_RATE: u32 = 48_000;
 /// Écart toléré entre la position réelle d'un paquet et le compte d'échantillons : 20 ms, soit
 /// la limite imperceptible fixée par la spec. Au-delà, on recale.
 const MAX_DRIFT_TICKS: i64 = TICKS_PER_SECOND / 50;
+
+/// Une durée en pas de 100 ns.
+pub fn duration_ticks(duration: Duration) -> i64 {
+    (duration.as_nanos() / 100) as i64
+}
 
 /// Ce qu'il faut faire d'un paquet de son pour qu'il tombe à sa vraie place.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -84,6 +91,19 @@ impl AvClock {
         let kept = (frames - alignment.skip_frames) as u64;
         self.frames_written += alignment.silence_frames + kept;
         alignment
+    }
+
+    /// Comble de silence l'espace entre la fin du son déjà écrit et `position` (100 ns depuis
+    /// l'origine), et compte ce silence : sert quand le micro a disparu. Rend le nombre
+    /// d'échantillons à écrire, 0 si le son est déjà au-delà.
+    pub fn fill_silence_to(&mut self, position: i64) -> u64 {
+        let gap = position - self.audio_position();
+        if gap <= 0 {
+            return 0;
+        }
+        let frames = self.ticks_to_frames(gap);
+        self.frames_written += frames;
+        frames
     }
 
     fn frames_to_ticks(&self, frames: u64) -> i64 {
@@ -165,5 +185,15 @@ mod tests {
         let alignment = clock.align_packet(21 * TEN_MS, PACKET);
         assert_eq!(alignment.silence_frames, 9_600);
         assert_eq!(clock.audio_position(), 22 * TEN_MS);
+    }
+
+    #[test]
+    fn silence_fills_the_space_up_to_the_wanted_position() {
+        let mut clock = clock_at(0);
+        clock.align_packet(0, PACKET);
+        // Le son s'arrête à 10 ms ; le micro a disparu, on veut du son jusqu'à 50 ms.
+        assert_eq!(clock.fill_silence_to(5 * TEN_MS), 4 * PACKET as u64);
+        assert_eq!(clock.audio_position(), 5 * TEN_MS);
+        assert_eq!(clock.fill_silence_to(TEN_MS), 0);
     }
 }

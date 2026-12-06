@@ -1,19 +1,28 @@
 import { formatChrono } from "@/shared/lib/format-chrono";
+import { cn } from "@/shared/lib/utils";
 import "../recording.css";
+
+const MIC_LABEL_ACTIVE = "Micro actif";
+const MIC_LABEL_MUTED = "Sans voix";
 
 interface RecordingPillProps {
   elapsedSeconds: number;
+  /** La vidéo porte-t-elle la voix ? Sinon l'icône du micro est barrée. */
+  hasVoice: boolean;
   isStopping: boolean;
   onStop: () => void;
 }
 
 // Présentation seule : la pilule « Pilule compacte » de la maquette retenue (v1) : poignée, voyant
-// violet qui pulse, REC, chrono, icône du micro (état neutre : US-005 l'animera) et bouton « Arrêter ».
+// violet qui pulse, REC, chrono, icône du micro (barrée et grisée quand la vidéo est sans voix, comme
+// la classe `est-coupe` de la maquette) et bouton « Arrêter ».
 export function RecordingPill({
   elapsedSeconds,
+  hasVoice,
   isStopping,
   onStop,
 }: RecordingPillProps) {
+  const micLabel = hasVoice ? MIC_LABEL_ACTIVE : MIC_LABEL_MUTED;
   return (
     <div
       role="toolbar"
@@ -48,10 +57,15 @@ export function RecordingPill({
       </span>
       <span
         data-tauri-drag-region
-        title="Micro actif"
+        title={micLabel}
         role="img"
-        aria-label="Micro actif"
-        className="relative mx-0.5 inline-flex items-center justify-center text-(--texte-secondaire)"
+        aria-label={micLabel}
+        className={cn(
+          "relative mx-0.5 inline-flex items-center justify-center",
+          hasVoice
+            ? "text-(--texte-secondaire)"
+            : "text-(--desactive-texte) after:absolute after:h-0.5 after:w-[18px] after:-rotate-45 after:bg-current after:content-['']",
+        )}
       >
         <svg
           viewBox="0 0 24 24"

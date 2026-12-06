@@ -12,6 +12,8 @@ pub enum Notice {
     HotkeyTaken,
     /// La capture s'est arrêtée seule (écran débranché, écriture refusée) : la vidéo est gardée.
     CaptureStopped,
+    /// Le micro a disparu (débranché) : l'image continue, la suite de la vidéo est sans voix.
+    MicrophoneLost,
 }
 
 impl Notice {
@@ -20,6 +22,7 @@ impl Notice {
             Self::DiskFullAtStart | Self::DiskFullStopped => "Disque plein",
             Self::HotkeyTaken => "Raccourci indisponible",
             Self::CaptureStopped => "Enregistrement arrêté",
+            Self::MicrophoneLost => "Micro débranché",
         }
     }
 
@@ -37,6 +40,9 @@ impl Notice {
             Self::CaptureStopped => {
                 "L'enregistrement s'est arrêté : l'écran n'est plus disponible. Votre vidéo a été gardée dans Vidéos\\Wouzz."
             }
+            Self::MicrophoneLost => {
+                "Le micro n'est plus disponible. L'enregistrement continue, mais la suite de la vidéo n'aura pas de voix."
+            }
         }
     }
 }
@@ -45,11 +51,12 @@ impl Notice {
 mod tests {
     use super::*;
 
-    const ALL: [Notice; 4] = [
+    const ALL: [Notice; 5] = [
         Notice::DiskFullAtStart,
         Notice::DiskFullStopped,
         Notice::HotkeyTaken,
         Notice::CaptureStopped,
+        Notice::MicrophoneLost,
     ];
 
     #[test]
@@ -59,6 +66,13 @@ mod tests {
             assert!(!text.contains(":\\"), "{notice:?}");
             assert!(!text.contains("AppData"), "{notice:?}");
         }
+    }
+
+    #[test]
+    fn microphone_lost_says_the_recording_goes_on_without_naming_the_device() {
+        let body = Notice::MicrophoneLost.body();
+        assert!(body.contains("L'enregistrement continue"));
+        assert!(!body.to_lowercase().contains("usb"));
     }
 
     #[test]

@@ -18,8 +18,8 @@ use wasapi::{
 
 use crate::features::recording::domain::av_clock::VOICE_SAMPLE_RATE;
 use crate::features::recording::{
-    AudioPacket, AudioSink, MicStatus, Microphone, MicrophoneError, MicrophoneProbe,
-    MicrophoneRead, SharedClock, VoiceFeed,
+    AudioPacket, AudioSink, Microphone, MicrophoneError, MicrophoneRead, SharedClock, VoiceFeed,
+    VoiceLoss,
 };
 
 /// Attente maximale d'un paquet avant de rendre la main pour vérifier l'arrêt.
@@ -162,6 +162,7 @@ pub type SinkPort = Sender<Box<dyn AudioSink>>;
 /// Le fil de la voix : ouvre le micro, attend l'encodeur, puis lit jusqu'à l'arrêt.
 pub struct VoiceThread {
     stop: Arc<AtomicBool>,
+    loss: VoiceLoss,
     sink_port: Option<SinkPort>,
     handle: Option<JoinHandle<()>>,
 }
@@ -173,10 +174,16 @@ impl VoiceThread {
         let stop = Arc::new(AtomicBool::new(false));
         let (opened_tx, opened_rx) = mpsc::sync_channel(1);
         let (sink_port, sink_rx) = mpsc::channel();
-        let thread_stop = Arc::clone(&stop);
-        let handle = thread::spawn(move || voice_main(clock, &thread_stop, &opened_tx, &sink_rx));
+        let loss = VoiceLoss::default();
+        let job = VoiceJob {
+            clock,
+            loss: loss.clone(),
+            stop: Arc::clone(&stop),
+        };
+        let handle = thread::spawn(move || voice_main(job, &opened_tx, &sink_rx));
         let thread = Self {
             stop,
+            loss,
             sink_port: Some(sink_port),
             handle: Some(handle),
         };
@@ -190,6 +197,11 @@ impl VoiceThread {
     /// Le port à donner à la capture : elle y dépose l'encodeur dès qu'il existe.
     pub fn sink_port(&self) -> Option<SinkPort> {
         self.sink_port.clone()
+    }
+
+    /// Le micro a-t-il disparu en cours de route ? La voix est alors remplacée par du silence.
+    pub fn is_lost(&self) -> bool {
+        self.loss.is_lost()
     }
 
     /// Arrête la lecture et attend la fin du fil (le micro est alors fermé).
@@ -209,9 +221,15 @@ impl Drop for VoiceThread {
     }
 }
 
-fn voice_main(
+/// Ce que le fil de la voix partage avec l'enregistreur.
+struct VoiceJob {
     clock: SharedClock,
-    stop: &AtomicBool,
+    loss: VoiceLoss,
+    stop: Arc<AtomicBool>,
+}
+
+fn voice_main(
+    job: VoiceJob,
     opened: &mpsc::SyncSender<Result<(), MicrophoneError>>,
     sinks: &Receiver<Box<dyn AudioSink>>,
 ) {
@@ -229,35 +247,9 @@ fn voice_main(
     let _ = opened.send(Ok(()));
     // Sans encodeur (le démarrage a échoué), le port se ferme et le fil s'arrête ici.
     let Ok(sink) = sinks.recv() else { return };
-    if let Err(error) = VoiceFeed::new(clock, sink).run(&mut microphone, stop) {
+    let mut feed = VoiceFeed::new(job.clock, sink).with_loss(job.loss);
+    if let Err(error) = feed.run(&mut microphone, &job.stop) {
         log_failure(&format!("la voix s'arrête ({error:?})"));
-    }
-}
-
-/// La sonde d'avant le compte à rebours : ouvre le micro par défaut un instant, puis le referme.
-/// Elle le fait sur un fil à part, qui initialise COM lui-même et le rend en finissant.
-pub struct WasapiProbe;
-
-impl MicrophoneProbe for WasapiProbe {
-    fn check(&self) -> MicStatus {
-        match thread::spawn(probe_default_microphone).join() {
-            Ok(status) => status,
-            Err(_) => {
-                log_failure("sonde du micro interrompue");
-                MicStatus::NoMicrophone
-            }
-        }
-    }
-}
-
-fn probe_default_microphone() -> MicStatus {
-    if initialize_mta().is_err() {
-        return MicStatus::from_open_error(MicrophoneError::Open);
-    }
-    // Ouvert sans être démarré, le micro se referme en quittant la fonction : rien n'est enregistré.
-    match WasapiMicrophone::open() {
-        Ok(_microphone) => MicStatus::Available,
-        Err(error) => MicStatus::from_open_error(error),
     }
 }
 

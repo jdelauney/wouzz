@@ -29,6 +29,20 @@ export function listenRecordingStarted(
   );
 }
 
+// Nom de l'événement envoyé par le cœur quand la vidéo gagne ou perd la voix : sa charge est vraie
+// si elle porte la voix (voir `control_windows.rs`).
+const VOICE_STATE_EVENT = "voice-state";
+
+/**
+ * Écoute l'état de la voix de la vidéo en cours ; `onChange` reçoit vrai si elle porte la voix.
+ * Renvoie la fonction qui arrête l'écoute.
+ */
+export function listenVoiceState(
+  onChange: (hasVoice: boolean) => void,
+): Promise<() => void> {
+  return listen<boolean>(VOICE_STATE_EVENT, (event) => onChange(event.payload));
+}
+
 /** Quel avertissement du micro afficher : aucun micro branché, ou accès refusé par Windows. */
 export type MicWarningKind = "no-microphone" | "access-denied";
 

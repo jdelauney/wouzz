@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import {
   listenRecordingStarted,
+  listenVoiceState,
   notifyWindowReady,
   requestStopRecording,
 } from "@/shared/lib/recording-api";
@@ -25,20 +26,25 @@ function useElapsedSeconds(startedAt: number | null): number {
 export function RecordingBar() {
   const [startedAt, setStartedAt] = useState<number | null>(null);
   const [isStopping, setIsStopping] = useState(false);
+  // Avec voix tant que le cœur ne dit pas le contraire (il le dit juste après le départ).
+  const [hasVoice, setHasVoice] = useState(true);
   const elapsedSeconds = useElapsedSeconds(startedAt);
 
   useEffect(() => {
     let isCancelled = false;
-    let unlisten: (() => void) | undefined;
-    // L'écouteur se pose avant de prévenir le cœur : il ne montre la barre (et n'envoie le départ)
-    // qu'ensuite, donc aucun départ n'est manqué.
-    listenRecordingStarted(setStartedAt)
-      .then((stopListening) => {
+    let unlisteners: Array<() => void> = [];
+    // Les écouteurs se posent avant de prévenir le cœur : il ne montre la barre (et n'envoie le
+    // départ ni l'état de la voix) qu'ensuite, donc rien n'est manqué.
+    Promise.all([
+      listenRecordingStarted(setStartedAt),
+      listenVoiceState(setHasVoice),
+    ])
+      .then((stopListeners) => {
         if (isCancelled) {
-          stopListening();
+          for (const stopListening of stopListeners) stopListening();
           return;
         }
-        unlisten = stopListening;
+        unlisteners = stopListeners;
         return notifyWindowReady();
       })
       .catch((error) => {
@@ -46,7 +52,7 @@ export function RecordingBar() {
       });
     return () => {
       isCancelled = true;
-      unlisten?.();
+      for (const stopListening of unlisteners) stopListening();
     };
   }, []);
 
@@ -66,6 +72,7 @@ export function RecordingBar() {
     <main className="flex h-screen w-screen items-start justify-center pt-3">
       <RecordingPill
         elapsedSeconds={elapsedSeconds}
+        hasVoice={hasVoice}
         isStopping={isStopping}
         onStop={stop}
       />

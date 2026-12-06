@@ -41,6 +41,7 @@ pub struct RecordingSession {
     disk_guard: Option<DiskGuard>,
     disk_watch: Option<DiskWatch>,
     capture_watch: Option<CaptureWatch>,
+    voice_watch: Option<CaptureWatch>,
     /// La prochaine vidéo (ou celle en cours) porte-t-elle la voix ? Non après « Enregistrer sans voix ».
     has_voice: bool,
 }
@@ -54,6 +55,7 @@ impl RecordingSession {
             disk_guard: None,
             disk_watch: None,
             capture_watch: None,
+            voice_watch: None,
             has_voice: true,
         }
     }
@@ -83,14 +85,27 @@ impl RecordingSession {
         }
     }
 
+    /// Garde la surveillance du micro le temps de l'enregistrement en cours.
+    pub fn watch_voice(&mut self, watch: CaptureWatch) {
+        if self.state.is_recording() {
+            self.voice_watch = Some(watch);
+        }
+    }
+
     /// Décide, avant le démarrage, si la vidéo portera la voix du micro.
     pub fn choose_voice(&mut self, has_voice: bool) {
         self.has_voice = has_voice;
     }
 
-    /// La vidéo porte-t-elle la voix ? Sert le voyant du micro de la barre (T16).
+    /// La vidéo porte-t-elle la voix ? Sert le voyant du micro de la barre. En cours
+    /// d'enregistrement, l'enregistreur a le dernier mot : le micro peut avoir disparu.
     pub fn has_voice(&self) -> bool {
-        self.has_voice
+        self.has_voice && !self.has_lost_voice()
+    }
+
+    /// Le créateur voulait la voix, et le micro est absent ou a disparu depuis le départ.
+    pub fn has_lost_voice(&self) -> bool {
+        self.state.is_recording() && self.has_voice && !self.recorder.has_voice()
     }
 
     pub fn state(&self) -> RecordingState {
@@ -138,6 +153,7 @@ impl RecordingSession {
         // Fin des surveillances, quelle que soit la cause de l'arrêt (leurs fils ne tiennent pas ce verrou).
         self.disk_watch = None;
         self.capture_watch = None;
+        self.voice_watch = None;
         let stopping = self
             .state
             .begin_stopping()

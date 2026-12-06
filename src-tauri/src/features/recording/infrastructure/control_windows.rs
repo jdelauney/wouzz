@@ -24,6 +24,8 @@ const BAR_LABEL: &str = "recording-bar";
 /// Événement envoyé à la barre quand la capture tourne ; sa charge est l'instant de départ
 /// (millisecondes depuis 1970), d'où elle calcule le chrono.
 pub const EVENT_RECORDING_STARTED: &str = "recording-started";
+/// Événement envoyé à la barre quand la vidéo gagne ou perd la voix ; sa charge est vraie si elle l'a.
+pub const EVENT_VOICE_STATE: &str = "voice-state";
 
 const COUNTDOWN_DURATION: Duration = Duration::from_secs(3);
 /// Temps laissé à une fenêtre pour charger son contenu avant qu'on s'en passe.
@@ -221,6 +223,11 @@ impl RecordingControls for ControlWindows {
     fn close_windows(&self) {
         self.destroy(COUNTDOWN_LABEL);
         self.destroy(BAR_LABEL);
+    }
+
+    fn set_voice(&self, has_voice: bool) {
+        // Barre déjà fermée (arrêt en cours) : il n'y a plus d'icône à mettre à jour.
+        let _ = self.app.emit_to(BAR_LABEL, EVENT_VOICE_STATE, has_voice);
     }
 }
 

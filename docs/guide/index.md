@@ -5,17 +5,17 @@
 
 ## Où en êtes-vous ?
 
-Première version (US Indispensables planifiées) : 15/22 tâche(s) terminée(s).
+Première version (US Indispensables planifiées) : 16/22 tâche(s) terminée(s).
 
-Prochaine commande à copier : US-005 a des tâches à réaliser, à commencer par T16 – Voir si la voix est enregistrée, et garder la vidéo si le micro se débranche.
+Prochaine commande à copier : US-007 a des tâches à réaliser, à commencer par T17 – Retrouver « Tutoriel » actif à chaque lancement, même avec des réglages abîmés.
 
 ```
-/pulse:spirc US-005
+/pulse:spirc US-007
 ```
 
 C'est la même que `/pulse:status`, sauf une fois le site en ligne ou quand des versions enregistrées ne sont pas encore envoyées : tapez alors `/pulse:status` pour l'étape à jour.
 
-Tâche à reprendre : **T16 – Voir si la voix est enregistrée, et garder la vidéo si le micro se débranche** (⬜ à faire), US `US-005`, dans [enregistrer-une-video/US-005-ajouter-la-voix-du-micro.md](enregistrer-une-video/US-005-ajouter-la-voix-du-micro.md).
+Tâche à reprendre : **T17 – Retrouver « Tutoriel » actif à chaque lancement, même avec des réglages abîmés** (⬜ à faire), US `US-007`, dans [demarrer-sans-configuration/US-007-demarrer-avec-le-prereglage-tutoriel.md](demarrer-sans-configuration/US-007-demarrer-avec-le-prereglage-tutoriel.md).
 
 ## Avant de construire
 
@@ -36,7 +36,7 @@ Tâche à reprendre : **T16 – Voir si la voix est enregistrée, et garder la v
 | curseur-en-evidence | US-002 – Voir chaque clic | Indispensable | 2 | 2/2 | [curseur-en-evidence/US-002-voir-chaque-clic.md](curseur-en-evidence/US-002-voir-chaque-clic.md) |
 | curseur-en-evidence | US-003 – Afficher les touches pressées | Indispensable | 4 | 4/4 | [curseur-en-evidence/US-003-afficher-les-touches-pressees.md](curseur-en-evidence/US-003-afficher-les-touches-pressees.md) |
 | enregistrer-une-video | US-004 – Enregistrer l'écran avec les effets | Indispensable | 4 | 4/4 | [enregistrer-une-video/US-004-enregistrer-l-ecran-avec-les-effets.md](enregistrer-une-video/US-004-enregistrer-l-ecran-avec-les-effets.md) |
-| enregistrer-une-video | US-005 – Ajouter la voix du micro | Indispensable | 3 | 2/3 | [enregistrer-une-video/US-005-ajouter-la-voix-du-micro.md](enregistrer-une-video/US-005-ajouter-la-voix-du-micro.md) |
+| enregistrer-une-video | US-005 – Ajouter la voix du micro | Indispensable | 3 | 3/3 | [enregistrer-une-video/US-005-ajouter-la-voix-du-micro.md](enregistrer-une-video/US-005-ajouter-la-voix-du-micro.md) |
 | demarrer-sans-configuration | US-007 – Démarrer avec le préréglage « Tutoriel » | Indispensable | 3 | 0/3 | [demarrer-sans-configuration/US-007-demarrer-avec-le-prereglage-tutoriel.md](demarrer-sans-configuration/US-007-demarrer-avec-le-prereglage-tutoriel.md) |
 | enregistrer-une-video | US-006 – Retrouver la vidéo à la fin | Indispensable | 3 | 0/3 | [enregistrer-une-video/US-006-retrouver-la-video-a-la-fin.md](enregistrer-une-video/US-006-retrouver-la-video-a-la-fin.md) |
 

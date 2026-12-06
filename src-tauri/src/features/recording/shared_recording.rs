@@ -40,6 +40,12 @@ impl SharedRecording {
             .is_some_and(|session| session.has_capture_ended())
     }
 
+    /// Le micro a-t-il disparu ? Sans attendre, comme `has_capture_ended`.
+    pub fn has_lost_voice(&self) -> bool {
+        self.try_lock()
+            .is_some_and(|session| session.has_lost_voice())
+    }
+
     /// Prend la session et attend qu'un démarrage ou un arrêt en cours se termine.
     pub(super) fn lock_waiting(&self) -> MutexGuard<'_, RecordingSession> {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
