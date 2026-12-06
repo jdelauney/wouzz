@@ -1,0 +1,31 @@
+# --- Secrets : ne jamais les envoyer vers le dépôt distant ---
+.env
+.env.*
+!.env.example
+!.env.sample
+!.env.template
+.dev.vars
+.envrc
+*.pem
+# identifiants personnels téléchargés (Google Cloud…) : jamais dans le dépôt
+client_secret*.json
+*service-account*.json
+
+# --- Worktrees : copies de travail créées par /pulse:implement ou /pulse:spirc ---
+.claude/worktrees/
+
+# --- Travail en cours : décision en attente, propre à cette machine ---
+aidd_docs/tasks/in-progress.md
+
+# --- Réalisation en cours, captures de vérification et des maquettes : propres à cette machine ---
+aidd_docs/tasks/realisation.json
+aidd_docs/captures/
+docs/design/**/captures/
+
+# --- Fichiers système ---
+.DS_Store
+Thumbs.db
+*.log
+
+# Les fichiers générés propres à la pile retenue (dépendances installées, constructions…)
+# sont ajoutés par /pulse:tech lors de la mise en place.
