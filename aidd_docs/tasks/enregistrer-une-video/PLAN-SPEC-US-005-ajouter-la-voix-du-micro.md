@@ -132,10 +132,10 @@ Classes et patrons de conception : `AvClock` (domaine : horodatage → position 
 
 > US terminée quand : la voix du créateur s'entend dans la vidéo, en même temps que ses gestes, même après 30 minutes ; sans micro ou sans accès, il est averti avant de commencer et peut enregistrer sans voix.
 
-- [ ] **T14 – Entendre sa voix dans la vidéo, synchronisée avec l'image** · US-005
+- [x] **T14 – Entendre sa voix dans la vidéo, synchronisée avec l'image** · US-005
   - Objectif : le micro par défaut de Windows est enregistré dans la vidéo MP4, sur la même horloge que l'image ; aucun décalage, même après 30 minutes
   - Dépend de : T10
-  - Fichiers : à créer : `src-tauri/src/features/recording/domain/av_clock.rs`, `src-tauri/src/features/recording/infrastructure/microphone.rs`, `src-tauri/tests/av_clock.rs` · à modifier : `src-tauri/src/features/recording/infrastructure/screen_recorder.rs`
+  - Fichiers : à créer : `src-tauri/src/features/recording/domain/av_clock.rs`, `src-tauri/src/features/recording/infrastructure/microphone.rs`, `src-tauri/tests/av_clock.rs`, `src-tauri/src/features/recording/voice_feed.rs`, `src-tauri/src/features/recording/infrastructure/video_encoding.rs` · à modifier : `src-tauri/src/features/recording/infrastructure/screen_recorder.rs`, `src-tauri/src/features/recording/mod.rs`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`
   - Vérification : US-005 critère 1 – dire « Je clique sur Insertion » en cliquant : dans la vidéo, la voix et l'onde du clic arrivent ensemble ; US-005 critère 4 – à la fin d'un enregistrement de 30 minutes, « top » et clic arrivent ensemble
   - Tests : « Horloge commune : à la 30e minute, le son et l'image gardent la même position », « Trou de 200 ms dans le son : silence inséré, pas de décalage ensuite » (intégration, `Microphone` doublé)
   - Attention : jamais d'horodatage par comptage d'échantillons seul (il dérive sur 30 minutes) : toujours l'horodatage QPC de WASAPI
@@ -182,3 +182,4 @@ Classes et patrons de conception : `AvClock` (domaine : horodatage → position 
 | Date | Tâche | Commit | Remarque (écart, limite connue, idée pour plus tard) |
 |---|---|---|---|
 | 2026-12-06 | — | — | plan validé (notification « micro débranché » visible dans la vidéo : acceptée pour cette version) |
+| 2026-12-06 | T14 | (ce commit) | mode autonome · test reporté au test groupé · rythme rapide · relecture de l'US à la fin ; 2 tests `av_clock` et 8 tests unitaires verts ; écarts de fichiers : `voice_feed.rs` (recalage des paquets), `video_encoding.rs` (encodeur partagé, `screen_recorder.rs` sous 300 lignes) ; `wasapi` 0.28.0 ajouté (pile retenue) ; origine de l'horloge = première image (l'encodeur la prend pour zéro) ; l'encodeur date le son en comptant les échantillons : chaque paquet est recalé sur l'horodatage QPC (silence inséré ou échantillons écartés, tolérance 20 ms) ; piège : `windows-capture` 2.0.1 crée toujours une piste AAC, vide si l'audio est désactivé (une vidéo « sans voix » garde donc une piste muette) ; hypothèse à vérifier au test groupé : horodatage des images et du son dans la même base QPC ; pour T15 : distinguer l'accès refusé et ouvrir le micro avant le compte à rebours ; pour T16 : combler le silence si le micro disparaît |

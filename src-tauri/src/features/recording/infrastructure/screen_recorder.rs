@@ -1,21 +1,18 @@
-// Capture de l'écran choisi au démarrage et encodage en MP4 H.264 (`windows-capture` 2.0.1 :
+// Capture de l'écran choisi au démarrage et encodage en MP4 H.264 + AAC (`windows-capture` 2.0.1 :
 // Windows.Graphics.Capture + encodeur matériel de Media Foundation).
 // Le calque d'effets (anneau, ondes, touches) est une fenêtre ordinaire de l'écran : il est capturé
 // avec lui, jamais redessiné. Les fenêtres de contrôle, elles, sont exclues de la capture.
+// La voix du micro (`microphone.rs`) entre dans le même encodeur, sur la même horloge que l'image.
 
 use std::error::Error;
 use std::ffi::c_void;
 use std::path::PathBuf;
-use std::sync::Once;
+use std::sync::{Arc, Mutex, Once, PoisonError};
 use std::thread;
 use std::time::Duration;
 
 use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
 use windows_capture::capture::{Context, GraphicsCaptureApiHandler};
-use windows_capture::encoder::{
-    AudioSettingsBuilder, ContainerSettingsBuilder, VideoEncoder, VideoSettingsBuilder,
-    VideoSettingsSubType,
-};
 use windows_capture::frame::Frame;
 use windows_capture::graphics_capture_api::InternalCaptureControl;
 use windows_capture::monitor::Monitor;
@@ -25,37 +22,66 @@ use windows_capture::settings::{
 };
 
 use super::frame_scaler::{SourceImage, scale_flipped};
-use crate::features::recording::domain::video_format::{
-    BITRATE, FRAME_RATE, VideoFormat, VideoSize,
-};
-use crate::features::recording::{Recorder, RecorderError, ScreenTarget};
+use super::microphone::{SinkPort, VoiceThread};
+use super::video_encoding::{EncoderSink, SharedEncoder, create_encoder, lock_encoder};
+use crate::features::recording::domain::av_clock::{AvClock, VOICE_SAMPLE_RATE};
+use crate::features::recording::domain::video_format::{FRAME_RATE, VideoFormat, VideoSize};
+use crate::features::recording::{Recorder, RecorderError, ScreenTarget, SharedClock};
 
 type BoxError = Box<dyn Error + Send + Sync>;
 
 /// Écart minimal demandé à Windows entre deux images (≈ 30 par seconde).
 const MIN_FRAME_INTERVAL: Duration = Duration::from_millis(1000 / FRAME_RATE as u64);
 
+/// Le lien entre la capture et le fil de la voix : l'horloge commune, et le port où déposer
+/// l'encodeur dès qu'il existe.
+struct VoiceLink {
+    clock: SharedClock,
+    sink_port: SinkPort,
+}
+
 /// Ce que le fil de capture reçoit au démarrage.
 struct CaptureJob {
     file: PathBuf,
     size: VideoSize,
+    voice: Option<VoiceLink>,
 }
 
 /// Reçoit chaque image de l'écran et la donne à l'encodeur.
 struct FrameWriter {
-    encoder: Option<VideoEncoder>,
+    encoder: SharedEncoder,
     size: VideoSize,
     /// Image réduite, réutilisée d'une image à l'autre.
     scaled: Vec<u8>,
+    /// Horloge commune avec la voix, si la vidéo en a une ; son origine est la première image.
+    clock: Option<SharedClock>,
+    origin_sent: bool,
 }
 
 impl FrameWriter {
     /// Clôt le fichier : l'encodeur écrit la fin du MP4, la vidéo devient lisible.
     fn finish(&mut self) -> Result<(), BoxError> {
-        match self.encoder.take() {
+        let encoder = lock_encoder(&self.encoder).take();
+        match encoder {
             Some(encoder) => Ok(encoder.finish()?),
             None => Ok(()),
         }
+    }
+
+    /// La première image donne l'origine de l'horloge commune : c'est aussi le zéro de l'encodeur.
+    fn mark_origin(&mut self, frame: &Frame) -> Result<(), BoxError> {
+        if self.origin_sent {
+            return Ok(());
+        }
+        if let Some(clock) = &self.clock {
+            let qpc = frame.timestamp()?.Duration;
+            clock
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .set_origin(qpc);
+        }
+        self.origin_sent = true;
+        Ok(())
     }
 
     /// Image d'une autre taille que la vidéo : réduite sur le processeur avant l'encodage.
@@ -73,7 +99,8 @@ impl FrameWriter {
         if !scale_flipped(&source, self.size, &mut self.scaled) {
             return Err("image d'écran inexploitable".into());
         }
-        let encoder = self.encoder.as_mut().ok_or("encodeur déjà fermé")?;
+        let mut guard = lock_encoder(&self.encoder);
+        let encoder = guard.as_mut().ok_or("encodeur déjà fermé")?;
         Ok(encoder.send_frame_buffer(&self.scaled, timestamp)?)
     }
 }
@@ -84,18 +111,32 @@ impl GraphicsCaptureApiHandler for FrameWriter {
 
     fn new(context: Context<Self::Flags>) -> Result<Self, Self::Error> {
         let job = context.flags;
-        let video = VideoSettingsBuilder::new(job.size.width, job.size.height)
-            .sub_type(VideoSettingsSubType::H264)
-            .bitrate(BITRATE)
-            .frame_rate(FRAME_RATE);
-        // Pas de son dans cette version (micro : US-005).
-        let audio = AudioSettingsBuilder::default().disabled(true);
-        let encoder =
-            VideoEncoder::new(video, audio, ContainerSettingsBuilder::default(), &job.file)?;
+        let mut voice = job.voice.as_ref();
+        let encoder = match create_encoder(&job.file, job.size, voice.is_some()) {
+            Ok(encoder) => encoder,
+            // Une voix qui empêcherait la vidéo de démarrer ne vaut pas la vidéo : on la retire.
+            Err(error) if voice.is_some() => {
+                log_failure(&format!("piste de voix refusée, vidéo sans voix ({error})"));
+                voice = None;
+                create_encoder(&job.file, job.size, false)?
+            }
+            Err(error) => return Err(error.into()),
+        };
+        let encoder: SharedEncoder = Arc::new(Mutex::new(Some(encoder)));
+        let clock = voice.map(|link| {
+            let sink = EncoderSink {
+                encoder: Arc::clone(&encoder),
+            };
+            // Le fil de la voix attend ce dépôt pour commencer à lire le micro.
+            let _ = link.sink_port.send(Box::new(sink));
+            Arc::clone(&link.clock)
+        });
         Ok(Self {
-            encoder: Some(encoder),
+            encoder,
             size: job.size,
             scaled: Vec::new(),
+            clock,
+            origin_sent: false,
         })
     }
 
@@ -104,8 +145,10 @@ impl GraphicsCaptureApiHandler for FrameWriter {
         frame: &mut Frame,
         _control: InternalCaptureControl,
     ) -> Result<(), Self::Error> {
+        self.mark_origin(frame)?;
         if frame.width() == self.size.width && frame.height() == self.size.height {
-            let encoder = self.encoder.as_mut().ok_or("encodeur déjà fermé")?;
+            let mut guard = lock_encoder(&self.encoder);
+            let encoder = guard.as_mut().ok_or("encodeur déjà fermé")?;
             return Ok(encoder.send_frame(frame)?);
         }
         self.send_scaled(frame)
@@ -119,12 +162,22 @@ type Capture = windows_capture::capture::CaptureControl<FrameWriter, BoxError>;
 #[derive(Default)]
 pub struct ScreenRecorder {
     capture: Option<Capture>,
+    voice: Option<VoiceThread>,
 }
 
 impl ScreenRecorder {
     pub fn new() -> Self {
         Self::default()
     }
+}
+
+/// Ouvre le micro par défaut et prépare son lien avec la capture. Sans micro exploitable, la
+/// vidéo part sans voix (l'avertissement au créateur est l'affaire de T15).
+fn open_voice() -> Option<(VoiceThread, VoiceLink)> {
+    let clock: SharedClock = Arc::new(Mutex::new(AvClock::new(VOICE_SAMPLE_RATE)));
+    let thread = VoiceThread::open(Arc::clone(&clock)).ok()?;
+    let sink_port = thread.sink_port()?;
+    Some((thread, VoiceLink { clock, sink_port }))
 }
 
 impl Recorder for ScreenRecorder {
@@ -134,9 +187,11 @@ impl Recorder for ScreenRecorder {
         }
         keep_com_alive();
         let monitor = Monitor::from_raw_hmonitor(screen.handle as *mut c_void);
+        let (voice, link) = open_voice().unzip();
         let job = CaptureJob {
             file,
             size: VideoFormat::output_size(screen.width, screen.height),
+            voice: link,
         };
         let settings = Settings::new(
             monitor,
@@ -153,11 +208,16 @@ impl Recorder for ScreenRecorder {
             RecorderError::Start
         })?;
         self.capture = Some(capture);
+        self.voice = voice;
         Ok(())
     }
 
     fn stop(&mut self) -> Result<(), RecorderError> {
         let capture = self.capture.take().ok_or(RecorderError::NotRunning)?;
+        // La voix s'arrête d'abord : plus aucun son n'arrive quand on clôt l'encodeur.
+        if let Some(voice) = self.voice.take() {
+            voice.stop();
+        }
         let writer = capture.callback();
         let ended_alone = capture.is_finished();
         let stopped = capture.stop();

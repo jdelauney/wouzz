@@ -5,26 +5,26 @@
 
 ### T14 – Entendre sa voix dans la vidéo, synchronisée avec l'image
 
-Statut : ⬜ à faire · US-005
+Statut : ✅ terminée · US-005
 
 > le micro par défaut de Windows est enregistré dans la vidéo MP4, sur la même horloge que l'image ; aucun décalage, même après 30 minutes
 
-- [ ] 🔵 Réaliser
+- [x] 🔵 Réaliser
   ```
   /pulse:implement US-005 T14
   ```
-- [ ] 🔵 Relire, puis tester vous-même
+- [x] 🔵 Relire, puis tester vous-même
   ```
   /pulse:review T14
   ```
-- [ ] 🔵 Enregistrer la version
+- [x] 🔵 Enregistrer la version
   ```
   /pulse:commit
   ```
 - ⚪ Ou les trois d'un coup, avec des points d'arrêt : `/pulse:spirc US-005 T14`
 
 🧪 Ce que vous vérifierez : US-005 critère 1 – dire « Je clique sur Insertion » en cliquant : dans la vidéo, la voix et l'onde du clic arrivent ensemble ; US-005 critère 4 – à la fin d'un enregistrement de 30 minutes, « top » et clic arrivent ensemble
-📄 Fichiers concernés : à créer : `src-tauri/src/features/recording/domain/av_clock.rs`, `src-tauri/src/features/recording/infrastructure/microphone.rs`, `src-tauri/tests/av_clock.rs` · à modifier : `src-tauri/src/features/recording/infrastructure/screen_recorder.rs`
+📄 Fichiers concernés : à créer : `src-tauri/src/features/recording/domain/av_clock.rs`, `src-tauri/src/features/recording/infrastructure/microphone.rs`, `src-tauri/tests/av_clock.rs`, `src-tauri/src/features/recording/voice_feed.rs`, `src-tauri/src/features/recording/infrastructure/video_encoding.rs` · à modifier : `src-tauri/src/features/recording/infrastructure/screen_recorder.rs`, `src-tauri/src/features/recording/mod.rs`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`
 
 ### T15 – Être averti sans micro ou sans accès, et pouvoir enregistrer sans voix
 
@@ -32,7 +32,6 @@ Statut : ⬜ à faire · US-005
 
 > avant le compte à rebours, sans micro : « Aucun micro trouvé » avec « Enregistrer sans voix » et « Annuler » ; accès refusé : l'explication, « Ouvrir les paramètres du micro », « Enregistrer sans voix », « Annuler » ; la fenêtre n'est jamais dans la vidéo
 
-- ⚠️ Avant : terminer et enregistrer T14 – Entendre sa voix dans la vidéo, synchronisée avec l'image.
 - ⚠️ Action de votre part : Tests : aucun (rythme rapide : « Aucun micro branché : avertissement, puis enregistrement sans voix », « Aucun micro branché, « Annuler » : rien ne démarre », « Accès au micro refusé dans Windows : explication et lien vers les paramètres » sont `@manuel`)
 - [ ] 🔵 Réaliser
   ```

@@ -5,14 +5,17 @@ use std::path::{Path, PathBuf};
 
 pub use capture_watch::CaptureWatch;
 pub use disk_guard::{DiskFull, DiskGuard, DiskWatch, OnFull};
+pub use domain::av_clock::AvClock;
 pub use domain::notice::Notice;
 pub use domain::recording_state::{DiskLimits, RecordingState};
 pub use domain::video_naming::LocalMoment;
 pub use recording_service::{RecordingService, StopAction, ToggleOutcome};
 pub use session::{RecordingSession, SessionError, StartContext};
 pub use shared_recording::SharedRecording;
+pub use voice_feed::{SharedClock, VoiceFeed};
 
 pub mod domain {
+    pub mod av_clock;
     pub mod notice;
     pub mod recording_state;
     pub mod video_format;
@@ -23,9 +26,11 @@ pub mod infrastructure {
     pub mod control_windows;
     pub mod disk_space;
     pub mod frame_scaler;
+    pub mod microphone;
     pub mod screen_recorder;
     pub mod system_context;
     pub mod toast_notifier;
+    pub mod video_encoding;
     pub mod video_folder;
 }
 
@@ -34,6 +39,7 @@ pub mod disk_guard;
 pub mod recording_service;
 pub mod session;
 pub mod shared_recording;
+pub mod voice_feed;
 
 /// L'écran à enregistrer, choisi UNE fois au moment de « Démarrer » : le compte à rebours, la barre
 /// et la capture s'y rapportent tous, même si le curseur change d'écran pendant le 3-2-1.
@@ -99,4 +105,46 @@ pub trait DiskSpace: Send + Sync {
 /// les tests utilisent une doublure.
 pub trait Notifier: Send + Sync {
     fn notify(&self, notice: Notice);
+}
+
+/// Un paquet de voix : mono, 16 bits, 48 kHz, avec l'instant QPC (100 ns) de son premier
+/// échantillon, donné par Windows à la capture.
+pub struct AudioPacket {
+    pub qpc_start: i64,
+    pub samples: Vec<i16>,
+}
+
+/// Ce qu'un appel de lecture du micro a rapporté.
+pub enum MicrophoneRead {
+    Packet(AudioPacket),
+    /// Rien de nouveau pour l'instant : l'appelant peut vérifier s'il doit s'arrêter.
+    Idle,
+    /// Le flux est terminé (doublures de test ; un vrai micro ne se termine pas seul).
+    Ended,
+}
+
+/// Ce qui empêche d'ouvrir ou de continuer à lire le micro. Le détail technique va au journal,
+/// jamais au créateur.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MicrophoneError {
+    /// Aucun micro exploitable à l'ouverture.
+    Open,
+    /// La lecture du micro a échoué en cours de route.
+    Read,
+    /// L'encodeur ne reçoit plus de son.
+    Write,
+}
+
+/// Le micro par défaut de Windows ; l'adaptateur est `WasapiMicrophone`, les tests utilisent une
+/// doublure. Un micro vit sur le fil qui l'a ouvert (objets COM) : il n'est donc pas `Send`.
+pub trait Microphone {
+    /// Rend le paquet suivant, ou `Idle` si rien n'est arrivé dans un court délai.
+    fn read(&mut self) -> Result<MicrophoneRead, MicrophoneError>;
+}
+
+/// Où va la voix : l'encodeur MP4 (adaptateur de `screen_recorder`), ou une doublure de test.
+/// Le son reçu est daté par son nombre d'échantillons : `VoiceFeed` garantit qu'il colle à
+/// l'horloge commune en insérant du silence ou en écartant des échantillons.
+pub trait AudioSink: Send {
+    fn write(&mut self, samples: &[i16]) -> Result<(), MicrophoneError>;
 }
