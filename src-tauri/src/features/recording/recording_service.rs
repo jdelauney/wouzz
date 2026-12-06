@@ -9,6 +9,7 @@ use std::thread;
 use std::time::Duration;
 
 use super::capture_watch::CaptureWatch;
+use super::domain::recording_state::RecordingState;
 use super::infrastructure::system_context;
 use super::session::{RecordingSession, SessionError, StartContext};
 use super::shared_recording::SharedRecording;
@@ -76,6 +77,12 @@ impl RecordingService {
     /// Un enregistrement est-il en cours ? (Faux aussi pendant un démarrage ou un arrêt.)
     pub fn is_recording(&self) -> bool {
         self.shared.is_recording()
+    }
+
+    /// Un enregistrement est-il en cours ou en train de démarrer ? Attend la fin d'un démarrage ou
+    /// d'un arrêt : à ne pas appeler depuis le fil principal.
+    pub fn is_busy_waiting(&self) -> bool {
+        self.shared.lock_waiting().state() != RecordingState::Ready
     }
 
     /// Ferme le compte à rebours et la barre (sortie de Wouzz).
@@ -231,7 +238,15 @@ impl RecordingService {
     fn stop_session(&self, session: &mut RecordingSession) -> ToggleOutcome {
         // La barre disparaît tout de suite : l'arrêt de l'encodeur peut prendre une seconde ou deux.
         self.controls.close_windows();
-        match session.stop() {
+        // La fenêtre de fin s'ouvre pendant que l'encodeur ferme le fichier : « Finalisation… ».
+        let finish = session
+            .video_in_progress()
+            .and_then(|(video, screen)| self.controls.show_finish(video, screen));
+        let result = session.stop();
+        if let Some(id) = finish {
+            self.controls.video_finalized(id, result.is_ok());
+        }
+        match result {
             Ok(_) => ToggleOutcome::Stopped,
             Err(error) => ToggleOutcome::Failed(error),
         }

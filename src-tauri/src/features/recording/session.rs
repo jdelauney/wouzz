@@ -5,9 +5,11 @@
 
 use std::io;
 use std::path::{Path, PathBuf};
+use std::time::Instant;
 
 use super::capture_watch::CaptureWatch;
 use super::disk_guard::{DiskGuard, DiskWatch, OnFull};
+use super::domain::finished_video::FinishedVideo;
 use super::domain::recording_state::RecordingState;
 use super::domain::video_naming::LocalMoment;
 use super::infrastructure::video_folder;
@@ -38,6 +40,8 @@ pub struct RecordingSession {
     recorder: Box<dyn Recorder>,
     state: RecordingState,
     file: Option<PathBuf>,
+    /// Où et quand la capture a commencé : la durée de la vidéo et l'écran de sa fenêtre de fin.
+    capture: Option<(Instant, ScreenTarget)>,
     disk_guard: Option<DiskGuard>,
     disk_watch: Option<DiskWatch>,
     capture_watch: Option<CaptureWatch>,
@@ -52,6 +56,7 @@ impl RecordingSession {
             recorder,
             state: RecordingState::Ready,
             file: None,
+            capture: None,
             disk_guard: None,
             disk_watch: None,
             capture_watch: None,
@@ -148,6 +153,7 @@ impl RecordingSession {
             Ok(recording) => {
                 self.state = recording;
                 self.file = Some(file.clone());
+                self.capture = Some((Instant::now(), context.screen));
                 Ok(file)
             }
             Err(error) => {
@@ -155,6 +161,14 @@ impl RecordingSession {
                 Err(error)
             }
         }
+    }
+
+    /// La vidéo en cours, telle qu'elle sera à l'arrêt (durée mesurée maintenant), avec l'écran
+    /// enregistré ; `None` hors enregistrement. À lire juste avant `stop`.
+    pub fn video_in_progress(&self) -> Option<(FinishedVideo, ScreenTarget)> {
+        let (started, screen) = self.capture?;
+        let file = self.file.clone()?;
+        Some((FinishedVideo::finalizing(file, started.elapsed()), screen))
     }
 
     /// Arrête l'enregistrement en cours et renvoie le fichier de la vidéo, lisible.
@@ -171,6 +185,7 @@ impl RecordingSession {
         // Quoi qu'il arrive à l'arrêt, une nouvelle prise redevient possible.
         self.state = stopping.finish().unwrap_or(RecordingState::Ready);
         let file = self.file.take();
+        self.capture = None;
         match (result, file) {
             (Ok(()), Some(file)) => Ok(file),
             (Ok(()), None) => Err(SessionError::NotRecording),

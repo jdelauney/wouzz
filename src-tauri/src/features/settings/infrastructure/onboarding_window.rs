@@ -7,6 +7,7 @@
 // Règle du projet : comme les autres fenêtres de contrôle, elle est protégée AVANT d'être montrée
 // (`ControlWindows::open_hidden`) ; l'accueil n'apparaît jamais dans une vidéo.
 
+use std::borrow::Cow;
 use std::sync::Arc;
 use std::thread;
 use std::time::Duration;
@@ -28,7 +29,7 @@ pub const ONBOARDING_LABEL: &str = "onboarding";
 // à 640 px (40 rem, maquette). Sur un écran plus bas, `fitted_height` la réduit pour qu'elle tienne.
 const ONBOARDING_HEIGHT: f64 = 600.0;
 const ONBOARDING_WINDOW: WindowSpec = WindowSpec {
-    label: ONBOARDING_LABEL,
+    label: Cow::Borrowed(ONBOARDING_LABEL),
     width: 544.0,
     height: ONBOARDING_HEIGHT,
     anchor: Anchor::Center,

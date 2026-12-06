@@ -6,6 +6,7 @@
 // Règle du projet : comme les autres fenêtres de contrôle, elle est protégée AVANT d'être montrée
 // (`ControlWindows::open_hidden`) ; si elle ne peut l'être, elle ne s'ouvre pas et rien ne démarre.
 
+use std::borrow::Cow;
 use std::sync::mpsc::{self, Sender};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
@@ -23,7 +24,7 @@ pub const MIC_WARNING_LABEL: &str = "mic-warning";
 
 // Une boîte de dialogue : le texte le plus long (accès refusé) tient dans cette hauteur.
 const MIC_WARNING_WINDOW: WindowSpec = WindowSpec {
-    label: MIC_WARNING_LABEL,
+    label: Cow::Borrowed(MIC_WARNING_LABEL),
     width: 460.0,
     height: 320.0,
     anchor: Anchor::Center,

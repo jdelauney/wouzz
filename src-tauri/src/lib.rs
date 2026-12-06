@@ -20,6 +20,10 @@ use features::overlay::infrastructure::overlay_window::OverlayWindow;
 use features::recording::infrastructure::capture_protection::warn_if_lifted;
 use features::recording::infrastructure::control_windows::{ControlWindows, window_ready};
 use features::recording::infrastructure::disk_space::{VolumeDiskSpace, configured_limits};
+use features::recording::infrastructure::finish_window::{
+    FinishWindows, close_finish, finish_video, open_finished_video, open_videos_folder,
+    reveal_finished_video,
+};
 use features::recording::infrastructure::mic_warning_window::{
     MicWarningWindow, answer_mic_warning, mic_warning_kind, open_microphone_settings,
 };
@@ -67,12 +71,15 @@ fn manage_recording(app: &tauri::App, notifier: &Arc<dyn Notifier>) {
     // Avant le compte à rebours, un micro absent ou refusé par Windows s'annonce dans la fenêtre « mic-warning ».
     let warning = MicWarningWindow::new(windows.clone());
     let gate = MicrophoneGate::new(Arc::new(WasapiProbe), Arc::new(warning.clone()));
-    // La commande `window_ready` lit les fenêtres dans l'état de l'app ; le service en tient une copie.
+    // À l'arrêt, la fenêtre de fin s'ouvre : le service passe par `FinishWindows`, qui enveloppe les
+    // fenêtres de contrôle. La commande `window_ready` les lit dans l'état de l'app ; le service en tient une copie.
+    let finish = FinishWindows::new(windows.clone());
     app.manage(
-        RecordingService::new(shared, Arc::new(windows.clone()), Arc::clone(notifier))
+        RecordingService::new(shared, Arc::new(finish.clone()), Arc::clone(notifier))
             .with_microphone_gate(Arc::new(gate)),
     );
     app.manage(windows);
+    app.manage(finish);
     app.manage(warning);
 }
 
@@ -157,6 +164,11 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             window_ready,
             stop_recording,
+            finish_video,
+            open_finished_video,
+            reveal_finished_video,
+            open_videos_folder,
+            close_finish,
             mic_warning_kind,
             answer_mic_warning,
             open_microphone_settings,

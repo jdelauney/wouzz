@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 pub use capture_watch::CaptureWatch;
 pub use disk_guard::{DiskFull, DiskGuard, DiskWatch, OnFull};
 pub use domain::av_clock::AvClock;
+pub use domain::finished_video::{FinishedVideo, VideoState};
 pub use domain::notice::Notice;
 pub use domain::recording_state::{DiskLimits, RecordingState};
 pub use domain::video_naming::LocalMoment;
@@ -19,6 +20,7 @@ pub use voice_feed::{SharedClock, VoiceFeed, VoiceLoss, wait_for_sink};
 
 pub mod domain {
     pub mod av_clock;
+    pub mod finished_video;
     pub mod notice;
     pub mod recording_state;
     pub mod video_format;
@@ -29,6 +31,7 @@ pub mod infrastructure {
     pub mod capture_protection;
     pub mod control_windows;
     pub mod disk_space;
+    pub mod finish_window;
     pub mod frame_scaler;
     pub mod mic_level;
     pub mod mic_warning_window;
@@ -44,6 +47,7 @@ pub mod infrastructure {
 
 pub mod capture_watch;
 pub mod disk_guard;
+pub mod finish;
 pub mod microphone_gate;
 pub mod recording_service;
 pub mod session;
@@ -123,6 +127,15 @@ pub trait RecordingControls: Send + Sync {
     fn close_windows(&self);
     /// Dit à la barre si la vidéo porte la voix (icône du micro barrée sinon). Sans effet par défaut.
     fn set_voice(&self, _has_voice: bool) {}
+    /// L'arrêt commence : ouvre la fenêtre de fin de cette vidéo (« Finalisation… ») sur cet écran,
+    /// sans attendre qu'elle s'affiche. Rend le numéro à donner à `video_finalized`. Par défaut,
+    /// aucune fenêtre : une doublure de test n'en a pas.
+    fn show_finish(&self, _video: FinishedVideo, _screen: ScreenTarget) -> Option<u32> {
+        None
+    }
+    /// L'encodeur a fermé le fichier (`true`) ou n'a pas pu le terminer (`false`) : la fenêtre de
+    /// fin de ce numéro passe à « prête », ou se ferme.
+    fn video_finalized(&self, _id: u32, _is_ready: bool) {}
 }
 
 /// L'espace libre d'un disque ; l'adaptateur Windows est `VolumeDiskSpace`, les tests utilisent

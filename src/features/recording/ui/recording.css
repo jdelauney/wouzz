@@ -73,3 +73,22 @@ html[data-control-window] body {
 .bar-pill:active .bar-handle::before {
   opacity: 1;
 }
+
+/* Fenêtre de fin : la roue de « Finalisation de la vidéo… » tourne à vitesse constante (un tour en
+   800 ms) ; un message du cœur apparaît en glissant de 4 px. Maquette US-006, état « finalisation ». */
+@keyframes finish-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@keyframes finish-message {
+  from {
+    opacity: 0;
+    transform: translateY(-0.25rem);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}

@@ -18,6 +18,12 @@
       "permissions": []
     },
     {
+      "identifier": "finish",
+      "description": "Fenêtres de fin d'enregistrement (une par vidéo) : écouter « vidéo prête », rien d'autre ; ses commandes (ouvrir, afficher dans le dossier, fermer) sont celles de l'app, sans permission Tauri",
+      "windows": ["finish-*"],
+      "permissions": ["core:event:allow-listen", "core:event:allow-unlisten"]
+    },
+    {
       "identifier": "onboarding",
       "description": "Fenêtre d'accueil du premier lancement : écouter la vérification du micro, déplacer la fenêtre, rien d'autre ; ses commandes sont celles de l'app, sans permission Tauri",
       "windows": ["onboarding"],

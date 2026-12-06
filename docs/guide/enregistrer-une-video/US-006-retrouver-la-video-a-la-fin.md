@@ -5,27 +5,27 @@
 
 ### T20 – Voir sa vidéo à l'arrêt, l'ouvrir ou la retrouver dans son dossier
 
-Statut : ⬜ à faire · US-006
+Statut : ✅ terminée · US-006
 
 > à l'arrêt d'un enregistrement, la fenêtre de fin s'ouvre en haut au centre : « Finalisation de la vidéo… » tant que le fichier s'écrit, puis le nom, la durée, « Ouvrir », « Afficher dans le dossier » ; « Fermer » ou Échap la ferment ; une vidéo supprimée entre-temps est signalée
 
 - ⚠️ Action de votre part : Tests : US-006-1, « Vidéo supprimée entre-temps : « Ouvrir » le dit clairement » (intégration) ; « Arrêt d'un enregistrement de 4 min 12 s… », « « Ouvrir » : la vidéo se lit dans le lecteur de Windows », « « Afficher dans le dossier »… », « Vidéo encore en finalisation : boutons inactifs » sont `@manuel`
-- [ ] 🔵 Réaliser
+- [x] 🔵 Réaliser
   ```
   /pulse:implement US-006 T20
   ```
-- [ ] 🔵 Relire, puis tester vous-même
+- [x] 🔵 Relire, puis tester vous-même
   ```
   /pulse:review T20
   ```
-- [ ] 🔵 Enregistrer la version
+- [x] 🔵 Enregistrer la version
   ```
   /pulse:commit
   ```
 - ⚪ Ou les trois d'un coup, avec des points d'arrêt : `/pulse:spirc US-006 T20`
 
 🧪 Ce que vous vérifierez : US-006 critère 1 – arrêter un enregistrement de 4 min 12 s : « 2026-12-06 14-32.mp4 · 4 min 12 s » ; « Ouvrir » lit la vidéo dans le lecteur de Windows ; « Afficher dans le dossier » ouvre l'Explorateur sur `Vidéos\Wouzz`, la vidéo sélectionnée ; reproduit `docs/design/maquettes/US-006-retrouver-la-video-a-la-fin/retenue/` : états prête, finalisation, introuvable, sur 1366 × 768 à 150 %
-📄 Fichiers concernés : à créer : `src-tauri/src/features/recording/finish.rs`, `src/app/finish/finish.tsx`, `src-tauri/tests/video_finish.rs` · à modifier : `src-tauri/src/lib.rs`, `src/main.tsx`
+📄 Fichiers concernés : à créer : `src-tauri/src/features/recording/finish.rs`, `src-tauri/src/features/recording/domain/finished_video.rs`, `src-tauri/src/features/recording/infrastructure/finish_window.rs`, `src/app/finish/finish.tsx`, `src/features/recording/ui/` (containers `finish`, `use-finished-video`, composites `finish-*`, elements), `src/shared/lib/finish-api.ts`, `src-tauri/tests/video_finish.rs` · à modifier : `src-tauri/src/lib.rs`, `src/main.tsx`, `src-tauri/src/features/recording/mod.rs`, `src-tauri/src/features/recording/session.rs`, `src-tauri/src/features/recording/recording_service.rs`, `src-tauri/src/features/recording/infrastructure/control_windows.rs`, `src-tauri/src/features/recording/infrastructure/mic_warning_window.rs`, `src-tauri/src/features/settings/infrastructure/onboarding_window.rs`, `src-tauri/capabilities/default.json`, `src/features/recording/ui/recording.css`
 
 ### T21 – Renommer sa vidéo au clavier, sans jamais la perdre ni en écraser une autre
 
@@ -33,7 +33,6 @@ Statut : ⬜ à faire · US-006
 
 > le nom est un champ, sélectionné à l'ouverture ; Entrée, « Renommer » ou la perte du focus renomment ; un nom vide, déjà pris ou interdit est refusé avec la raison sous le champ, la vidéo garde son ancien nom
 
-- ⚠️ Avant : terminer et enregistrer T20 – Voir sa vidéo à l'arrêt, l'ouvrir ou la retrouver dans son dossier.
 - [ ] 🔵 Réaliser
   ```
   /pulse:implement US-006 T21

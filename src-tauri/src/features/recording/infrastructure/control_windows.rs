@@ -2,11 +2,11 @@
 // enregistré, puis la barre d'enregistrement en haut au centre. Leur contenu est en React
 // (`src/app/recording-bar/`) ; ce fichier les crée, les protège de la capture et les place.
 //
-// Règle du projet : une fenêtre de contrôle est protégée AVANT d'être montrée. On la crée donc
-// cachée, on la protège, puis seulement on la montre. Si la protection échoue, la fenêtre reste
-// fermée : mieux vaut une barre absente (le menu de l'icône arrête) qu'une barre dans la vidéo.
-// Le calque d'effets, lui, n'est jamais protégé : il doit apparaître dans la vidéo.
+// Règle du projet : une fenêtre de contrôle est protégée AVANT d'être montrée : créée cachée,
+// protégée, puis montrée. Si la protection échoue, elle reste fermée : mieux vaut une barre absente
+// (le menu de l'icône arrête) qu'une barre dans la vidéo. Le calque d'effets n'est jamais protégé.
 
+use std::borrow::Cow;
 use std::collections::HashSet;
 use std::sync::{Arc, Condvar, Mutex};
 use std::thread;
@@ -41,7 +41,7 @@ pub(crate) enum Anchor {
 
 /// Une fenêtre de contrôle : taille logique (points) et comportement.
 pub(crate) struct WindowSpec {
-    pub(crate) label: &'static str,
+    pub(crate) label: Cow<'static, str>,
     pub(crate) width: f64,
     pub(crate) height: f64,
     pub(crate) anchor: Anchor,
@@ -50,17 +50,16 @@ pub(crate) struct WindowSpec {
     pub(crate) is_interactive: bool,
 }
 
-// Tailles : la pilule de la maquette fait 44 px de haut (≈ 195 px de large), le compte à rebours
-// 128 px de diamètre ; le reste est de la marge transparente pour l'ombre et l'infobulle.
+// Tailles : pilule de 44 px de haut (maquette), compte à rebours de 128 px ; le reste est de la marge.
 const COUNTDOWN_WINDOW: WindowSpec = WindowSpec {
-    label: COUNTDOWN_LABEL,
+    label: Cow::Borrowed(COUNTDOWN_LABEL),
     width: 224.0,
     height: 224.0,
     anchor: Anchor::Center,
     is_interactive: false,
 };
 const BAR_WINDOW: WindowSpec = WindowSpec {
-    label: BAR_LABEL,
+    label: Cow::Borrowed(BAR_LABEL),
     width: 320.0,
     height: 128.0,
     anchor: Anchor::TopCenter,
@@ -121,9 +120,10 @@ impl ControlWindows {
         spec: &WindowSpec,
         monitor: &Monitor,
     ) -> Result<WebviewWindow, String> {
-        self.signals.reset(spec.label);
+        let label = &*spec.label;
+        self.signals.reset(label);
         let window =
-            WebviewWindowBuilder::new(&self.app, spec.label, WebviewUrl::App("index.html".into()))
+            WebviewWindowBuilder::new(&self.app, label, WebviewUrl::App("index.html".into()))
                 .title("Wouzz")
                 .inner_size(spec.width, spec.height)
                 .decorations(false)

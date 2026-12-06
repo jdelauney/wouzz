@@ -1,0 +1,53 @@
+import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+
+// Seul point de passage entre la fenêtre de fin d'enregistrement et le cœur Rust : les composants
+// n'appellent jamais `invoke` ni `listen` directement. La fenêtre ne donne jamais de chemin : le
+// cœur connaît la vidéo qu'il vient de créer, et reconnaît la fenêtre à son nom.
+
+/** Où en est la vidéo : son fichier se finalise, elle est prête, ou elle a disparu du dossier. */
+export type FinishedVideoState = "finalizing" | "ready" | "missing";
+
+/** Ce que la fenêtre affiche d'une vidéo (voir `VideoView` dans `finish.rs`). */
+export interface FinishedVideo {
+  /** Le nom sans extension (`2026-12-06 14-32`). */
+  name: string;
+  /** Le nom avec l'extension (`2026-12-06 14-32.mp4`). */
+  fileName: string;
+  /** La durée lisible (« 4 min 12 s »). */
+  duration: string;
+  state: FinishedVideoState;
+}
+
+// Nom de l'événement envoyé par le cœur quand l'encodeur a fermé le fichier (voir `finish_window.rs`).
+const VIDEO_READY_EVENT = "video-ready";
+
+/** La vidéo de cette fenêtre ; `null` si le cœur ne la connaît pas (fenêtre ouverte à tort). */
+export function fetchFinishedVideo(): Promise<FinishedVideo | null> {
+  return invoke<FinishedVideo | null>("finish_video");
+}
+
+/** Écoute « la vidéo est prête ». Renvoie la fonction qui arrête l'écoute. */
+export function listenVideoReady(onReady: () => void): Promise<() => void> {
+  return listen<number>(VIDEO_READY_EVENT, () => onReady());
+}
+
+/** « Ouvrir » : lecteur par défaut de Windows. Échoue avec un message lisible par le créateur. */
+export function openFinishedVideo(): Promise<void> {
+  return invoke<void>("open_finished_video");
+}
+
+/** « Afficher dans le dossier » : l'Explorateur, la vidéo sélectionnée. */
+export function revealFinishedVideo(): Promise<void> {
+  return invoke<void>("reveal_finished_video");
+}
+
+/** « Ouvrir le dossier Vidéos\Wouzz » : ce qui reste quand la vidéo a disparu. */
+export function openVideosFolder(): Promise<void> {
+  return invoke<void>("open_videos_folder");
+}
+
+/** Ferme cette fenêtre de fin ; la vidéo reste dans son dossier. */
+export function closeFinish(): Promise<void> {
+  return invoke<void>("close_finish");
+}
