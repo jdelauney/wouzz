@@ -2,13 +2,17 @@
 // Les fonctionnalités (icône, capture, son, transcription…) s'ajoutent ici au fil des user stories.
 
 pub mod features {
+    pub mod input;
     pub mod overlay;
     pub mod tray;
 }
 
+use features::input::infrastructure::mouse_hook::MouseHook;
 use features::overlay::EffectsState;
 use features::overlay::domain::ring::Ring;
 use features::overlay::infrastructure::overlay_window::OverlayWindow;
+use std::sync::mpsc;
+
 use tauri::Manager;
 use windows::Win32::Foundation::{ERROR_ALREADY_EXISTS, GetLastError};
 use windows::Win32::System::Threading::CreateMutexW;
@@ -36,16 +40,25 @@ pub fn run() {
             let effects = EffectsState::new();
             // Le calque tourne tant que Wouzz tourne : l'état géré par Tauri le garde en vie.
             // S'il ne démarre pas, Wouzz reste lancé et l'icône prévient le créateur.
-            let overlay_available = match OverlayWindow::start(Ring::default(), effects.clone()) {
-                Ok(overlay) => {
-                    app.manage(overlay);
-                    true
+            let (click_sender, click_receiver) = mpsc::channel();
+            // Sans hook, les clics n'ont pas d'onde mais l'anneau et Wouzz continuent.
+            match MouseHook::start(click_sender) {
+                Ok(hook) => {
+                    app.manage(hook);
                 }
-                Err(reason) => {
-                    eprintln!("calque d'effets indisponible : {reason}");
-                    false
-                }
-            };
+                Err(reason) => eprintln!("écoute de la souris indisponible : {reason}"),
+            }
+            let overlay_available =
+                match OverlayWindow::start(Ring::default(), effects.clone(), click_receiver) {
+                    Ok(overlay) => {
+                        app.manage(overlay);
+                        true
+                    }
+                    Err(reason) => {
+                        eprintln!("calque d'effets indisponible : {reason}");
+                        false
+                    }
+                };
             app.manage(effects);
             features::tray::start(app.handle(), overlay_available)?;
             Ok(())
@@ -53,11 +66,15 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("échec du démarrage de Wouzz");
     app.run(|app, event| {
-        // Tauri quitte par `std::process::exit` : `Drop` ne tourne pas, on arrête le calque ici.
-        if let tauri::RunEvent::Exit = event
-            && let Some(overlay) = app.try_state::<OverlayWindow>()
-        {
-            overlay.stop();
+        // Tauri quitte par `std::process::exit` : `Drop` ne tourne pas, on arrête le hook
+        // puis le calque ici.
+        if let tauri::RunEvent::Exit = event {
+            if let Some(hook) = app.try_state::<MouseHook>() {
+                hook.stop();
+            }
+            if let Some(overlay) = app.try_state::<OverlayWindow>() {
+                overlay.stop();
+            }
         }
     });
 }

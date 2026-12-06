@@ -2,7 +2,7 @@
 // Le calque n'est volontairement PAS exclu de la capture : il doit apparaître dans les vidéos.
 
 use windows::Win32::Foundation::{COLORREF, HINSTANCE, HWND, LPARAM, LRESULT, POINT, SIZE, WPARAM};
-use windows::Win32::Graphics::Gdi::{AC_SRC_ALPHA, AC_SRC_OVER, BLENDFUNCTION};
+use windows::Win32::Graphics::Gdi::{AC_SRC_ALPHA, AC_SRC_OVER, BLENDFUNCTION, HDC};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyWindow, HWND_TOPMOST, RegisterClassExW, SW_HIDE,
@@ -12,7 +12,6 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::{Error, PCWSTR, Result, w};
 
-use super::ring_bitmap::RingBitmap;
 use crate::features::overlay::domain::ring::Bounds;
 
 const WINDOW_CLASS_NAME: PCWSTR = w!("WouzzOverlayWindow");
@@ -32,16 +31,23 @@ extern "system" fn window_procedure(
 pub struct LayeredWindow {
     handle: HWND,
     instance: HINSTANCE,
+    /// Seule la fenêtre qui a enregistré la classe la retire à sa destruction.
+    owns_class: bool,
 }
 
 impl LayeredWindow {
-    /// Crée la fenêtre, carrée, à `size` pixels de côté (masquée tant qu'on ne l'affiche pas).
+    /// Crée la première fenêtre (elle enregistre la classe), carrée, à `size` pixels de côté
+    /// (masquée tant qu'on ne l'affiche pas).
     pub fn create(size: i32) -> Result<Self> {
         // SAFETY : appel Win32 sans pointeur à garder ; `None` désigne l'exécutable courant.
         let instance: HINSTANCE = unsafe { GetModuleHandleW(None)? }.into();
         register_class(instance)?;
         match create_handle(instance, size) {
-            Ok(handle) => Ok(Self { handle, instance }),
+            Ok(handle) => Ok(Self {
+                handle,
+                instance,
+                owns_class: true,
+            }),
             Err(error) => {
                 // SAFETY : la classe vient d'être enregistrée avec cette instance.
                 let _ = unsafe { UnregisterClassW(WINDOW_CLASS_NAME, Some(instance)) };
@@ -50,8 +56,20 @@ impl LayeredWindow {
         }
     }
 
-    /// Pose l'image de l'anneau (transparence par pixel) à la position voulue.
-    pub fn present(&self, bitmap: &RingBitmap, bounds: Bounds) -> Result<()> {
+    /// Crée une fenêtre de plus, sur la classe déjà enregistrée par `create` (qui doit exister).
+    pub fn create_additional(size: i32) -> Result<Self> {
+        // SAFETY : appel Win32 sans pointeur à garder ; `None` désigne l'exécutable courant.
+        let instance: HINSTANCE = unsafe { GetModuleHandleW(None)? }.into();
+        let handle = create_handle(instance, size)?;
+        Ok(Self {
+            handle,
+            instance,
+            owns_class: false,
+        })
+    }
+
+    /// Pose l'image du contexte `source` (transparence par pixel) à la position voulue.
+    pub fn present(&self, source: HDC, bounds: Bounds) -> Result<()> {
         let position = POINT {
             x: bounds.left,
             y: bounds.top,
@@ -75,7 +93,7 @@ impl LayeredWindow {
                 None,
                 Some(&position),
                 Some(&size),
-                Some(bitmap.device_context()),
+                Some(source),
                 Some(&source_origin),
                 COLORREF(0),
                 Some(&blend),
@@ -118,7 +136,9 @@ impl Drop for LayeredWindow {
         // SAFETY : la fenêtre a été créée par ce fil, qui est aussi celui qui la détruit.
         unsafe {
             let _ = DestroyWindow(self.handle);
-            let _ = UnregisterClassW(WINDOW_CLASS_NAME, Some(self.instance));
+            if self.owns_class {
+                let _ = UnregisterClassW(WINDOW_CLASS_NAME, Some(self.instance));
+            }
         }
     }
 }

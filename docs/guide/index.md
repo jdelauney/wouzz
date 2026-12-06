@@ -5,9 +5,9 @@
 
 ## Où en êtes-vous ?
 
-Première version (US Indispensables planifiées) : 3/22 tâche(s) terminée(s).
+Première version (US Indispensables planifiées) : 4/22 tâche(s) terminée(s).
 
-Prochaine commande à copier : US-002 a des tâches à réaliser, à commencer par T4 – Voir une onde violette à chaque clic gauche.
+Prochaine commande à copier : US-002 a des tâches à réaliser, à commencer par T5 – Distinguer le clic droit, et garder double-clic et glisser intacts.
 
 ```
 /pulse:spirc US-002
@@ -15,7 +15,7 @@ Prochaine commande à copier : US-002 a des tâches à réaliser, à commencer p
 
 C'est la même que `/pulse:status`, sauf une fois le site en ligne ou quand des versions enregistrées ne sont pas encore envoyées : tapez alors `/pulse:status` pour l'étape à jour.
 
-Tâche à reprendre : **T4 – Voir une onde violette à chaque clic gauche** (⬜ à faire), US `US-002`, dans [curseur-en-evidence/US-002-voir-chaque-clic.md](curseur-en-evidence/US-002-voir-chaque-clic.md).
+Tâche à reprendre : **T5 – Distinguer le clic droit, et garder double-clic et glisser intacts** (⬜ à faire), US `US-002`, dans [curseur-en-evidence/US-002-voir-chaque-clic.md](curseur-en-evidence/US-002-voir-chaque-clic.md).
 
 ## Avant de construire
 
@@ -33,7 +33,7 @@ Tâche à reprendre : **T4 – Voir une onde violette à chaque clic gauche** (�
 | Groupe | US | Priorité | Tâches | Terminées | Guide |
 |---|---|---|---|---|---|
 | curseur-en-evidence | US-001 – Repérer le curseur grâce à un anneau | Indispensable | 3 | 3/3 | [curseur-en-evidence/US-001-reperer-le-curseur-grace-a-un-anneau.md](curseur-en-evidence/US-001-reperer-le-curseur-grace-a-un-anneau.md) |
-| curseur-en-evidence | US-002 – Voir chaque clic | Indispensable | 2 | 0/2 | [curseur-en-evidence/US-002-voir-chaque-clic.md](curseur-en-evidence/US-002-voir-chaque-clic.md) |
+| curseur-en-evidence | US-002 – Voir chaque clic | Indispensable | 2 | 1/2 | [curseur-en-evidence/US-002-voir-chaque-clic.md](curseur-en-evidence/US-002-voir-chaque-clic.md) |
 | curseur-en-evidence | US-003 – Afficher les touches pressées | Indispensable | 4 | 0/4 | [curseur-en-evidence/US-003-afficher-les-touches-pressees.md](curseur-en-evidence/US-003-afficher-les-touches-pressees.md) |
 | enregistrer-une-video | US-004 – Enregistrer l'écran avec les effets | Indispensable | 4 | 0/4 | [enregistrer-une-video/US-004-enregistrer-l-ecran-avec-les-effets.md](enregistrer-une-video/US-004-enregistrer-l-ecran-avec-les-effets.md) |
 | enregistrer-une-video | US-005 – Ajouter la voix du micro | Indispensable | 3 | 0/3 | [enregistrer-une-video/US-005-ajouter-la-voix-du-micro.md](enregistrer-une-video/US-005-ajouter-la-voix-du-micro.md) |

@@ -6,13 +6,17 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 pub mod domain {
+    pub mod click_wave;
     pub mod ring;
 }
 
 pub mod infrastructure {
     pub mod layered_window;
     pub mod overlay_window;
+    pub mod pixel_surface;
     pub mod ring_bitmap;
+    pub mod wave_canvas;
+    pub mod wave_layer;
 }
 
 /// État partagé des effets : le calque le lit à chaque image pour s'afficher ou se masquer.

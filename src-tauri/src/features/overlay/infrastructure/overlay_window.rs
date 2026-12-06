@@ -1,11 +1,11 @@
 // Calque d'effets Windows : une petite fenêtre Win32 transparente, toujours au-dessus, qui laisse
 // passer clics et saisie, dessinée en Direct2D et déplacée sur le curseur à chaque image.
 // Hors WebView, pour rester fluide et laisser passer les clics de façon fiable.
-// La fenêtre est dans `layered_window`, l'image de l'anneau dans `ring_bitmap` ; ici, le fil
-// et la boucle qui suivent le curseur.
+// La fenêtre est dans `layered_window`, l'image de l'anneau dans `ring_bitmap`, les ondes de clic
+// dans `wave_layer` ; ici, le fil et la boucle qui suivent le curseur et lancent les ondes.
 
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc;
+use std::sync::mpsc::{self, Receiver};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
@@ -25,7 +25,10 @@ use windows::core::Result;
 
 use super::layered_window::LayeredWindow;
 use super::ring_bitmap::RingBitmap;
+use super::wave_layer::WaveLayer;
+use crate::features::input::ClickEvent;
 use crate::features::overlay::EffectsState;
+use crate::features::overlay::domain::click_wave::ClickWave;
 use crate::features::overlay::domain::ring::Ring;
 
 /// Attente quand le compositeur de Windows ne donne pas le rythme (DwmFlush en échec).
@@ -36,6 +39,12 @@ const HIDDEN_POLL_DELAY: Duration = Duration::from_millis(50);
 const RAISE_INTERVAL: Duration = Duration::from_millis(100);
 /// Résolution d'un écran à 100 % d'échelle.
 const STANDARD_DPI: u32 = 96;
+
+/// Ce que le calque lit à chaque image : l'état des effets et les clics à marquer.
+struct Feeds {
+    effects: EffectsState,
+    clicks: Receiver<ClickEvent>,
+}
 
 /// Calque d'effets en marche. `stop` (ou la destruction de l'objet) arrête et attend son fil.
 /// Tauri quitte par `std::process::exit` : `Drop` ne tourne pas à la fermeture de l'application,
@@ -48,13 +57,19 @@ pub struct OverlayWindow {
 impl OverlayWindow {
     /// Démarre le calque dans son propre fil (la boucle de messages d'une fenêtre Win32
     /// appartient au fil qui l'a créée) et attend qu'il soit prêt.
+    /// `clicks` apporte les appuis du bouton gauche, qui donnent chacun une onde.
     /// Renvoie la raison de l'échec si la fenêtre ou l'image n'ont pas pu être créées.
-    pub fn start(ring: Ring, effects: EffectsState) -> std::result::Result<Self, String> {
+    pub fn start(
+        ring: Ring,
+        effects: EffectsState,
+        clicks: Receiver<ClickEvent>,
+    ) -> std::result::Result<Self, String> {
         let stop_requested = Arc::new(AtomicBool::new(false));
         let thread_stop = Arc::clone(&stop_requested);
         let (ready_sender, ready_receiver) = mpsc::channel();
+        let feeds = Feeds { effects, clicks };
         let thread = thread::spawn(move || {
-            run(&ring, &effects, &thread_stop, &ready_sender);
+            run(&ring, &feeds, &thread_stop, &ready_sender);
         });
         match ready_receiver.recv() {
             Ok(Ok(())) => Ok(Self {
@@ -88,7 +103,7 @@ impl Drop for OverlayWindow {
 /// Corps du fil : prépare la boucle, dit au fil appelant si c'est prêt, puis la fait tourner.
 fn run(
     ring: &Ring,
-    effects: &EffectsState,
+    feeds: &Feeds,
     stop_requested: &AtomicBool,
     ready: &mpsc::Sender<std::result::Result<(), String>>,
 ) {
@@ -98,7 +113,7 @@ fn run(
     match OverlayLoop::new(ring) {
         Ok(mut overlay) => {
             let _ = ready.send(Ok(()));
-            overlay.run(effects, stop_requested);
+            overlay.run(feeds, stop_requested);
         }
         Err(error) => {
             let _ = ready.send(Err(error.to_string()));
@@ -125,6 +140,8 @@ impl ScaledRing {
 /// fait à l'image précédente (affiché ou non, dernière remise au premier plan).
 struct OverlayLoop {
     base_ring: Ring,
+    // Les ondes sont déclarées avant la fenêtre de l'anneau : celle-ci retire la classe en dernier.
+    waves: WaveLayer,
     window: LayeredWindow,
     rendering: ScaledRing,
     is_shown: bool,
@@ -135,6 +152,7 @@ impl OverlayLoop {
     fn new(base_ring: &Ring) -> Result<Self> {
         Ok(Self {
             base_ring: *base_ring,
+            waves: WaveLayer::default(),
             window: LayeredWindow::create(base_ring.canvas_size())?,
             rendering: ScaledRing::render(base_ring, STANDARD_DPI)?,
             is_shown: false,
@@ -142,16 +160,33 @@ impl OverlayLoop {
         })
     }
 
-    fn run(&mut self, effects: &EffectsState, stop_requested: &AtomicBool) {
+    fn run(&mut self, feeds: &Feeds, stop_requested: &AtomicBool) {
         while !stop_requested.load(Ordering::Relaxed) {
             pump_messages();
-            if effects.is_active() {
+            if feeds.effects.is_active() {
+                self.start_waves(&feeds.clicks);
                 self.run_frame();
+                self.waves.draw_frame(Instant::now());
                 wait_for_next_frame();
             } else {
+                // Effets coupés : les clics en attente sont jetés, les ondes en cours disparaissent.
+                while feeds.clicks.try_recv().is_ok() {}
+                self.waves.clear();
                 self.hide();
                 thread::sleep(HIDDEN_POLL_DELAY);
             }
+        }
+    }
+
+    /// Une onde par appui reçu, à l'endroit du clic, à l'échelle de l'écran qui le porte.
+    fn start_waves(&mut self, clicks: &Receiver<ClickEvent>) {
+        while let Ok(click) = clicks.try_recv() {
+            let dpi = monitor_dpi(POINT {
+                x: click.x,
+                y: click.y,
+            });
+            self.waves
+                .spawn(ClickWave::left_click(click.x, click.y, click.at, dpi));
         }
     }
 
@@ -170,7 +205,11 @@ impl OverlayLoop {
         }
         self.rescale_for(monitor_dpi(cursor));
         let bounds = self.rendering.ring.bounds_around(cursor.x, cursor.y);
-        if self.window.present(&self.rendering.bitmap, bounds).is_err() {
+        if self
+            .window
+            .present(self.rendering.bitmap.device_context(), bounds)
+            .is_err()
+        {
             return;
         }
         if !self.is_shown {
@@ -194,6 +233,7 @@ impl OverlayLoop {
     fn raise_if_due(&mut self) {
         if self.last_raise.elapsed() >= RAISE_INTERVAL {
             self.window.raise();
+            self.waves.raise();
             self.last_raise = Instant::now();
         }
     }

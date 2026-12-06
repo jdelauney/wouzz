@@ -112,10 +112,10 @@ Classes et patrons de conception : `ClickWave` (valeur du domaine : type, positi
 
 > US terminée quand : chaque clic gauche et droit du créateur est marqué par son onde, à l'endroit exact, et tous les clics (double-clic, glisser) fonctionnent comme sans Wouzz.
 
-- [ ] **T4 – Voir une onde violette à chaque clic gauche** · US-002
+- [x] **T4 – Voir une onde violette à chaque clic gauche** · US-002
   - Objectif : chaque clic gauche fait apparaître une onde violette à l'endroit exact du clic, qui s'efface en moins d'une seconde ; aucune onde quand les effets sont coupés
   - Dépend de : T1, T2
-  - Fichiers : à créer : `src-tauri/src/features/input/mod.rs`, `src-tauri/src/features/input/infrastructure/mouse_hook.rs`, `src-tauri/src/features/overlay/domain/click_wave.rs` · à modifier : `src-tauri/src/features/overlay/infrastructure/overlay_window.rs`, `src-tauri/src/lib.rs`
+  - Fichiers : à créer : `src-tauri/src/features/input/mod.rs`, `src-tauri/src/features/input/infrastructure/mouse_hook.rs`, `src-tauri/src/features/overlay/domain/click_wave.rs`, `src-tauri/src/features/overlay/infrastructure/wave_layer.rs`, `src-tauri/src/features/overlay/infrastructure/wave_canvas.rs`, `src-tauri/src/features/overlay/infrastructure/pixel_surface.rs` · à modifier : `src-tauri/src/features/overlay/infrastructure/overlay_window.rs`, `src-tauri/src/features/overlay/infrastructure/layered_window.rs`, `src-tauri/src/features/overlay/infrastructure/ring_bitmap.rs`, `src-tauri/src/features/overlay/mod.rs`, `src-tauri/src/lib.rs`
   - Vérification : US-002 critère 1 – cliquer sur la cellule C7 d'Excel : une onde violette apparaît sur C7 et disparaît en moins d'une seconde ; couper les effets : plus d'onde
   - Tests : aucun (rythme rapide : « Clic gauche sur une cellule… », « Clic sur le second écran… », « Effets coupés… » sont `@manuel`)
   - Attention : le hook doit rendre la main immédiatement (au-delà du délai de Windows, il est retiré en silence et les clics paraissent ralentis) : aucun dessin ni verrou dans le hook, seulement un envoi dans un canal
@@ -141,3 +141,4 @@ Classes et patrons de conception : `ClickWave` (valeur du domaine : type, positi
 | Date | Tâche | Commit | Remarque (écart, limite connue, idée pour plus tard) |
 |---|---|---|---|
 | 2026-12-06 | — | — | plan validé (T4 garde 5 fichiers, dont 2 de branchement : avertissement accepté) |
+| 2026-12-06 | T4 | feat(T4): marque chaque clic gauche d'une onde violette | mode autonome · test reporté · rythme rapide · relecture de l'US à la fin ; écart : une petite fenêtre en couches par onde active (réserve de 8), surface Direct2D extraite dans `pixel_surface.rs` et partagée avec l'anneau ; limite attendue : pas d'onde sur une fenêtre lancée en administrateur |
