@@ -30,6 +30,10 @@ impl EffectsState {
     pub fn is_active(&self) -> bool {
         self.effects_active.load(Ordering::Relaxed)
     }
+
+    pub fn set_active(&self, active: bool) {
+        self.effects_active.store(active, Ordering::Relaxed);
+    }
 }
 
 impl Default for EffectsState {

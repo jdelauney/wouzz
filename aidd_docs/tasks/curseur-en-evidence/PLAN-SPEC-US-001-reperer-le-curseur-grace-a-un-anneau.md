@@ -127,14 +127,14 @@ Classes et patrons de conception : `Ring` (valeur du domaine : rayon, épaisseur
   - Tests : aucun (rythme rapide : « Claire déplace la souris… », « Clic sur un bouton sous l'anneau… », « Saisie dans une cellule sous l'anneau… », « Lancement de Wouzz… » sont `@manuel`)
   - Attention : la fenêtre du calque ne doit jamais devenir active ni recevoir un clic (styles « transparente aux clics », « sans activation », « fenêtre outil » absente de la barre des tâches) ; elle n'est **pas** protégée de la capture (mémoire technique)
 
-- [ ] **T2 – Couper, réactiver les effets et quitter depuis l'icône près de l'horloge** · US-001
+- [x] **T2 – Couper, réactiver les effets et quitter depuis l'icône près de l'horloge** · US-001
   - Objectif : l'icône de Wouzz apparaît près de l'horloge ; son menu propose « Couper les effets » ou « Activer les effets » selon l'état, et « Quitter Wouzz »
   - Dépend de : T1
-  - Fichiers : à créer : `src-tauri/src/features/tray/mod.rs` · à modifier : `src-tauri/src/lib.rs`, `src-tauri/Cargo.toml`
+  - Fichiers : à créer : `src-tauri/src/features/tray/mod.rs` · à modifier : `src-tauri/src/lib.rs`, `src-tauri/Cargo.toml`, `src-tauri/src/features/overlay/mod.rs`
   - Vérification : US-001 critère 4 – « Couper les effets » : l'anneau disparaît et le menu propose « Activer les effets » ; « Activer les effets » : il revient ; « Quitter Wouzz » : l'icône et l'anneau disparaissent ; relancer Wouzz deux fois : une seule icône, un seul anneau
   - Tests : aucun (rythme rapide : « Couper les effets… », « Réactiver les effets… », « Quitter Wouzz… » sont `@manuel`)
 
-- [ ] **T3 – Garder l'anneau sur tous les écrans, au-dessus de tout, masqué avec le curseur** · US-001
+- [~] **T3 – Garder l'anneau sur tous les écrans, au-dessus de tout, masqué avec le curseur** · US-001
   - Objectif : l'anneau suit le curseur d'un écran à l'autre (même taille apparente quelle que soit l'échelle de l'écran), reste visible par-dessus le menu Démarrer et la barre des tâches, et disparaît quand Windows masque le curseur
   - Dépend de : T1
   - Fichiers : à modifier : `src-tauri/src/features/overlay/infrastructure/overlay_window.rs`, `src-tauri/src/features/overlay/domain/ring.rs`
@@ -164,3 +164,4 @@ Classes et patrons de conception : `Ring` (valeur du domaine : rayon, épaisseur
 |---|---|---|---|
 | 2026-12-06 | — | — | plan validé (T1 garde 6 fichiers, dont 3 de branchement : avertissement accepté) |
 | 2026-12-06 | T1 | feat(T1): entoure le curseur d'un anneau qui laisse passer les clics | mode autonome · test reporté · rythme rapide · relecture de l'US à la fin ; écart : `Cargo.lock` mis à jour par l'ajout de `windows` 0.101.0 |
+| 2026-12-06 | T2 | feat(T2): coupe, réactive les effets et quitte depuis l'icône | mode autonome · test reporté · rythme rapide · relecture de l'US à la fin ; écart : `overlay/mod.rs` reçoit `EffectsState::set_active` ; instance unique par mutex nommé Win32, sans bibliothèque |
