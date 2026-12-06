@@ -12,6 +12,7 @@ const LABEL_CUT_EFFECTS: &str = "Couper les effets";
 const LABEL_ENABLE_EFFECTS: &str = "Activer les effets";
 const LABEL_QUIT: &str = "Quitter Wouzz";
 const TOOLTIP: &str = "Wouzz";
+const TOOLTIP_OVERLAY_FAILED: &str = "Wouzz – l'anneau n'a pas pu s'afficher. Relancez Wouzz.";
 
 /// Libellé de l'entrée qui bascule les effets, selon leur état courant.
 fn toggle_label(effects_active: bool) -> &'static str {
@@ -23,7 +24,8 @@ fn toggle_label(effects_active: bool) -> &'static str {
 }
 
 /// Crée l'icône près de l'horloge et son menu. L'icône reste vivante tant que l'application tourne.
-pub fn start<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
+/// Si le calque n'a pas pu démarrer, l'infobulle le dit au créateur.
+pub fn start<R: Runtime>(app: &AppHandle<R>, overlay_available: bool) -> tauri::Result<()> {
     let effects = app.state::<EffectsState>().inner().clone();
 
     let toggle_item = MenuItem::with_id(
@@ -37,7 +39,11 @@ pub fn start<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
     let menu = Menu::with_items(app, &[&toggle_item, &quit_item])?;
 
     let mut builder = TrayIconBuilder::new()
-        .tooltip(TOOLTIP)
+        .tooltip(if overlay_available {
+            TOOLTIP
+        } else {
+            TOOLTIP_OVERLAY_FAILED
+        })
         .menu(&menu)
         .on_menu_event(move |app, event| {
             handle_menu_event(app, &event, &effects, &toggle_item);
@@ -59,8 +65,8 @@ fn handle_menu_event<R: Runtime>(
 ) {
     match event.id().as_ref() {
         ID_TOGGLE_EFFECTS => {
-            effects.set_active(!effects.is_active());
-            if let Err(error) = toggle_item.set_text(toggle_label(effects.is_active())) {
+            let is_active = effects.toggle();
+            if let Err(error) = toggle_item.set_text(toggle_label(is_active)) {
                 eprintln!("Mise à jour du menu impossible : {error}");
             }
         }

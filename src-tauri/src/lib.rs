@@ -21,7 +21,8 @@ fn is_first_instance() -> bool {
     let created = unsafe { CreateMutexW(None, false, w!("Local\\Wouzz.SingleInstance")) };
     // SAFETY : lecture du dernier code d'erreur du fil courant, juste après l'appel.
     let already_exists = unsafe { GetLastError() } == ERROR_ALREADY_EXISTS;
-    created.is_ok() && !already_exists
+    // Mutex impossible à créer : mieux vaut démarrer que rester muet, on se croit seul.
+    created.is_err() || !already_exists
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -29,16 +30,34 @@ pub fn run() {
     if !is_first_instance() {
         return;
     }
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             let effects = EffectsState::new();
             // Le calque tourne tant que Wouzz tourne : l'état géré par Tauri le garde en vie.
-            app.manage(OverlayWindow::start(Ring::default(), effects.clone()));
+            // S'il ne démarre pas, Wouzz reste lancé et l'icône prévient le créateur.
+            let overlay_available = match OverlayWindow::start(Ring::default(), effects.clone()) {
+                Ok(overlay) => {
+                    app.manage(overlay);
+                    true
+                }
+                Err(reason) => {
+                    eprintln!("calque d'effets indisponible : {reason}");
+                    false
+                }
+            };
             app.manage(effects);
-            features::tray::start(app.handle())?;
+            features::tray::start(app.handle(), overlay_available)?;
             Ok(())
         })
-        .run(tauri::generate_context!())
+        .build(tauri::generate_context!())
         .expect("échec du démarrage de Wouzz");
+    app.run(|app, event| {
+        // Tauri quitte par `std::process::exit` : `Drop` ne tourne pas, on arrête le calque ici.
+        if let tauri::RunEvent::Exit = event
+            && let Some(overlay) = app.try_state::<OverlayWindow>()
+        {
+            overlay.stop();
+        }
+    });
 }

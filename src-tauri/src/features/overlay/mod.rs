@@ -10,7 +10,9 @@ pub mod domain {
 }
 
 pub mod infrastructure {
+    pub mod layered_window;
     pub mod overlay_window;
+    pub mod ring_bitmap;
 }
 
 /// État partagé des effets : le calque le lit à chaque image pour s'afficher ou se masquer.
@@ -31,8 +33,9 @@ impl EffectsState {
         self.effects_active.load(Ordering::Relaxed)
     }
 
-    pub fn set_active(&self, active: bool) {
-        self.effects_active.store(active, Ordering::Relaxed);
+    /// Inverse l'état d'un seul geste (sans lecture puis écriture séparées) et renvoie le nouvel état.
+    pub fn toggle(&self) -> bool {
+        !self.effects_active.fetch_xor(true, Ordering::Relaxed)
     }
 }
 
