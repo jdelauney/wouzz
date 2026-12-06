@@ -15,13 +15,25 @@ const TOOLTIP: &str = "Wouzz";
 const TOOLTIP_OVERLAY_FAILED: &str = "Wouzz – l'anneau n'a pas pu s'afficher. Relancez Wouzz.";
 const TOOLTIP_CLICKS_FAILED: &str =
     "Wouzz – les effets de clic n'ont pas pu démarrer. Relancez Wouzz.";
+const TOOLTIP_KEYS_FAILED: &str =
+    "Wouzz – l'affichage des touches n'a pas pu démarrer. Relancez Wouzz.";
 
-/// Infobulle selon ce qui a échoué au démarrage ; le calque prime sur l'écoute des clics.
-fn tooltip(overlay_available: bool, clicks_available: bool) -> &'static str {
-    if !overlay_available {
+/// Ce qui a pu démarrer : le calque, l'écoute des clics, l'écoute du clavier.
+#[derive(Clone, Copy)]
+pub struct StartupStatus {
+    pub overlay: bool,
+    pub clicks: bool,
+    pub keys: bool,
+}
+
+/// Infobulle selon ce qui a échoué au démarrage ; le calque prime sur les clics, puis sur le clavier.
+fn tooltip(status: StartupStatus) -> &'static str {
+    if !status.overlay {
         TOOLTIP_OVERLAY_FAILED
-    } else if !clicks_available {
+    } else if !status.clicks {
         TOOLTIP_CLICKS_FAILED
+    } else if !status.keys {
+        TOOLTIP_KEYS_FAILED
     } else {
         TOOLTIP
     }
@@ -37,12 +49,8 @@ fn toggle_label(effects_active: bool) -> &'static str {
 }
 
 /// Crée l'icône près de l'horloge et son menu. L'icône reste vivante tant que l'application tourne.
-/// Si le calque ou l'écoute des clics n'a pas pu démarrer, l'infobulle le dit au créateur.
-pub fn start<R: Runtime>(
-    app: &AppHandle<R>,
-    overlay_available: bool,
-    clicks_available: bool,
-) -> tauri::Result<()> {
+/// Si le calque ou une écoute n'a pas pu démarrer, l'infobulle le dit au créateur.
+pub fn start<R: Runtime>(app: &AppHandle<R>, status: StartupStatus) -> tauri::Result<()> {
     let effects = app.state::<EffectsState>().inner().clone();
 
     let toggle_item = MenuItem::with_id(
@@ -56,7 +64,7 @@ pub fn start<R: Runtime>(
     let menu = Menu::with_items(app, &[&toggle_item, &quit_item])?;
 
     let mut builder = TrayIconBuilder::new()
-        .tooltip(tooltip(overlay_available, clicks_available))
+        .tooltip(tooltip(status))
         .menu(&menu)
         .on_menu_event(move |app, event| {
             handle_menu_event(app, &event, &effects, &toggle_item);

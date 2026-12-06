@@ -2,7 +2,8 @@
 // passer clics et saisie, dessinée en Direct2D et déplacée sur le curseur à chaque image.
 // Hors WebView, pour rester fluide et laisser passer les clics de façon fiable.
 // La fenêtre est dans `layered_window`, l'image de l'anneau dans `ring_bitmap`, les ondes de clic
-// dans `wave_layer` ; ici, le fil et la boucle qui suivent le curseur et lancent les ondes.
+// dans `wave_layer`, le bandeau des touches dans `keys_banner_layer` ; ici, le fil et la boucle qui
+// suivent le curseur, lancent les ondes et montrent les raccourcis.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver};
@@ -12,21 +13,20 @@ use std::time::{Duration, Instant};
 
 use windows::Win32::Foundation::POINT;
 use windows::Win32::Graphics::Dwm::DwmFlush;
-use windows::Win32::Graphics::Gdi::{MONITOR_DEFAULTTONEAREST, MonitorFromPoint};
 use windows::Win32::UI::HiDpi::{
-    DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, GetDpiForMonitor, MDT_EFFECTIVE_DPI,
-    SetThreadDpiAwarenessContext,
+    DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetThreadDpiAwarenessContext,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    CURSOR_SHOWING, CURSORINFO, DispatchMessageW, GetCursorInfo, GetCursorPos, MSG, PM_REMOVE,
-    PeekMessageW, TranslateMessage,
+    DispatchMessageW, MSG, PM_REMOVE, PeekMessageW, TranslateMessage,
 };
 use windows::core::Result;
 
+use super::keys_banner_layer::KeysBannerLayer;
 use super::layered_window::LayeredWindow;
 use super::ring_bitmap::RingBitmap;
+use super::screen::{STANDARD_DPI, cursor_position, is_cursor_visible, monitor_dpi};
 use super::wave_layer::WaveLayer;
-use crate::features::input::ClickEvent;
+use crate::features::input::{ClickEvent, KeyEvent};
 use crate::features::overlay::EffectsState;
 use crate::features::overlay::domain::ring::Ring;
 
@@ -36,13 +36,13 @@ const FALLBACK_FRAME_DELAY: Duration = Duration::from_millis(16);
 const HIDDEN_POLL_DELAY: Duration = Duration::from_millis(50);
 /// Délai entre deux remises du calque au premier plan.
 const RAISE_INTERVAL: Duration = Duration::from_millis(100);
-/// Résolution d'un écran à 100 % d'échelle.
-const STANDARD_DPI: u32 = 96;
 
-/// Ce que le calque lit à chaque image : l'état des effets et les clics à marquer.
+/// Ce que le calque lit à chaque image : l'état des effets, les clics à marquer et les raccourcis
+/// à montrer.
 struct Feeds {
     effects: EffectsState,
     clicks: Receiver<ClickEvent>,
+    keys: Receiver<KeyEvent>,
 }
 
 /// Calque d'effets en marche. `stop` (ou la destruction de l'objet) arrête et attend son fil.
@@ -56,17 +56,23 @@ pub struct OverlayWindow {
 impl OverlayWindow {
     /// Démarre le calque dans son propre fil (la boucle de messages d'une fenêtre Win32
     /// appartient au fil qui l'a créée) et attend qu'il soit prêt.
-    /// `clicks` apporte les appuis du bouton gauche ou droit, qui donnent chacun une onde.
+    /// `clicks` apporte les appuis du bouton gauche ou droit, qui donnent chacun une onde ;
+    /// `keys` apporte les raccourcis à montrer dans le bandeau.
     /// Renvoie la raison de l'échec si la fenêtre ou l'image n'ont pas pu être créées.
     pub fn start(
         ring: Ring,
         effects: EffectsState,
         clicks: Receiver<ClickEvent>,
+        keys: Receiver<KeyEvent>,
     ) -> std::result::Result<Self, String> {
         let stop_requested = Arc::new(AtomicBool::new(false));
         let thread_stop = Arc::clone(&stop_requested);
         let (ready_sender, ready_receiver) = mpsc::channel();
-        let feeds = Feeds { effects, clicks };
+        let feeds = Feeds {
+            effects,
+            clicks,
+            keys,
+        };
         let thread = thread::spawn(move || {
             run(&ring, &feeds, &thread_stop, &ready_sender);
         });
@@ -139,8 +145,10 @@ impl ScaledRing {
 /// fait à l'image précédente (affiché ou non, dernière remise au premier plan).
 struct OverlayLoop {
     base_ring: Ring,
-    // Les ondes sont déclarées avant la fenêtre de l'anneau : celle-ci retire la classe en dernier.
+    // Les ondes et le bandeau sont déclarés avant la fenêtre de l'anneau : celle-ci retire la
+    // classe de fenêtre en dernier.
     waves: WaveLayer,
+    keys: KeysBannerLayer,
     window: LayeredWindow,
     rendering: ScaledRing,
     is_shown: bool,
@@ -149,10 +157,13 @@ struct OverlayLoop {
 
 impl OverlayLoop {
     fn new(base_ring: &Ring) -> Result<Self> {
+        // La fenêtre de l'anneau d'abord : elle enregistre la classe que les autres réutilisent.
+        let window = LayeredWindow::create(base_ring.canvas_size())?;
         Ok(Self {
             base_ring: *base_ring,
             waves: WaveLayer::default(),
-            window: LayeredWindow::create(base_ring.canvas_size())?,
+            keys: KeysBannerLayer::create()?,
+            window,
             rendering: ScaledRing::render(base_ring, STANDARD_DPI)?,
             is_shown: false,
             last_raise: Instant::now(),
@@ -166,11 +177,15 @@ impl OverlayLoop {
                 self.start_waves(&feeds.clicks);
                 self.run_frame();
                 self.waves.draw_frame(Instant::now());
+                self.draw_keys(&feeds.keys);
                 wait_for_next_frame();
             } else {
-                // Effets coupés : les clics en attente sont jetés, les ondes en cours disparaissent.
+                // Effets coupés : les clics et raccourcis en attente sont jetés, les ondes et le
+                // bandeau en cours disparaissent.
                 while feeds.clicks.try_recv().is_ok() {}
+                while feeds.keys.try_recv().is_ok() {}
                 self.waves.clear();
+                self.keys.clear();
                 self.hide();
                 thread::sleep(HIDDEN_POLL_DELAY);
             }
@@ -188,15 +203,24 @@ impl OverlayLoop {
         }
     }
 
+    /// Montre le dernier raccourci reçu dans le bandeau, sur l'écran du curseur.
+    fn draw_keys(&mut self, keys: &Receiver<KeyEvent>) {
+        while let Ok(event) = keys.try_recv() {
+            self.keys.show(event);
+        }
+        // Sans position de curseur (bureau verrouillé) : image sautée, la suivante réessaie.
+        if let Some(cursor) = cursor_position() {
+            self.keys.draw_frame(Instant::now(), cursor);
+        }
+    }
+
     /// Place l'anneau sur le curseur, et l'affiche s'il ne l'était pas encore.
     /// Masqué tant que Windows masque le curseur ; repasse au premier plan à intervalle régulier.
     fn run_frame(&mut self) {
-        let mut cursor = POINT::default();
         // Échec possible sur un bureau verrouillé : l'image est sautée, la suivante réessaie.
-        // SAFETY : `cursor` vit jusqu'au retour de l'appel.
-        if unsafe { GetCursorPos(&mut cursor) }.is_err() {
+        let Some(cursor) = cursor_position() else {
             return;
-        }
+        };
         if !is_cursor_visible() {
             self.hide();
             return;
@@ -232,6 +256,7 @@ impl OverlayLoop {
         if self.last_raise.elapsed() >= RAISE_INTERVAL {
             self.window.raise();
             self.waves.raise();
+            self.keys.raise();
             self.last_raise = Instant::now();
         }
     }
@@ -241,32 +266,6 @@ impl OverlayLoop {
             self.window.hide();
             self.is_shown = false;
         }
-    }
-}
-
-/// Windows masque le curseur (vidéo plein écran, saisie) : l'anneau le suit.
-/// En cas d'échec de lecture, on le considère visible plutôt que de faire disparaître l'anneau.
-fn is_cursor_visible() -> bool {
-    let mut info = CURSORINFO {
-        cbSize: size_of::<CURSORINFO>() as u32,
-        ..Default::default()
-    };
-    // SAFETY : `info` vit jusqu'au retour de l'appel, `cbSize` est renseigné.
-    match unsafe { GetCursorInfo(&mut info) } {
-        Ok(()) => info.flags.0 & CURSOR_SHOWING.0 != 0,
-        Err(_) => true,
-    }
-}
-
-/// Résolution (en ppp) de l'écran qui contient le point ; 96 si Windows ne la donne pas.
-fn monitor_dpi(point: POINT) -> u32 {
-    // SAFETY : appel Win32 sans pointeur à garder.
-    let monitor = unsafe { MonitorFromPoint(point, MONITOR_DEFAULTTONEAREST) };
-    let (mut dpi_x, mut dpi_y) = (0, 0);
-    // SAFETY : `dpi_x` et `dpi_y` vivent jusqu'au retour de l'appel.
-    match unsafe { GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &mut dpi_x, &mut dpi_y) } {
-        Ok(()) if dpi_x > 0 => dpi_x,
-        _ => STANDARD_DPI,
     }
 }
 

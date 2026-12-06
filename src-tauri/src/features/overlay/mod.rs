@@ -7,14 +7,18 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 pub mod domain {
     pub mod click_wave;
+    pub mod keys_banner;
     pub mod ring;
 }
 
 pub mod infrastructure {
+    pub mod banner_canvas;
+    pub mod keys_banner_layer;
     pub mod layered_window;
     pub mod overlay_window;
     pub mod pixel_surface;
     pub mod ring_bitmap;
+    pub mod screen;
     pub mod wave_canvas;
     pub mod wave_layer;
 }

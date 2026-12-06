@@ -5,27 +5,27 @@
 
 ### T6 – Voir ses raccourcis dans un bandeau en bas de l'écran
 
-Statut : ⬜ à faire · US-003
+Statut : ✅ terminée · US-003
 
 > Ctrl + T (et tout raccourci avec Ctrl, Alt, Maj ou Win), Entrée, Échap, Tab, Retour arrière, Suppr et F1 à F12 s'affichent en bas de l'écran du curseur environ deux secondes ; la frappe ordinaire, Maj + lettre, AltGr + touche et les flèches ne s'affichent pas ; rien quand les effets sont coupés
 
 - ⚠️ Action de votre part : Tests : aucun (rythme rapide : « Ctrl + T dans Excel… », « Phrase tapée… », « Majuscule tapée avec Maj… », « Touche Entrée seule… », « Flèche seule… », « "@" tapé avec AltGr… », « Effets coupés… » sont `@manuel`)
-- [ ] 🔵 Réaliser
+- [x] 🔵 Réaliser
   ```
   /pulse:implement US-003 T6
   ```
-- [ ] 🔵 Relire, puis tester vous-même
+- [x] 🔵 Relire, puis tester vous-même
   ```
   /pulse:review T6
   ```
-- [ ] 🔵 Enregistrer la version
+- [x] 🔵 Enregistrer la version
   ```
   /pulse:commit
   ```
 - ⚪ Ou les trois d'un coup, avec des points d'arrêt : `/pulse:spirc US-003 T6`
 
 🧪 Ce que vous vérifierez : US-003 critère 1 – Ctrl + T dans Excel : « Ctrl + T » s'affiche puis s'efface ; US-003 critère 3 – taper « Total du trimestre », « Ventes » avec Maj et « claire@exemple.test » avec AltGr : rien ne s'affiche ; Entrée : « Entrée » s'affiche ; flèches : rien
-📄 Fichiers concernés : à créer : `src-tauri/src/features/input/domain/key_display_rules.rs`, `src-tauri/src/features/input/infrastructure/keyboard_hook.rs`, `src-tauri/src/features/overlay/domain/keys_banner.rs` · à modifier : `src-tauri/src/features/overlay/infrastructure/overlay_window.rs`, `src-tauri/src/features/input/mod.rs`, `src-tauri/src/lib.rs`
+📄 Fichiers concernés : à créer : `src-tauri/src/features/input/domain/key_display_rules.rs`, `src-tauri/src/features/input/infrastructure/keyboard_hook.rs`, `src-tauri/src/features/overlay/domain/keys_banner.rs`, `src-tauri/src/features/input/infrastructure/hook_thread.rs`, `src-tauri/src/features/overlay/infrastructure/banner_canvas.rs`, `src-tauri/src/features/overlay/infrastructure/keys_banner_layer.rs`, `src-tauri/src/features/overlay/infrastructure/screen.rs` · à modifier : `src-tauri/src/features/overlay/infrastructure/overlay_window.rs`, `src-tauri/src/features/input/mod.rs`, `src-tauri/src/lib.rs`, `src-tauri/Cargo.toml`, `src-tauri/src/features/input/infrastructure/mouse_hook.rs`, `src-tauri/src/features/overlay/infrastructure/layered_window.rs`, `src-tauri/src/features/overlay/infrastructure/pixel_surface.rs`, `src-tauri/src/features/overlay/infrastructure/wave_canvas.rs`, `src-tauri/src/features/overlay/mod.rs`, `src-tauri/src/features/tray/mod.rs`
 
 ### T7 – Ne jamais rien afficher dans un champ de mot de passe
 
@@ -33,7 +33,6 @@ Statut : ⬜ à faire · US-003
 
 > tant que le curseur de saisie est dans un champ de mot de passe (ou dans un champ dont le type ne se lit pas), aucune touche ne s'affiche, raccourcis et Entrée compris ; à la sortie du champ, les raccourcis s'affichent de nouveau
 
-- ⚠️ Avant : terminer et enregistrer T6 – Voir ses raccourcis dans un bandeau en bas de l'écran.
 - [ ] 🔵 Réaliser
   ```
   /pulse:implement US-003 T7

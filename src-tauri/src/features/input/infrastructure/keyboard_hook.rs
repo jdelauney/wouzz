@@ -1,0 +1,172 @@
+// Hook clavier bas niveau (WH_KEYBOARD_LL) : lit chaque appui de touche, demande aux règles de
+// l'affichage des touches s'il faut le montrer, et ne transmet au calque que le texte à afficher.
+// Windows attend la réponse du hook avant de livrer la touche : passé son délai, il retire le hook
+// en silence. Le hook ne dessine donc rien, ne prend aucun verrou et n'interroge aucune
+// application : lecture de la touche, décision par les règles (calcul pur), envoi non bloquant
+// dans un canal, puis `CallNextHookEx` aussitôt. La touche n'est jamais retenue ni modifiée.
+//
+// SÉCURITÉ : aucune touche, aucun code de touche ni aucun texte n'est écrit dans un journal, même
+// en débogage ; rien n'est gardé, sauf le texte à afficher, en mémoire, le temps de son envoi.
+
+use std::sync::mpsc::{self, Sender};
+use std::sync::{Mutex, OnceLock};
+use std::thread::{self, JoinHandle};
+use std::time::Instant;
+
+use windows::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
+use windows::Win32::UI::Input::KeyboardAndMouse::{
+    GetAsyncKeyState, GetKeyboardLayout, MAPVK_VK_TO_CHAR, MapVirtualKeyExW, VIRTUAL_KEY,
+    VK_LCONTROL, VK_LMENU, VK_LWIN, VK_RCONTROL, VK_RMENU, VK_RWIN, VK_SHIFT,
+};
+use windows::Win32::UI::WindowsAndMessaging::{
+    CallNextHookEx, GetForegroundWindow, GetWindowThreadProcessId, HC_ACTION, KBDLLHOOKSTRUCT,
+    PostThreadMessageW, SetWindowsHookExW, UnhookWindowsHookEx, WH_KEYBOARD_LL, WM_KEYDOWN,
+    WM_QUIT, WM_SYSKEYDOWN,
+};
+use windows::core::Result;
+
+use super::hook_thread::{run_message_loop, thread_id_with_queue};
+use crate::features::input::KeyEvent;
+use crate::features::input::domain::key_display_rules::{
+    HeldModifiers, KeyDecision, KeyDisplayRules, KeyPress, Modifiers,
+};
+
+/// Canal vers le calque. Le hook n'a pas de contexte à lui : le canal est donc global au processus.
+static KEY_SENDER: OnceLock<Sender<KeyEvent>> = OnceLock::new();
+
+/// Bit de poids fort de `MapVirtualKeyExW` : la touche est une touche morte (accent à venir).
+const DEAD_KEY_FLAG: u32 = 0x8000_0000;
+
+/// Hook clavier en marche, dans son propre fil (le hook appelle la boucle de messages du fil qui l'a
+/// posé). `stop` (ou la destruction de l'objet) retire le hook et attend le fil.
+/// Tauri quitte par `std::process::exit` : `Drop` ne tourne pas, d'où l'arrêt explicite sur
+/// l'événement de sortie.
+pub struct KeyboardHook {
+    thread_id: u32,
+    thread: Mutex<Option<JoinHandle<()>>>,
+}
+
+impl KeyboardHook {
+    /// Pose le hook et publie sur `keys` chaque raccourci ou touche spéciale à afficher.
+    /// Renvoie la raison de l'échec si Windows refuse le hook ou si un hook existe déjà.
+    pub fn start(keys: Sender<KeyEvent>) -> std::result::Result<Self, String> {
+        KEY_SENDER
+            .set(keys)
+            .map_err(|_| "le hook clavier est déjà démarré".to_string())?;
+        let (ready_sender, ready_receiver) = mpsc::channel();
+        let thread = thread::spawn(move || run(&ready_sender));
+        match ready_receiver.recv() {
+            Ok(Ok(thread_id)) => Ok(Self {
+                thread_id,
+                thread: Mutex::new(Some(thread)),
+            }),
+            Ok(Err(reason)) => {
+                let _ = thread.join();
+                Err(reason)
+            }
+            Err(_) => Err("le fil du hook clavier s'est arrêté avant d'être prêt".to_string()),
+        }
+    }
+
+    /// Demande au fil de quitter sa boucle (il retire alors le hook) et l'attend. Sans effet au 2e appel.
+    pub fn stop(&self) {
+        let thread = self.thread.lock().ok().and_then(|mut slot| slot.take());
+        if let Some(thread) = thread {
+            // SAFETY : appel Win32 sans pointeur ; le fil visé existe tant qu'on ne l'a pas attendu.
+            let _ = unsafe { PostThreadMessageW(self.thread_id, WM_QUIT, WPARAM(0), LPARAM(0)) };
+            let _ = thread.join();
+        }
+    }
+}
+
+impl Drop for KeyboardHook {
+    fn drop(&mut self) {
+        self.stop();
+    }
+}
+
+/// Corps du fil : pose le hook, dit au fil appelant s'il est prêt, puis fait tourner les messages.
+fn run(ready: &mpsc::Sender<std::result::Result<u32, String>>) {
+    match install_hook() {
+        Ok(hook) => {
+            let _ = ready.send(Ok(thread_id_with_queue()));
+            run_message_loop();
+            // SAFETY : `hook` a été posé par ce fil et n'est retiré qu'ici.
+            let _ = unsafe { UnhookWindowsHookEx(hook) };
+        }
+        Err(error) => {
+            let _ = ready.send(Err(error.to_string()));
+        }
+    }
+}
+
+fn install_hook() -> Result<windows::Win32::UI::WindowsAndMessaging::HHOOK> {
+    // SAFETY : la procédure est une fonction statique ; un hook global bas niveau n'a pas de DLL
+    // (`hmod` vide) et `0` le rend global.
+    unsafe { SetWindowsHookExW(WH_KEYBOARD_LL, Some(hook_procedure), None, 0) }
+}
+
+/// Appelée par Windows à chaque événement clavier, avant sa livraison à l'application visée.
+unsafe extern "system" fn hook_procedure(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+    if code == HC_ACTION as i32 && is_key_down(wparam.0 as u32) {
+        // SAFETY : pour WH_KEYBOARD_LL et HC_ACTION, `lparam` pointe sur une `KBDLLHOOKSTRUCT`
+        // valide pendant cet appel.
+        let info = unsafe { &*(lparam.0 as *const KBDLLHOOKSTRUCT) };
+        publish_if_shown(info.vkCode);
+    }
+    // SAFETY : on transmet tels quels les paramètres reçus, sans hook précédent à désigner.
+    unsafe { CallNextHookEx(None, code, wparam, lparam) }
+}
+
+/// Seul l'appui compte (la répétition automatique en envoie un par répétition) ; le relâchement,
+/// lui, n'arrive jamais ici.
+fn is_key_down(message: u32) -> bool {
+    matches!(message, WM_KEYDOWN | WM_SYSKEYDOWN)
+}
+
+/// Décide par les règles, puis envoie sans bloquer : si le calque est arrêté, le texte est perdu.
+fn publish_if_shown(virtual_key: u32) {
+    let Some(sender) = KEY_SENDER.get() else {
+        return;
+    };
+    let press = KeyPress {
+        virtual_key,
+        modifiers: Modifiers::from_held(&read_held_modifiers()),
+        character: layout_character(virtual_key),
+    };
+    if let KeyDecision::Show(text) = KeyDisplayRules::decide(&press) {
+        let _ = sender.send(KeyEvent {
+            text,
+            at: Instant::now(),
+        });
+    }
+}
+
+fn read_held_modifiers() -> HeldModifiers {
+    HeldModifiers {
+        left_ctrl: is_held(VK_LCONTROL),
+        right_ctrl: is_held(VK_RCONTROL),
+        left_alt: is_held(VK_LMENU),
+        right_alt: is_held(VK_RMENU),
+        shift: is_held(VK_SHIFT),
+        win: is_held(VK_LWIN) || is_held(VK_RWIN),
+    }
+}
+
+fn is_held(key: VIRTUAL_KEY) -> bool {
+    // SAFETY : appel Win32 sans pointeur ; le bit de poids fort (nombre négatif) dit « enfoncée ».
+    unsafe { GetAsyncKeyState(i32::from(key.0)) < 0 }
+}
+
+/// Caractère de la touche dans la disposition du clavier de l'application au premier plan
+/// (AZERTY, QWERTY…), sans modificateur. Lecture dans une table : sans effet sur les accents à venir.
+fn layout_character(virtual_key: u32) -> Option<char> {
+    // SAFETY : appels Win32 sans pointeur à garder ; sans fenêtre au premier plan, le fil 0 désigne
+    // le fil courant.
+    let mapped = unsafe {
+        let thread_id = GetWindowThreadProcessId(GetForegroundWindow(), None);
+        let layout = GetKeyboardLayout(thread_id);
+        MapVirtualKeyExW(virtual_key, MAPVK_VK_TO_CHAR, Some(layout))
+    };
+    char::from_u32(mapped & !DEAD_KEY_FLAG).filter(|character| *character != '\0')
+}

@@ -1,0 +1,197 @@
+// Règles de l'affichage des touches : une touche pressée (code virtuel + modificateurs) donne
+// le texte à montrer (« Ctrl + T »), ou rien. Pur calcul, sans Windows : le hook clavier lit la
+// touche, ces règles décident, le bandeau affiche seulement ce qu'elles ont laissé passer.
+//
+// Les types de ce fichier ne dérivent PAS `Debug` : une touche ne doit jamais pouvoir finir dans
+// un journal par un `{:?}` ou un `dbg!` (règle de sécurité du projet).
+
+/// Touches enfoncées au moment de l'appui, telles que le hook les lit (gauche et droite séparées :
+/// c'est ainsi qu'on reconnaît AltGr).
+#[derive(Clone, Copy, Debug, Default)]
+pub struct HeldModifiers {
+    pub left_ctrl: bool,
+    pub right_ctrl: bool,
+    pub left_alt: bool,
+    pub right_alt: bool,
+    pub shift: bool,
+    pub win: bool,
+}
+
+/// Modificateurs qui comptent pour un raccourci, AltGr déjà retiré.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Modifiers {
+    pub ctrl: bool,
+    pub alt: bool,
+    pub shift: bool,
+    pub win: bool,
+}
+
+impl Modifiers {
+    /// Sous Windows, AltGr = Ctrl gauche + Alt droit : c'est de la frappe ordinaire (€, @, #),
+    /// ni l'un ni l'autre ne compte alors comme modificateur.
+    pub fn from_held(held: &HeldModifiers) -> Self {
+        let is_alt_gr = held.left_ctrl && held.right_alt;
+        Self {
+            ctrl: held.right_ctrl || (held.left_ctrl && !is_alt_gr),
+            alt: held.left_alt || (held.right_alt && !is_alt_gr),
+            shift: held.shift,
+            win: held.win,
+        }
+    }
+
+    /// Ctrl, Alt ou Win : ce qui fait d'une lettre un raccourci (Maj seul fait une majuscule).
+    fn has_command(&self) -> bool {
+        self.ctrl || self.alt || self.win
+    }
+
+    fn any(&self) -> bool {
+        self.has_command() || self.shift
+    }
+
+    /// « Ctrl + Alt + Maj + Win + » dans cet ordre, vide sans modificateur.
+    fn prefix(&self) -> String {
+        [
+            (self.ctrl, "Ctrl"),
+            (self.alt, "Alt"),
+            (self.shift, "Maj"),
+            (self.win, "Win"),
+        ]
+        .into_iter()
+        .filter(|(is_held, _)| *is_held)
+        .map(|(_, label)| format!("{label} + "))
+        .collect()
+    }
+}
+
+/// Une touche pressée, avant décision.
+#[derive(Clone)]
+pub struct KeyPress {
+    /// Code de touche virtuelle Windows (VK_*).
+    pub virtual_key: u32,
+    pub modifiers: Modifiers,
+    /// Caractère de la touche dans la disposition active du clavier (AZERTY, QWERTY…), sans
+    /// modificateur ; `None` si la touche n'en produit pas.
+    pub character: Option<char>,
+}
+
+/// Ce que les règles décident pour une touche.
+#[derive(Clone, PartialEq, Eq)]
+pub enum KeyDecision {
+    /// Le texte à montrer, modificateurs compris.
+    Show(String),
+    Nothing,
+}
+
+const VK_BACK: u32 = 0x08;
+const VK_TAB: u32 = 0x09;
+const VK_RETURN: u32 = 0x0D;
+const VK_SHIFT: u32 = 0x10;
+const VK_MENU: u32 = 0x12;
+const VK_ESCAPE: u32 = 0x1B;
+const VK_SPACE: u32 = 0x20;
+const VK_DELETE: u32 = 0x2E;
+const VK_LWIN: u32 = 0x5B;
+const VK_RWIN: u32 = 0x5C;
+const VK_F1: u32 = 0x70;
+const VK_F12: u32 = 0x7B;
+/// Maj, Ctrl et Alt gauches et droits se suivent de 0xA0 à 0xA5, plus le code générique Ctrl.
+const VK_LSHIFT: u32 = 0xA0;
+const VK_RMENU: u32 = 0xA5;
+const VK_CONTROL: u32 = 0x11;
+/// Pavé de navigation : Page préc., Page suiv., Fin, Début, les quatre flèches, Inser.
+const NAVIGATION_KEYS: [(u32, &str); 9] = [
+    (0x21, "Page précédente"),
+    (0x22, "Page suivante"),
+    (0x23, "Fin"),
+    (0x24, "Début"),
+    (0x25, "←"),
+    (0x26, "↑"),
+    (0x27, "→"),
+    (0x28, "↓"),
+    (0x2D, "Inser"),
+];
+/// Chiffres, lettres, pavé numérique, signes de ponctuation : ce que produit la frappe de texte.
+const PRINTABLE_RANGES: [(u32, u32); 6] = [
+    (0x30, 0x39),
+    (0x41, 0x5A),
+    (0x60, 0x6F),
+    (0xBA, 0xC0),
+    (0xDB, 0xDF),
+    (0xE2, 0xE2),
+];
+
+enum KeyKind {
+    Modifier,
+    /// Touche qui s'affiche même seule (Entrée, Échap, F1…), avec son nom.
+    Special(String),
+    /// Touche de déplacement : jamais seule, seulement avec un modificateur.
+    Navigation(&'static str),
+    /// Frappe de texte : seulement dans un raccourci (Ctrl, Alt ou Win).
+    Printable(String),
+    Other,
+}
+
+/// Les règles de l'affichage des touches (fonction pure, sans état).
+/// Étendues plus tard par un paramètre « état du champ actif » et l'option « afficher la frappe » :
+/// elles s'ajouteront à `KeyPress` sans changer l'appel.
+pub struct KeyDisplayRules;
+
+impl KeyDisplayRules {
+    pub fn decide(press: &KeyPress) -> KeyDecision {
+        let modifiers = press.modifiers;
+        let name = match classify(press) {
+            KeyKind::Special(name) => name,
+            KeyKind::Navigation(name) if modifiers.any() => name.to_string(),
+            KeyKind::Printable(name) if modifiers.has_command() => name,
+            _ => return KeyDecision::Nothing,
+        };
+        KeyDecision::Show(format!("{}{name}", modifiers.prefix()))
+    }
+}
+
+fn classify(press: &KeyPress) -> KeyKind {
+    let key = press.virtual_key;
+    if is_modifier(key) {
+        return KeyKind::Modifier;
+    }
+    if let Some(name) = special_name(key) {
+        return KeyKind::Special(name);
+    }
+    if let Some((_, name)) = NAVIGATION_KEYS.iter().find(|(code, _)| *code == key) {
+        return KeyKind::Navigation(name);
+    }
+    if key == VK_SPACE {
+        return KeyKind::Printable("Espace".to_string());
+    }
+    match press.character {
+        Some(character) if is_printable(key) => {
+            KeyKind::Printable(character.to_uppercase().collect())
+        }
+        _ => KeyKind::Other,
+    }
+}
+
+fn is_modifier(key: u32) -> bool {
+    matches!(key, VK_SHIFT | VK_CONTROL | VK_MENU | VK_LWIN | VK_RWIN)
+        || (VK_LSHIFT..=VK_RMENU).contains(&key)
+}
+
+fn is_printable(key: u32) -> bool {
+    PRINTABLE_RANGES
+        .iter()
+        .any(|(first, last)| (*first..=*last).contains(&key))
+}
+
+/// Nom français des touches spéciales qui s'affichent seules.
+fn special_name(key: u32) -> Option<String> {
+    let name = match key {
+        VK_RETURN => "Entrée",
+        VK_ESCAPE => "Échap",
+        VK_TAB => "Tab",
+        VK_BACK => "Retour arrière",
+        VK_DELETE => "Suppr",
+        VK_F1..=VK_F12 => return Some(format!("F{}", key - VK_F1 + 1)),
+        _ => return None,
+    };
+    Some(name.to_string())
+}

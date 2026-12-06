@@ -10,17 +10,16 @@ use std::thread::{self, JoinHandle};
 use std::time::Instant;
 
 use windows::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
-use windows::Win32::System::Threading::GetCurrentThreadId;
 use windows::Win32::UI::HiDpi::{
     DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetThreadDpiAwarenessContext,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    CallNextHookEx, GetMessageW, HC_ACTION, MSG, MSLLHOOKSTRUCT, PM_NOREMOVE, PeekMessageW,
-    PostThreadMessageW, SetWindowsHookExW, UnhookWindowsHookEx, WH_MOUSE_LL, WM_LBUTTONDOWN,
-    WM_QUIT, WM_RBUTTONDOWN,
+    CallNextHookEx, HC_ACTION, MSLLHOOKSTRUCT, PostThreadMessageW, SetWindowsHookExW,
+    UnhookWindowsHookEx, WH_MOUSE_LL, WM_LBUTTONDOWN, WM_QUIT, WM_RBUTTONDOWN,
 };
 use windows::core::Result;
 
+use super::hook_thread::{run_message_loop, thread_id_with_queue};
 use crate::features::input::{ClickButton, ClickEvent};
 
 /// Canal vers le calque. Le hook n'a pas de contexte à lui : le canal est donc global au processus.
@@ -96,22 +95,6 @@ fn install_hook() -> Result<windows::Win32::UI::WindowsAndMessaging::HHOOK> {
     // SAFETY : la procédure est une fonction statique ; un hook global bas niveau n'a pas de DLL
     // (`hmod` vide) et `0` le rend global.
     unsafe { SetWindowsHookExW(WH_MOUSE_LL, Some(hook_procedure), None, 0) }
-}
-
-/// Crée la file de messages du fil (sans elle, `PostThreadMessageW` échouerait) et renvoie son numéro.
-fn thread_id_with_queue() -> u32 {
-    let mut message = MSG::default();
-    // SAFETY : `message` vit jusqu'au retour ; `PM_NOREMOVE` ne retire rien, il crée la file.
-    let _ = unsafe { PeekMessageW(&mut message, None, 0, 0, PM_NOREMOVE) };
-    // SAFETY : appel Win32 sans paramètre.
-    unsafe { GetCurrentThreadId() }
-}
-
-/// Windows appelle la procédure du hook depuis cette boucle : elle doit tourner sans relâche.
-fn run_message_loop() {
-    let mut message = MSG::default();
-    // SAFETY : `message` vit pendant toute la boucle ; `GetMessageW` renvoie 0 sur `WM_QUIT`.
-    while unsafe { GetMessageW(&mut message, None, 0, 0) }.as_bool() {}
 }
 
 /// Appelée par Windows à chaque événement souris, avant sa livraison à l'application visée.

@@ -68,16 +68,23 @@ impl LayeredWindow {
         })
     }
 
-    /// Pose l'image du contexte `source` (transparence par pixel) à la position voulue.
+    /// Pose l'image carrée du contexte `source` (transparence par pixel) à la position voulue.
     pub fn present(&self, source: HDC, bounds: Bounds) -> Result<()> {
-        let position = POINT {
-            x: bounds.left,
-            y: bounds.top,
-        };
-        let size = SIZE {
-            cx: bounds.size,
-            cy: bounds.size,
-        };
+        self.present_rect(
+            source,
+            POINT {
+                x: bounds.left,
+                y: bounds.top,
+            },
+            SIZE {
+                cx: bounds.size,
+                cy: bounds.size,
+            },
+        )
+    }
+
+    /// Pose l'image du contexte `source`, de la taille `size`, avec son coin haut gauche en `position`.
+    pub fn present_rect(&self, source: HDC, position: POINT, size: SIZE) -> Result<()> {
         let source_origin = POINT::default();
         let blend = BLENDFUNCTION {
             BlendOp: AC_SRC_OVER as u8,

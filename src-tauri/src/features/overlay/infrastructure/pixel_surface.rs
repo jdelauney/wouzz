@@ -1,5 +1,5 @@
-// Surface de pixels carrée en mémoire (BGRA à alpha prémultiplié) sur laquelle Direct2D dessine,
-// et que le calque recopie dans ses fenêtres. Partagée par l'anneau et les ondes de clic.
+// Surface de pixels rectangulaire en mémoire (BGRA à alpha prémultiplié) sur laquelle Direct2D dessine,
+// et que le calque recopie dans ses fenêtres. Partagée par l'anneau, les ondes de clic et le bandeau des touches.
 
 use std::ptr::null_mut;
 
@@ -26,14 +26,20 @@ pub struct PixelSurface {
     device_context: HDC,
     bitmap: HBITMAP,
     previous_object: HGDIOBJ,
-    size: i32,
+    width: i32,
+    height: i32,
 }
 
 impl PixelSurface {
-    /// Crée une surface de `size` pixels de côté, transparente.
+    /// Crée une surface carrée de `size` pixels de côté, transparente.
     pub fn create(size: i32) -> Result<Self> {
+        Self::create_rect(size, size)
+    }
+
+    /// Crée une surface transparente de `width` sur `height` pixels.
+    pub fn create_rect(width: i32, height: i32) -> Result<Self> {
         let device_context = create_memory_context()?;
-        let bitmap = match create_pixel_buffer(device_context, size) {
+        let bitmap = match create_pixel_buffer(device_context, width, height) {
             Ok(bitmap) => bitmap,
             Err(error) => {
                 // SAFETY : le contexte vient d'être créé ici et n'est pas encore partagé.
@@ -47,7 +53,8 @@ impl PixelSurface {
             device_context,
             bitmap,
             previous_object,
-            size,
+            width,
+            height,
         })
     }
 
@@ -55,8 +62,12 @@ impl PixelSurface {
         self.device_context
     }
 
-    pub fn size(&self) -> i32 {
-        self.size
+    pub fn width(&self) -> i32 {
+        self.width
+    }
+
+    pub fn height(&self) -> i32 {
+        self.height
     }
 
     /// Cible de dessin Direct2D liée à la surface, en pixels BGRA prémultipliés.
@@ -78,8 +89,8 @@ impl PixelSurface {
         let area = RECT {
             left: 0,
             top: 0,
-            right: self.size,
-            bottom: self.size,
+            right: self.width,
+            bottom: self.height,
         };
         // SAFETY : `properties` et `area` vivent pendant les appels ; le contexte est valide.
         unsafe {
@@ -110,13 +121,13 @@ fn create_memory_context() -> Result<HDC> {
     Ok(device_context)
 }
 
-/// Tampon de pixels carré, lignes du haut vers le bas (hauteur négative), comme Direct2D.
-fn create_pixel_buffer(device_context: HDC, size: i32) -> Result<HBITMAP> {
+/// Tampon de pixels, lignes du haut vers le bas (hauteur négative), comme Direct2D.
+fn create_pixel_buffer(device_context: HDC, width: i32, height: i32) -> Result<HBITMAP> {
     let info = BITMAPINFO {
         bmiHeader: BITMAPINFOHEADER {
             biSize: size_of::<BITMAPINFOHEADER>() as u32,
-            biWidth: size,
-            biHeight: -size,
+            biWidth: width,
+            biHeight: -height,
             biPlanes: 1,
             biBitCount: 32,
             biCompression: BI_RGB.0,

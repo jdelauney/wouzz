@@ -32,7 +32,7 @@ impl WaveCanvas {
 
     /// Cercle de rayon `radius` au centre de la surface.
     fn circle(&self, radius: f32) -> D2D1_ELLIPSE {
-        let center = self.surface.size() as f32 / 2.0;
+        let center = self.surface.width() as f32 / 2.0;
         D2D1_ELLIPSE {
             point: Vector2 {
                 x: center,
