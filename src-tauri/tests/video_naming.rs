@@ -5,7 +5,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process;
 
-use wouzz_lib::features::recording::{LocalMoment, Recorder, RecorderError, RecordingSession};
+use wouzz_lib::features::recording::{
+    LocalMoment, Recorder, RecorderError, RecordingControls, RecordingSession,
+};
 
 const DEC_6_14_32: LocalMoment = LocalMoment {
     year: 2026,
@@ -33,6 +35,15 @@ impl Recorder for FakeRecorder {
     }
 }
 
+/// Doublure des fenêtres de contrôle : ni compte à rebours ni barre dans ces tests.
+struct NoControls;
+
+impl RecordingControls for NoControls {
+    fn run_countdown(&self) {}
+    fn show_bar(&self) {}
+    fn close_windows(&self) {}
+}
+
 /// Dossier « Vidéos » temporaire, supprimé à la fin du test.
 struct TempVideos(PathBuf);
 
@@ -57,7 +68,9 @@ impl Drop for TempVideos {
 
 fn record_once(videos: &Path) -> PathBuf {
     let mut session = RecordingSession::new(Box::<FakeRecorder>::default());
-    session.start(videos, DEC_6_14_32).expect("démarrage");
+    session
+        .start(videos, DEC_6_14_32, &NoControls)
+        .expect("démarrage");
     session.stop().expect("arrêt")
 }
 

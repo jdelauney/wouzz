@@ -7,8 +7,10 @@ use std::thread;
 
 use crate::features::input::TypingOption;
 use crate::features::overlay::EffectsState;
+use crate::features::recording::infrastructure::control_windows::ControlWindows;
 use crate::features::recording::{
-    RecorderError, SessionError, SharedRecording, ToggleOutcome, toggle_recording,
+    RecorderError, RecordingControls, SessionError, SharedRecording, ToggleOutcome, stop_recording,
+    toggle_recording,
 };
 use tauri::menu::{CheckMenuItem, Menu, MenuEvent, MenuItem};
 use tauri::tray::TrayIconBuilder;
@@ -98,6 +100,7 @@ struct MenuControls<R: Runtime> {
     effects: EffectsState,
     typing: TypingOption,
     recording: SharedRecording,
+    windows: ControlWindows,
     base_tooltip: &'static str,
     record_item: MenuItem<R>,
     toggle_item: MenuItem<R>,
@@ -110,6 +113,7 @@ pub fn start<R: Runtime>(app: &AppHandle<R>, status: StartupStatus) -> tauri::Re
     let effects = app.state::<EffectsState>().inner().clone();
     let typing = app.state::<TypingOption>().inner().clone();
     let recording = app.state::<SharedRecording>().inner().clone();
+    let windows = app.state::<ControlWindows>().inner().clone();
 
     let record_item = MenuItem::with_id(
         app,
@@ -139,16 +143,21 @@ pub fn start<R: Runtime>(app: &AppHandle<R>, status: StartupStatus) -> tauri::Re
         effects,
         typing,
         recording,
+        windows,
         base_tooltip: tooltip(status),
         record_item,
         toggle_item,
         typing_item,
     };
 
+    // Les contrôles restent dans l'état de l'app : la barre d'enregistrement passe par eux aussi.
+    app.manage(controls);
+
     let mut builder = TrayIconBuilder::with_id(TRAY_ID)
         .tooltip(tooltip(status))
         .menu(&menu)
-        .on_menu_event(move |app, event| {
+        .on_menu_event(|app, event| {
+            let controls = app.state::<MenuControls<R>>();
             handle_menu_event(app, &event, &controls);
         });
     if let Some(icon) = app.default_window_icon() {
@@ -179,21 +188,37 @@ fn handle_menu_event<R: Runtime>(
                 eprintln!("Mise à jour du menu impossible : {error}");
             }
         }
-        ID_TOGGLE_RECORDING => toggle_recording_in_background(app, controls),
+        ID_TOGGLE_RECORDING => run_recording_action(app, controls, toggle_recording),
         ID_QUIT => app.exit(0),
         _ => {}
     }
 }
 
-/// Démarrer ou arrêter peut durer une ou deux secondes (encodeur) : on le fait sur un fil à part,
-/// pour que le menu et l'icône restent réactifs. Un second appui pendant ce temps est ignoré.
-fn toggle_recording_in_background<R: Runtime>(app: &AppHandle<R>, controls: &MenuControls<R>) {
+/// « Arrêter » de la barre d'enregistrement : le même chemin que le menu (même arrêt, mêmes
+/// entrées et infobulle remises à jour), mais qui ne démarre jamais une prise.
+pub fn stop_recording_from_bar<R: Runtime>(app: &AppHandle<R>) {
+    let controls = app.state::<MenuControls<R>>();
+    run_recording_action(app, &controls, stop_recording);
+}
+
+/// Ce qu'on fait de la session partagée et des fenêtres de contrôle (démarrer/arrêter, ou arrêter).
+type RecordingAction = fn(&SharedRecording, &dyn RecordingControls) -> ToggleOutcome;
+
+/// Démarrer (compte à rebours compris) ou arrêter peut durer plusieurs secondes : on le fait sur un
+/// fil à part, pour que le menu et l'icône restent réactifs. Un second appui pendant ce temps est
+/// ignoré.
+fn run_recording_action<R: Runtime>(
+    app: &AppHandle<R>,
+    controls: &MenuControls<R>,
+    action: RecordingAction,
+) {
     let app = app.clone();
     let recording = controls.recording.clone();
+    let windows = controls.windows.clone();
     let item = controls.record_item.clone();
     let base_tooltip = controls.base_tooltip;
     thread::spawn(move || {
-        let outcome = toggle_recording(&recording);
+        let outcome = action(&recording, &windows);
         if matches!(outcome, ToggleOutcome::Busy) {
             return;
         }

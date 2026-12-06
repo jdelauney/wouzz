@@ -1,10 +1,30 @@
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { App } from "@/app/app";
+import { Countdown } from "@/app/recording-bar/countdown";
+import { RecordingBar } from "@/app/recording-bar/recording-bar";
 import "@/styles/theme.css";
+
+// Une même page sert toutes les fenêtres de Wouzz : le cœur nomme chaque fenêtre qu'il crée,
+// et ce nom choisit l'écran à afficher.
+const CONTROL_SCREENS: Record<string, React.ComponentType> = {
+  countdown: Countdown,
+  "recording-bar": RecordingBar,
+};
+
+// Hors de Wouzz (page ouverte dans un navigateur), il n'y a pas de fenêtre Tauri : écran par défaut.
+const windowLabel =
+  "__TAURI_INTERNALS__" in window ? getCurrentWindow().label : "";
+const Screen = CONTROL_SCREENS[windowLabel] ?? App;
+
+// Les fenêtres de contrôle sont transparentes : leur page ne doit pas avoir de fond.
+if (Screen !== App) {
+  document.documentElement.dataset.controlWindow = "";
+}
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>
-    <App />
+    <Screen />
   </React.StrictMode>,
 );

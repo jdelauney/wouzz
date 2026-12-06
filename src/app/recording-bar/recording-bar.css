@@ -1,0 +1,75 @@
+/* Fenêtres de contrôle de l'enregistrement (compte à rebours et barre) : ce que Tailwind ne dit pas
+   (images clés, points de la poignée) et le fond transparent des fenêtres, d'après la maquette
+   docs/design/maquettes/US-004-enregistrer-l-ecran-avec-les-effets/retenue/desktop.html.
+   La préférence « réduire les animations » est déjà honorée par theme.css. */
+
+/* Ces fenêtres sont transparentes : seul ce qu'elles dessinent se voit. */
+html[data-control-window],
+html[data-control-window] body {
+  background: transparent;
+  overflow: hidden;
+}
+
+/* Voyant violet : bat lentement */
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.4;
+    transform: scale(0.8);
+  }
+}
+
+/* La barre se pose en haut de l'écran */
+@keyframes bar-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-0.5rem);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Un chiffre du compte à rebours : visible un peu moins d'une seconde, puis s'efface en grossissant.
+   Chaque chiffre joue une seule fois, décalé d'une seconde (3, puis 2, puis 1). */
+@keyframes countdown-digit {
+  0%,
+  28% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  33.3% {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.1);
+  }
+}
+
+/* Poignée : trois rangées de points discrets, qui s'éclairent au survol de la barre */
+.bar-handle::before {
+  content: "";
+  width: 0.5rem;
+  height: 1rem;
+  background:
+    radial-gradient(
+      circle,
+      var(--texte-secondaire) 0.09rem,
+      transparent 0.11rem
+    )
+    0 0 / 0.25rem 0.333rem;
+  opacity: 0.7;
+  transition: opacity var(--duree-rapide) var(--courbe-entree);
+}
+
+.bar-pill:hover .bar-handle::before,
+.bar-pill:active .bar-handle::before {
+  opacity: 1;
+}

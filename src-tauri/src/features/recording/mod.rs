@@ -6,7 +6,8 @@ use std::path::PathBuf;
 pub use domain::recording_state::RecordingState;
 pub use domain::video_naming::LocalMoment;
 pub use session::{
-    RecordingSession, SessionError, SharedRecording, ToggleOutcome, toggle_recording,
+    RecordingSession, SessionError, SharedRecording, ToggleOutcome, stop_recording,
+    toggle_recording,
 };
 
 pub mod domain {
@@ -16,6 +17,7 @@ pub mod domain {
 }
 
 pub mod infrastructure {
+    pub mod control_windows;
     pub mod frame_scaler;
     pub mod screen_recorder;
     pub mod system_context;
@@ -43,4 +45,17 @@ pub trait Recorder: Send {
     fn start(&mut self, file: PathBuf) -> Result<(), RecorderError>;
     /// Arrête et clôt le fichier : la vidéo est lisible au retour.
     fn stop(&mut self) -> Result<(), RecorderError>;
+}
+
+/// Les fenêtres de contrôle d'un enregistrement (compte à rebours, barre). Elles sont
+/// exclues de la capture : le créateur les voit, jamais la vidéo. L'adaptateur Tauri est
+/// `ControlWindows` ; les tests utilisent une doublure.
+pub trait RecordingControls: Send + Sync {
+    /// Prépare la barre (cachée) puis affiche « 3, 2, 1 » ; rend la main à la fin du compte à
+    /// rebours, quand la capture peut démarrer.
+    fn run_countdown(&self);
+    /// La capture tourne : montre la barre et lance son chrono.
+    fn show_bar(&self);
+    /// Ferme le compte à rebours et la barre (arrêt, ou démarrage qui n'a pas abouti).
+    fn close_windows(&self);
 }

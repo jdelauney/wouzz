@@ -18,6 +18,7 @@ use features::overlay::EffectsState;
 use features::overlay::domain::ring::Ring;
 use features::overlay::infrastructure::overlay_window::{Feeds, OverlayWindow};
 use features::recording::SharedRecording;
+use features::recording::infrastructure::control_windows::{ControlWindows, window_ready};
 use features::tray::{MenuCaptureGuard, StartupStatus};
 use std::sync::mpsc::{self, Sender};
 
@@ -132,6 +133,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     app.manage(effects);
     app.manage(typing);
     app.manage(SharedRecording::for_screen());
+    app.manage(ControlWindows::new(app.handle().clone()));
     start_menu_protection(app);
     let status = StartupStatus {
         overlay,
@@ -161,6 +163,13 @@ fn stop_features(app: &tauri::AppHandle) {
     }
 }
 
+/// « Arrêter » de la barre d'enregistrement. Seules les fenêtres de contrôle de Wouzz peuvent
+/// l'appeler (voir `capabilities/default.json`).
+#[tauri::command]
+fn stop_recording(app: tauri::AppHandle) {
+    features::tray::stop_recording_from_bar(&app);
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     if !is_first_instance() {
@@ -168,12 +177,20 @@ pub fn run() {
     }
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .invoke_handler(tauri::generate_handler![window_ready, stop_recording])
         .setup(setup)
         .build(tauri::generate_context!())
         .expect("échec du démarrage de Wouzz");
     app.run(|app, event| {
-        if let tauri::RunEvent::Exit = event {
-            stop_features(app);
+        match event {
+            // Wouzz vit dans la zone de notification, sans fenêtre : fermer la dernière fenêtre de
+            // contrôle (fin du compte à rebours ou de la barre) ne doit pas le quitter. Seul
+            // « Quitter Wouzz » (code d'arrêt donné) le fait.
+            tauri::RunEvent::ExitRequested {
+                code: None, api, ..
+            } => api.prevent_exit(),
+            tauri::RunEvent::Exit => stop_features(app),
+            _ => {}
         }
     });
 }

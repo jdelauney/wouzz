@@ -28,27 +28,27 @@ Statut : ✅ terminée · US-004
 
 ### T11 – Voir le compte à rebours et la barre d'enregistrement, jamais dans la vidéo
 
-Statut : ⬜ à faire · US-004
+Statut : ✅ terminée · US-004
 
 > après « Démarrer », 3-2-1 au centre de l'écran, puis la pilule (poignée, voyant violet qui pulse, REC, chrono, micro, Arrêter) en haut au centre, déplaçable ; « Arrêter » arrête ; ni le compte à rebours, ni la pilule, ni le menu ne sont dans la vidéo
 
 - ⚠️ Action de votre part : Tests : aucun (rythme rapide : « Barre d'enregistrement et menu de l'icône ouverts pendant l'enregistrement : absents de la vidéo », « Compte à rebours : il n'apparaît pas dans la vidéo » sont `@manuel`)
-- [ ] 🔵 Réaliser
+- [x] 🔵 Réaliser
   ```
   /pulse:implement US-004 T11
   ```
-- [ ] 🔵 Relire, puis tester vous-même
+- [x] 🔵 Relire, puis tester vous-même
   ```
   /pulse:review T11
   ```
-- [ ] 🔵 Enregistrer la version
+- [x] 🔵 Enregistrer la version
   ```
   /pulse:commit
   ```
 - ⚪ Ou les trois d'un coup, avec des points d'arrêt : `/pulse:spirc US-004 T11`
 
 🧪 Ce que vous vérifierez : US-004 critère 2 – enregistrer en ouvrant le menu et en déplaçant la pilule : la vidéo ne montre ni la pilule ni le menu, mais l'anneau et les clics ; reproduit `docs/design/maquettes/US-004-enregistrer-l-ecran-avec-les-effets/retenue/` : zones pilule, compte à rebours, infobulle et focus d'Arrêter, sur fond clair et sombre
-📄 Fichiers concernés : à créer : `src/app/recording-bar/recording-bar.tsx`, `src/app/recording-bar/countdown.tsx` · à modifier : `src/main.tsx`, `src-tauri/src/lib.rs`, `src-tauri/capabilities/default.json`
+📄 Fichiers concernés : à créer : `src/app/recording-bar/recording-bar.tsx`, `src/app/recording-bar/countdown.tsx`, `src/app/recording-bar/recording-bar.css`, `src-tauri/src/features/recording/infrastructure/control_windows.rs` · à modifier : `src/main.tsx`, `src-tauri/src/lib.rs`, `src-tauri/capabilities/default.json`, `src-tauri/src/features/recording/mod.rs`, `src-tauri/src/features/recording/session.rs`, `src-tauri/src/features/tray/mod.rs`, `src-tauri/tests/video_naming.rs`
 
 ### T12 – Démarrer et arrêter par Ctrl + Maj + R, quitter sans rien perdre, garder les proportions
 
@@ -56,7 +56,6 @@ Statut : ⬜ à faire · US-004
 
 > Ctrl + Maj + R démarre ou arrête ; « Quitter Wouzz » pendant un enregistrement l'arrête et garde la vidéo ; un écran qui n'est pas en 16:9 garde ses proportions à 1080 px de haut
 
-- ⚠️ Avant : terminer et enregistrer T11 – Voir le compte à rebours et la barre d'enregistrement, jamais dans la vidéo.
 - ⚠️ Action de votre part : Tests : aucun (rythme rapide : « Ctrl + Maj + R : démarre, puis arrête l'enregistrement », « Arrêt depuis le menu de l'icône », « Quitter Wouzz pendant un enregistrement : la vidéo est gardée », « Écran de 1920 × 1200 : la vidéo garde ses proportions », « Enregistrement de 4 minutes : une vidéo MP4 en 1080p avec l'anneau, les clics et les touches », « Deux écrans, curseur sur le second : c'est le second écran qui est enregistré » sont `@manuel`)
 - [ ] 🔵 Réaliser
   ```
