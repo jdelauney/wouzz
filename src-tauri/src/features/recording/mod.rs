@@ -1,0 +1,46 @@
+// Enregistrement de l'écran en vidéo MP4. Le domaine (nom des vidéos, format, états) ne dépend ni
+// de Windows ni du système de fichiers ; la capture et les dossiers sont dans `infrastructure`.
+
+use std::path::PathBuf;
+
+pub use domain::recording_state::RecordingState;
+pub use domain::video_naming::LocalMoment;
+pub use session::{
+    RecordingSession, SessionError, SharedRecording, ToggleOutcome, toggle_recording,
+};
+
+pub mod domain {
+    pub mod recording_state;
+    pub mod video_format;
+    pub mod video_naming;
+}
+
+pub mod infrastructure {
+    pub mod frame_scaler;
+    pub mod screen_recorder;
+    pub mod system_context;
+    pub mod video_folder;
+}
+
+pub mod session;
+
+/// Ce qui peut empêcher un enregistreur de faire son travail. Le détail technique va au journal,
+/// jamais au créateur.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RecorderError {
+    /// La capture n'a pas pu démarrer.
+    Start,
+    /// Le fichier n'a pas pu être clos proprement.
+    Finish,
+    AlreadyRunning,
+    NotRunning,
+}
+
+/// Ce qu'un enregistreur sait faire ; l'adaptateur Windows est `ScreenRecorder`, les tests
+/// utilisent une doublure.
+pub trait Recorder: Send {
+    /// Commence à enregistrer l'écran du curseur dans ce fichier (déjà créé, vide).
+    fn start(&mut self, file: PathBuf) -> Result<(), RecorderError>;
+    /// Arrête et clôt le fichier : la vidéo est lisible au retour.
+    fn stop(&mut self) -> Result<(), RecorderError>;
+}

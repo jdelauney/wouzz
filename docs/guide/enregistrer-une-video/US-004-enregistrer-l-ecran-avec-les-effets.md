@@ -5,26 +5,26 @@
 
 ### T10 – Enregistrer l'écran du curseur en MP4 depuis le menu de l'icône
 
-Statut : ⬜ à faire · US-004
+Statut : ✅ terminée · US-004
 
 > « Démarrer l'enregistrement » puis « Arrêter l'enregistrement » dans le menu de l'icône produisent `Vidéos\Wouzz\AAAA-MM-JJ HH-MM.mp4`, en 1080p à 30 i/s, de l'écran où était le curseur, avec l'anneau, les clics et les touches ; jamais d'écrasement
 
-- [ ] 🔵 Réaliser
+- [x] 🔵 Réaliser
   ```
   /pulse:implement US-004 T10
   ```
-- [ ] 🔵 Relire, puis tester vous-même
+- [x] 🔵 Relire, puis tester vous-même
   ```
   /pulse:review T10
   ```
-- [ ] 🔵 Enregistrer la version
+- [x] 🔵 Enregistrer la version
   ```
   /pulse:commit
   ```
 - ⚪ Ou les trois d'un coup, avec des points d'arrêt : `/pulse:spirc US-004 T10`
 
 🧪 Ce que vous vérifierez : US-004 critère 1 – enregistrer 1 minute avec clics et Ctrl + T, ouvrir le MP4 : 1920 × 1080, anneau, ondes et « Ctrl + T » visibles ; US-004 critère 4 – curseur sur le second écran au démarrage : c'est lui qui est enregistré
-📄 Fichiers concernés : à créer : `src-tauri/src/features/recording/` (`mod.rs`, `domain/video_naming.rs`, `domain/video_format.rs`, `domain/recording_state.rs`, `infrastructure/screen_recorder.rs`), `src-tauri/tests/video_naming.rs` · à modifier : `src-tauri/Cargo.toml`, `src-tauri/src/features/tray/mod.rs`, `src-tauri/src/lib.rs`
+📄 Fichiers concernés : à créer : `src-tauri/src/features/recording/mod.rs`, `src-tauri/src/features/recording/session.rs`, `src-tauri/src/features/recording/domain/video_naming.rs`, `src-tauri/src/features/recording/domain/video_format.rs`, `src-tauri/src/features/recording/domain/recording_state.rs`, `src-tauri/src/features/recording/infrastructure/screen_recorder.rs`, `src-tauri/src/features/recording/infrastructure/frame_scaler.rs`, `src-tauri/src/features/recording/infrastructure/system_context.rs`, `src-tauri/src/features/recording/infrastructure/video_folder.rs`, `src-tauri/src/features/tray/menu_protection.rs`, `src-tauri/tests/video_naming.rs` · à modifier : `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, `src-tauri/src/features/tray/mod.rs`, `src-tauri/src/lib.rs`
 
 ### T11 – Voir le compte à rebours et la barre d'enregistrement, jamais dans la vidéo
 
@@ -32,7 +32,6 @@ Statut : ⬜ à faire · US-004
 
 > après « Démarrer », 3-2-1 au centre de l'écran, puis la pilule (poignée, voyant violet qui pulse, REC, chrono, micro, Arrêter) en haut au centre, déplaçable ; « Arrêter » arrête ; ni le compte à rebours, ni la pilule, ni le menu ne sont dans la vidéo
 
-- ⚠️ Avant : terminer et enregistrer T10 – Enregistrer l'écran du curseur en MP4 depuis le menu de l'icône.
 - ⚠️ Action de votre part : Tests : aucun (rythme rapide : « Barre d'enregistrement et menu de l'icône ouverts pendant l'enregistrement : absents de la vidéo », « Compte à rebours : il n'apparaît pas dans la vidéo » sont `@manuel`)
 - [ ] 🔵 Réaliser
   ```

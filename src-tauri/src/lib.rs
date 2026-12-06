@@ -4,6 +4,7 @@
 pub mod features {
     pub mod input;
     pub mod overlay;
+    pub mod recording;
     pub mod tray;
 }
 
@@ -16,7 +17,8 @@ use features::input::{ClickEvent, KeyEvent};
 use features::overlay::EffectsState;
 use features::overlay::domain::ring::Ring;
 use features::overlay::infrastructure::overlay_window::{Feeds, OverlayWindow};
-use features::tray::StartupStatus;
+use features::recording::SharedRecording;
+use features::tray::{MenuCaptureGuard, StartupStatus};
 use std::sync::mpsc::{self, Sender};
 
 use tauri::Manager;
@@ -99,6 +101,17 @@ fn start_overlay(app: &tauri::App, feeds: Feeds) -> bool {
     }
 }
 
+/// Le menu de l'icône ne doit pas apparaître dans les vidéos. Sans cette protection, la vidéo
+/// pourrait le montrer : on le dit dans le journal, et l'enregistrement reste possible.
+fn start_menu_protection(app: &tauri::App) {
+    match MenuCaptureGuard::install() {
+        Ok(guard) => {
+            app.manage(guard);
+        }
+        Err(reason) => eprintln!("menu de l'icône non protégé de la capture : {reason}"),
+    }
+}
+
 /// Démarre les écoutes, le calque et l'icône. Un échec n'arrête pas Wouzz : l'icône prévient le créateur.
 fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let effects = EffectsState::new();
@@ -118,6 +131,8 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let overlay = start_overlay(app, feeds);
     app.manage(effects);
     app.manage(typing);
+    app.manage(SharedRecording::for_screen());
+    start_menu_protection(app);
     let status = StartupStatus {
         overlay,
         clicks,
@@ -140,6 +155,9 @@ fn stop_features(app: &tauri::AppHandle) {
     }
     if let Some(overlay) = app.try_state::<OverlayWindow>() {
         overlay.stop();
+    }
+    if let Some(guard) = app.try_state::<MenuCaptureGuard>() {
+        guard.remove();
     }
 }
 

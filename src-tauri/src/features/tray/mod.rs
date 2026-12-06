@@ -1,21 +1,41 @@
-// Icône de Wouzz près de l'horloge et son menu : couper ou réactiver les effets, quitter.
+// Icône de Wouzz près de l'horloge et son menu : démarrer ou arrêter l'enregistrement, couper ou
+// réactiver les effets, quitter.
 // Le menu ne connaît pas le calque : il ne touche qu'à l'état partagé des effets et à l'option
 // « Afficher aussi la frappe » (en mémoire seulement : décochée à chaque lancement).
 
+use std::thread;
+
 use crate::features::input::TypingOption;
 use crate::features::overlay::EffectsState;
+use crate::features::recording::{
+    RecorderError, SessionError, SharedRecording, ToggleOutcome, toggle_recording,
+};
 use tauri::menu::{CheckMenuItem, Menu, MenuEvent, MenuItem};
 use tauri::tray::TrayIconBuilder;
 use tauri::{AppHandle, Manager, Runtime};
 
+pub use menu_protection::MenuCaptureGuard;
+
+mod menu_protection;
+
+const TRAY_ID: &str = "wouzz";
+const ID_TOGGLE_RECORDING: &str = "toggle_recording";
+
 const ID_TOGGLE_EFFECTS: &str = "toggle_effects";
 const ID_TOGGLE_TYPING: &str = "toggle_typing";
 const ID_QUIT: &str = "quit";
+const LABEL_START_RECORDING: &str = "Démarrer l'enregistrement";
+const LABEL_STOP_RECORDING: &str = "Arrêter l'enregistrement";
 const LABEL_CUT_EFFECTS: &str = "Couper les effets";
 const LABEL_ENABLE_EFFECTS: &str = "Activer les effets";
 const LABEL_SHOW_TYPING: &str = "Afficher aussi la frappe";
 const LABEL_QUIT: &str = "Quitter Wouzz";
 const TOOLTIP: &str = "Wouzz";
+const TOOLTIP_RECORDING: &str = "Wouzz – enregistrement en cours";
+const TOOLTIP_START_FAILED: &str =
+    "Wouzz – l'enregistrement n'a pas pu démarrer. Vérifiez votre dossier Vidéos, puis réessayez.";
+const TOOLTIP_FINISH_FAILED: &str =
+    "Wouzz – la vidéo n'a pas pu être terminée proprement. Vérifiez le dossier Vidéos\\Wouzz.";
 const TOOLTIP_OVERLAY_FAILED: &str = "Wouzz – l'anneau n'a pas pu s'afficher. Relancez Wouzz.";
 const TOOLTIP_CLICKS_FAILED: &str =
     "Wouzz – les effets de clic n'ont pas pu démarrer. Relancez Wouzz.";
@@ -52,10 +72,34 @@ fn toggle_label(effects_active: bool) -> &'static str {
     }
 }
 
-/// Ce que le menu change : les effets, l'option de frappe, et leurs entrées à garder à jour.
+/// Libellé de l'entrée qui démarre ou arrête l'enregistrement.
+fn recording_label(is_recording: bool) -> &'static str {
+    if is_recording {
+        LABEL_STOP_RECORDING
+    } else {
+        LABEL_START_RECORDING
+    }
+}
+
+/// Message de l'infobulle après un échec : en français, sans chemin ni erreur brute.
+fn failure_tooltip(error: &SessionError) -> Option<&'static str> {
+    match error {
+        SessionError::Folder(_) | SessionError::Recorder(RecorderError::Start) => {
+            Some(TOOLTIP_START_FAILED)
+        }
+        SessionError::Recorder(_) => Some(TOOLTIP_FINISH_FAILED),
+        // Appui ignoré : l'état ne change pas, rien à dire.
+        SessionError::NotReady | SessionError::NotRecording => None,
+    }
+}
+
+/// Ce que le menu change : les effets, l'option de frappe, l'enregistrement, et leurs entrées.
 struct MenuControls<R: Runtime> {
     effects: EffectsState,
     typing: TypingOption,
+    recording: SharedRecording,
+    base_tooltip: &'static str,
+    record_item: MenuItem<R>,
     toggle_item: MenuItem<R>,
     typing_item: CheckMenuItem<R>,
 }
@@ -65,7 +109,15 @@ struct MenuControls<R: Runtime> {
 pub fn start<R: Runtime>(app: &AppHandle<R>, status: StartupStatus) -> tauri::Result<()> {
     let effects = app.state::<EffectsState>().inner().clone();
     let typing = app.state::<TypingOption>().inner().clone();
+    let recording = app.state::<SharedRecording>().inner().clone();
 
+    let record_item = MenuItem::with_id(
+        app,
+        ID_TOGGLE_RECORDING,
+        LABEL_START_RECORDING,
+        true,
+        None::<&str>,
+    )?;
     let toggle_item = MenuItem::with_id(
         app,
         ID_TOGGLE_EFFECTS,
@@ -82,15 +134,18 @@ pub fn start<R: Runtime>(app: &AppHandle<R>, status: StartupStatus) -> tauri::Re
         None::<&str>,
     )?;
     let quit_item = MenuItem::with_id(app, ID_QUIT, LABEL_QUIT, true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&toggle_item, &typing_item, &quit_item])?;
+    let menu = Menu::with_items(app, &[&record_item, &toggle_item, &typing_item, &quit_item])?;
     let controls = MenuControls {
         effects,
         typing,
+        recording,
+        base_tooltip: tooltip(status),
+        record_item,
         toggle_item,
         typing_item,
     };
 
-    let mut builder = TrayIconBuilder::new()
+    let mut builder = TrayIconBuilder::with_id(TRAY_ID)
         .tooltip(tooltip(status))
         .menu(&menu)
         .on_menu_event(move |app, event| {
@@ -124,7 +179,35 @@ fn handle_menu_event<R: Runtime>(
                 eprintln!("Mise à jour du menu impossible : {error}");
             }
         }
+        ID_TOGGLE_RECORDING => toggle_recording_in_background(app, controls),
         ID_QUIT => app.exit(0),
         _ => {}
     }
+}
+
+/// Démarrer ou arrêter peut durer une ou deux secondes (encodeur) : on le fait sur un fil à part,
+/// pour que le menu et l'icône restent réactifs. Un second appui pendant ce temps est ignoré.
+fn toggle_recording_in_background<R: Runtime>(app: &AppHandle<R>, controls: &MenuControls<R>) {
+    let app = app.clone();
+    let recording = controls.recording.clone();
+    let item = controls.record_item.clone();
+    let base_tooltip = controls.base_tooltip;
+    thread::spawn(move || {
+        let outcome = toggle_recording(&recording);
+        if matches!(outcome, ToggleOutcome::Busy) {
+            return;
+        }
+        let is_recording = recording.is_recording();
+        if let Err(error) = item.set_text(recording_label(is_recording)) {
+            eprintln!("Mise à jour du menu impossible : {error}");
+        }
+        let tooltip = match &outcome {
+            ToggleOutcome::Failed(error) => failure_tooltip(error).unwrap_or(base_tooltip),
+            _ if is_recording => TOOLTIP_RECORDING,
+            _ => base_tooltip,
+        };
+        if let Some(tray) = app.tray_by_id(TRAY_ID) {
+            let _ = tray.set_tooltip(Some(tooltip));
+        }
+    });
 }
