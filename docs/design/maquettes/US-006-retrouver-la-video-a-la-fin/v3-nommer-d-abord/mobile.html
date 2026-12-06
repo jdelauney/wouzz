@@ -1,0 +1,444 @@
+<!doctype html>
+<html lang="fr" data-registre="outil">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wouzz · Fin d'enregistrement · v3 Nommer d'abord · petit portable</title>
+<link rel="preconnect" href="https://fonts.bunny.net">
+<link href="https://fonts.bunny.net/css?family=ibm-plex-sans:400,500,600|ibm-plex-mono:400,500&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* Nuances (OKLCH) */
+  --graphite-50: oklch(0.97 0.004 286); --graphite-100: oklch(0.93 0.005 286); --graphite-300: oklch(0.72 0.02 296); --graphite-500: oklch(0.58 0.008 286); --graphite-700: oklch(0.31 0.008 286); --graphite-800: oklch(0.22 0.006 286); --graphite-900: oklch(0.18 0.006 286); --graphite-950: oklch(0.141 0.005 285.8);
+  --violet-100: oklch(0.94 0.03 308); --violet-300: oklch(0.82 0.1 308); --violet-400: oklch(0.74 0.17 309); --violet-500: oklch(0.65 0.22 310); --violet-700: oklch(0.5 0.2 308); --violet-900: oklch(0.24 0.08 306);
+  --vert-100: oklch(0.95 0.04 150); --vert-300: oklch(0.82 0.13 150); --vert-500: oklch(0.66 0.15 150); --vert-700: oklch(0.48 0.11 150); --vert-900: oklch(0.28 0.05 150);
+  --ambre-100: oklch(0.96 0.035 80); --ambre-300: oklch(0.86 0.13 80); --ambre-500: oklch(0.76 0.15 75); --ambre-700: oklch(0.52 0.1 70); --ambre-900: oklch(0.3 0.05 70);
+  --rouge-100: oklch(0.95 0.018 25); --rouge-300: oklch(0.78 0.12 25); --rouge-500: oklch(0.64 0.19 25); --rouge-700: oklch(0.48 0.16 25); --rouge-900: oklch(0.3 0.08 25);
+  /* Rôles : les composants emploient seulement ces noms */
+  --fond: var(--graphite-950);
+  --surface: var(--graphite-900);
+  --filet: var(--graphite-700);
+  --contour: var(--graphite-500);
+  --texte: var(--graphite-50);
+  --texte-secondaire: var(--graphite-300);
+  --accent: var(--violet-500);
+  --accent-survol: var(--violet-400);
+  --accent-actif: var(--violet-300);
+  --accent-doux: var(--violet-900);
+  --texte-sur-accent: var(--graphite-950);
+  --lien: var(--violet-500);
+  --focus: var(--violet-300);
+  --succes: var(--vert-300);
+  --succes-fond: var(--vert-900);
+  --alerte: var(--ambre-300);
+  --alerte-fond: var(--ambre-900);
+  --erreur: var(--rouge-300);
+  --erreur-fond: var(--rouge-900);
+  --desactive-fond: var(--graphite-800);
+  --desactive-texte: var(--graphite-500);
+  --surface-relevee: var(--graphite-800);
+  /* Typographie */
+  --police-titre: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --police-texte: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --police-mono: "IBM Plex Mono", Consolas, "Cascadia Mono", monospace;
+  --typo-titre-1-police: var(--police-titre); --typo-titre-1-taille: 2.074rem; --typo-titre-1-graisse: 600; --typo-titre-1-interligne: 1.15; --typo-titre-1-approche: -0.02em;
+  --typo-titre-2-police: var(--police-titre); --typo-titre-2-taille: 1.728rem; --typo-titre-2-graisse: 600; --typo-titre-2-interligne: 1.2; --typo-titre-2-approche: -0.015em;
+  --typo-titre-3-police: var(--police-titre); --typo-titre-3-taille: 1.44rem; --typo-titre-3-graisse: 600; --typo-titre-3-interligne: 1.25; --typo-titre-3-approche: -0.01em;
+  --typo-titre-4-police: var(--police-texte); --typo-titre-4-taille: 1.2rem; --typo-titre-4-graisse: 600; --typo-titre-4-interligne: 1.3; --typo-titre-4-approche: 0em;
+  --typo-texte-police: var(--police-texte); --typo-texte-taille: 1rem; --typo-texte-graisse: 400; --typo-texte-interligne: 1.5; --typo-texte-approche: 0em;
+  --typo-petit-police: var(--police-texte); --typo-petit-taille: 0.875rem; --typo-petit-graisse: 400; --typo-petit-interligne: 1.45; --typo-petit-approche: 0em;
+  /* Espacements */
+  --e-1: 0.25rem; --e-2: 0.5rem; --e-3: 0.75rem; --e-4: 1rem; --e-5: 1.25rem; --e-6: 1.5rem; --e-7: 2rem; --e-8: 3rem;
+  /* Rayons et formes */
+  --rayon-pilule: 999px; --rayon-controle: 4px; --rayon-carte: 6px;
+  --rayon-bouton: var(--rayon-controle); --bouton-graisse: 500; --cible: 44px; --contour-epaisseur: 1px;
+  /* Ombres */
+  --ombre-legere: 0 1px 0 oklch(0.1 0.005 286 / 0.6);
+  --ombre-flottante: 0 12px 32px oklch(0.08 0.005 286 / 0.7), 0 0 0 1px oklch(0.31 0.008 286);
+  /* Mouvement (regles-ui.md § 6) */
+  --duree-rapide: 120ms; --duree-moyenne: 200ms; --duree-lente: 400ms; --courbe-entree: cubic-bezier(0.25, 1, 0.5, 1); --courbe-sortie: cubic-bezier(0.5, 0, 0.75, 0); --decalage: 40ms;
+}
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; background: var(--fond); color: var(--texte); font: var(--typo-texte-graisse) var(--typo-texte-taille)/var(--typo-texte-interligne) var(--typo-texte-police); letter-spacing: var(--typo-texte-approche); }
+h1, h2, h3, h4 { margin: 0; color: var(--texte); overflow-wrap: break-word; }
+h1 { font: var(--typo-titre-1-graisse) min(var(--typo-titre-1-taille), calc(1.5rem + 4vw))/var(--typo-titre-1-interligne) var(--typo-titre-1-police); letter-spacing: var(--typo-titre-1-approche); }
+h2 { font: var(--typo-titre-2-graisse) min(var(--typo-titre-2-taille), calc(1.25rem + 3vw))/var(--typo-titre-2-interligne) var(--typo-titre-2-police); letter-spacing: var(--typo-titre-2-approche); }
+h3 { font: var(--typo-titre-3-graisse) var(--typo-titre-3-taille)/var(--typo-titre-3-interligne) var(--typo-titre-3-police); letter-spacing: var(--typo-titre-3-approche); }
+h4 { font: var(--typo-titre-4-graisse) var(--typo-titre-4-taille)/var(--typo-titre-4-interligne) var(--typo-titre-4-police); letter-spacing: var(--typo-titre-4-approche); }
+small, .petit { font: var(--typo-petit-graisse) var(--typo-petit-taille)/var(--typo-petit-interligne) var(--typo-petit-police); letter-spacing: var(--typo-petit-approche); }
+a { color: var(--lien); text-decoration-thickness: 1px; text-underline-offset: 0.2em; }
+a:hover { color: var(--accent-actif); }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; } }
+</style>
+<style>
+/* ---------- Valeurs de composant ---------- */
+:root {
+  /* Écran fictif : Excel resté ouvert derrière la fenêtre de fin */
+  --xl-feuille: var(--graphite-50);
+  --xl-entete: var(--graphite-100);
+  --xl-grille: oklch(0.86 0.005 286);
+  --xl-texte: var(--graphite-950);
+  --xl-texte-doux: var(--graphite-700);
+  --xl-titre: var(--vert-700);
+  --xl-titre-texte: var(--graphite-50);
+  --barre-taches: oklch(0.9 0.006 286);
+  --icone-wouzz: var(--violet-700);
+  /* Fenêtre de fin */
+  --fenetre-largeur: 30rem;
+  --barre-titre: 2.75rem;
+  --selection-texte: var(--accent-doux);
+  --nom-taille: 1.125rem;
+  --tourne: calc(var(--duree-lente) * 2);
+}
+
+/* ---------- Page ---------- */
+.page { max-width: 57rem; margin: 0 auto; padding: var(--e-6) var(--e-4) var(--e-8); }
+.entete { padding-bottom: var(--e-6); border-bottom: 1px solid var(--filet); }
+.etiquette { margin: 0 0 var(--e-2); font: 500 var(--typo-petit-taille)/1.3 var(--police-mono); color: var(--texte-secondaire); }
+.entete p { margin: var(--e-3) 0 0; max-width: 65ch; color: var(--texte-secondaire); }
+
+.selecteur { display: flex; flex-wrap: wrap; gap: var(--e-2); margin-top: var(--e-5); }
+.selecteur__titre { width: 100%; margin: 0; color: var(--texte-secondaire); font-size: var(--typo-petit-taille); }
+.selecteur button {
+  min-height: var(--cible); padding: 0 var(--e-4); border-radius: var(--rayon-controle);
+  border: 1px solid var(--contour); background: var(--surface); color: var(--texte);
+  font: var(--bouton-graisse) var(--typo-petit-taille)/1 var(--police-texte); cursor: pointer;
+  transition: background-color var(--duree-rapide) var(--courbe-entree), transform var(--duree-rapide) var(--courbe-entree);
+}
+.selecteur button:hover { background: var(--surface-relevee); transform: translateY(-1px); }
+.selecteur button:active { transform: scale(0.98); }
+.selecteur button[aria-pressed="true"] { background: var(--accent-doux); border-color: var(--accent); }
+
+/* ---------- Écran fictif ---------- */
+.scene { margin-top: var(--e-6); }
+.scene__legende { margin: 0 0 var(--e-3); color: var(--texte-secondaire); font-size: var(--typo-petit-taille); }
+.ecran {
+  position: relative; display: grid; grid-template-rows: auto 1fr auto; min-height: 32rem; overflow: hidden;
+  border-radius: var(--rayon-carte); background: var(--xl-feuille); color: var(--xl-texte);
+  box-shadow: var(--ombre-flottante); font-family: "Segoe UI", var(--police-texte); font-size: 0.75rem;
+}
+.xl__titre { display: flex; align-items: center; justify-content: center; height: 1.75rem; background: var(--xl-titre); color: var(--xl-titre-texte); }
+.xl__grille { overflow: hidden; }
+.xl table { width: 100%; border-collapse: collapse; table-layout: fixed; font-variant-numeric: tabular-nums; }
+.xl th, .xl td { height: 1.5rem; padding: 0 var(--e-2); border: 1px solid var(--xl-grille); white-space: nowrap; overflow: hidden; }
+.xl thead th, .xl tbody th { width: 2rem; background: var(--xl-entete); color: var(--xl-texte-doux); font-weight: 400; text-align: center; }
+.xl thead th:not(:first-child) { width: auto; }
+.xl td.n { text-align: right; }
+.xl tr.titres td { font-weight: 600; background: var(--xl-entete); }
+.taches { display: flex; align-items: center; justify-content: flex-end; gap: var(--e-3); height: 2.5rem; padding: 0 var(--e-4); background: var(--barre-taches); color: var(--xl-texte); }
+.taches__wouzz { width: 0.875rem; height: 0.875rem; border: 2px solid var(--icone-wouzz); border-radius: var(--rayon-pilule); }
+.taches time { text-align: right; line-height: 1.2; }
+
+/* Couche de la fenêtre : posée au-dessus d'Excel, en haut au centre */
+.xl__grille, .calque { grid-row: 2; grid-column: 1; }
+.taches { grid-row: 3; }
+.calque { position: relative; z-index: 1; display: flex; justify-content: center; align-items: flex-start; padding: var(--e-6) var(--e-3); }
+
+/* ---------- La fenêtre de fin ---------- */
+.fenetre {
+  container-type: inline-size; width: min(var(--fenetre-largeur), 100%);
+  background: var(--surface); color: var(--texte); border-radius: var(--rayon-carte); box-shadow: var(--ombre-flottante);
+  font-family: var(--police-texte); font-size: var(--typo-texte-taille);
+}
+.fenetre__titre { display: flex; align-items: center; height: var(--barre-titre); padding-left: var(--e-4); border-bottom: 1px solid var(--filet); }
+.fenetre__titre p { display: flex; align-items: center; gap: var(--e-2); margin: 0; flex: 1; font-size: var(--typo-petit-taille); color: var(--texte-secondaire); }
+.logo { width: 0.875rem; height: 0.875rem; border: 2px solid var(--accent); border-radius: var(--rayon-pilule); }
+.fermer-x {
+  display: grid; place-items: center; width: 3rem; height: var(--barre-titre); border: 0; border-top-right-radius: var(--rayon-carte);
+  background: transparent; color: var(--texte); cursor: pointer;
+  transition: background-color var(--duree-rapide) var(--courbe-entree);
+}
+.fermer-x:hover { background: var(--surface-relevee); }
+.fermer-x:active { background: var(--filet); }
+.fermer-x:focus-visible { outline-offset: -3px; }
+.fermer-x svg { width: 1rem; height: 1rem; }
+
+.fenetre__corps { padding: var(--e-5) var(--e-5) var(--e-4); }
+
+/* Le nom : premier élément, le plus grand */
+.nom label { display: block; margin-bottom: var(--e-2); font-weight: 600; }
+.nom__ligne { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: var(--e-2); }
+.nom__champ {
+  min-width: 0; min-height: 3rem; padding: 0 var(--e-3); border: 1px solid var(--contour); border-radius: var(--rayon-controle);
+  background: var(--fond); color: var(--texte); font: 500 var(--nom-taille)/1.2 var(--police-texte);
+  transition: border-color var(--duree-rapide) var(--courbe-entree);
+}
+.nom__champ:hover:not(:disabled) { border-color: var(--texte-secondaire); }
+.nom__champ:focus-visible { border-color: var(--focus); outline: 2px solid var(--focus); outline-offset: 2px; }
+.nom__champ::selection { background: var(--selection-texte); color: var(--texte); }
+.nom__champ[aria-invalid="true"] { border-color: var(--erreur); }
+.nom__champ:disabled { background: var(--desactive-fond); color: var(--desactive-texte); border-color: var(--desactive-fond); }
+.nom__ext { font: 500 var(--nom-taille)/1 var(--police-mono); color: var(--texte-secondaire); }
+.nom__aide { margin: var(--e-2) 0 0; font-size: var(--typo-petit-taille); color: var(--texte-secondaire); }
+kbd { padding: 0 var(--e-1); border: 1px solid var(--contour); border-radius: var(--rayon-controle); font: 500 0.8125rem/1.4 var(--police-mono); color: var(--texte); background: var(--surface-relevee); }
+
+/* Boutons */
+.bouton {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--e-2);
+  min-height: var(--cible); padding: 0 var(--e-4); border-radius: var(--rayon-bouton); cursor: pointer;
+  font: var(--bouton-graisse) var(--typo-texte-taille)/1 var(--police-texte); white-space: nowrap;
+  transition: background-color var(--duree-rapide) var(--courbe-entree), transform var(--duree-rapide) var(--courbe-entree);
+}
+.bouton svg { width: 1.125rem; height: 1.125rem; flex: none; }
+.bouton:hover:not(:disabled) { transform: translateY(-1px); }
+.bouton:active:not(:disabled) { transform: scale(0.98); }
+.bouton--principal { border: 0; background: var(--accent); color: var(--texte-sur-accent); }
+.bouton--principal:hover:not(:disabled) { background: var(--accent-survol); }
+.bouton--principal:active:not(:disabled) { background: var(--accent-actif); }
+.bouton--second { border: 1px solid var(--contour); background: var(--surface); color: var(--texte); }
+.bouton--second:hover:not(:disabled) { background: var(--surface-relevee); }
+.bouton--second:active:not(:disabled) { background: var(--filet); }
+.bouton--discret { border: 0; background: transparent; color: var(--texte); padding: 0 var(--e-3); }
+.bouton--discret:hover:not(:disabled) { background: var(--surface-relevee); }
+.bouton:disabled { background: var(--desactive-fond); color: var(--desactive-texte); border-color: var(--desactive-fond); cursor: not-allowed; }
+.bouton--renommer { min-height: 3rem; }
+
+/* Messages sous le champ */
+.retour { display: none; margin-top: var(--e-3); font-size: var(--typo-petit-taille); }
+.retour p { margin: 0; }
+.retour__ligne { display: flex; gap: var(--e-2); align-items: flex-start; }
+.retour svg { width: 1rem; height: 1rem; flex: none; margin-top: 0.15rem; }
+.retour--erreur .retour__ligne { color: var(--erreur); font-weight: 500; }
+.retour--erreur .retour__garde { margin: var(--e-1) 0 0 1.5rem; color: var(--texte-secondaire); }
+.retour--succes .retour__ligne { color: var(--succes); }
+.nom__garde { font-family: var(--police-mono); color: var(--texte); }
+.apparait { animation: apparait var(--duree-moyenne) var(--courbe-entree); }
+@keyframes apparait { from { opacity: 0; transform: translateY(calc(-1 * var(--e-1))); } to { opacity: 1; transform: none; } }
+
+/* Détails de la vidéo */
+.details { display: flex; flex-wrap: wrap; gap: var(--e-1) var(--e-4); margin: var(--e-4) 0 0; padding: 0; list-style: none; font-size: var(--typo-petit-taille); color: var(--texte-secondaire); }
+.details b { font: 500 var(--typo-petit-taille)/1.45 var(--police-mono); color: var(--texte); }
+
+/* Finalisation */
+.attente { display: none; align-items: center; gap: var(--e-3); margin-top: var(--e-4); padding: var(--e-3) var(--e-4); border-radius: var(--rayon-controle); background: var(--surface-relevee); }
+.attente p { margin: 0; }
+.attente small { display: block; color: var(--texte-secondaire); }
+.roue { width: 1.25rem; height: 1.25rem; flex: none; border: 2px solid var(--filet); border-top-color: var(--accent); border-radius: var(--rayon-pilule); animation: tourne var(--tourne) linear infinite; }
+@keyframes tourne { to { transform: rotate(1turn); } }
+
+/* Vidéo introuvable */
+.introuvable { display: none; gap: var(--e-3); margin-top: var(--e-4); padding: var(--e-3) var(--e-4); border-radius: var(--rayon-controle); background: var(--erreur-fond); color: var(--texte); font-size: var(--typo-petit-taille); }
+.introuvable svg { width: 1.125rem; height: 1.125rem; flex: none; color: var(--erreur); margin-top: 0.1rem; }
+.introuvable strong { display: block; font-size: var(--typo-texte-taille); }
+.introuvable p { margin: var(--e-1) 0 0; }
+
+.actions { display: flex; flex-wrap: wrap; gap: var(--e-2); margin-top: var(--e-5); padding-top: var(--e-5); border-top: 1px solid var(--filet); }
+.pied { display: flex; justify-content: flex-end; align-items: center; gap: var(--e-2); margin-top: var(--e-3); }
+.pied kbd { margin-left: var(--e-1); }
+
+@container (max-width: 25rem) {
+  .nom__ligne { grid-template-columns: minmax(0, 1fr) auto; }
+  .bouton--renommer { grid-column: 1 / -1; }
+  .actions .bouton { flex: 1 1 100%; }
+}
+
+/* ---------- Affichage selon l'état ---------- */
+.fenetre[data-etat-fenetre="chargement"] .attente { display: flex; }
+.fenetre[data-etat-fenetre="chargement"] .details { display: none; }
+.fenetre[data-etat-fenetre="introuvable"] .introuvable { display: flex; }
+.fenetre[data-etat-fenetre="erreur-pris"] .retour--pris,
+.fenetre[data-etat-fenetre="erreur-caracteres"] .retour--caracteres,
+.fenetre[data-etat-fenetre="erreur-vide"] .retour--vide,
+.fenetre[data-etat-fenetre="renommee"] .retour--succes { display: block; }
+.fenetre[data-etat-fenetre="introuvable"] .action-ouvrir-video { display: none; }
+.action-ouvrir-dossier { display: none; }
+.fenetre[data-etat-fenetre="introuvable"] .action-ouvrir-dossier { display: inline-flex; }
+.fenetre[data-etat-fenetre="introuvable"] .action-afficher { display: none; }
+
+/* ---------- Clavier ---------- */
+.clavier { margin-top: var(--e-8); }
+.clavier h2 { font-size: var(--typo-titre-3-taille); }
+.clavier > p { margin: var(--e-2) 0 0; max-width: 65ch; color: var(--texte-secondaire); }
+.clavier ol { margin: var(--e-5) 0 0; padding: 0; list-style: none; border-top: 1px solid var(--filet); }
+.clavier li { display: grid; grid-template-columns: 7rem 1fr; gap: var(--e-4); padding: var(--e-3) 0; border-bottom: 1px solid var(--filet); }
+.clavier li span:first-child { display: flex; flex-wrap: wrap; gap: var(--e-1); align-content: start; }
+.clavier li span:last-child { color: var(--texte-secondaire); }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="entete">
+    <p class="etiquette">US-006 · v3 Nommer d'abord · petit portable 1366 × 768 à 150 %</p>
+    <h1>Fin d'enregistrement : le nom d'abord</h1>
+    <p>Wouzz vient d'arrêter l'enregistrement. La fenêtre de fin s'ouvre avec le focus dans le nom, déjà sélectionné : Claire tape « TCD – épisode 1 », appuie sur Entrée, et la vidéo porte son nom. Ouvrir et Afficher dans le dossier viennent ensuite.</p>
+    <div class="selecteur" data-selecteur-etats role="group" aria-label="États de la fenêtre de fin">
+      <p class="selecteur__titre">Montrer l'état :</p>
+      <button type="button" data-etat="normal" aria-pressed="true">Prête</button>
+      <button type="button" data-etat="chargement" aria-pressed="false">Finalisation</button>
+      <button type="button" data-etat="erreur" aria-pressed="false">Nom déjà pris</button>
+      <button type="button" data-etat="erreur-caracteres" aria-pressed="false">Caractère interdit</button>
+      <button type="button" data-etat="erreur-vide" aria-pressed="false">Nom vide</button>
+      <button type="button" data-etat="introuvable" aria-pressed="false">Vidéo introuvable</button>
+      <button type="button" data-etat="renommee" aria-pressed="false">Renommée</button>
+    </div>
+  </header>
+
+  <main class="scene">
+    <p class="scene__legende">L'écran du portable juste après l'arrêt : Excel reste ouvert, la fenêtre de fin se pose en haut au centre. Elle n'apparaît jamais dans la vidéo.</p>
+    <div class="ecran">
+      <div class="xl__titre" aria-hidden="true">Ventes 2026.xlsx · Excel</div>
+      <div class="xl xl__grille" aria-hidden="true">
+        <table>
+          <thead><tr><th></th><th>A</th><th>B</th><th>C</th><th>D</th></tr></thead>
+          <tbody>
+            <tr class="titres"><th>1</th><td>Région</td><td class="n">T1</td><td class="n">T2</td><td class="n">Total</td></tr>
+            <tr><th>2</th><td>Auvergne</td><td class="n">12 480</td><td class="n">14 210</td><td class="n">26 690</td></tr>
+            <tr><th>3</th><td>Bretagne</td><td class="n">9 860</td><td class="n">10 375</td><td class="n">20 235</td></tr>
+            <tr><th>4</th><td>Grand Est</td><td class="n">15 120</td><td class="n">13 940</td><td class="n">29 060</td></tr>
+            <tr><th>5</th><td>Normandie</td><td class="n">8 745</td><td class="n">9 900</td><td class="n">18 645</td></tr>
+            <tr><th>6</th><td>Occitanie</td><td class="n">17 030</td><td class="n">18 455</td><td class="n">35 485</td></tr>
+            <tr><th>7</th><td></td><td></td><td></td><td></td></tr>
+            <tr><th>8</th><td></td><td></td><td></td><td></td></tr>
+            <tr><th>9</th><td></td><td></td><td></td><td></td></tr>
+            <tr><th>10</th><td></td><td></td><td></td><td></td></tr>
+            <tr><th>11</th><td></td><td></td><td></td><td></td></tr>
+            <tr><th>12</th><td></td><td></td><td></td><td></td></tr>
+            <tr><th>13</th><td></td><td></td><td></td><td></td></tr>
+            <tr><th>14</th><td></td><td></td><td></td><td></td></tr>
+            <tr><th>15</th><td></td><td></td><td></td><td></td></tr>
+            <tr><th>16</th><td></td><td></td><td></td><td></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="taches" aria-hidden="true"><span class="taches__wouzz"></span><time>14:36<br>06/12/2026</time></div>
+
+      <div class="calque">
+        <section class="fenetre" data-etat-fenetre="normal" aria-labelledby="titre-fenetre">
+          <div class="fenetre__titre">
+            <p id="titre-fenetre"><span class="logo" aria-hidden="true"></span>Wouzz · Fin d'enregistrement</p>
+            <button type="button" class="fermer-x" aria-label="Fermer la fenêtre de fin (Échap)">
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+            </button>
+          </div>
+
+          <div class="fenetre__corps">
+            <div class="nom">
+              <label for="nom-video">Nom de la vidéo</label>
+              <div class="nom__ligne">
+                <input id="nom-video" class="nom__champ" type="text" value="2026-12-06 14-32" spellcheck="false" autocomplete="off" aria-describedby="nom-aide nom-retour">
+                <span class="nom__ext" aria-label="extension .mp4, gardée">.mp4</span>
+                <button type="button" class="bouton bouton--second bouton--renommer">Renommer</button>
+              </div>
+              <p class="nom__aide" id="nom-aide">Tapez le nouveau nom, puis <kbd>Entrée</kbd>. L'extension reste .mp4.</p>
+
+              <div id="nom-retour" aria-live="polite">
+                <div class="retour retour--erreur retour--pris">
+                  <p class="retour__ligne"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.5v4.2M8 11v.1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>« TCD – épisode 1.mp4 » existe déjà dans Vidéos\Wouzz. Choisissez un autre nom, par exemple « TCD – épisode 2 ».</span></p>
+                  <p class="retour__garde">La vidéo garde son nom : <span class="nom__garde">2026-12-06 14-32.mp4</span></p>
+                </div>
+                <div class="retour retour--erreur retour--caracteres">
+                  <p class="retour__ligne"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.5v4.2M8 11v.1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Le caractère « : » est interdit dans un nom de vidéo. Retirez-le, ainsi que <span class="nom__garde">\ / * ? " &lt; &gt; |</span>.</span></p>
+                  <p class="retour__garde">La vidéo garde son nom : <span class="nom__garde">2026-12-06 14-32.mp4</span></p>
+                </div>
+                <div class="retour retour--erreur retour--vide">
+                  <p class="retour__ligne"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.5v4.2M8 11v.1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Donnez un nom à la vidéo avant d'appuyer sur Entrée.</span></p>
+                  <p class="retour__garde">La vidéo garde son nom : <span class="nom__garde">2026-12-06 14-32.mp4</span></p>
+                </div>
+                <div class="retour retour--succes">
+                  <p class="retour__ligne"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Renommée : TCD – épisode 1.mp4</span></p>
+                </div>
+              </div>
+            </div>
+
+            <ul class="details">
+              <li>Durée <b>4 min 12 s</b></li>
+              <li>Dossier <b>Vidéos\Wouzz</b></li>
+            </ul>
+
+            <div class="attente" role="status">
+              <span class="roue" aria-hidden="true"></span>
+              <p>Finalisation de la vidéo…<small>4 min 12 s enregistrées. Les boutons s'activent dès qu'elle est prête.</small></p>
+            </div>
+
+            <div class="introuvable" role="alert">
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.8l6.6 11.7H1.4z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M8 6.2v3.3M8 11.6v.1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+              <div>
+                <strong>Vidéo introuvable</strong>
+                <p>« 2026-12-06 14-32.mp4 » n'est plus dans Vidéos\Wouzz : elle a été déplacée ou supprimée. Wouzz ne peut plus l'ouvrir ni la renommer.</p>
+              </div>
+            </div>
+
+            <div class="actions">
+              <button type="button" class="bouton bouton--principal action-ouvrir-video">
+                <svg viewBox="0 0 18 18" aria-hidden="true"><path d="M5.5 3.8v10.4L14 9z" fill="currentColor"/></svg>Ouvrir
+              </button>
+              <button type="button" class="bouton bouton--second action-afficher">
+                <svg viewBox="0 0 18 18" aria-hidden="true"><path d="M2.5 5V14h13V6.5H9L7.5 5z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>Afficher dans le dossier
+              </button>
+              <button type="button" class="bouton bouton--principal action-ouvrir-dossier">
+                <svg viewBox="0 0 18 18" aria-hidden="true"><path d="M2.5 5V14h13V6.5H9L7.5 5z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>Ouvrir le dossier Vidéos\Wouzz
+              </button>
+            </div>
+            <div class="pied">
+              <button type="button" class="bouton bouton--discret action-fermer">Fermer <kbd>Échap</kbd></button>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <section class="clavier" aria-labelledby="titre-clavier">
+      <h2 id="titre-clavier">Tout se fait sans la souris</h2>
+      <p>Les mains restent sur le clavier après l'arrêt : un nom, Entrée, puis Ouvrir ou Échap.</p>
+      <ol>
+        <li><span>À l'ouverture</span><span>Le focus est dans le nom, le texte « 2026-12-06 14-32 » est sélectionné : la première touche le remplace.</span></li>
+        <li><span><kbd>Entrée</kbd></span><span>Renomme la vidéo. Quitter le champ (clic ailleurs, <kbd>Tab</kbd>) renomme aussi, si le nom a changé.</span></li>
+        <li><span><kbd>Tab</kbd></span><span>Renommer, puis Ouvrir, Afficher dans le dossier, Fermer.</span></li>
+        <li><span><kbd>Échap</kbd></span><span>Ferme la fenêtre. Un nom tapé mais refusé est abandonné, la vidéo garde son ancien nom.</span></li>
+      </ol>
+    </section>
+  </main>
+</div>
+
+<script>
+(function () {
+  var fenetre = document.querySelector('.fenetre');
+  var champ = document.getElementById('nom-video');
+  var boutons = document.querySelectorAll('[data-selecteur-etats] [data-etat]');
+  var actions = fenetre.querySelectorAll('.actions .bouton, .bouton--renommer');
+  var NOM_DEPART = '2026-12-06 14-32';
+  var DEJA_PRIS = ['TCD – épisode 1'];
+  var valeurs = {
+    'normal': NOM_DEPART, 'chargement': NOM_DEPART, 'erreur': 'TCD – épisode 1',
+    'erreur-caracteres': 'TCD : épisode 1', 'erreur-vide': '', 'introuvable': NOM_DEPART, 'renommee': 'TCD – épisode 1'
+  };
+
+  function montrer(etat, garderFocus) {
+    var interne = etat === 'erreur' ? 'erreur-pris' : etat;
+    fenetre.setAttribute('data-etat-fenetre', interne);
+    fenetre.setAttribute('aria-busy', etat === 'chargement' ? 'true' : 'false');
+    champ.value = valeurs[etat];
+    champ.setSelectionRange(champ.value.length, champ.value.length);
+    if (document.activeElement === champ) champ.blur();
+    var bloque = etat === 'chargement' || etat === 'introuvable';
+    champ.disabled = bloque;
+    actions.forEach(function (b) { b.disabled = etat === 'chargement' || (etat === 'introuvable' && !b.classList.contains('action-ouvrir-dossier')); });
+    champ.setAttribute('aria-invalid', etat.indexOf('erreur') === 0 ? 'true' : 'false');
+    fenetre.querySelectorAll('.retour').forEach(function (r) { r.classList.remove('apparait'); void r.offsetWidth; r.classList.add('apparait'); });
+    boutons.forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-etat') === etat ? 'true' : 'false'); });
+    if (garderFocus) return;
+    if (etat === 'normal') { champ.focus(); champ.select(); }
+    else if (etat.indexOf('erreur') === 0) { champ.focus(); }
+    else if (etat === 'renommee') { fenetre.querySelector('.action-ouvrir-video').focus(); }
+  }
+
+  function valider() {
+    var v = champ.value.trim();
+    if (v === NOM_DEPART && fenetre.getAttribute('data-etat-fenetre') === 'normal') return;
+    if (v === '') return montrer('erreur-vide');
+    if (/[\\\/:*?"<>|]/.test(v)) return montrer('erreur-caracteres');
+    if (DEJA_PRIS.indexOf(v) !== -1) return montrer('erreur');
+    valeurs.renommee = v;
+    fenetre.querySelector('.retour--succes span').textContent = 'Renommée : ' + v + '.mp4';
+    montrer('renommee');
+  }
+
+  boutons.forEach(function (b) { b.addEventListener('click', function () { montrer(b.getAttribute('data-etat'), false); }); });
+  champ.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); valider(); } });
+  fenetre.querySelector('.bouton--renommer').addEventListener('click', valider);
+  montrer('normal');
+})();
+</script>
+</body>
+</html>

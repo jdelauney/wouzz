@@ -1,0 +1,550 @@
+<!doctype html>
+<html lang="fr" data-registre="outil">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fenêtre de fin d'enregistrement · US-006 · v2 Vignette au centre</title>
+<link rel="preconnect" href="https://fonts.bunny.net">
+<link href="https://fonts.bunny.net/css?family=ibm-plex-sans:400,500,600|ibm-plex-mono:400,500&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* Nuances (OKLCH) */
+  --graphite-50: oklch(0.97 0.004 286); --graphite-100: oklch(0.93 0.005 286); --graphite-300: oklch(0.72 0.02 296); --graphite-500: oklch(0.58 0.008 286); --graphite-700: oklch(0.31 0.008 286); --graphite-800: oklch(0.22 0.006 286); --graphite-900: oklch(0.18 0.006 286); --graphite-950: oklch(0.141 0.005 285.8);
+  --violet-100: oklch(0.94 0.03 308); --violet-300: oklch(0.82 0.1 308); --violet-400: oklch(0.74 0.17 309); --violet-500: oklch(0.65 0.22 310); --violet-700: oklch(0.5 0.2 308); --violet-900: oklch(0.24 0.08 306);
+  --vert-100: oklch(0.95 0.04 150); --vert-300: oklch(0.82 0.13 150); --vert-500: oklch(0.66 0.15 150); --vert-700: oklch(0.48 0.11 150); --vert-900: oklch(0.28 0.05 150);
+  --ambre-100: oklch(0.96 0.035 80); --ambre-300: oklch(0.86 0.13 80); --ambre-500: oklch(0.76 0.15 75); --ambre-700: oklch(0.52 0.1 70); --ambre-900: oklch(0.3 0.05 70);
+  --rouge-100: oklch(0.95 0.018 25); --rouge-300: oklch(0.78 0.12 25); --rouge-500: oklch(0.64 0.19 25); --rouge-700: oklch(0.48 0.16 25); --rouge-900: oklch(0.3 0.08 25);
+  /* Rôles : les composants emploient seulement ces noms */
+  --fond: var(--graphite-950);
+  --surface: var(--graphite-900);
+  --filet: var(--graphite-700);
+  --contour: var(--graphite-500);
+  --texte: var(--graphite-50);
+  --texte-secondaire: var(--graphite-300);
+  --accent: var(--violet-500);
+  --accent-survol: var(--violet-400);
+  --accent-actif: var(--violet-300);
+  --accent-doux: var(--violet-900);
+  --texte-sur-accent: var(--graphite-950);
+  --lien: var(--violet-500);
+  --focus: var(--violet-300);
+  --succes: var(--vert-300);
+  --succes-fond: var(--vert-900);
+  --alerte: var(--ambre-300);
+  --alerte-fond: var(--ambre-900);
+  --erreur: var(--rouge-300);
+  --erreur-fond: var(--rouge-900);
+  --desactive-fond: var(--graphite-800);
+  --desactive-texte: var(--graphite-500);
+  --surface-relevee: var(--graphite-800);
+  /* Typographie */
+  --police-titre: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --police-texte: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --police-mono: "IBM Plex Mono", Consolas, "Cascadia Mono", monospace;
+  --typo-titre-1-police: var(--police-titre); --typo-titre-1-taille: 2.074rem; --typo-titre-1-graisse: 600; --typo-titre-1-interligne: 1.15; --typo-titre-1-approche: -0.02em;
+  --typo-titre-2-police: var(--police-titre); --typo-titre-2-taille: 1.728rem; --typo-titre-2-graisse: 600; --typo-titre-2-interligne: 1.2; --typo-titre-2-approche: -0.015em;
+  --typo-titre-3-police: var(--police-titre); --typo-titre-3-taille: 1.44rem; --typo-titre-3-graisse: 600; --typo-titre-3-interligne: 1.25; --typo-titre-3-approche: -0.01em;
+  --typo-titre-4-police: var(--police-texte); --typo-titre-4-taille: 1.2rem; --typo-titre-4-graisse: 600; --typo-titre-4-interligne: 1.3; --typo-titre-4-approche: 0em;
+  --typo-texte-police: var(--police-texte); --typo-texte-taille: 1rem; --typo-texte-graisse: 400; --typo-texte-interligne: 1.5; --typo-texte-approche: 0em;
+  --typo-petit-police: var(--police-texte); --typo-petit-taille: 0.875rem; --typo-petit-graisse: 400; --typo-petit-interligne: 1.45; --typo-petit-approche: 0em;
+  /* Espacements */
+  --e-1: 0.25rem; --e-2: 0.5rem; --e-3: 0.75rem; --e-4: 1rem; --e-5: 1.25rem; --e-6: 1.5rem; --e-7: 2rem; --e-8: 3rem;
+  /* Rayons et formes */
+  --rayon-pilule: 999px; --rayon-controle: 4px; --rayon-carte: 6px;
+  --rayon-bouton: var(--rayon-controle); --bouton-graisse: 500; --cible: 44px; --contour-epaisseur: 1px;
+  /* Ombres */
+  --ombre-legere: 0 1px 0 oklch(0.1 0.005 286 / 0.6);
+  --ombre-flottante: 0 12px 32px oklch(0.08 0.005 286 / 0.7), 0 0 0 1px oklch(0.31 0.008 286);
+  /* Mouvement (regles-ui.md § 6) */
+  --duree-rapide: 120ms; --duree-moyenne: 200ms; --duree-lente: 400ms; --courbe-entree: cubic-bezier(0.25, 1, 0.5, 1); --courbe-sortie: cubic-bezier(0.5, 0, 0.75, 0); --decalage: 40ms;
+}
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; background: var(--fond); color: var(--texte); font: var(--typo-texte-graisse) var(--typo-texte-taille)/var(--typo-texte-interligne) var(--typo-texte-police); letter-spacing: var(--typo-texte-approche); }
+h1, h2, h3, h4 { margin: 0; color: var(--texte); overflow-wrap: break-word; }
+h1 { font: var(--typo-titre-1-graisse) min(var(--typo-titre-1-taille), calc(1.5rem + 4vw))/var(--typo-titre-1-interligne) var(--typo-titre-1-police); letter-spacing: var(--typo-titre-1-approche); }
+h2 { font: var(--typo-titre-2-graisse) min(var(--typo-titre-2-taille), calc(1.25rem + 3vw))/var(--typo-titre-2-interligne) var(--typo-titre-2-police); letter-spacing: var(--typo-titre-2-approche); }
+h3 { font: var(--typo-titre-3-graisse) var(--typo-titre-3-taille)/var(--typo-titre-3-interligne) var(--typo-titre-3-police); letter-spacing: var(--typo-titre-3-approche); }
+h4 { font: var(--typo-titre-4-graisse) var(--typo-titre-4-taille)/var(--typo-titre-4-interligne) var(--typo-titre-4-police); letter-spacing: var(--typo-titre-4-approche); }
+small, .petit { font: var(--typo-petit-graisse) var(--typo-petit-taille)/var(--typo-petit-interligne) var(--typo-petit-police); letter-spacing: var(--typo-petit-approche); }
+a { color: var(--lien); text-decoration-thickness: 1px; text-underline-offset: 0.2em; }
+a:hover { color: var(--accent-actif); }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; } }
+</style>
+<style>
+/* Valeurs de composant : Excel en arrière-plan, la fenêtre de fin, sa vignette */
+:root {
+  --excel-fond: var(--graphite-50);
+  --excel-entete: var(--graphite-100);
+  --excel-grille: var(--graphite-100);
+  --excel-bord: var(--graphite-300);
+  --excel-texte: var(--graphite-950);
+  --excel-texte-secondaire: var(--graphite-700);
+  --excel-marque: var(--vert-700);
+  --excel-sur-marque: var(--graphite-50);
+  --excel-selection: var(--vert-700);
+  --excel-selection-fond: var(--vert-100);
+  --barre-taches: var(--graphite-100);
+  --barre-taches-hauteur: 48px;
+  --pastille-fond: var(--graphite-950);
+  --duree-balayage: 1400ms;
+  /* Écran 1920 × 1080 réduit dans la maquette ; la fenêtre garde sa taille réelle */
+  --ecran-ratio: 16 / 9;
+  --ecran-hauteur-min: 42rem;
+  --page-largeur: 1280px;
+  --fenetre-largeur: 440px;
+  --fenetre-titre-hauteur: var(--cible);
+  --lecture-taille: 3.5rem;
+}
+
+.visuellement-cache { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* En-tête de la maquette */
+.page { max-width: var(--page-largeur); margin: 0 auto; padding: var(--e-6) var(--e-6) var(--e-8); }
+.entete { display: grid; grid-template-columns: 5fr 7fr; align-items: end; gap: var(--e-6); margin-bottom: var(--e-5); }
+.entete p { margin: var(--e-2) 0 0; color: var(--texte-secondaire); max-width: 68ch; }
+.etats { justify-self: end; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--e-1); padding: var(--e-1); background: var(--surface); border-radius: var(--rayon-carte); box-shadow: var(--ombre-legere); }
+.etats button {
+  min-height: var(--cible); padding: 0 var(--e-3); border: 0; border-radius: var(--rayon-controle);
+  background: transparent; color: var(--texte-secondaire); font: var(--bouton-graisse) var(--typo-petit-taille)/1 var(--police-texte); cursor: pointer;
+  transition: background-color var(--duree-rapide) var(--courbe-entree), color var(--duree-rapide) var(--courbe-entree), transform var(--duree-rapide) var(--courbe-entree);
+}
+.etats button:hover { background: var(--surface-relevee); color: var(--texte); }
+.etats button:active { transform: scale(0.97); }
+.etats button[aria-pressed="true"] { background: var(--accent-doux); color: var(--texte); box-shadow: inset 0 -2px 0 var(--accent); }
+
+body[data-etat="normal"] [data-montre]:not([data-montre~="normal"]),
+body[data-etat="chargement"] [data-montre]:not([data-montre~="chargement"]),
+body[data-etat="renommage"] [data-montre]:not([data-montre~="renommage"]),
+body[data-etat="erreur"] [data-montre]:not([data-montre~="erreur"]),
+body[data-etat="interdits"] [data-montre]:not([data-montre~="interdits"]),
+body[data-etat="sans-nom"] [data-montre]:not([data-montre~="sans-nom"]),
+body[data-etat="vide"] [data-montre]:not([data-montre~="vide"]) { display: none; }
+
+/* Écran enregistré, plein cadre */
+.ecran {
+  position: relative; width: 100%; aspect-ratio: var(--ecran-ratio); min-height: var(--ecran-hauteur-min); overflow: hidden;
+  border-radius: var(--rayon-carte); box-shadow: var(--ombre-flottante);
+  background: var(--excel-fond); color: var(--excel-texte);
+  display: grid; grid-template-rows: auto auto auto auto 1fr auto var(--barre-taches-hauteur);
+  font: var(--typo-petit-graisse) var(--typo-petit-taille)/1.3 "Segoe UI", system-ui, sans-serif;
+}
+.xl-titre { display: flex; align-items: center; gap: var(--e-3); padding: var(--e-1) var(--e-4); background: var(--excel-marque); color: var(--excel-sur-marque); }
+.xl-titre .marque { display: grid; place-items: center; width: var(--e-5); height: var(--e-5); border-radius: var(--rayon-controle); background: var(--excel-sur-marque); color: var(--excel-marque); font-weight: 700; }
+.xl-titre .nom { flex: 1; text-align: center; }
+.xl-onglets { display: flex; gap: var(--e-5); padding: var(--e-2) var(--e-4) 0; color: var(--excel-texte-secondaire); border-bottom: 1px solid var(--excel-bord); }
+.xl-onglets span { padding-bottom: var(--e-1); }
+.xl-onglets .courant { color: var(--excel-texte); border-bottom: 2px solid var(--excel-marque); font-weight: 600; }
+.xl-ruban { display: flex; gap: var(--e-1); padding: var(--e-2) var(--e-4); border-bottom: 1px solid var(--excel-bord); background: var(--excel-entete); }
+.xl-ruban span { padding: var(--e-2) var(--e-4); border-right: 1px solid var(--excel-bord); color: var(--excel-texte-secondaire); }
+.xl-formule { display: grid; grid-template-columns: 5rem auto 1fr; border-bottom: 1px solid var(--excel-bord); }
+.xl-formule span { padding: var(--e-1) var(--e-3); border-right: 1px solid var(--excel-bord); }
+.xl-formule .fx { font-style: italic; color: var(--excel-texte-secondaire); }
+.xl-grille { overflow: hidden; }
+.xl-grille table { border-collapse: collapse; width: 100%; table-layout: fixed; font-variant-numeric: tabular-nums; }
+.xl-grille th, .xl-grille td { border: 1px solid var(--excel-grille); padding: var(--e-1) var(--e-2); height: 1.75rem; white-space: nowrap; overflow: hidden; }
+.xl-grille thead th, .xl-grille tbody th { background: var(--excel-entete); color: var(--excel-texte-secondaire); font-weight: 400; text-align: center; border-color: var(--excel-bord); }
+.xl-grille .col-ligne { width: 2.5rem; }
+.xl-grille .col-region { width: 13rem; }
+.xl-grille td.n { text-align: right; }
+.xl-grille .titre-tableau { font-weight: 700; font-size: var(--typo-texte-taille); }
+.xl-grille .ligne-entete td { font-weight: 600; border-bottom: 2px solid var(--excel-texte-secondaire); }
+.xl-grille .ligne-total td { font-weight: 700; border-top: 2px solid var(--excel-texte-secondaire); }
+.xl-grille td.choisie { outline: 2px solid var(--excel-selection); outline-offset: -2px; background: var(--excel-selection-fond); }
+.xl-feuilles { display: flex; gap: var(--e-1); padding: 0 var(--e-4); border-top: 1px solid var(--excel-bord); background: var(--excel-entete); color: var(--excel-texte-secondaire); }
+.xl-feuilles span { padding: var(--e-1) var(--e-4); }
+.xl-feuilles .courant { background: var(--excel-fond); color: var(--excel-marque); font-weight: 600; border-bottom: 2px solid var(--excel-marque); }
+.taches { display: flex; align-items: center; justify-content: space-between; padding: 0 var(--e-4); background: var(--barre-taches); border-top: 1px solid var(--excel-bord); }
+.taches .apps { display: flex; gap: var(--e-2); margin: 0 auto; }
+.taches .apps i { display: block; width: var(--e-6); height: var(--e-6); border-radius: var(--rayon-controle); background: var(--excel-bord); }
+.taches .apps i.xl { background: var(--excel-marque); }
+.taches .apps i.wz { background: var(--graphite-950); box-shadow: inset 0 -2px 0 var(--accent); }
+.taches .zone-notif { display: flex; align-items: center; gap: var(--e-3); color: var(--excel-texte); text-align: right; }
+.taches .heure { line-height: 1.2; }
+.icone-wouzz { display: grid; place-items: center; width: var(--e-5); height: var(--e-5); flex: none; }
+.icone-wouzz svg { width: 100%; height: 100%; }
+
+/* La fenêtre de fin : centrée sur l'écran enregistré, au-dessus de la barre des tâches */
+.zone-fenetre { position: absolute; inset: 0 0 var(--barre-taches-hauteur) 0; display: grid; place-items: center; z-index: 3; pointer-events: none; }
+.fenetre {
+  pointer-events: auto; width: var(--fenetre-largeur);
+  background: var(--surface); color: var(--texte); border-radius: var(--rayon-carte); box-shadow: var(--ombre-flottante);
+  font: var(--typo-texte-graisse) var(--typo-texte-taille)/var(--typo-texte-interligne) var(--police-texte);
+  animation: fenetre-entre var(--duree-moyenne) var(--courbe-entree) both;
+}
+@keyframes fenetre-entre { from { opacity: 0; transform: translateY(var(--e-2)) scale(0.98); } to { opacity: 1; transform: none; } }
+.fen-titre { display: flex; align-items: center; gap: var(--e-2); height: var(--fenetre-titre-hauteur); padding-left: var(--e-4); border-bottom: 1px solid var(--filet); font: var(--typo-petit-graisse) var(--typo-petit-taille)/1 var(--police-texte); }
+.fen-titre .app { flex: 1; color: var(--texte-secondaire); }
+.fen-titre .app strong { color: var(--texte); font-weight: 500; }
+.fen-fermer {
+  display: inline-flex; align-items: center; gap: var(--e-2); height: var(--fenetre-titre-hauteur); min-width: var(--cible); padding: 0 var(--e-4);
+  border: 0; border-radius: 0 var(--rayon-carte) 0 0; background: transparent; color: var(--texte); cursor: pointer;
+  font: var(--bouton-graisse) var(--typo-petit-taille)/1 var(--police-texte);
+  transition: background-color var(--duree-rapide) var(--courbe-entree);
+}
+.fen-fermer svg { width: var(--e-4); height: var(--e-4); }
+.fen-fermer:hover { background: var(--surface-relevee); }
+.fen-fermer:active { background: var(--desactive-fond); }
+.fen-fermer:active svg { transform: scale(0.9); }
+kbd { font: 500 var(--typo-petit-taille)/1 var(--police-mono); padding: var(--e-1) var(--e-2); border-radius: var(--rayon-controle); box-shadow: inset 0 0 0 1px var(--contour); color: var(--texte-secondaire); }
+
+.fen-corps { display: grid; gap: var(--e-4); padding: var(--e-4); }
+
+/* La vignette : première image de la vidéo, durée posée dessus */
+.vignette {
+  position: relative; display: block; width: 100%; aspect-ratio: 16 / 9; padding: 0; overflow: hidden;
+  border: 0; border-radius: var(--rayon-controle); background: var(--excel-fond); cursor: pointer;
+}
+.vignette > svg { display: block; width: 100%; height: 100%; transition: transform var(--duree-moyenne) var(--courbe-entree); }
+.vignette .lecture {
+  position: absolute; left: 50%; top: 50%; width: var(--lecture-taille); height: var(--lecture-taille); margin: calc(var(--lecture-taille) / -2) 0 0 calc(var(--lecture-taille) / -2);
+  display: grid; place-items: center; border-radius: var(--rayon-pilule); background: var(--pastille-fond); color: var(--texte);
+  transition: transform var(--duree-rapide) var(--courbe-entree), background-color var(--duree-rapide) var(--courbe-entree), color var(--duree-rapide) var(--courbe-entree);
+}
+.vignette .lecture svg { width: var(--e-6); height: var(--e-6); margin-left: 3px; }
+.duree {
+  position: absolute; right: var(--e-2); bottom: var(--e-2); padding: var(--e-1) var(--e-2); border-radius: var(--rayon-controle);
+  background: var(--pastille-fond); color: var(--texte); font: 500 var(--typo-petit-taille)/1.2 var(--police-mono); font-variant-numeric: tabular-nums;
+}
+.vignette:hover > svg { transform: scale(1.02); }
+.vignette:hover .lecture { background: var(--accent); color: var(--texte-sur-accent); transform: scale(1.06); }
+.vignette:active .lecture { transform: scale(0.97); }
+.vignette:focus-visible { outline-offset: 3px; }
+
+.vignette-etat {
+  position: relative; display: grid; align-content: center; gap: var(--e-3); width: 100%; aspect-ratio: 16 / 9; padding: var(--e-6);
+  border-radius: var(--rayon-controle); background: var(--surface-relevee); font: var(--typo-petit-graisse) var(--typo-petit-taille)/var(--typo-petit-interligne) var(--police-texte);
+}
+.vignette-etat p { margin: 0; color: var(--texte-secondaire); }
+.vignette-etat .titre-etat { display: flex; align-items: center; gap: var(--e-2); color: var(--texte); font: 500 var(--typo-texte-taille)/1.3 var(--police-texte); }
+.vignette-etat .titre-etat svg { width: var(--e-5); height: var(--e-5); flex: none; }
+.vignette-etat.introuvable { background: var(--erreur-fond); }
+.vignette-etat.introuvable .titre-etat svg { color: var(--erreur); }
+.vignette-etat.introuvable p { color: var(--texte); }
+.vignette-etat code { font-family: var(--police-mono); overflow-wrap: anywhere; }
+.piste { position: relative; height: var(--e-1); border-radius: var(--rayon-pilule); background: var(--filet); overflow: hidden; }
+.piste::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 35%; border-radius: var(--rayon-pilule); background: var(--accent); animation: balayage var(--duree-balayage) linear infinite; }
+@keyframes balayage { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
+
+/* Le nom en titre */
+.nom-bloc { display: grid; gap: var(--e-1); min-width: 0; }
+.nom-titre { font: var(--typo-titre-3-graisse) var(--typo-titre-3-taille)/var(--typo-titre-3-interligne) var(--police-titre); letter-spacing: var(--typo-titre-3-approche); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.nom-titre .ext { color: var(--texte-secondaire); font-weight: 400; }
+.meta { margin: 0; color: var(--texte-secondaire); font: var(--typo-petit-graisse) var(--typo-petit-taille)/var(--typo-petit-interligne) var(--police-texte); }
+.meta code { font-family: var(--police-mono); }
+.meta.perdue { color: var(--erreur); }
+
+/* Renommage dans la fenêtre */
+.renommer { display: grid; gap: var(--e-2); margin: 0; }
+.renommer label { font: var(--bouton-graisse) var(--typo-petit-taille)/1.4 var(--police-texte); color: var(--texte); }
+.champ {
+  display: flex; align-items: stretch; min-height: var(--cible); border-radius: var(--rayon-controle);
+  background: var(--fond); box-shadow: inset 0 0 0 var(--contour-epaisseur) var(--contour);
+  transition: box-shadow var(--duree-rapide) var(--courbe-entree);
+}
+.champ input {
+  flex: 1; min-width: 0; padding: 0 var(--e-3); border: 0; background: transparent; color: var(--texte);
+  font: var(--typo-texte-graisse) var(--typo-texte-taille)/1 var(--police-texte); font-variant-numeric: tabular-nums;
+}
+.champ input:focus { outline: none; }
+.champ input::selection { background: var(--accent-doux); }
+.champ .ext { display: grid; place-items: center; padding: 0 var(--e-3); border-left: 1px solid var(--filet); color: var(--texte-secondaire); font: 400 var(--typo-petit-taille)/1 var(--police-mono); }
+.champ:hover { box-shadow: inset 0 0 0 var(--contour-epaisseur) var(--texte-secondaire); }
+.champ:focus-within, .champ.est-focus { box-shadow: inset 0 0 0 2px var(--accent); outline: 2px solid var(--focus); outline-offset: 2px; }
+.champ.en-erreur { box-shadow: inset 0 0 0 2px var(--erreur); }
+.champ.en-erreur:focus-within, .champ.en-erreur.est-focus { box-shadow: inset 0 0 0 2px var(--erreur); outline: 2px solid var(--focus); outline-offset: 2px; }
+.aide { margin: 0; color: var(--texte-secondaire); font: var(--typo-petit-graisse) var(--typo-petit-taille)/var(--typo-petit-interligne) var(--police-texte); }
+.message-erreur { display: flex; gap: var(--e-2); margin: 0; color: var(--erreur); font: var(--typo-petit-graisse) var(--typo-petit-taille)/var(--typo-petit-interligne) var(--police-texte); }
+.message-erreur svg { width: var(--e-4); height: var(--e-4); flex: none; margin-top: 2px; }
+.message-erreur strong { font-weight: 600; }
+.message-erreur .garde { color: var(--texte); }
+.message-erreur code { font-family: var(--police-mono); }
+
+/* Actions empilées sous la vignette */
+.actions { display: grid; gap: var(--e-2); }
+.actions.en-ligne { grid-template-columns: 2fr 1fr; }
+.bouton {
+  display: flex; align-items: center; gap: var(--e-3); width: 100%; min-height: var(--cible); padding: 0 var(--e-3) 0 var(--e-4);
+  border: 0; border-radius: var(--rayon-bouton); cursor: pointer; text-align: left;
+  font: var(--bouton-graisse) var(--typo-texte-taille)/1.2 var(--police-texte);
+  transition: background-color var(--duree-rapide) var(--courbe-entree), transform var(--duree-rapide) var(--courbe-entree), box-shadow var(--duree-rapide) var(--courbe-entree);
+}
+.bouton svg { width: var(--e-5); height: var(--e-5); flex: none; }
+.bouton .libelle { flex: 1; }
+.bouton.principal { background: var(--accent); color: var(--texte-sur-accent); }
+.bouton.principal kbd { color: var(--texte-sur-accent); box-shadow: inset 0 0 0 1px var(--texte-sur-accent); }
+.bouton.principal:hover { background: var(--accent-survol); transform: translateY(-1px); }
+.bouton.principal:active { background: var(--accent-actif); transform: scale(0.98); }
+.bouton.secondaire { background: transparent; color: var(--texte); box-shadow: inset 0 0 0 var(--contour-epaisseur) var(--contour); }
+.bouton.secondaire svg { color: var(--texte-secondaire); transition: transform var(--duree-rapide) var(--courbe-entree); }
+.bouton.secondaire:hover { background: var(--surface-relevee); transform: translateY(-1px); }
+.bouton.secondaire:hover svg { transform: translateX(2px); }
+.bouton.secondaire:active { transform: scale(0.98); }
+.bouton.centre { justify-content: center; padding: 0 var(--e-3); }
+.bouton:disabled { background: var(--desactive-fond); color: var(--desactive-texte); box-shadow: none; cursor: not-allowed; transform: none; }
+.bouton:disabled svg { color: var(--desactive-texte); transform: none; }
+.bouton:disabled kbd { color: var(--desactive-texte); box-shadow: inset 0 0 0 1px var(--desactive-texte); }
+
+/* Légende de l'état (éditoriale asymétrique) */
+.legende { display: grid; grid-template-columns: 4fr 8fr; gap: var(--e-6); margin-top: var(--e-6); padding-top: var(--e-4); border-top: 1px solid var(--filet); }
+.legende h2 { font-size: var(--typo-titre-4-taille); line-height: var(--typo-titre-4-interligne); }
+.legende p { margin: 0; color: var(--texte-secondaire); max-width: 68ch; }
+.legende strong { color: var(--texte); font-weight: 500; }
+
+/* Au clavier : index à filets */
+.details { margin-top: var(--e-8); }
+.details > h2 { margin-bottom: var(--e-2); }
+.details > p { margin: 0 0 var(--e-6); color: var(--texte-secondaire); max-width: 68ch; }
+.index { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--filet); }
+.index li { display: grid; grid-template-columns: 4fr 8fr; gap: var(--e-6); align-items: baseline; padding: var(--e-5) var(--e-2); border-bottom: 1px solid var(--filet); transition: background-color var(--duree-rapide) var(--courbe-entree); }
+.index li:hover { background: var(--surface); }
+.index h3 { font-size: var(--typo-titre-4-taille); line-height: var(--typo-titre-4-interligne); display: flex; align-items: baseline; gap: var(--e-3); }
+.index h3 kbd { font-size: var(--typo-texte-taille); color: var(--texte); }
+.index p { margin: 0; color: var(--texte-secondaire); max-width: 62ch; }
+.index strong { color: var(--texte); font-weight: 500; }
+
+@media (max-width: 56rem) {
+  .entete, .legende, .index li { grid-template-columns: 1fr; }
+  .etats { justify-self: start; justify-content: flex-start; }
+  .index li, .legende { gap: var(--e-2); }
+}
+</style>
+</head>
+<body data-etat="normal">
+<div class="page">
+  <header class="entete">
+    <div>
+      <h1>Fenêtre de fin d'enregistrement</h1>
+      <p>US-006, variante v2 « Vignette au centre ». Écran de 1920 × 1080 réduit dans la maquette ; la fenêtre garde sa taille réelle.</p>
+    </div>
+    <div class="etats" data-selecteur-etats role="group" aria-label="État montré">
+      <button type="button" data-etat="normal" aria-pressed="true">Prête</button>
+      <button type="button" data-etat="chargement" aria-pressed="false">Finalisation</button>
+      <button type="button" data-etat="renommage" aria-pressed="false">Renommage</button>
+      <button type="button" data-etat="erreur" aria-pressed="false">Nom déjà pris</button>
+      <button type="button" data-etat="interdits" aria-pressed="false">Caractère interdit</button>
+      <button type="button" data-etat="sans-nom" aria-pressed="false">Nom vide</button>
+      <button type="button" data-etat="vide" aria-pressed="false">Introuvable</button>
+    </div>
+  </header>
+
+  <main>
+    <section aria-labelledby="titre-ecran">
+      <h2 id="titre-ecran" class="visuellement-cache">L'écran juste après l'arrêt de l'enregistrement</h2>
+      <div class="ecran">
+        <div class="xl-titre" aria-hidden="true"><span class="marque">X</span><span class="nom">Ventes 2026.xlsx · Enregistré sur ce PC</span><span>Claire Morel</span></div>
+        <div class="xl-onglets" aria-hidden="true"><span>Fichier</span><span class="courant">Accueil</span><span>Insertion</span><span>Mise en page</span><span>Formules</span><span>Données</span><span>Révision</span><span>Affichage</span></div>
+        <div class="xl-ruban" aria-hidden="true"><span>Coller</span><span>Police</span><span>Alignement</span><span>Nombre</span><span>Mise en forme conditionnelle</span><span>Tableau croisé dynamique</span></div>
+        <div class="xl-formule" aria-hidden="true"><span>F10</span><span class="fx">fx</span><span>=SOMME(B10:E10)</span></div>
+        <div class="xl-grille" aria-hidden="true">
+          <table>
+            <thead><tr><th class="col-ligne"></th><th class="col-region">A</th><th>B</th><th>C</th><th>D</th><th>E</th><th>F</th><th>G</th><th>H</th></tr></thead>
+            <tbody>
+              <tr><th>1</th><td class="titre-tableau" colspan="4">Ventes 2026 par région (k€)</td><td></td><td></td><td></td><td></td></tr>
+              <tr><th>2</th><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+              <tr class="ligne-entete"><th>3</th><td>Région</td><td class="n">T1</td><td class="n">T2</td><td class="n">T3</td><td class="n">T4</td><td class="n">Total</td><td></td><td></td></tr>
+              <tr><th>4</th><td>Auvergne-Rhône-Alpes</td><td class="n">412</td><td class="n">438</td><td class="n">401</td><td class="n">467</td><td class="n">1 718</td><td></td><td></td></tr>
+              <tr><th>5</th><td>Bretagne</td><td class="n">186</td><td class="n">194</td><td class="n">210</td><td class="n">228</td><td class="n">818</td><td></td><td></td></tr>
+              <tr><th>6</th><td>Grand Est</td><td class="n">241</td><td class="n">236</td><td class="n">252</td><td class="n">270</td><td class="n">999</td><td></td><td></td></tr>
+              <tr><th>7</th><td>Île-de-France</td><td class="n">655</td><td class="n">702</td><td class="n">688</td><td class="n">741</td><td class="n">2 786</td><td></td><td></td></tr>
+              <tr><th>8</th><td>Nouvelle-Aquitaine</td><td class="n">298</td><td class="n">305</td><td class="n">321</td><td class="n">344</td><td class="n">1 268</td><td></td><td></td></tr>
+              <tr><th>9</th><td>Occitanie</td><td class="n">274</td><td class="n">289</td><td class="n">296</td><td class="n">318</td><td class="n">1 177</td><td></td><td></td></tr>
+              <tr class="ligne-total"><th>10</th><td>Total</td><td class="n">2 066</td><td class="n">2 164</td><td class="n">2 168</td><td class="n">2 368</td><td class="n choisie">8 766</td><td></td><td></td></tr>
+              <tr><th>11</th><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+              <tr><th>12</th><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+              <tr><th>13</th><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+              <tr><th>14</th><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+              <tr><th>15</th><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+              <tr><th>16</th><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="xl-feuilles" aria-hidden="true"><span class="courant">Synthèse</span><span>Par région</span><span>TCD trimestres</span></div>
+        <div class="taches">
+          <span aria-hidden="true"></span>
+          <div class="apps" aria-hidden="true"><i></i><i></i><i class="xl"></i><i class="wz"></i></div>
+          <div class="zone-notif">
+            <span class="icone-wouzz" role="img" aria-label="Icône de Wouzz près de l'horloge, aucun enregistrement en cours">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="var(--violet-700)" stroke-width="3"/><circle cx="12" cy="12" r="2.5" fill="var(--excel-texte)"/></svg>
+            </span>
+            <span class="heure">14:36<br>06/12/2026</span>
+          </div>
+        </div>
+
+        <!-- La fenêtre de fin d'enregistrement -->
+        <div class="zone-fenetre">
+          <section class="fenetre" aria-labelledby="fen-nom">
+            <div class="fen-titre">
+              <span class="icone-wouzz" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="var(--accent)" stroke-width="3"/><circle cx="12" cy="12" r="2.5" fill="var(--texte)"/></svg></span>
+              <span class="app"><strong>Wouzz</strong> · Fin d'enregistrement</span>
+              <button type="button" class="fen-fermer" aria-label="Fermer la fenêtre" aria-keyshortcuts="Escape">
+                <kbd data-montre="normal chargement vide">Échap</kbd>
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+              </button>
+            </div>
+
+            <div class="fen-corps">
+              <!-- Vignette : première image, durée posée dessus -->
+              <button type="button" class="vignette" aria-label="Lire la vidéo 2026-12-06 14-32.mp4, 4 min 12 s" data-montre="normal renommage erreur interdits sans-nom">
+                <svg viewBox="0 0 320 180" aria-hidden="true">
+                  <rect width="320" height="180" fill="var(--excel-fond)"/>
+                  <rect width="320" height="11" fill="var(--excel-marque)"/>
+                  <rect x="128" y="3.5" width="64" height="4" rx="1" fill="var(--excel-sur-marque)"/>
+                  <rect y="11" width="320" height="15" fill="var(--excel-fond)"/>
+                  <rect x="10" y="16" width="16" height="3" fill="var(--excel-bord)"/><rect x="34" y="16" width="20" height="3" fill="var(--excel-marque)"/><rect x="62" y="16" width="18" height="3" fill="var(--excel-bord)"/><rect x="88" y="16" width="20" height="3" fill="var(--excel-bord)"/>
+                  <rect y="26" width="320" height="10" fill="var(--excel-entete)"/>
+                  <g fill="var(--excel-entete)"><rect y="36" width="12" height="144"/><rect x="12" y="36" width="308" height="8"/></g>
+                  <g stroke="var(--excel-grille)" stroke-width="0.6">
+                    <path d="M12 54h308M12 64h308M12 74h308M12 84h308M12 94h308M12 104h308M12 114h308M12 124h308M12 134h308M12 144h308M12 154h308M12 164h308"/>
+                    <path d="M100 44v136M140 44v136M180 44v136M220 44v136M260 44v136M300 44v136"/>
+                  </g>
+                  <g font-family="Segoe UI, system-ui, sans-serif" fill="var(--excel-texte)">
+                    <text x="16" y="52" font-size="7.5" font-weight="700">Ventes 2026 par région (k€)</text>
+                    <g font-size="5.5" font-weight="600"><text x="16" y="72">Région</text><text x="135" y="72" text-anchor="end">T1</text><text x="175" y="72" text-anchor="end">T2</text><text x="215" y="72" text-anchor="end">T3</text><text x="255" y="72" text-anchor="end">T4</text><text x="295" y="72" text-anchor="end">Total</text></g>
+                    <g font-size="5.5">
+                      <text x="16" y="82">Auvergne-Rhône-Alpes</text><text x="135" y="82" text-anchor="end">412</text><text x="175" y="82" text-anchor="end">438</text><text x="215" y="82" text-anchor="end">401</text><text x="255" y="82" text-anchor="end">467</text><text x="295" y="82" text-anchor="end">1 718</text>
+                      <text x="16" y="92">Bretagne</text><text x="135" y="92" text-anchor="end">186</text><text x="175" y="92" text-anchor="end">194</text><text x="215" y="92" text-anchor="end">210</text><text x="255" y="92" text-anchor="end">228</text><text x="295" y="92" text-anchor="end">818</text>
+                      <text x="16" y="102">Grand Est</text><text x="135" y="102" text-anchor="end">241</text><text x="175" y="102" text-anchor="end">236</text><text x="215" y="102" text-anchor="end">252</text><text x="255" y="102" text-anchor="end">270</text><text x="295" y="102" text-anchor="end">999</text>
+                      <text x="16" y="112">Île-de-France</text><text x="135" y="112" text-anchor="end">655</text><text x="175" y="112" text-anchor="end">702</text><text x="215" y="112" text-anchor="end">688</text><text x="255" y="112" text-anchor="end">741</text><text x="295" y="112" text-anchor="end">2 786</text>
+                      <text x="16" y="122">Nouvelle-Aquitaine</text><text x="135" y="122" text-anchor="end">298</text><text x="175" y="122" text-anchor="end">305</text><text x="215" y="122" text-anchor="end">321</text><text x="255" y="122" text-anchor="end">344</text><text x="295" y="122" text-anchor="end">1 268</text>
+                      <text x="16" y="132">Occitanie</text><text x="135" y="132" text-anchor="end">274</text><text x="175" y="132" text-anchor="end">289</text><text x="215" y="132" text-anchor="end">296</text><text x="255" y="132" text-anchor="end">318</text><text x="295" y="132" text-anchor="end">1 177</text>
+                    </g>
+                    <g font-size="5.5" font-weight="700"><text x="16" y="142">Total</text><text x="135" y="142" text-anchor="end">2 066</text><text x="175" y="142" text-anchor="end">2 164</text><text x="215" y="142" text-anchor="end">2 168</text><text x="255" y="142" text-anchor="end">2 368</text></g>
+                  </g>
+                  <rect x="260" y="134.5" width="40" height="10" fill="var(--excel-selection-fond)" stroke="var(--excel-selection)" stroke-width="1.2"/>
+                  <text x="295" y="142" text-anchor="end" font-family="Segoe UI, system-ui, sans-serif" font-size="5.5" font-weight="700" fill="var(--excel-texte)">8 766</text>
+                  <rect y="166" width="320" height="14" fill="var(--excel-entete)"/>
+                  <circle cx="252" cy="100" r="11" fill="none" stroke="var(--accent)" stroke-width="2.4"/>
+                  <path d="M252 100v9l2.6-2.4 2 4.3 1.8-.8-2-4.2h3.6z" fill="var(--graphite-950)"/>
+                </svg>
+                <span class="lecture" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M5 3.5v13l11-6.5z" fill="currentColor"/></svg></span>
+                <span class="duree" aria-hidden="true">4 min 12 s</span>
+              </button>
+
+              <div class="vignette-etat" data-montre="chargement" role="status">
+                <span class="titre-etat">Finalisation de la vidéo…</span>
+                <div class="piste" aria-hidden="true"></div>
+                <p>Les boutons s'activent dès que la vidéo est prête.</p>
+                <span class="duree">4 min 12 s</span>
+              </div>
+
+              <div class="vignette-etat introuvable" data-montre="vide" role="alert">
+                <span class="titre-etat"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10 5.5v5.5M10 13.5v1.2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Erreur : vidéo introuvable</span>
+                <p>Elle n'est plus dans <code>Vidéos\Wouzz</code> : déplacée ou supprimée depuis l'arrêt. Wouzz ne peut ni l'ouvrir ni la renommer.</p>
+              </div>
+
+              <!-- Le nom en titre -->
+              <div class="nom-bloc" data-montre="normal chargement vide">
+                <h3 id="fen-nom" class="nom-titre">2026-12-06 14-32<span class="ext">.mp4</span></h3>
+                <p class="meta" data-montre="normal chargement">4 min 12 s · dans <code>Vidéos\Wouzz</code></p>
+                <p class="meta perdue" data-montre="vide">Introuvable dans <code>Vidéos\Wouzz</code></p>
+              </div>
+
+              <!-- Renommage en cours -->
+              <form class="renommer" data-montre="renommage" onsubmit="return false">
+                <label for="nom-renommage">Nouveau nom de la vidéo</label>
+                <div class="champ est-focus"><input id="nom-renommage" type="text" value="TCD – épisode 1" aria-describedby="aide-renommage" autocomplete="off" spellcheck="false"><span class="ext" aria-hidden="true">.mp4</span></div>
+                <p class="aide" id="aide-renommage">L'extension .mp4 reste ajoutée. Entrée pour valider, Échap pour annuler.</p>
+              </form>
+
+              <!-- Nom déjà pris -->
+              <form class="renommer" data-montre="erreur" onsubmit="return false">
+                <label for="nom-pris">Nouveau nom de la vidéo</label>
+                <div class="champ en-erreur est-focus"><input id="nom-pris" type="text" value="TCD – épisode 1" aria-invalid="true" aria-describedby="erreur-pris" autocomplete="off" spellcheck="false"><span class="ext" aria-hidden="true">.mp4</span></div>
+                <p class="message-erreur" id="erreur-pris" role="alert"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10 5.5v5.5M10 13.5v1.2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span><strong>Erreur :</strong> « TCD – épisode 1.mp4 » existe déjà dans Vidéos\Wouzz. <span class="garde">La vidéo garde son nom actuel.</span></span></p>
+              </form>
+
+              <!-- Caractère interdit -->
+              <form class="renommer" data-montre="interdits" onsubmit="return false">
+                <label for="nom-interdit">Nouveau nom de la vidéo</label>
+                <div class="champ en-erreur est-focus"><input id="nom-interdit" type="text" value="TCD : épisode 1" aria-invalid="true" aria-describedby="erreur-interdit" autocomplete="off" spellcheck="false"><span class="ext" aria-hidden="true">.mp4</span></div>
+                <p class="message-erreur" id="erreur-interdit" role="alert"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10 5.5v5.5M10 13.5v1.2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span><strong>Erreur :</strong> « : » est interdit, comme <code>\ / * ? " &lt; &gt; |</code>. <span class="garde">La vidéo garde son nom actuel.</span></span></p>
+              </form>
+
+              <!-- Nom vide -->
+              <form class="renommer" data-montre="sans-nom" onsubmit="return false">
+                <label for="nom-vide">Nouveau nom de la vidéo</label>
+                <div class="champ en-erreur est-focus"><input id="nom-vide" type="text" value="" aria-invalid="true" aria-describedby="erreur-vide" autocomplete="off" spellcheck="false"><span class="ext" aria-hidden="true">.mp4</span></div>
+                <p class="message-erreur" id="erreur-vide" role="alert"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10 5.5v5.5M10 13.5v1.2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span><strong>Erreur :</strong> saisissez un nom. <span class="garde">La vidéo garde son nom actuel.</span></span></p>
+              </form>
+
+              <!-- Actions : prête -->
+              <div class="actions" data-montre="normal">
+                <button type="button" class="bouton principal"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3.5v13l11-6.5z" fill="currentColor"/></svg><span class="libelle">Ouvrir</span><kbd aria-hidden="true">Entrée</kbd></button>
+                <button type="button" class="bouton secondaire"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.5 5.5a1 1 0 0 1 1-1h4l1.5 2h7.5a1 1 0 0 1 1 1v7.5a1 1 0 0 1-1 1h-13a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><span class="libelle">Afficher dans le dossier</span></button>
+                <button type="button" class="bouton secondaire"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 17l1-4 9-9 3 3-9 9zM11.5 5.5l3 3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><span class="libelle">Renommer</span></button>
+              </div>
+
+              <!-- Actions : finalisation, inactives -->
+              <div class="actions" data-montre="chargement">
+                <button type="button" class="bouton principal" disabled><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3.5v13l11-6.5z" fill="currentColor"/></svg><span class="libelle">Ouvrir</span><kbd aria-hidden="true">Entrée</kbd></button>
+                <button type="button" class="bouton secondaire" disabled><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.5 5.5a1 1 0 0 1 1-1h4l1.5 2h7.5a1 1 0 0 1 1 1v7.5a1 1 0 0 1-1 1h-13a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><span class="libelle">Afficher dans le dossier</span></button>
+                <button type="button" class="bouton secondaire" disabled><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 17l1-4 9-9 3 3-9 9zM11.5 5.5l3 3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><span class="libelle">Renommer</span></button>
+              </div>
+
+              <!-- Actions : renommage -->
+              <div class="actions en-ligne" data-montre="renommage erreur interdits sans-nom">
+                <button type="button" class="bouton principal centre">Valider le nom</button>
+                <button type="button" class="bouton secondaire centre">Annuler</button>
+              </div>
+
+              <!-- Actions : vidéo introuvable -->
+              <div class="actions" data-montre="vide">
+                <button type="button" class="bouton principal"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.5 5.5a1 1 0 0 1 1-1h4l1.5 2h7.5a1 1 0 0 1 1 1v7.5a1 1 0 0 1-1 1h-13a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><span class="libelle">Afficher le dossier Wouzz</span></button>
+                <button type="button" class="bouton secondaire" disabled><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3.5v13l11-6.5z" fill="currentColor"/></svg><span class="libelle">Ouvrir</span></button>
+                <button type="button" class="bouton secondaire" disabled><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 17l1-4 9-9 3 3-9 9zM11.5 5.5l3 3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><span class="libelle">Renommer</span></button>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <div class="legende" aria-live="polite">
+        <h2 data-montre="normal">Prête</h2>
+        <p data-montre="normal">À l'arrêt, la fenêtre se pose au centre de l'écran qu'on vient d'enregistrer. La <strong>vignette</strong> montre la première image, le classeur « Ventes 2026 », avec la durée dessus ; un clic dessus lit la vidéo, comme <strong>Ouvrir</strong>. La fenêtre n'apparaît jamais dans les vidéos.</p>
+        <h2 data-montre="chargement">Finalisation</h2>
+        <p data-montre="chargement">La vidéo se termine d'écrire. La vignette laisse place à « Finalisation de la vidéo… » et à une barre qui avance ; les trois boutons sont grisés jusqu'à ce qu'elle soit prête. La durée est déjà connue.</p>
+        <h2 data-montre="renommage">Renommage en cours</h2>
+        <p data-montre="renommage">Après <strong>Renommer</strong>, le titre devient un champ, sous la vignette qui reste visible. <strong>.mp4</strong> est écrit à droite du champ, hors saisie. Les actions laissent place à <strong>Valider le nom</strong> et <strong>Annuler</strong> ; Échap annule le renommage au lieu de fermer la fenêtre.</p>
+        <h2 data-montre="erreur">Nom déjà pris</h2>
+        <p data-montre="erreur">« TCD – épisode 1.mp4 » existe déjà. Le contour passe au rouge, le message sous le champ dit pourquoi et rassure : aucune vidéo n'est écrasée, l'ancienne garde son nom. Le champ reste ouvert pour corriger.</p>
+        <h2 data-montre="interdits">Caractère interdit</h2>
+        <p data-montre="interdits">« TCD : épisode 1 » contient « : ». Le message nomme le caractère fautif, puis rappelle la liste complète des caractères refusés par Windows.</p>
+        <h2 data-montre="sans-nom">Nom vide</h2>
+        <p data-montre="sans-nom">Le champ a été vidé puis validé. Le message demande un nom ; la vidéo reste « 2026-12-06 14-32.mp4 ».</p>
+        <h2 data-montre="vide">Vidéo introuvable</h2>
+        <p data-montre="vide">La vidéo a été déplacée ou supprimée depuis l'Explorateur. La vignette laisse place à l'explication ; <strong>Ouvrir</strong> et <strong>Renommer</strong> sont grisés, et l'action principale devient <strong>Afficher le dossier Wouzz</strong>, pour la chercher.</p>
+      </div>
+    </section>
+
+    <section class="details" aria-labelledby="titre-details">
+      <h2 id="titre-details">Tout se fait aussi au clavier</h2>
+      <p>La fenêtre prend le focus à son ouverture, posé sur Ouvrir : un appui sur Entrée lance la vidéo sans toucher la souris.</p>
+      <ol class="index">
+        <li>
+          <h3><kbd>Entrée</kbd></h3>
+          <p>Lit la vidéo dans le lecteur de Windows. Pendant le renommage, <strong>valide le nouveau nom</strong>.</p>
+        </li>
+        <li>
+          <h3><kbd>Échap</kbd></h3>
+          <p>Ferme la fenêtre. Pendant le renommage, <strong>annule</strong> et remet le nom d'origine ; un second appui ferme.</p>
+        </li>
+        <li>
+          <h3><kbd>Tab</kbd></h3>
+          <p>Passe de la vignette à Ouvrir, Afficher dans le dossier, Renommer, puis Fermer, dans l'ordre de lecture.</p>
+        </li>
+      </ol>
+    </section>
+  </main>
+</div>
+<script>
+  const selecteur = document.querySelector('[data-selecteur-etats]');
+  selecteur.addEventListener('click', (evenement) => {
+    const bouton = evenement.target.closest('[data-etat]');
+    if (!bouton) return;
+    document.body.dataset.etat = bouton.dataset.etat;
+    selecteur.querySelectorAll('[data-etat]').forEach((b) => b.setAttribute('aria-pressed', String(b === bouton)));
+  });
+</script>
+</body>
+</html>

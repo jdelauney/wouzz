@@ -1,0 +1,493 @@
+<!doctype html>
+<html lang="fr" data-registre="outil">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fin d'enregistrement · v1 Carte compacte · portable 1366 × 768 à 150 % · Wouzz</title>
+<link rel="preconnect" href="https://fonts.bunny.net">
+<link href="https://fonts.bunny.net/css?family=ibm-plex-sans:400,500,600|ibm-plex-mono:400,500&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* Nuances (OKLCH) */
+  --graphite-50: oklch(0.97 0.004 286); --graphite-100: oklch(0.93 0.005 286); --graphite-300: oklch(0.72 0.02 296); --graphite-500: oklch(0.58 0.008 286); --graphite-700: oklch(0.31 0.008 286); --graphite-800: oklch(0.22 0.006 286); --graphite-900: oklch(0.18 0.006 286); --graphite-950: oklch(0.141 0.005 285.8);
+  --violet-100: oklch(0.94 0.03 308); --violet-300: oklch(0.82 0.1 308); --violet-400: oklch(0.74 0.17 309); --violet-500: oklch(0.65 0.22 310); --violet-700: oklch(0.5 0.2 308); --violet-900: oklch(0.24 0.08 306);
+  --vert-100: oklch(0.95 0.04 150); --vert-300: oklch(0.82 0.13 150); --vert-500: oklch(0.66 0.15 150); --vert-700: oklch(0.48 0.11 150); --vert-900: oklch(0.28 0.05 150);
+  --ambre-100: oklch(0.96 0.035 80); --ambre-300: oklch(0.86 0.13 80); --ambre-500: oklch(0.76 0.15 75); --ambre-700: oklch(0.52 0.1 70); --ambre-900: oklch(0.3 0.05 70);
+  --rouge-100: oklch(0.95 0.018 25); --rouge-300: oklch(0.78 0.12 25); --rouge-500: oklch(0.64 0.19 25); --rouge-700: oklch(0.48 0.16 25); --rouge-900: oklch(0.3 0.08 25);
+  /* Rôles : les composants emploient seulement ces noms */
+  --fond: var(--graphite-950);
+  --surface: var(--graphite-900);
+  --filet: var(--graphite-700);
+  --contour: var(--graphite-500);
+  --texte: var(--graphite-50);
+  --texte-secondaire: var(--graphite-300);
+  --accent: var(--violet-500);
+  --accent-survol: var(--violet-400);
+  --accent-actif: var(--violet-300);
+  --accent-doux: var(--violet-900);
+  --texte-sur-accent: var(--graphite-950);
+  --lien: var(--violet-500);
+  --focus: var(--violet-300);
+  --succes: var(--vert-300);
+  --succes-fond: var(--vert-900);
+  --alerte: var(--ambre-300);
+  --alerte-fond: var(--ambre-900);
+  --erreur: var(--rouge-300);
+  --erreur-fond: var(--rouge-900);
+  --desactive-fond: var(--graphite-800);
+  --desactive-texte: var(--graphite-500);
+  --surface-relevee: var(--graphite-800);
+  /* Typographie */
+  --police-titre: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --police-texte: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --police-mono: "IBM Plex Mono", Consolas, "Cascadia Mono", monospace;
+  --typo-titre-1-police: var(--police-titre); --typo-titre-1-taille: 2.074rem; --typo-titre-1-graisse: 600; --typo-titre-1-interligne: 1.15; --typo-titre-1-approche: -0.02em;
+  --typo-titre-2-police: var(--police-titre); --typo-titre-2-taille: 1.728rem; --typo-titre-2-graisse: 600; --typo-titre-2-interligne: 1.2; --typo-titre-2-approche: -0.015em;
+  --typo-titre-3-police: var(--police-titre); --typo-titre-3-taille: 1.44rem; --typo-titre-3-graisse: 600; --typo-titre-3-interligne: 1.25; --typo-titre-3-approche: -0.01em;
+  --typo-titre-4-police: var(--police-texte); --typo-titre-4-taille: 1.2rem; --typo-titre-4-graisse: 600; --typo-titre-4-interligne: 1.3; --typo-titre-4-approche: 0em;
+  --typo-texte-police: var(--police-texte); --typo-texte-taille: 1rem; --typo-texte-graisse: 400; --typo-texte-interligne: 1.5; --typo-texte-approche: 0em;
+  --typo-petit-police: var(--police-texte); --typo-petit-taille: 0.875rem; --typo-petit-graisse: 400; --typo-petit-interligne: 1.45; --typo-petit-approche: 0em;
+  /* Espacements */
+  --e-1: 0.25rem; --e-2: 0.5rem; --e-3: 0.75rem; --e-4: 1rem; --e-5: 1.25rem; --e-6: 1.5rem; --e-7: 2rem; --e-8: 3rem;
+  /* Rayons et formes */
+  --rayon-pilule: 999px; --rayon-controle: 4px; --rayon-carte: 6px;
+  --rayon-bouton: var(--rayon-controle); --bouton-graisse: 500; --cible: 44px; --contour-epaisseur: 1px;
+  /* Ombres */
+  --ombre-legere: 0 1px 0 oklch(0.1 0.005 286 / 0.6);
+  --ombre-flottante: 0 12px 32px oklch(0.08 0.005 286 / 0.7), 0 0 0 1px oklch(0.31 0.008 286);
+  /* Mouvement (regles-ui.md § 6) */
+  --duree-rapide: 120ms; --duree-moyenne: 200ms; --duree-lente: 400ms; --courbe-entree: cubic-bezier(0.25, 1, 0.5, 1); --courbe-sortie: cubic-bezier(0.5, 0, 0.75, 0); --decalage: 40ms;
+}
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; background: var(--fond); color: var(--texte); font: var(--typo-texte-graisse) var(--typo-texte-taille)/var(--typo-texte-interligne) var(--typo-texte-police); letter-spacing: var(--typo-texte-approche); }
+h1, h2, h3, h4 { margin: 0; color: var(--texte); overflow-wrap: break-word; }
+h1 { font: var(--typo-titre-1-graisse) min(var(--typo-titre-1-taille), calc(1.5rem + 4vw))/var(--typo-titre-1-interligne) var(--typo-titre-1-police); letter-spacing: var(--typo-titre-1-approche); }
+h2 { font: var(--typo-titre-2-graisse) min(var(--typo-titre-2-taille), calc(1.25rem + 3vw))/var(--typo-titre-2-interligne) var(--typo-titre-2-police); letter-spacing: var(--typo-titre-2-approche); }
+h3 { font: var(--typo-titre-3-graisse) var(--typo-titre-3-taille)/var(--typo-titre-3-interligne) var(--typo-titre-3-police); letter-spacing: var(--typo-titre-3-approche); }
+h4 { font: var(--typo-titre-4-graisse) var(--typo-titre-4-taille)/var(--typo-titre-4-interligne) var(--typo-titre-4-police); letter-spacing: var(--typo-titre-4-approche); }
+small, .petit { font: var(--typo-petit-graisse) var(--typo-petit-taille)/var(--typo-petit-interligne) var(--typo-petit-police); letter-spacing: var(--typo-petit-approche); }
+a { color: var(--lien); text-decoration-thickness: 1px; text-underline-offset: 0.2em; }
+a:hover { color: var(--accent-actif); }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; } }
+</style>
+<style>
+/* Valeurs propres à cette maquette */
+:root {
+  /* Portable 1366 × 768 avec la mise à l'échelle Windows à 150 % : 911 × 512 points */
+  --ecran-largeur: 56.9375rem;
+  --ecran-hauteur: 32rem;
+  --page-largeur: 80rem;
+  --carte-largeur: 24rem;
+  --barre-taches-hauteur: 3rem;
+  --icone: 1.25rem;
+  --icone-petite: 1rem;
+  --halo-focus: var(--graphite-950);
+  --anneau-lisere: var(--graphite-950);
+  /* Capture fictive d'Excel et de Windows 11 (thème clair) : hors identité de Wouzz */
+  --capture-fond: oklch(0.995 0 0);
+  --capture-entete: oklch(0.955 0.003 250);
+  --capture-grille: oklch(0.89 0.003 250);
+  --capture-texte: oklch(0.24 0.005 250);
+  --capture-texte-secondaire: oklch(0.45 0.005 250);
+  --capture-excel: oklch(0.47 0.11 152);
+  --capture-excel-texte: oklch(0.995 0 0);
+  --capture-excel-doux: oklch(0.93 0.03 152);
+  --capture-pave: oklch(0.82 0.004 250);
+  --capture-barre-taches: oklch(0.93 0.006 250);
+}
+
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* En-tête de la maquette */
+.entete { display: grid; gap: var(--e-4); padding: var(--e-6) var(--e-4) var(--e-5); max-width: var(--page-largeur); margin: 0 auto; }
+.entete p { margin: 0; color: var(--texte-secondaire); max-width: 65ch; }
+.entete .contexte { margin-top: var(--e-2); font-family: var(--police-mono); font-size: var(--typo-petit-taille); }
+.selecteur { display: flex; flex-wrap: wrap; gap: var(--e-2); }
+.selecteur button {
+  min-height: var(--cible); padding: 0 var(--e-4); border: var(--contour-epaisseur) solid var(--contour); border-radius: var(--rayon-bouton);
+  background: var(--surface); color: var(--texte); font: var(--bouton-graisse) var(--typo-petit-taille)/1 var(--police-texte); cursor: pointer;
+  transition: background-color var(--duree-rapide) var(--courbe-entree), transform var(--duree-rapide) var(--courbe-entree);
+}
+.selecteur button:hover { background: var(--surface-relevee); }
+.selecteur button:active { transform: scale(0.98); }
+.selecteur button[aria-pressed="true"] { background: var(--accent-doux); border-color: var(--accent); }
+
+/* L'écran du portable */
+.cadre { max-width: var(--page-largeur); margin: 0 auto; padding: 0; }
+.ecran-legende { padding-inline: var(--e-4); }
+@media (min-width: 40rem) { .cadre { padding-inline: var(--e-4); } .ecran-legende { padding-inline: 0; } }
+.ecran {
+  position: relative; width: 100%; max-width: var(--ecran-largeur); height: var(--ecran-hauteur); overflow: hidden;
+  background: var(--capture-fond); color: var(--capture-texte); font-family: "Segoe UI", system-ui, sans-serif;
+  display: grid; grid-template-rows: auto auto auto auto 1fr auto auto; border-radius: var(--rayon-carte);
+}
+.ecran-legende { margin: var(--e-2) 0 0; color: var(--texte-secondaire); max-width: 65ch; }
+.xl-titre { height: 2rem; display: flex; align-items: center; gap: var(--e-3); padding: 0 var(--e-3); background: var(--capture-excel); color: var(--capture-excel-texte); font-size: 0.8125rem; white-space: nowrap; overflow: hidden; }
+.xl-titre b { font-weight: 600; }
+.xl-onglets { display: flex; gap: var(--e-5); padding: var(--e-2) var(--e-4) 0; background: var(--capture-entete); font-size: 0.8125rem; white-space: nowrap; overflow: hidden; }
+.xl-onglets span { padding-bottom: var(--e-1); }
+.xl-onglets .actif { border-bottom: 2px solid var(--capture-excel); font-weight: 600; }
+.xl-ruban { display: flex; gap: var(--e-5); padding: var(--e-2) var(--e-4); height: 4rem; background: var(--capture-entete); border-bottom: 1px solid var(--capture-grille); overflow: hidden; }
+.xl-groupe { display: grid; grid-template-rows: 1fr auto; gap: var(--e-1); flex: none; }
+.xl-groupe .paves { display: flex; gap: var(--e-1); align-items: start; }
+.xl-groupe .paves i { display: block; width: 1.125rem; height: 1.125rem; border-radius: var(--rayon-controle); background: var(--capture-pave); }
+.xl-groupe .paves i.grand { width: 1.75rem; height: 2rem; }
+.xl-groupe span { font-size: 0.75rem; color: var(--capture-texte-secondaire); text-align: center; white-space: nowrap; }
+.xl-formule { display: flex; align-items: center; height: 1.75rem; border-bottom: 1px solid var(--capture-grille); font-size: 0.8125rem; white-space: nowrap; overflow: hidden; }
+.xl-formule .nom { width: 4rem; padding: 0 var(--e-2); border-right: 1px solid var(--capture-grille); }
+.xl-formule .fx { padding: 0 var(--e-2); color: var(--capture-texte-secondaire); font-style: italic; border-right: 1px solid var(--capture-grille); }
+.xl-formule .valeur { padding: 0 var(--e-2); }
+.xl-feuille { overflow: hidden; min-height: 0; }
+.xl-feuille table { border-collapse: collapse; table-layout: fixed; font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
+.xl-feuille col { width: 6rem; }
+.xl-feuille col.c-num { width: 2.25rem; }
+.xl-feuille col.c-large { width: 11rem; }
+.xl-feuille th, .xl-feuille td { height: 1.5rem; padding: 0 var(--e-2); border: 1px solid var(--capture-grille); white-space: nowrap; overflow: hidden; }
+.xl-feuille th { background: var(--capture-entete); color: var(--capture-texte-secondaire); font-weight: 400; text-align: center; }
+.xl-feuille td.n { text-align: right; }
+.xl-feuille .tcd td { background: var(--capture-excel-doux); font-weight: 600; }
+.xl-feuille .total td { font-weight: 600; border-top: 2px solid var(--capture-texte); }
+.xl-feuilles { display: flex; gap: var(--e-1); height: 1.75rem; align-items: stretch; padding-left: var(--e-6); background: var(--capture-entete); border-top: 1px solid var(--capture-grille); font-size: 0.75rem; white-space: nowrap; overflow: hidden; }
+.xl-feuilles span { display: flex; align-items: center; padding: 0 var(--e-3); color: var(--capture-texte-secondaire); }
+.xl-feuilles .actif { background: var(--capture-fond); color: var(--capture-excel); font-weight: 600; border-bottom: 2px solid var(--capture-excel); }
+.barre-taches { height: var(--barre-taches-hauteur); display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 0 var(--e-3); background: var(--capture-barre-taches); border-top: 1px solid var(--capture-grille); }
+.barre-taches .apps { grid-column: 2; display: flex; gap: var(--e-2); }
+.barre-taches .apps i { display: block; width: 1.5rem; height: 1.5rem; border-radius: var(--rayon-controle); background: var(--capture-pave); }
+.barre-taches .apps i.xl { background: var(--capture-excel); }
+.barre-taches .zone { grid-column: 3; justify-self: end; display: flex; align-items: center; gap: var(--e-3); font-size: 0.75rem; text-align: right; line-height: 1.3; white-space: nowrap; }
+.icone-wouzz { display: inline-block; flex: none; width: var(--icone-petite); height: var(--icone-petite); border-radius: var(--rayon-pilule); border: 2px solid var(--accent); box-shadow: 0 0 0 1px var(--anneau-lisere); }
+
+/* La carte de fin d'enregistrement (fenêtre de contrôle : jamais dans la vidéo) */
+.carte {
+  position: absolute; right: var(--e-3); bottom: calc(var(--barre-taches-hauteur) + var(--e-3)); z-index: 3;
+  width: min(var(--carte-largeur), calc(100% - 2 * var(--e-3)));
+  display: grid; gap: var(--e-4); padding: var(--e-4);
+  background: var(--surface); color: var(--texte); border-radius: var(--rayon-carte); box-shadow: var(--ombre-flottante);
+  font-family: var(--police-texte); animation: entree-carte 300ms var(--courbe-entree);
+}
+@keyframes entree-carte { from { opacity: 0; transform: translateY(1rem); } to { opacity: 1; transform: none; } }
+.carte-tete { display: flex; align-items: center; gap: var(--e-2); font-size: var(--typo-petit-taille); line-height: 1.2; color: var(--texte-secondaire); }
+.carte-tete .titre { font-weight: 500; color: var(--texte); }
+.carte-tete .echap { margin-left: auto; white-space: nowrap; }
+kbd { font: 500 0.8125rem/1 var(--police-mono); color: var(--texte); padding: 0.125rem var(--e-1); border: 1px solid var(--contour); border-radius: var(--rayon-controle); }
+
+/* Nom et durée, sur deux lignes */
+.video { display: grid; gap: var(--e-1); min-width: 0; }
+.nom-ligne { display: flex; align-items: center; gap: var(--e-1); min-width: 0; margin-right: calc(-1 * var(--e-2)); }
+.nom { margin: 0; flex: 1; min-width: 0; font: var(--typo-titre-4-graisse) var(--typo-titre-4-taille)/var(--typo-titre-4-interligne) var(--typo-titre-4-police); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nom .ext { color: var(--texte-secondaire); font-weight: 400; }
+.meta { margin: 0; display: flex; align-items: center; flex-wrap: wrap; gap: var(--e-1) var(--e-2); font-size: var(--typo-petit-taille); line-height: var(--typo-petit-interligne); color: var(--texte-secondaire); }
+.duree { font-family: var(--police-mono); font-variant-numeric: tabular-nums; color: var(--texte); }
+.statut { display: inline-flex; align-items: center; gap: var(--e-1); }
+.statut svg { width: var(--icone-petite); height: var(--icone-petite); flex: none; }
+.statut.ok { color: var(--succes); }
+.statut.ko { color: var(--erreur); }
+.roue { width: var(--icone-petite); height: var(--icone-petite); border-radius: var(--rayon-pilule); border: 2px solid var(--filet); border-top-color: var(--accent); animation: tourne 0.9s linear infinite; flex: none; }
+@keyframes tourne { to { transform: rotate(360deg); } }
+
+/* Le crayon, à côté du nom */
+.crayon-zone { position: relative; flex: none; }
+.crayon {
+  width: var(--cible); height: var(--cible); display: grid; place-items: center; padding: 0; border: 0; cursor: pointer;
+  border-radius: var(--rayon-bouton); background: none; color: var(--texte-secondaire);
+  transition: background-color var(--duree-rapide) var(--courbe-entree), color var(--duree-rapide) var(--courbe-entree), transform var(--duree-rapide) var(--courbe-entree);
+}
+.crayon svg { width: var(--icone); height: var(--icone); transition: transform var(--duree-rapide) var(--courbe-entree); }
+.crayon:hover, .crayon.est-survol { background: var(--surface-relevee); color: var(--texte); }
+.crayon:hover svg, .crayon.est-survol svg { transform: rotate(-8deg); }
+.crayon:active { transform: scale(0.97); }
+.crayon.est-focus { outline: 2px solid var(--focus); outline-offset: 2px; }
+.crayon:disabled { color: var(--desactive-texte); background: none; cursor: not-allowed; transform: none; }
+.crayon:disabled svg { transform: none; }
+.bulle {
+  position: absolute; right: 0; bottom: calc(100% + var(--e-1)); display: none; white-space: nowrap; z-index: 1;
+  padding: var(--e-1) var(--e-2); border-radius: var(--rayon-controle); background: var(--surface-relevee); color: var(--texte); box-shadow: var(--ombre-flottante);
+  font-size: var(--typo-petit-taille); line-height: 1.3;
+}
+.crayon:not(:disabled):hover + .bulle, .crayon:focus-visible + .bulle, .crayon.est-survol + .bulle { display: block; }
+
+/* Boutons */
+.actions { display: flex; flex-wrap: wrap; gap: var(--e-2); }
+.bouton {
+  min-height: var(--cible); padding: 0 var(--e-3); display: inline-flex; align-items: center; justify-content: center; gap: var(--e-2);
+  border: var(--contour-epaisseur) solid var(--contour); border-radius: var(--rayon-bouton); background: var(--surface); color: var(--texte);
+  font: var(--bouton-graisse) var(--typo-petit-taille)/1.2 var(--police-texte); cursor: pointer; white-space: nowrap;
+  transition: background-color var(--duree-rapide) var(--courbe-entree), border-color var(--duree-rapide) var(--courbe-entree), transform var(--duree-rapide) var(--courbe-entree);
+}
+.bouton:hover, .bouton.est-survol { background: var(--surface-relevee); transform: translateY(-1px); }
+.bouton:active { transform: scale(0.98); }
+.bouton.est-focus { outline: 2px solid var(--focus); outline-offset: 2px; }
+.bouton.principal { background: var(--accent); border-color: var(--accent); color: var(--texte-sur-accent); }
+.bouton.principal:hover, .bouton.principal.est-survol { background: var(--accent-survol); border-color: var(--accent-survol); }
+.bouton.principal:active, .bouton.principal.est-presse { background: var(--accent-actif); border-color: var(--accent-actif); }
+.bouton:disabled { background: var(--desactive-fond); border-color: var(--desactive-fond); color: var(--desactive-texte); cursor: not-allowed; transform: none; }
+.actions .fermer { margin-left: auto; }
+
+/* Le nom devient un champ */
+.edition { display: none; gap: var(--e-2); }
+.edition label, .etiquette { font-size: var(--typo-petit-taille); line-height: 1.2; font-weight: 500; color: var(--texte); }
+.champ {
+  display: flex; align-items: center; min-height: var(--cible); padding: 0 var(--e-3); gap: var(--e-1);
+  border: var(--contour-epaisseur) solid var(--contour); border-radius: var(--rayon-controle); background: var(--fond);
+  transition: border-color var(--duree-rapide) var(--courbe-entree);
+}
+.champ input { flex: 1; min-width: 0; height: var(--cible); padding: 0; border: 0; background: var(--fond); color: var(--texte); font: 500 var(--typo-texte-taille)/1 var(--police-texte); }
+.champ input:focus { outline: none; }
+.champ .ext { flex: none; color: var(--texte-secondaire); font-family: var(--police-mono); font-size: var(--typo-petit-taille); }
+.champ:focus-within, .champ.est-focus { border-color: var(--accent); outline: 2px solid var(--focus); outline-offset: 2px; }
+.champ.en-erreur { border-color: var(--erreur); }
+.aide { margin: 0; font-size: var(--typo-petit-taille); line-height: var(--typo-petit-interligne); color: var(--texte-secondaire); }
+.aide b { color: var(--texte); font-weight: 500; white-space: nowrap; }
+.erreur-msg { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: var(--e-2); font-size: var(--typo-petit-taille); line-height: var(--typo-petit-interligne); color: var(--erreur); }
+.erreur-msg svg, .message svg { width: var(--icone-petite); height: var(--icone-petite); margin-top: 0.15rem; }
+.erreur-msg strong { font-weight: 600; }
+
+/* Message : vidéo introuvable */
+.message { display: grid; grid-template-columns: auto 1fr; gap: var(--e-2); margin: 0; padding: var(--e-3); border-radius: var(--rayon-controle); background: var(--erreur-fond); color: var(--texte); font-size: var(--typo-petit-taille); line-height: var(--typo-petit-interligne); }
+.message svg { color: var(--erreur); }
+.message strong { color: var(--erreur); font-weight: 600; }
+.message code { font-family: var(--police-mono); font-size: 0.8125rem; overflow-wrap: anywhere; }
+
+/* Bascule entre les états */
+[hidden] { display: none !important; }
+body:is([data-etat-actif="renommage"], [data-etat-actif="erreur"], [data-etat-actif="interdit"], [data-etat-actif="vide"]) .lecture { display: none; }
+body:is([data-etat-actif="renommage"], [data-etat-actif="erreur"], [data-etat-actif="interdit"], [data-etat-actif="vide"]) .edition { display: grid; }
+body:is([data-etat-actif="erreur"], [data-etat-actif="interdit"], [data-etat-actif="vide"]) .ecran .champ { border-color: var(--erreur); }
+body[data-etat-actif="renommage"] .ecran .champ { border-color: var(--accent); outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* Les commandes, une à une : index à filets */
+.etats { max-width: var(--page-largeur); margin: 0 auto; padding: var(--e-8) var(--e-4); }
+.etats > p { margin: var(--e-2) 0 var(--e-6); color: var(--texte-secondaire); max-width: 65ch; }
+.liste-etats { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--filet); }
+.liste-etats li { display: grid; gap: var(--e-4); padding: var(--e-5) 0; border-bottom: 1px solid var(--filet); }
+.liste-etats h3 { font: var(--typo-titre-4-graisse) var(--typo-titre-4-taille)/var(--typo-titre-4-interligne) var(--typo-titre-4-police); }
+.liste-etats li p { margin: var(--e-1) 0 0; color: var(--texte-secondaire); font-size: var(--typo-petit-taille); line-height: var(--typo-petit-interligne); }
+.rangee { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--e-5) var(--e-4); padding: var(--e-4); border-radius: var(--rayon-carte); background: var(--surface); }
+.exemple { display: grid; gap: var(--e-2); justify-items: start; }
+.exemple > span:last-child { font-size: 0.8125rem; color: var(--texte-secondaire); }
+.exemple .crayon-zone .bulle { display: block; position: static; margin-bottom: var(--e-1); }
+.exemple-champ { width: min(20rem, 100%); }
+
+@media (min-width: 64rem) {
+  .entete { grid-template-columns: 7fr 5fr; align-items: end; column-gap: var(--e-7); padding-inline: var(--e-6); }
+  .entete .selecteur { grid-column: 1 / -1; }
+  .cadre, .etats { padding-inline: var(--e-6); }
+  .liste-etats li { grid-template-columns: 4fr 8fr; align-items: center; column-gap: var(--e-7); }
+}
+</style>
+</head>
+<body data-etat-actif="normal">
+
+<header class="entete">
+  <div>
+    <h1>Fin d'enregistrement</h1>
+    <p class="contexte">US-006 · v1 Carte compacte · portable 1366 × 768 à 150 %</p>
+  </div>
+  <p>Dès l'arrêt, une carte sombre se pose en bas à droite, au-dessus de l'horloge. Elle donne le nom et la durée de la vidéo, et trois actions d'un clic.</p>
+  <div class="selecteur" data-selecteur-etats role="group" aria-label="État montré">
+    <button type="button" data-etat="normal" aria-pressed="true">Vidéo prête</button>
+    <button type="button" data-etat="chargement" aria-pressed="false">Finalisation</button>
+    <button type="button" data-etat="renommage" aria-pressed="false">Renommage</button>
+    <button type="button" data-etat="erreur" aria-pressed="false">Nom déjà pris</button>
+    <button type="button" data-etat="interdit" aria-pressed="false">Caractère interdit</button>
+    <button type="button" data-etat="vide" aria-pressed="false">Nom vide</button>
+    <button type="button" data-etat="renommee" aria-pressed="false">Nom changé</button>
+    <button type="button" data-etat="introuvable" aria-pressed="false">Vidéo introuvable</button>
+  </div>
+</header>
+
+<main>
+  <div class="cadre">
+    <section class="ecran" aria-label="Écran du créateur juste après l'arrêt : Excel, classeur Ventes 2026, et la carte de fin d'enregistrement">
+      <div class="xl-titre" aria-hidden="true"><b>Ventes 2026.xlsx</b><span>Enregistré sur ce PC</span></div>
+      <div class="xl-onglets" aria-hidden="true"><span>Fichier</span><span>Accueil</span><span class="actif">Insertion</span><span>Mise en page</span><span>Formules</span><span>Données</span><span>Affichage</span></div>
+      <div class="xl-ruban" aria-hidden="true">
+        <div class="xl-groupe"><div class="paves"><i class="grand"></i><i class="grand"></i></div><span>Tableaux</span></div>
+        <div class="xl-groupe"><div class="paves"><i></i><i></i><i></i></div><span>Illustrations</span></div>
+        <div class="xl-groupe"><div class="paves"><i class="grand"></i><i></i><i></i></div><span>Graphiques</span></div>
+        <div class="xl-groupe"><div class="paves"><i></i><i></i></div><span>Filtres</span></div>
+        <div class="xl-groupe"><div class="paves"><i class="grand"></i></div><span>Liens</span></div>
+      </div>
+      <div class="xl-formule" aria-hidden="true"><span class="nom">A3</span><span class="fx">fx</span><span class="valeur">Somme de Montant</span></div>
+      <div class="xl-feuille" aria-hidden="true">
+        <table>
+          <colgroup><col class="c-num"><col class="c-large"><col><col><col><col><col><col></colgroup>
+          <thead><tr><th></th><th>A</th><th>B</th><th>C</th><th>D</th><th>E</th><th>F</th><th>G</th></tr></thead>
+          <tbody>
+            <tr><th>1</th><td>Année</td><td>2026</td><td></td><td></td><td></td><td></td><td></td></tr>
+            <tr><th>2</th><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+            <tr class="tcd"><th>3</th><td>Somme de Montant</td><td class="n">T1</td><td class="n">T2</td><td class="n">T3</td><td class="n">T4</td><td class="n">Total</td><td></td></tr>
+            <tr><th>4</th><td>Île-de-France</td><td class="n">412 380</td><td class="n">398 150</td><td class="n">431 920</td><td class="n">468 700</td><td class="n">1 711 150</td><td></td></tr>
+            <tr><th>5</th><td>Auvergne-Rhône-Alpes</td><td class="n">286 410</td><td class="n">274 980</td><td class="n">301 230</td><td class="n">322 640</td><td class="n">1 185 260</td><td></td></tr>
+            <tr><th>6</th><td>Nouvelle-Aquitaine</td><td class="n">198 720</td><td class="n">205 310</td><td class="n">211 480</td><td class="n">236 090</td><td class="n">851 600</td><td></td></tr>
+            <tr><th>7</th><td>Occitanie</td><td class="n">174 560</td><td class="n">182 940</td><td class="n">190 270</td><td class="n">207 830</td><td class="n">755 600</td><td></td></tr>
+            <tr><th>8</th><td>Hauts-de-France</td><td class="n">163 290</td><td class="n">158 470</td><td class="n">169 810</td><td class="n">181 520</td><td class="n">673 090</td><td></td></tr>
+            <tr class="total"><th>9</th><td>Total général</td><td class="n">1 235 360</td><td class="n">1 219 850</td><td class="n">1 304 710</td><td class="n">1 416 780</td><td class="n">5 176 700</td><td></td></tr>
+            <tr><th>10</th><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+            <tr><th>11</th><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+            <tr><th>12</th><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+            <tr><th>13</th><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+            <tr><th>14</th><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+            <tr><th>15</th><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+            <tr><th>16</th><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="xl-feuilles" aria-hidden="true"><span>Données</span><span class="actif">TCD</span><span>Graphique</span></div>
+      <div class="barre-taches" aria-hidden="true">
+        <div class="apps"><i></i><i></i><i class="xl"></i><i></i></div>
+        <div class="zone"><span class="icone-wouzz"></span><span>14:37<br>06/12/2026</span></div>
+      </div>
+
+      <!-- Fenêtre de contrôle : la carte de fin d'enregistrement (jamais dans la vidéo) -->
+      <section class="carte" aria-labelledby="carte-titre">
+        <div class="carte-tete">
+          <span class="icone-wouzz" aria-hidden="true"></span>
+          <span class="titre" id="carte-titre"><span class="sr-only">Wouzz : </span>Enregistrement terminé</span>
+          <span class="echap">
+            <span data-montre="normal chargement renommee introuvable"><kbd>Échap</kbd> fermer</span>
+            <span data-montre="renommage erreur interdit vide"><kbd>Échap</kbd> annuler</span>
+          </span>
+        </div>
+
+        <!-- Lecture : nom et durée sur deux lignes -->
+        <div class="video lecture">
+          <div class="nom-ligne">
+            <p class="nom">
+              <span data-montre="normal chargement introuvable">2026-12-06 14-32<span class="ext">.mp4</span></span>
+              <span data-montre="renommee">TCD – épisode 1<span class="ext">.mp4</span></span>
+            </p>
+            <span class="crayon-zone">
+              <button class="crayon" type="button" aria-label="Renommer la vidéo" data-inactif="chargement introuvable">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17z"/><path d="M14 8l2.5 2.5"/></svg>
+              </button>
+              <span class="bulle" aria-hidden="true">Renommer</span>
+            </span>
+          </div>
+          <p class="meta">
+            <span class="duree"><span class="sr-only">Durée : </span>4 min 12 s</span>
+            <span aria-hidden="true">·</span>
+            <span class="statut ok" data-montre="normal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Prête dans Vidéos\Wouzz</span>
+            <span class="statut" data-montre="chargement" role="status"><span class="roue" aria-hidden="true"></span>Finalisation de la vidéo…</span>
+            <span class="statut ok" data-montre="renommee" role="status"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Nom changé</span>
+            <span class="statut ko" data-montre="introuvable"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.1"/></svg>Introuvable</span>
+          </p>
+        </div>
+
+        <p class="message" role="alert" data-montre="introuvable">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.1"/></svg>
+          <span><strong>Vidéo introuvable.</strong> Elle n'est plus dans <code>Vidéos\Wouzz</code> : elle a été déplacée ou supprimée depuis l'Explorateur.</span>
+        </p>
+
+        <div class="actions lecture">
+          <button class="bouton principal" type="button" data-inactif="chargement introuvable">Ouvrir</button>
+          <button class="bouton" type="button" data-inactif="chargement">
+            <span data-montre="normal chargement renommee">Afficher dans le dossier</span>
+            <span data-montre="introuvable">Ouvrir le dossier</span>
+          </button>
+          <button class="bouton fermer" type="button">Fermer</button>
+        </div>
+
+        <!-- Renommage : le nom devient un champ -->
+        <form class="video edition" onsubmit="return false">
+          <label for="champ-nom">Nouveau nom de la vidéo</label>
+          <div class="champ">
+            <input id="champ-nom" name="nom" type="text" value="TCD – épisode 1" autocomplete="off" spellcheck="false" aria-describedby="erreur-pris erreur-interdit erreur-vide aide-nom">
+            <span class="ext">.mp4</span>
+          </div>
+          <p class="erreur-msg" id="erreur-pris" data-montre="erreur" role="alert">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.1"/></svg>
+            <span><strong>Nom déjà pris :</strong> « TCD – épisode 1.mp4 » existe déjà dans Vidéos\Wouzz. Choisissez un autre nom.</span>
+          </p>
+          <p class="erreur-msg" id="erreur-interdit" data-montre="interdit" role="alert">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.1"/></svg>
+            <span><strong>Caractère interdit :</strong> un nom de fichier ne peut pas contenir \ / : * ? " &lt; &gt; |. Remplacez « : » par un tiret, par exemple.</span>
+          </p>
+          <p class="erreur-msg" id="erreur-vide" data-montre="vide" role="alert">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.1"/></svg>
+            <span><strong>Nom vide :</strong> saisissez un nom pour la vidéo.</span>
+          </p>
+          <p class="aide" id="aide-nom">
+            <span data-montre="renommage"><kbd>Entrée</kbd> pour renommer. Nom actuel : <b>2026-12-06 14-32.mp4</b></span>
+            <span data-montre="erreur interdit vide">La vidéo garde son nom : <b>2026-12-06 14-32.mp4</b></span>
+          </p>
+          <div class="actions">
+            <button class="bouton principal" type="submit">Renommer</button>
+            <button class="bouton" type="button">Annuler</button>
+          </div>
+        </form>
+      </section>
+    </section>
+    <p class="ecran-legende petit">Écran fictif à taille réelle : 911 × 512 points, soit un portable 1366 × 768 avec la mise à l'échelle Windows à 150 %. La carte se place à 12 points de la barre des tâches et du bord droit.</p>
+  </div>
+
+  <section class="etats" aria-labelledby="titre-etats">
+    <h2 id="titre-etats">Les commandes de la carte, une à une</h2>
+    <p>Chaque commande répond au survol, au focus clavier et à la pression. Le violet reste réservé à « Ouvrir » et au focus.</p>
+    <ul class="liste-etats">
+      <li>
+        <div><h3>Ouvrir, l'action principale</h3><p>La vidéo se lit dans le lecteur vidéo de Windows. Inactif pendant la finalisation et quand la vidéo est introuvable.</p></div>
+        <div class="rangee">
+          <span class="exemple"><button class="bouton principal" type="button">Ouvrir</button><span>Normal</span></span>
+          <span class="exemple"><button class="bouton principal est-survol" type="button">Ouvrir</button><span>Survol</span></span>
+          <span class="exemple"><button class="bouton principal est-focus" type="button">Ouvrir</button><span>Focus</span></span>
+          <span class="exemple"><button class="bouton principal est-presse" type="button">Ouvrir</button><span>Pressé</span></span>
+          <span class="exemple"><button class="bouton principal" type="button" disabled>Ouvrir</button><span>Inactif</span></span>
+        </div>
+      </li>
+      <li>
+        <div><h3>Afficher dans le dossier, Fermer</h3><p>L'Explorateur s'ouvre sur Vidéos\Wouzz, la vidéo sélectionnée. « Fermer » et Échap ferment la carte.</p></div>
+        <div class="rangee">
+          <span class="exemple"><button class="bouton" type="button">Afficher dans le dossier</button><span>Normal</span></span>
+          <span class="exemple"><button class="bouton est-survol" type="button">Fermer</button><span>Survol</span></span>
+          <span class="exemple"><button class="bouton est-focus" type="button">Fermer</button><span>Focus</span></span>
+          <span class="exemple"><button class="bouton" type="button" disabled>Afficher dans le dossier</button><span>Inactif</span></span>
+        </div>
+      </li>
+      <li>
+        <div><h3>Le crayon, à côté du nom</h3><p>Un clic ou Entrée remplace le nom par un champ. L'infobulle « Renommer » s'affiche au survol et au focus.</p></div>
+        <div class="rangee">
+          <span class="exemple"><span class="crayon-zone"><button class="crayon" type="button" aria-label="Renommer la vidéo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17z"/><path d="M14 8l2.5 2.5"/></svg></button></span><span>Normal</span></span>
+          <span class="exemple"><span class="crayon-zone"><span class="bulle" aria-hidden="true">Renommer</span><button class="crayon est-survol" type="button" aria-label="Renommer la vidéo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17z"/><path d="M14 8l2.5 2.5"/></svg></button></span><span>Survol</span></span>
+          <span class="exemple"><span class="crayon-zone"><button class="crayon est-focus" type="button" aria-label="Renommer la vidéo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17z"/><path d="M14 8l2.5 2.5"/></svg></button></span><span>Focus</span></span>
+          <span class="exemple"><span class="crayon-zone"><button class="crayon" type="button" aria-label="Renommer la vidéo" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17z"/><path d="M14 8l2.5 2.5"/></svg></button></span><span>Inactif</span></span>
+        </div>
+      </li>
+      <li>
+        <div><h3>Le champ du nom</h3><p>L'extension .mp4 reste affichée à droite, hors de la saisie. En erreur, le contour passe au rouge et le message s'affiche dessous.</p></div>
+        <div class="rangee">
+          <span class="exemple exemple-champ"><label class="etiquette" for="ex-focus">Nouveau nom de la vidéo</label><span class="champ est-focus"><input id="ex-focus" type="text" value="TCD – épisode 1"><span class="ext">.mp4</span></span><span>Focus</span></span>
+          <span class="exemple exemple-champ"><label class="etiquette" for="ex-erreur">Nouveau nom de la vidéo</label><span class="champ en-erreur"><input id="ex-erreur" type="text" value="Ventes/2026" aria-invalid="true"><span class="ext">.mp4</span></span><span>Erreur</span></span>
+        </div>
+      </li>
+    </ul>
+  </section>
+</main>
+
+<script>
+var valeurs = { renommage: 'TCD – épisode 1', erreur: 'TCD – épisode 1', interdit: 'TCD : épisode 1', vide: '' };
+function montrer(etat) {
+  document.body.dataset.etatActif = etat;
+  document.querySelectorAll('[data-selecteur-etats] [data-etat]').forEach(function (b) {
+    b.setAttribute('aria-pressed', String(b.dataset.etat === etat));
+  });
+  document.querySelectorAll('.ecran [data-montre]').forEach(function (el) {
+    el.hidden = el.dataset.montre.split(' ').indexOf(etat) === -1;
+  });
+  document.querySelectorAll('.ecran [data-inactif]').forEach(function (el) {
+    el.disabled = el.dataset.inactif.split(' ').indexOf(etat) !== -1;
+  });
+  var champ = document.getElementById('champ-nom');
+  if (etat in valeurs) {
+    champ.value = valeurs[etat];
+    champ.setAttribute('aria-invalid', String(etat !== 'renommage'));
+  }
+}
+document.querySelectorAll('[data-selecteur-etats] [data-etat]').forEach(function (bouton) {
+  bouton.addEventListener('click', function () { montrer(bouton.dataset.etat); });
+});
+montrer('normal');
+</script>
+</body>
+</html>
