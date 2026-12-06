@@ -1,0 +1,540 @@
+<!doctype html>
+<html lang="fr" data-registre="outil">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Barre d'enregistrement, v3 «&nbsp;Pastille qui se déploie&nbsp;» (portable 1366 × 768) – Wouzz</title>
+<link rel="preconnect" href="https://fonts.bunny.net">
+<link href="https://fonts.bunny.net/css?family=ibm-plex-sans:400,500,600|ibm-plex-mono:400,500&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* Nuances (OKLCH) */
+  --graphite-50: oklch(0.97 0.004 286); --graphite-100: oklch(0.93 0.005 286); --graphite-300: oklch(0.72 0.02 296); --graphite-500: oklch(0.58 0.008 286); --graphite-700: oklch(0.31 0.008 286); --graphite-800: oklch(0.22 0.006 286); --graphite-900: oklch(0.18 0.006 286); --graphite-950: oklch(0.141 0.005 285.8);
+  --violet-100: oklch(0.94 0.03 308); --violet-300: oklch(0.82 0.1 308); --violet-400: oklch(0.74 0.17 309); --violet-500: oklch(0.65 0.22 310); --violet-700: oklch(0.5 0.2 308); --violet-900: oklch(0.24 0.08 306);
+  --vert-100: oklch(0.95 0.04 150); --vert-300: oklch(0.82 0.13 150); --vert-500: oklch(0.66 0.15 150); --vert-700: oklch(0.48 0.11 150); --vert-900: oklch(0.28 0.05 150);
+  --ambre-100: oklch(0.96 0.035 80); --ambre-300: oklch(0.86 0.13 80); --ambre-500: oklch(0.76 0.15 75); --ambre-700: oklch(0.52 0.1 70); --ambre-900: oklch(0.3 0.05 70);
+  --rouge-100: oklch(0.95 0.018 25); --rouge-300: oklch(0.78 0.12 25); --rouge-500: oklch(0.64 0.19 25); --rouge-700: oklch(0.48 0.16 25); --rouge-900: oklch(0.3 0.08 25);
+  /* Rôles&nbsp;:&#32;les composants emploient seulement ces noms */
+  --fond: var(--graphite-950);
+  --surface: var(--graphite-900);
+  --filet: var(--graphite-700);
+  --contour: var(--graphite-500);
+  --texte: var(--graphite-50);
+  --texte-secondaire: var(--graphite-300);
+  --accent: var(--violet-500);
+  --accent-survol: var(--violet-400);
+  --accent-actif: var(--violet-300);
+  --accent-doux: var(--violet-900);
+  --texte-sur-accent: var(--graphite-950);
+  --lien: var(--violet-500);
+  --focus: var(--violet-300);
+  --succes: var(--vert-300);
+  --succes-fond: var(--vert-900);
+  --alerte: var(--ambre-300);
+  --alerte-fond: var(--ambre-900);
+  --erreur: var(--rouge-300);
+  --erreur-fond: var(--rouge-900);
+  --desactive-fond: var(--graphite-800);
+  --desactive-texte: var(--graphite-500);
+  --surface-relevee: var(--graphite-800);
+  /* Typographie */
+  --police-titre: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --police-texte: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --police-mono: "IBM Plex Mono", Consolas, "Cascadia Mono", monospace;
+  --typo-titre-1-police: var(--police-titre); --typo-titre-1-taille: 2.074rem; --typo-titre-1-graisse: 600; --typo-titre-1-interligne: 1.15; --typo-titre-1-approche: -0.02em;
+  --typo-titre-2-police: var(--police-titre); --typo-titre-2-taille: 1.728rem; --typo-titre-2-graisse: 600; --typo-titre-2-interligne: 1.2; --typo-titre-2-approche: -0.015em;
+  --typo-titre-3-police: var(--police-titre); --typo-titre-3-taille: 1.44rem; --typo-titre-3-graisse: 600; --typo-titre-3-interligne: 1.25; --typo-titre-3-approche: -0.01em;
+  --typo-titre-4-police: var(--police-texte); --typo-titre-4-taille: 1.2rem; --typo-titre-4-graisse: 600; --typo-titre-4-interligne: 1.3; --typo-titre-4-approche: 0em;
+  --typo-texte-police: var(--police-texte); --typo-texte-taille: 1rem; --typo-texte-graisse: 400; --typo-texte-interligne: 1.5; --typo-texte-approche: 0em;
+  --typo-petit-police: var(--police-texte); --typo-petit-taille: 0.875rem; --typo-petit-graisse: 400; --typo-petit-interligne: 1.45; --typo-petit-approche: 0em;
+  /* Espacements */
+  --e-1: 0.25rem; --e-2: 0.5rem; --e-3: 0.75rem; --e-4: 1rem; --e-5: 1.25rem; --e-6: 1.5rem; --e-7: 2rem; --e-8: 3rem;
+  /* Rayons et formes */
+  --rayon-pilule: 999px; --rayon-controle: 4px; --rayon-carte: 6px;
+  --rayon-bouton: var(--rayon-controle); --bouton-graisse: 500; --cible: 44px; --contour-epaisseur: 1px;
+  /* Ombres */
+  --ombre-legere: 0 1px 0 oklch(0.1 0.005 286 / 0.6);
+  --ombre-flottante: 0 12px 32px oklch(0.08 0.005 286 / 0.7), 0 0 0 1px oklch(0.31 0.008 286);
+  /* Mouvement (regles-ui.md § 6) */
+  --duree-rapide: 120ms; --duree-moyenne: 200ms; --duree-lente: 400ms; --courbe-entree: cubic-bezier(0.25, 1, 0.5, 1); --courbe-sortie: cubic-bezier(0.5, 0, 0.75, 0); --decalage: 40ms;
+}
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; background: var(--fond); color: var(--texte); font: var(--typo-texte-graisse) var(--typo-texte-taille)/var(--typo-texte-interligne) var(--typo-texte-police); letter-spacing: var(--typo-texte-approche); }
+h1, h2, h3, h4 { margin: 0; color: var(--texte); overflow-wrap: break-word; }
+h1 { font: var(--typo-titre-1-graisse) min(var(--typo-titre-1-taille), calc(1.5rem + 4vw))/var(--typo-titre-1-interligne) var(--typo-titre-1-police); letter-spacing: var(--typo-titre-1-approche); }
+h2 { font: var(--typo-titre-2-graisse) min(var(--typo-titre-2-taille), calc(1.25rem + 3vw))/var(--typo-titre-2-interligne) var(--typo-titre-2-police); letter-spacing: var(--typo-titre-2-approche); }
+h3 { font: var(--typo-titre-3-graisse) var(--typo-titre-3-taille)/var(--typo-titre-3-interligne) var(--typo-titre-3-police); letter-spacing: var(--typo-titre-3-approche); }
+h4 { font: var(--typo-titre-4-graisse) var(--typo-titre-4-taille)/var(--typo-titre-4-interligne) var(--typo-titre-4-police); letter-spacing: var(--typo-titre-4-approche); }
+small, .petit { font: var(--typo-petit-graisse) var(--typo-petit-taille)/var(--typo-petit-interligne) var(--typo-petit-police); letter-spacing: var(--typo-petit-approche); }
+a { color: var(--lien); text-decoration-thickness: 1px; text-underline-offset: 0.2em; }
+a:hover { color: var(--accent-actif); }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; } }
+</style>
+<style>
+/* ---------- Valeurs de composant (écrites une fois, en OKLCH ou par nuance) ---------- */
+:root {
+  /* Fond de scène&nbsp;:&#32;la capture fictive d'Excel (fenêtre claire) */
+  --excel-feuille: var(--graphite-50);
+  --excel-entete: var(--graphite-100);
+  --excel-grille: oklch(0.86 0.005 286);
+  --excel-texte: var(--graphite-950);
+  --excel-texte-doux: var(--graphite-700);
+  --excel-titre: var(--vert-700);
+  --excel-selection: var(--vert-700);
+  --excel-selection-fond: var(--vert-100);
+  --excel-titre-texte: var(--graphite-50);
+  --barre-taches: oklch(0.9 0.006 286);
+  --icone-wouzz: var(--violet-700);
+  /* Effets (dans la vidéo) */
+  --anneau: var(--accent);
+  --anneau-liseré: var(--graphite-950);
+  --curseur-trait: var(--graphite-50);
+  --curseur-fond: var(--graphite-950);
+  /* Pastille */
+  --pastille-fond: var(--surface);
+  --pastille-arreter: var(--surface-relevee);
+  --pastille-arreter-survol: var(--graphite-700);
+  --pastille-contour: var(--graphite-700);
+  --pastille-ombre: oklch(0.08 0.005 286 / 0.45);
+  --pastille-haut: 3.25rem;           /* 52 px déployée */
+  --pastille-pli: 0.625rem;           /* 10 px rognés en haut et en bas&nbsp;:&#32;32 px repliée */
+  --pastille-gauche: 4.25rem;         /* poignée + REC */
+  --pastille-coeur: 6rem;             /* voyant + chrono */
+  --pastille-droite: 8rem;            /* bouton Arrêter */
+  --voyant: 0.625rem;
+  --voyant-cycle: calc(var(--duree-lente) * 4);  /* pulsation lente&nbsp;:&#32;1,6 s */
+  --repli-attente: var(--duree-lente);           /* 400 ms avant le repli */
+  /* Compte à rebours */
+  --rebours-taille: 7.5rem;
+  --rebours-chiffre: 4rem;
+  /* Excel&nbsp;:&#32;tout se dessine à l'échelle de l'écran fictif */
+  --xl-texte: max(0.5rem, 0.95cqw);
+  --xl-ligne: max(1.1rem, 2.1cqw);
+}
+
+/* ---------- Page ---------- */
+.page { max-width: 85.375rem; margin: 0 auto; padding: var(--e-6) var(--e-4) var(--e-8); }
+.entete { display: grid; gap: var(--e-4); padding-bottom: var(--e-6); border-bottom: 1px solid var(--filet); }
+.entete p { margin: var(--e-2) 0 0; color: var(--texte-secondaire); max-width: 65ch; }
+.etiquette { font: 500 var(--typo-petit-taille)/1.2 var(--police-mono); color: var(--texte-secondaire); margin: 0 0 var(--e-2); }
+
+/* Sélecteur d'états */
+.selecteur { display: flex; flex-wrap: wrap; gap: var(--e-2); align-items: center; }
+.selecteur__titre { width: 100%; color: var(--texte-secondaire); font-size: var(--typo-petit-taille); }
+.selecteur button {
+  min-height: var(--cible); padding: 0 var(--e-4); border-radius: var(--rayon-controle);
+  border: 1px solid var(--contour); background: var(--surface); color: var(--texte);
+  font: var(--bouton-graisse) var(--typo-petit-taille)/1 var(--police-texte); cursor: pointer;
+  transition: background-color var(--duree-rapide) var(--courbe-entree), transform var(--duree-rapide) var(--courbe-entree);
+}
+.selecteur button:hover { background: var(--surface-relevee); transform: translateY(-1px); }
+.selecteur button:active { transform: scale(0.98); }
+.selecteur button[aria-pressed="true"] { background: var(--accent-doux); border-color: var(--accent); }
+
+/* ---------- Scène&nbsp;:&#32;l'écran enregistré ---------- */
+.scene { margin-top: var(--e-6); }
+.scene__legende { display: flex; flex-wrap: wrap; gap: var(--e-2) var(--e-6); justify-content: space-between; margin-bottom: var(--e-3); color: var(--texte-secondaire); font-size: var(--typo-petit-taille); }
+.ecran {
+  position: relative; container-type: inline-size; aspect-ratio: 1366 / 768; overflow: hidden;
+  border-radius: var(--rayon-carte); background: var(--excel-feuille); color: var(--excel-texte);
+  box-shadow: var(--ombre-flottante); font-family: "Segoe UI", var(--police-texte);
+}
+.xl { position: absolute; inset: 0; display: grid; grid-template-rows: auto auto auto 1fr auto auto; font-size: var(--xl-texte); line-height: 1.3; }
+.xl__titre { background: var(--excel-titre); color: var(--excel-titre-texte); display: flex; justify-content: center; align-items: center; height: var(--xl-ligne); }
+.xl__ruban { background: var(--excel-entete); display: flex; gap: 2.2cqw; padding: 0 1.5cqw; align-items: center; height: var(--xl-ligne); color: var(--excel-texte-doux); }
+.xl__ruban b { color: var(--excel-titre); font-weight: 600; border-bottom: 2px solid var(--excel-titre); }
+.xl__formule { display: flex; align-items: center; gap: 1.2cqw; padding: 0 1cqw; height: var(--xl-ligne); border-bottom: 1px solid var(--excel-grille); }
+.xl__formule span:first-child { min-width: 6cqw; border-right: 1px solid var(--excel-grille); }
+.xl__formule i { font-style: italic; color: var(--excel-texte-doux); }
+.xl__grille { overflow: hidden; }
+.xl table { border-collapse: collapse; width: 100%; table-layout: fixed; font-variant-numeric: tabular-nums; }
+.xl th, .xl td { border: 1px solid var(--excel-grille); height: var(--xl-ligne); padding: 0 0.6cqw; white-space: nowrap; overflow: hidden; }
+.xl thead th, .xl tbody th { background: var(--excel-entete); color: var(--excel-texte-doux); font-weight: 400; text-align: center; }
+.xl thead th:first-child { width: 3cqw; }
+.xl td.n { text-align: right; }
+.xl tr.titres td { font-weight: 600; background: var(--excel-entete); }
+.xl tr.total td { font-weight: 600; border-top: 2px solid var(--excel-texte); }
+.xl td.choisie { outline: 2px solid var(--excel-selection); outline-offset: -2px; background: var(--excel-selection-fond); }
+.xl__onglets { display: flex; gap: 0.4cqw; padding: 0 1cqw; height: var(--xl-ligne); align-items: stretch; background: var(--excel-entete); border-top: 1px solid var(--excel-grille); }
+.xl__onglets span { display: flex; align-items: center; padding: 0 1.4cqw; color: var(--excel-texte-doux); }
+.xl__onglets span.actif { background: var(--excel-feuille); color: var(--excel-titre); font-weight: 600; border-bottom: 2px solid var(--excel-titre); }
+.taches { display: flex; align-items: center; justify-content: flex-end; gap: 1.2cqw; padding: 0 1.4cqw; height: calc(var(--xl-ligne) * 1.4); background: var(--barre-taches); color: var(--excel-texte); }
+.taches__wouzz { position: relative; width: 1.6cqw; height: 1.6cqw; min-width: 0.75rem; min-height: 0.75rem; border-radius: var(--rayon-pilule); border: 2px solid var(--icone-wouzz); }
+.taches__wouzz.rec::after { content: ""; position: absolute; inset: 25%; border-radius: var(--rayon-pilule); background: var(--icone-wouzz); }
+.notif .taches__wouzz { border-color: var(--accent); }
+.taches time { text-align: right; line-height: 1.2; }
+
+/* Effets posés sur l'écran (présents dans la vidéo) */
+.curseur { position: absolute; width: 0; height: 0; pointer-events: none; z-index: 3; --anneau-taille: 2.5rem; --curseur-taille: 1.1rem; }
+.ecran .curseur { --anneau-taille: max(1.5rem, 2.93cqw); --curseur-taille: max(0.75rem, 1.3cqw); }
+.curseur svg { position: absolute; left: 0; top: 0; width: var(--curseur-taille); height: auto; }
+.curseur svg path { fill: var(--curseur-fond); stroke: var(--curseur-trait); stroke-width: 1.5; }
+.curseur .anneau {
+  position: absolute; left: calc(var(--anneau-taille) / -2); top: calc(var(--anneau-taille) / -2); width: var(--anneau-taille); height: var(--anneau-taille); border-radius: var(--rayon-pilule);
+  border: 4px solid var(--anneau); box-shadow: 0 0 0 1px var(--anneau-liseré);
+}
+.touches { position: absolute; left: 50%; bottom: 11cqw; transform: translateX(-50%); display: flex; gap: var(--e-2); align-items: center; padding: var(--e-2) var(--e-3); border-radius: var(--rayon-carte); background: var(--surface); color: var(--texte); box-shadow: 0 0 0 2px var(--anneau); font: 500 max(0.75rem, 1.2cqw)/1 var(--police-mono); }
+.touches kbd { font: inherit; padding: var(--e-1) var(--e-2); border-radius: var(--rayon-controle); border: 1px solid var(--contour); background: var(--surface-relevee); }
+
+/* ---------- La pastille ---------- */
+.pastille {
+  position: absolute; top: var(--e-3); left: 50%;
+  /* le cœur (voyant + chrono) reste centré&nbsp;:&#32;il ne bouge pas au déploiement */
+  transform: translateX(calc(-1 * (var(--pastille-gauche) + var(--pastille-coeur) / 2)));
+  filter: drop-shadow(0 0 1px var(--pastille-contour)) drop-shadow(0 6px 14px var(--pastille-ombre));
+  cursor: grab; z-index: 2;
+}
+.pastille:active { cursor: grabbing; }
+.pastille__corps {
+  display: grid; grid-template-columns: var(--pastille-gauche) var(--pastille-coeur) var(--pastille-droite);
+  height: var(--pastille-haut); align-items: center; background: var(--pastille-fond); color: var(--texte); border-radius: var(--rayon-pilule);
+  clip-path: inset(var(--pastille-pli) var(--pastille-droite) var(--pastille-pli) var(--pastille-gauche) round var(--rayon-pilule));
+  /* repli&nbsp;:&#32;attend 400 ms, puis 200 ms en accélérant */
+  transition: clip-path var(--duree-moyenne) var(--courbe-sortie) var(--repli-attente);
+}
+.pastille__gauche, .pastille__droite { opacity: 0; transition: opacity var(--duree-rapide) var(--courbe-sortie) var(--repli-attente), transform var(--duree-rapide) var(--courbe-sortie) var(--repli-attente); }
+.pastille__gauche { display: flex; align-items: center; gap: var(--e-2); padding-left: var(--e-4); transform: translateX(var(--e-2)); }
+.pastille__droite { display: flex; justify-content: flex-end; padding-right: var(--e-1); transform: translateX(calc(-1 * var(--e-2))); }
+.poignee { width: 0.5rem; height: 0.875rem; color: var(--texte-secondaire); }
+.pastille__rec { font: 600 var(--typo-petit-taille)/1 var(--police-texte); letter-spacing: 0.06em; color: var(--accent); }
+.pastille__coeur { display: flex; align-items: center; justify-content: center; gap: var(--e-2); }
+.chrono { font: 500 var(--typo-texte-taille)/1 var(--police-mono); font-variant-numeric: tabular-nums; }
+.voyant { position: relative; width: var(--voyant); height: var(--voyant); border-radius: var(--rayon-pilule); background: var(--accent); }
+.voyant::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--accent); animation: pulsation var(--voyant-cycle) var(--courbe-entree) infinite; }
+@keyframes pulsation { 0% { transform: scale(1); opacity: 0.7; } 70%, 100% { transform: scale(2.4); opacity: 0; } }
+
+.arreter {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--e-2);
+  width: calc(var(--pastille-droite) - var(--e-2)); min-height: var(--cible); border: 0; border-radius: var(--rayon-pilule);
+  background: var(--pastille-arreter); color: var(--texte); cursor: pointer;
+  font: var(--bouton-graisse) var(--typo-petit-taille)/1 var(--police-texte);
+  transition: background-color var(--duree-rapide) var(--courbe-entree), transform var(--duree-rapide) var(--courbe-entree);
+}
+.arreter:hover { background: var(--pastille-arreter-survol); }
+.arreter:active { transform: scale(0.98); }
+.arreter__carre { width: 0.625rem; height: 0.625rem; border-radius: 2px; background: var(--texte); }
+
+/* Déployée&nbsp;:&#32;survol, focus clavier, ou forcée pour l'illustration */
+.pastille:hover .pastille__corps, .pastille:focus-within .pastille__corps, .pastille.est-deployee .pastille__corps {
+  clip-path: inset(0 0 0 0 round var(--rayon-pilule));
+  transition: clip-path var(--duree-moyenne) var(--courbe-entree) 0s;
+}
+.pastille:hover :is(.pastille__gauche, .pastille__droite), .pastille:focus-within :is(.pastille__gauche, .pastille__droite), .pastille.est-deployee :is(.pastille__gauche, .pastille__droite) {
+  opacity: 1; transform: none;
+  transition: opacity var(--duree-rapide) var(--courbe-entree) var(--decalage), transform var(--duree-moyenne) var(--courbe-entree) var(--decalage);
+}
+.pastille.est-survol .arreter { background: var(--pastille-arreter-survol); }
+.pastille.est-focus .arreter { outline: 2px solid var(--focus); outline-offset: 2px; }
+.pastille.mi-chemin .pastille__corps { clip-path: inset(calc(var(--pastille-pli) / 2) calc(var(--pastille-droite) / 2) calc(var(--pastille-pli) / 2) calc(var(--pastille-gauche) / 2) round var(--rayon-pilule)); transition: none; }
+.pastille.mi-chemin :is(.pastille__gauche, .pastille__droite) { opacity: 0.5; transform: translateX(0); transition: none; }
+
+/* ---------- Compte à rebours ---------- */
+.rebours { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: grid; justify-items: center; gap: var(--e-3); z-index: 2; }
+.rebours__disque { position: relative; display: grid; place-items: center; width: var(--rebours-taille); height: var(--rebours-taille); border-radius: var(--rayon-pilule); background: var(--surface); color: var(--texte); box-shadow: var(--ombre-flottante), inset 0 0 0 3px var(--accent); }
+.rebours__disque span { grid-area: 1 / 1; font: 500 var(--rebours-chiffre)/1 var(--police-mono); opacity: 0; }
+.rebours__disque span:first-child { opacity: 1; }
+.rebours.anime .rebours__disque span:nth-child(1) { animation: chiffre-3 3s infinite; }
+.rebours.anime .rebours__disque span:nth-child(2) { animation: chiffre-2 3s infinite; }
+.rebours.anime .rebours__disque span:nth-child(3) { animation: chiffre-1 3s infinite; }
+@keyframes chiffre-3 { 0%, 33% { opacity: 1; } 33.4%, 100% { opacity: 0; } }
+@keyframes chiffre-2 { 0%, 33% { opacity: 0; } 33.4%, 66% { opacity: 1; } 66.4%, 100% { opacity: 0; } }
+@keyframes chiffre-1 { 0%, 66% { opacity: 0; } 66.4%, 100% { opacity: 1; } }
+.rebours__texte { padding: var(--e-1) var(--e-3); border-radius: var(--rayon-pilule); background: var(--surface); color: var(--texte); font-size: var(--typo-petit-taille); }
+
+/* ---------- Menu de l'icône (état prêt) ---------- */
+.menu-icone { position: absolute; right: 1.4cqw; bottom: calc(var(--xl-ligne) * 1.4 + var(--e-2)); width: 16rem; padding: var(--e-1); border-radius: var(--rayon-carte); background: var(--surface); color: var(--texte); box-shadow: var(--ombre-flottante); font-size: var(--typo-petit-taille); z-index: 2; }
+.menu-icone ul { list-style: none; margin: 0; padding: 0; }
+.menu-icone li { display: flex; align-items: center; gap: var(--e-2); min-height: 2.25rem; padding: 0 var(--e-3); border-radius: var(--rayon-controle); }
+.menu-icone li.choisi { background: var(--accent-doux); }
+.menu-icone li.choisi .voyant::after { display: none; }
+.menu-icone li.trait { min-height: 0; height: 1px; padding: 0; margin: var(--e-1) 0; background: var(--filet); }
+.menu-icone li .coche { margin-left: auto; color: var(--texte-secondaire); font-family: var(--police-mono); }
+
+/* ---------- Notification Windows (disque plein) ---------- */
+.notif { position: absolute; right: 1.4cqw; bottom: calc(var(--xl-ligne) * 1.4 + var(--e-2)); width: min(22rem, 90%); padding: var(--e-3) var(--e-4); border-radius: var(--rayon-carte); background: var(--surface); color: var(--texte); box-shadow: var(--ombre-flottante); z-index: 2; font-size: var(--typo-petit-taille); }
+.notif__app { display: flex; align-items: center; gap: var(--e-2); color: var(--texte-secondaire); margin-bottom: var(--e-2); }
+.notif__titre { display: flex; align-items: center; gap: var(--e-2); font-weight: 600; color: var(--texte); }
+.notif__titre svg { width: 1rem; height: 1rem; color: var(--erreur); flex: none; }
+.notif p { margin: var(--e-1) 0 0; color: var(--texte-secondaire); }
+.notif code { font-family: var(--police-mono); color: var(--texte); overflow-wrap: anywhere; }
+
+.statut { margin: var(--e-3) 0 0; color: var(--texte-secondaire); max-width: 70ch; }
+.statut strong { color: var(--texte); font-weight: 500; }
+
+/* ---------- États pas à pas&nbsp;:&#32;index à filets ---------- */
+.pas { margin-top: var(--e-8); }
+.pas > p { color: var(--texte-secondaire); margin: var(--e-2) 0 var(--e-6); max-width: 65ch; }
+.index { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--filet); }
+.index > li { display: grid; gap: var(--e-4); padding: var(--e-6) 0; border-bottom: 1px solid var(--filet); }
+.index h3 { font: var(--typo-titre-4-graisse) var(--typo-titre-4-taille)/var(--typo-titre-4-interligne) var(--typo-titre-4-police); }
+.index p { margin: var(--e-2) 0 0; color: var(--texte-secondaire); max-width: 52ch; }
+.duree { font-family: var(--police-mono); color: var(--texte); }
+.bande {
+  position: relative; height: 6.5rem; overflow: hidden; border-radius: var(--rayon-carte);
+  background-color: var(--excel-feuille);
+  background-image: linear-gradient(var(--excel-grille) 1px, transparent 1px), linear-gradient(90deg, var(--excel-grille) 1px, transparent 1px);
+  background-size: 6rem 1.5rem;
+}
+.bande .pastille { top: var(--e-4); }
+.bande--basse { height: 9.5rem; }
+.chiffres { display: flex; gap: var(--e-3); align-items: center; flex-wrap: wrap; }
+.chiffres .rebours__disque { width: 4.5rem; height: 4.5rem; }
+.chiffres .rebours__disque span { font-size: var(--typo-titre-2-taille); opacity: 1; }
+.chiffres__fleche { color: var(--texte-secondaire); font-family: var(--police-mono); }
+.chiffres .pastille-fixe { position: relative; }
+
+/* ---------- Transition&nbsp;:&#32;éditoriale asymétrique ---------- */
+.transition { margin-top: var(--e-8); display: grid; gap: var(--e-6); }
+.transition dl { display: grid; grid-template-columns: auto 1fr; gap: var(--e-2) var(--e-4); margin: var(--e-4) 0 0; }
+.transition dt { font-family: var(--police-mono); color: var(--texte); }
+.transition dd { margin: 0; color: var(--texte-secondaire); }
+.images { display: grid; gap: var(--e-3); }
+.images figure { margin: 0; }
+.images figcaption { margin-top: var(--e-2); font: 500 var(--typo-petit-taille)/1.3 var(--police-mono); color: var(--texte-secondaire); }
+
+@media (min-width: 48rem) {
+  .page { padding: var(--e-7) var(--e-7) var(--e-8); }
+  .entete { grid-template-columns: 1fr auto; align-items: end; }
+  .selecteur__titre { width: auto; }
+  .index > li { grid-template-columns: 5fr 7fr; align-items: center; gap: var(--e-7); }
+  .transition { grid-template-columns: 5fr 7fr; gap: var(--e-7); align-items: start; }
+}
+@media (max-width: 48rem) {
+  /* écran étroit : la capture d'Excel prend de la hauteur pour laisser la place au menu et à la notification */
+  .ecran { aspect-ratio: auto; height: 30rem; }
+  .rebours { --rebours-taille: 6rem; --rebours-chiffre: 3rem; }
+  .touches { bottom: calc(var(--xl-ligne) * 3.6); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pastille__corps, .pastille__gauche, .pastille__droite { transition: opacity var(--duree-rapide) linear !important; }
+}
+</style>
+</head>
+<body data-etat="normal">
+<main class="page">
+  <header class="entete">
+    <div>
+      <p class="etiquette">US-004 · v3 · portable 1366 × 768</p>
+      <h1>Barre d'enregistrement&nbsp;:&#32;la pastille qui se déploie</h1>
+      <p>Pendant l'enregistrement, une petite pastille en haut de l'écran montre le voyant et le chrono. Au survol de la souris ou au focus clavier, elle s'ouvre sur «&nbsp;REC&nbsp;» et «&nbsp;Arrêter&nbsp;». Elle n'apparaît jamais dans la vidéo.</p>
+    </div>
+    <div class="selecteur" data-selecteur-etats role="group" aria-label="État affiché">
+      <span class="selecteur__titre">État affiché</span>
+      <button type="button" data-etat="normal" aria-pressed="true">En cours</button>
+      <button type="button" data-etat="vide" aria-pressed="false">Prêt</button>
+      <button type="button" data-etat="chargement" aria-pressed="false">Compte à rebours</button>
+      <button type="button" data-etat="erreur" aria-pressed="false">Disque plein</button>
+    </div>
+  </header>
+
+  <section class="scene" aria-labelledby="titre-scene">
+    <div class="scene__legende">
+      <span id="titre-scene">Écran du portable, 1366 × 768, enregistré</span>
+      <span>Classeur «&nbsp;Ventes 2026&nbsp;» ouvert dans Excel</span>
+    </div>
+
+    <div class="ecran">
+      <div class="xl" aria-hidden="true">
+        <div class="xl__titre">Ventes 2026.xlsx · Excel</div>
+        <div class="xl__ruban"><span>Fichier</span><b>Accueil</b><span>Insertion</span><span>Formules</span><span>Données</span><span>Affichage</span></div>
+        <div class="xl__formule"><span>F5</span><i>fx</i><span>=SOMME(B5:E5)</span></div>
+        <div class="xl__grille">
+          <table>
+            <thead><tr><th></th><th>A</th><th>B</th><th>C</th><th>D</th><th>E</th><th>F</th></tr></thead>
+            <tbody>
+              <tr><th>1</th><td colspan="6"><strong>Ventes 2026 par région (k€)</strong></td></tr>
+              <tr class="titres"><th>2</th><td>Région</td><td class="n">T1</td><td class="n">T2</td><td class="n">T3</td><td class="n">T4</td><td class="n">Total</td></tr>
+              <tr><th>3</th><td>Auvergne-Rhône-Alpes</td><td class="n">412,6</td><td class="n">438,1</td><td class="n">395,4</td><td class="n">471,9</td><td class="n">1 718,0</td></tr>
+              <tr><th>4</th><td>Bretagne</td><td class="n">186,2</td><td class="n">201,7</td><td class="n">228,3</td><td class="n">194,5</td><td class="n">810,7</td></tr>
+              <tr><th>5</th><td>Grand Est</td><td class="n">254,8</td><td class="n">247,0</td><td class="n">231,6</td><td class="n">269,3</td><td class="n choisie">1 002,7</td></tr>
+              <tr><th>6</th><td>Île-de-France</td><td class="n">688,4</td><td class="n">702,9</td><td class="n">641,2</td><td class="n">735,0</td><td class="n">2 767,5</td></tr>
+              <tr><th>7</th><td>Nouvelle-Aquitaine</td><td class="n">301,5</td><td class="n">316,8</td><td class="n">344,0</td><td class="n">322,6</td><td class="n">1 284,9</td></tr>
+              <tr><th>8</th><td>Occitanie</td><td class="n">279,3</td><td class="n">295,6</td><td class="n">318,7</td><td class="n">301,1</td><td class="n">1 194,7</td></tr>
+              <tr class="total"><th>9</th><td>Total</td><td class="n">2 122,8</td><td class="n">2 202,1</td><td class="n">2 159,2</td><td class="n">2 294,4</td><td class="n">8 778,5</td></tr>
+              <tr><th>10</th><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+              <tr><th>11</th><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+              <tr><th>12</th><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+              <tr><th>13</th><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+              <tr><th>14</th><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+              <tr><th>15</th><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+              <tr><th>16</th><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+              <tr><th>17</th><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+              <tr><th>18</th><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+              <tr><th>19</th><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+              <tr><th>20</th><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="xl__onglets"><span class="actif">Synthèse</span><span>Tableau croisé</span><span>Données brutes</span></div>
+        <div class="taches"><span class="taches__wouzz rec"></span><time>14:36<br>06/12/2026</time></div>
+      </div>
+
+      <!-- État «&nbsp;en cours&nbsp;»&nbsp;:&#32;pastille repliée, anneau et touches -->
+      <div data-pour="normal">
+        <div class="pastille" role="group" aria-label="Barre d'enregistrement, enregistrement en cours">
+          <div class="pastille__corps">
+            <span class="pastille__gauche">
+              <svg class="poignee" viewBox="0 0 8 14" aria-hidden="true"><g fill="currentColor"><circle cx="2" cy="2" r="1.2"/><circle cx="6" cy="2" r="1.2"/><circle cx="2" cy="7" r="1.2"/><circle cx="6" cy="7" r="1.2"/><circle cx="2" cy="12" r="1.2"/><circle cx="6" cy="12" r="1.2"/></g></svg>
+              <span class="pastille__rec">REC</span>
+            </span>
+            <span class="pastille__coeur"><span class="voyant" aria-hidden="true"></span><span class="chrono" role="timer" aria-label="4 minutes 12 secondes">04:12</span></span>
+            <span class="pastille__droite"><button class="arreter" type="button"><span class="arreter__carre" aria-hidden="true"></span>Arrêter</button></span>
+          </div>
+        </div>
+        <div class="curseur" style="left: 72%; top: 46%;" aria-hidden="true"><span class="anneau"></span><svg viewBox="0 0 12 18"><path d="M1 1 L1 15 L4.5 11.5 L7 17 L9 16 L6.6 10.6 L11 10.6 Z"/></svg></div>
+        <div class="touches" aria-hidden="true"><kbd>Ctrl</kbd>+<kbd>T</kbd></div>
+      </div>
+
+      <!-- État «&nbsp;prêt&nbsp;»&nbsp;:&#32;aucune pastille, menu de l'icône ouvert -->
+      <div data-pour="vide" hidden>
+        <div class="menu-icone" role="menu" aria-label="Menu de l'icône Wouzz">
+          <ul>
+            <li class="choisi" role="menuitem"><span class="voyant" aria-hidden="true"></span>Démarrer l'enregistrement</li>
+            <li class="trait" role="separator"></li>
+            <li role="menuitemcheckbox" aria-checked="true">Anneau<span class="coche">activé</span></li>
+            <li role="menuitemcheckbox" aria-checked="true">Effets de clic<span class="coche">activé</span></li>
+            <li role="menuitemcheckbox" aria-checked="true">Affichage des touches<span class="coche">activé</span></li>
+            <li class="trait" role="separator"></li>
+            <li role="menuitem">Quitter Wouzz</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- État «&nbsp;compte à rebours&nbsp;» -->
+      <div data-pour="chargement" hidden>
+        <div class="rebours anime" role="status" aria-label="Compte à rebours&nbsp;:&#32;l'enregistrement commence dans 3 secondes">
+          <div class="rebours__disque"><span>3</span><span>2</span><span>1</span></div>
+          <span class="rebours__texte">L'enregistrement de cet écran commence après le 1</span>
+        </div>
+      </div>
+
+      <!-- État «&nbsp;disque plein&nbsp;»&nbsp;:&#32;notification Windows -->
+      <div data-pour="erreur" hidden>
+        <div class="notif" role="alert">
+          <div class="notif__app"><span class="taches__wouzz" aria-hidden="true"></span>Wouzz</div>
+          <div class="notif__titre"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 4.2v4.6M8 11v.9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>Enregistrement arrêté&nbsp;:&#32;disque plein</div>
+          <p>Les 3 premières minutes sont gardées dans <code>Vidéos\Wouzz\2026-12-06 14-32.mp4</code>. Libérez de la place sur le disque C: avant de relancer.</p>
+        </div>
+      </div>
+    </div>
+
+    <p class="statut" aria-live="polite">
+      <span data-pour="normal"><strong>En cours, 04:12.</strong> Passez la souris sur la pastille, ou appuyez sur Tab&nbsp;:&#32;elle se déploie. L'anneau et «&nbsp;Ctrl + T&nbsp;» sont dans la vidéo ; la pastille, non.</span>
+      <span data-pour="vide" hidden><strong>Prêt.</strong> Aucun enregistrement&nbsp;:&#32;la pastille n'apparaît pas. Le créateur choisit «&nbsp;Démarrer l'enregistrement&nbsp;» dans le menu de l'icône près de l'horloge.</span>
+      <span data-pour="chargement" hidden><strong>Compte à rebours.</strong> «&nbsp;3&nbsp;», «&nbsp;2&nbsp;», «&nbsp;1&nbsp;» au centre de l'écran qui va être enregistré, puis la pastille apparaît, repliée, sur «&nbsp;00:00&nbsp;».</span>
+      <span data-pour="erreur" hidden><strong>Disque plein.</strong> L'enregistrement s'arrête, la pastille disparaît, et une notification Windows dit où se trouve la vidéo gardée.</span>
+    </p>
+  </section>
+
+  <section class="pas" aria-labelledby="titre-pas">
+    <h2 id="titre-pas">Repliée, déployée, repliée</h2>
+    <p>La pastille garde le voyant et le chrono à la même place. Seuls les côtés s'ouvrent&nbsp;:&#32;«&nbsp;REC&nbsp;» à gauche, «&nbsp;Arrêter&nbsp;» à droite.</p>
+    <ul class="index">
+      <li>
+        <div>
+          <h3>Repliée, au repos</h3>
+          <p>Voyant violet qui pulse toutes les <span class="duree">1,6 s</span> et chrono en chasse fixe. 32 px de haut, 96 px de large&nbsp;:&#32;elle couvre à peine une cellule du classeur.</p>
+        </div>
+        <div class="bande" aria-hidden="true">
+          <div class="pastille"><div class="pastille__corps">
+            <span class="pastille__gauche"><svg class="poignee" viewBox="0 0 8 14"><g fill="currentColor"><circle cx="2" cy="2" r="1.2"/><circle cx="6" cy="2" r="1.2"/><circle cx="2" cy="7" r="1.2"/><circle cx="6" cy="7" r="1.2"/><circle cx="2" cy="12" r="1.2"/><circle cx="6" cy="12" r="1.2"/></g></svg><span class="pastille__rec">REC</span></span>
+            <span class="pastille__coeur"><span class="voyant"></span><span class="chrono">04:12</span></span>
+            <span class="pastille__droite"><span class="arreter"><span class="arreter__carre"></span>Arrêter</span></span>
+          </div></div>
+        </div>
+      </li>
+      <li>
+        <div>
+          <h3>Déployée au survol</h3>
+          <p>La souris arrive&nbsp;:&#32;la pastille s'ouvre en <span class="duree">200 ms</span>, 52 px de haut. Le bouton «&nbsp;Arrêter&nbsp;» fait 44 px de haut. Glisser la pastille la déplace.</p>
+        </div>
+        <div class="bande" aria-hidden="true">
+          <div class="pastille est-deployee est-survol"><div class="pastille__corps">
+            <span class="pastille__gauche"><svg class="poignee" viewBox="0 0 8 14"><g fill="currentColor"><circle cx="2" cy="2" r="1.2"/><circle cx="6" cy="2" r="1.2"/><circle cx="2" cy="7" r="1.2"/><circle cx="6" cy="7" r="1.2"/><circle cx="2" cy="12" r="1.2"/><circle cx="6" cy="12" r="1.2"/></g></svg><span class="pastille__rec">REC</span></span>
+            <span class="pastille__coeur"><span class="voyant"></span><span class="chrono">04:12</span></span>
+            <span class="pastille__droite"><span class="arreter"><span class="arreter__carre"></span>Arrêter</span></span>
+          </div></div>
+          <div class="curseur" style="left: calc(50% + 9.4rem); top: 2.7rem;"><span class="anneau"></span><svg viewBox="0 0 12 18"><path d="M1 1 L1 15 L4.5 11.5 L7 17 L9 16 L6.6 10.6 L11 10.6 Z"/></svg></div>
+        </div>
+      </li>
+      <li>
+        <div>
+          <h3>Focus clavier sur «&nbsp;Arrêter&nbsp;»</h3>
+          <p>Tab amène le focus sur le bouton&nbsp;:&#32;la pastille se déploie de la même façon, avec un contour violet clair de 2 px autour d'«&nbsp;Arrêter&nbsp;». Entrée arrête l'enregistrement.</p>
+        </div>
+        <div class="bande" aria-hidden="true">
+          <div class="pastille est-deployee est-focus"><div class="pastille__corps">
+            <span class="pastille__gauche"><svg class="poignee" viewBox="0 0 8 14"><g fill="currentColor"><circle cx="2" cy="2" r="1.2"/><circle cx="6" cy="2" r="1.2"/><circle cx="2" cy="7" r="1.2"/><circle cx="6" cy="7" r="1.2"/><circle cx="2" cy="12" r="1.2"/><circle cx="6" cy="12" r="1.2"/></g></svg><span class="pastille__rec">REC</span></span>
+            <span class="pastille__coeur"><span class="voyant"></span><span class="chrono">04:12</span></span>
+            <span class="pastille__droite"><span class="arreter"><span class="arreter__carre"></span>Arrêter</span></span>
+          </div></div>
+        </div>
+      </li>
+      <li>
+        <div>
+          <h3>Compte à rebours, puis 00:00</h3>
+          <p>«&nbsp;3&nbsp;», «&nbsp;2&nbsp;», «&nbsp;1&nbsp;», une seconde chacun, au centre de l'écran enregistré. La vidéo commence après le «&nbsp;1&nbsp;» ; la pastille apparaît repliée.</p>
+        </div>
+        <div class="chiffres" aria-hidden="true">
+          <div class="rebours__disque"><span>3</span></div>
+          <div class="rebours__disque"><span>2</span></div>
+          <div class="rebours__disque"><span>1</span></div>
+          <span class="chiffres__fleche">→ 00:00</span>
+        </div>
+      </li>
+    </ul>
+  </section>
+
+  <section class="transition" aria-labelledby="titre-transition">
+    <div>
+      <h2 id="titre-transition">La transition, en trois images</h2>
+      <dl>
+        <dt>200 ms</dt><dd>Déploiement, courbe d'entrée&nbsp;:&#32;le mouvement ralentit en arrivant.</dd>
+        <dt>+40 ms</dt><dd>«&nbsp;REC&nbsp;» et «&nbsp;Arrêter&nbsp;» apparaissent en fondu, juste après l'ouverture.</dd>
+        <dt>400 ms</dt><dd>Attente avant le repli, quand la souris et le focus quittent la pastille.</dd>
+        <dt>200 ms</dt><dd>Repli, courbe de sortie&nbsp;:&#32;le mouvement accélère en partant.</dd>
+        <dt>1,6 s</dt><dd>Un battement du voyant, en continu. Avec «&nbsp;Réduire les animations&nbsp;», il reste fixe.</dd>
+      </dl>
+    </div>
+    <div class="images">
+      <figure>
+        <div class="bande" aria-hidden="true"><div class="pastille"><div class="pastille__corps">
+          <span class="pastille__gauche"><span class="pastille__rec">REC</span></span>
+          <span class="pastille__coeur"><span class="voyant"></span><span class="chrono">04:12</span></span>
+          <span class="pastille__droite"><span class="arreter"><span class="arreter__carre"></span>Arrêter</span></span>
+        </div></div></div>
+        <figcaption>0 ms · repliée</figcaption>
+      </figure>
+      <figure>
+        <div class="bande" aria-hidden="true"><div class="pastille mi-chemin"><div class="pastille__corps">
+          <span class="pastille__gauche"><span class="pastille__rec">REC</span></span>
+          <span class="pastille__coeur"><span class="voyant"></span><span class="chrono">04:12</span></span>
+          <span class="pastille__droite"><span class="arreter"><span class="arreter__carre"></span>Arrêter</span></span>
+        </div></div></div>
+        <figcaption>100 ms · à mi-chemin</figcaption>
+      </figure>
+      <figure>
+        <div class="bande" aria-hidden="true"><div class="pastille est-deployee"><div class="pastille__corps">
+          <span class="pastille__gauche"><span class="pastille__rec">REC</span></span>
+          <span class="pastille__coeur"><span class="voyant"></span><span class="chrono">04:12</span></span>
+          <span class="pastille__droite"><span class="arreter"><span class="arreter__carre"></span>Arrêter</span></span>
+        </div></div></div>
+        <figcaption>200 ms · déployée</figcaption>
+      </figure>
+    </div>
+  </section>
+</main>
+<script>
+  const boutons = document.querySelectorAll('[data-selecteur-etats] [data-etat]');
+  boutons.forEach((bouton) => {
+    bouton.addEventListener('click', () => {
+      const etat = bouton.dataset.etat;
+      document.body.dataset.etat = etat;
+      boutons.forEach((b) => b.setAttribute('aria-pressed', String(b === bouton)));
+      document.querySelectorAll('[data-pour]').forEach((el) => { el.hidden = el.dataset.pour !== etat; });
+    });
+  });
+</script>
+</body>
+</html>

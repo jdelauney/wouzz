@@ -1,0 +1,513 @@
+<!doctype html>
+<html lang="fr" data-registre="outil">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Barre d'enregistrement · US-004 · v2 Régie lisible · ordinateur</title>
+<link rel="preconnect" href="https://fonts.bunny.net">
+<link href="https://fonts.bunny.net/css?family=ibm-plex-sans:400,500,600|ibm-plex-mono:400,500&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* Nuances (OKLCH) */
+  --graphite-50: oklch(0.97 0.004 286); --graphite-100: oklch(0.93 0.005 286); --graphite-300: oklch(0.72 0.02 296); --graphite-500: oklch(0.58 0.008 286); --graphite-700: oklch(0.31 0.008 286); --graphite-800: oklch(0.22 0.006 286); --graphite-900: oklch(0.18 0.006 286); --graphite-950: oklch(0.141 0.005 285.8);
+  --violet-100: oklch(0.94 0.03 308); --violet-300: oklch(0.82 0.1 308); --violet-400: oklch(0.74 0.17 309); --violet-500: oklch(0.65 0.22 310); --violet-700: oklch(0.5 0.2 308); --violet-900: oklch(0.24 0.08 306);
+  --vert-100: oklch(0.95 0.04 150); --vert-300: oklch(0.82 0.13 150); --vert-500: oklch(0.66 0.15 150); --vert-700: oklch(0.48 0.11 150); --vert-900: oklch(0.28 0.05 150);
+  --ambre-100: oklch(0.96 0.035 80); --ambre-300: oklch(0.86 0.13 80); --ambre-500: oklch(0.76 0.15 75); --ambre-700: oklch(0.52 0.1 70); --ambre-900: oklch(0.3 0.05 70);
+  --rouge-100: oklch(0.95 0.018 25); --rouge-300: oklch(0.78 0.12 25); --rouge-500: oklch(0.64 0.19 25); --rouge-700: oklch(0.48 0.16 25); --rouge-900: oklch(0.3 0.08 25);
+  /* Rôles : les composants emploient seulement ces noms */
+  --fond: var(--graphite-950);
+  --surface: var(--graphite-900);
+  --filet: var(--graphite-700);
+  --contour: var(--graphite-500);
+  --texte: var(--graphite-50);
+  --texte-secondaire: var(--graphite-300);
+  --accent: var(--violet-500);
+  --accent-survol: var(--violet-400);
+  --accent-actif: var(--violet-300);
+  --accent-doux: var(--violet-900);
+  --texte-sur-accent: var(--graphite-950);
+  --lien: var(--violet-500);
+  --focus: var(--violet-300);
+  --succes: var(--vert-300);
+  --succes-fond: var(--vert-900);
+  --alerte: var(--ambre-300);
+  --alerte-fond: var(--ambre-900);
+  --erreur: var(--rouge-300);
+  --erreur-fond: var(--rouge-900);
+  --desactive-fond: var(--graphite-800);
+  --desactive-texte: var(--graphite-500);
+  --surface-relevee: var(--graphite-800);
+  /* Typographie */
+  --police-titre: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --police-texte: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --police-mono: "IBM Plex Mono", Consolas, "Cascadia Mono", monospace;
+  --typo-titre-1-police: var(--police-titre); --typo-titre-1-taille: 2.074rem; --typo-titre-1-graisse: 600; --typo-titre-1-interligne: 1.15; --typo-titre-1-approche: -0.02em;
+  --typo-titre-2-police: var(--police-titre); --typo-titre-2-taille: 1.728rem; --typo-titre-2-graisse: 600; --typo-titre-2-interligne: 1.2; --typo-titre-2-approche: -0.015em;
+  --typo-titre-3-police: var(--police-titre); --typo-titre-3-taille: 1.44rem; --typo-titre-3-graisse: 600; --typo-titre-3-interligne: 1.25; --typo-titre-3-approche: -0.01em;
+  --typo-titre-4-police: var(--police-texte); --typo-titre-4-taille: 1.2rem; --typo-titre-4-graisse: 600; --typo-titre-4-interligne: 1.3; --typo-titre-4-approche: 0em;
+  --typo-texte-police: var(--police-texte); --typo-texte-taille: 1rem; --typo-texte-graisse: 400; --typo-texte-interligne: 1.5; --typo-texte-approche: 0em;
+  --typo-petit-police: var(--police-texte); --typo-petit-taille: 0.875rem; --typo-petit-graisse: 400; --typo-petit-interligne: 1.45; --typo-petit-approche: 0em;
+  /* Espacements */
+  --e-1: 0.25rem; --e-2: 0.5rem; --e-3: 0.75rem; --e-4: 1rem; --e-5: 1.25rem; --e-6: 1.5rem; --e-7: 2rem; --e-8: 3rem;
+  /* Rayons et formes */
+  --rayon-pilule: 999px; --rayon-controle: 4px; --rayon-carte: 6px;
+  --rayon-bouton: var(--rayon-controle); --bouton-graisse: 500; --cible: 44px; --contour-epaisseur: 1px;
+  /* Ombres */
+  --ombre-legere: 0 1px 0 oklch(0.1 0.005 286 / 0.6);
+  --ombre-flottante: 0 12px 32px oklch(0.08 0.005 286 / 0.7), 0 0 0 1px oklch(0.31 0.008 286);
+  /* Mouvement (regles-ui.md § 6) */
+  --duree-rapide: 120ms; --duree-moyenne: 200ms; --duree-lente: 400ms; --courbe-entree: cubic-bezier(0.25, 1, 0.5, 1); --courbe-sortie: cubic-bezier(0.5, 0, 0.75, 0); --decalage: 40ms;
+}
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; background: var(--fond); color: var(--texte); font: var(--typo-texte-graisse) var(--typo-texte-taille)/var(--typo-texte-interligne) var(--typo-texte-police); letter-spacing: var(--typo-texte-approche); }
+h1, h2, h3, h4 { margin: 0; color: var(--texte); overflow-wrap: break-word; }
+h1 { font: var(--typo-titre-1-graisse) min(var(--typo-titre-1-taille), calc(1.5rem + 4vw))/var(--typo-titre-1-interligne) var(--typo-titre-1-police); letter-spacing: var(--typo-titre-1-approche); }
+h2 { font: var(--typo-titre-2-graisse) min(var(--typo-titre-2-taille), calc(1.25rem + 3vw))/var(--typo-titre-2-interligne) var(--typo-titre-2-police); letter-spacing: var(--typo-titre-2-approche); }
+h3 { font: var(--typo-titre-3-graisse) var(--typo-titre-3-taille)/var(--typo-titre-3-interligne) var(--typo-titre-3-police); letter-spacing: var(--typo-titre-3-approche); }
+h4 { font: var(--typo-titre-4-graisse) var(--typo-titre-4-taille)/var(--typo-titre-4-interligne) var(--typo-titre-4-police); letter-spacing: var(--typo-titre-4-approche); }
+small, .petit { font: var(--typo-petit-graisse) var(--typo-petit-taille)/var(--typo-petit-interligne) var(--typo-petit-police); letter-spacing: var(--typo-petit-approche); }
+a { color: var(--lien); text-decoration-thickness: 1px; text-underline-offset: 0.2em; }
+a:hover { color: var(--accent-actif); }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; } }
+</style>
+<style>
+/* Valeurs de composant : la capture fictive d'Excel, l'anneau, la barre */
+:root {
+  --excel-fond: var(--graphite-50);
+  --excel-entete: var(--graphite-100);
+  --excel-grille: var(--graphite-100);
+  --excel-bord: var(--graphite-300);
+  --excel-texte: var(--graphite-950);
+  --excel-texte-secondaire: var(--graphite-700);
+  --excel-marque: var(--vert-700);
+  --excel-sur-marque: var(--graphite-50);
+  --excel-selection: var(--vert-700);
+  --excel-selection-fond: var(--vert-100);
+  --barre-taches: var(--graphite-100);
+  --anneau: var(--accent);
+  --anneau-lisere: var(--graphite-950);
+  --duree-pulsation: 2400ms;
+  --duree-decompte: 1000ms;
+  --typo-chrono-taille: 1.375rem;
+  --typo-compte-taille: 5rem;
+  --barre-hauteur: calc(var(--cible) + var(--e-2));
+  --ecran-ratio: 16 / 9;
+}
+
+.visuellement-cache { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* En-tête de la maquette */
+.page { max-width: 1280px; margin: 0 auto; padding: var(--e-7) var(--e-7) var(--e-8); }
+.entete { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: var(--e-6); margin-bottom: var(--e-6); }
+.entete p { margin: var(--e-2) 0 0; color: var(--texte-secondaire); max-width: 62ch; }
+.etats { display: flex; gap: var(--e-1); padding: var(--e-1); background: var(--surface); border-radius: var(--rayon-carte); box-shadow: var(--ombre-legere); }
+.etats button {
+  min-height: var(--cible); padding: 0 var(--e-4); border: 0; border-radius: var(--rayon-controle);
+  background: transparent; color: var(--texte-secondaire); font: var(--bouton-graisse) var(--typo-petit-taille)/1 var(--police-texte); cursor: pointer;
+  transition: background-color var(--duree-rapide) var(--courbe-entree), color var(--duree-rapide) var(--courbe-entree), transform var(--duree-rapide) var(--courbe-entree);
+}
+.etats button:hover { background: var(--surface-relevee); color: var(--texte); }
+.etats button:active { transform: scale(0.97); }
+.etats button[aria-pressed="true"] { background: var(--accent-doux); color: var(--texte); box-shadow: inset 0 -2px 0 var(--accent); }
+
+/* Affichage par état */
+body[data-etat="normal"] [data-montre]:not([data-montre~="normal"]),
+body[data-etat="vide"] [data-montre]:not([data-montre~="vide"]),
+body[data-etat="chargement"] [data-montre]:not([data-montre~="chargement"]),
+body[data-etat="erreur"] [data-montre]:not([data-montre~="erreur"]) { display: none; }
+
+/* L'écran enregistré (capture fictive) */
+.ecran {
+  position: relative; aspect-ratio: var(--ecran-ratio); overflow: hidden;
+  border-radius: var(--rayon-carte); box-shadow: var(--ombre-flottante);
+  background: var(--excel-fond); color: var(--excel-texte);
+  display: grid; grid-template-rows: auto auto auto auto 1fr auto auto;
+  font: var(--typo-petit-graisse) var(--typo-petit-taille)/1.3 "Segoe UI", system-ui, sans-serif;
+}
+.xl-titre { display: flex; align-items: center; gap: var(--e-3); padding: var(--e-1) var(--e-4); background: var(--excel-marque); color: var(--excel-sur-marque); }
+.xl-titre .marque { display: grid; place-items: center; width: var(--e-5); height: var(--e-5); border-radius: var(--rayon-controle); background: var(--excel-sur-marque); color: var(--excel-marque); font-weight: 700; }
+.xl-titre .nom { flex: 1; text-align: center; }
+.xl-onglets { display: flex; gap: var(--e-5); padding: var(--e-2) var(--e-4) 0; color: var(--excel-texte-secondaire); border-bottom: 1px solid var(--excel-bord); }
+.xl-onglets span { padding-bottom: var(--e-1); }
+.xl-onglets .courant { color: var(--excel-texte); border-bottom: 2px solid var(--excel-marque); font-weight: 600; }
+.xl-ruban { display: flex; gap: var(--e-1); padding: var(--e-2) var(--e-4); border-bottom: 1px solid var(--excel-bord); background: var(--excel-entete); }
+.xl-ruban span { padding: var(--e-2) var(--e-4); border-right: 1px solid var(--excel-bord); color: var(--excel-texte-secondaire); }
+.xl-formule { display: grid; grid-template-columns: 5rem auto 1fr; border-bottom: 1px solid var(--excel-bord); }
+.xl-formule span { padding: var(--e-1) var(--e-3); border-right: 1px solid var(--excel-bord); }
+.xl-formule .fx { font-style: italic; color: var(--excel-texte-secondaire); }
+.xl-grille { overflow: hidden; }
+.xl-grille table { border-collapse: collapse; width: 100%; table-layout: fixed; font-variant-numeric: tabular-nums; }
+.xl-grille th, .xl-grille td { border: 1px solid var(--excel-grille); padding: var(--e-1) var(--e-2); height: 1.75rem; white-space: nowrap; overflow: hidden; }
+.xl-grille thead th, .xl-grille tbody th { background: var(--excel-entete); color: var(--excel-texte-secondaire); font-weight: 400; text-align: center; border-color: var(--excel-bord); }
+.xl-grille .col-ligne { width: 2.5rem; }
+.xl-grille .col-region { width: 13rem; }
+.xl-grille td.n { text-align: right; }
+.xl-grille .titre-tableau { font-weight: 700; font-size: var(--typo-texte-taille); }
+.xl-grille .ligne-entete td { font-weight: 600; border-bottom: 2px solid var(--excel-texte-secondaire); }
+.xl-grille .ligne-total td { font-weight: 700; border-top: 2px solid var(--excel-texte-secondaire); }
+.xl-grille td.choisie { outline: 2px solid var(--excel-selection); outline-offset: -2px; background: var(--excel-selection-fond); }
+.xl-feuilles { display: flex; gap: var(--e-1); padding: 0 var(--e-4); border-top: 1px solid var(--excel-bord); background: var(--excel-entete); color: var(--excel-texte-secondaire); }
+.xl-feuilles span { padding: var(--e-1) var(--e-4); }
+.xl-feuilles .courant { background: var(--excel-fond); color: var(--excel-marque); font-weight: 600; border-bottom: 2px solid var(--excel-marque); }
+.taches { display: flex; align-items: center; justify-content: space-between; padding: var(--e-1) var(--e-4); background: var(--barre-taches); border-top: 1px solid var(--excel-bord); }
+.taches .apps { display: flex; gap: var(--e-2); margin: 0 auto; }
+.taches .apps i { display: block; width: var(--e-6); height: var(--e-6); border-radius: var(--rayon-controle); background: var(--excel-bord); }
+.taches .apps i.xl { background: var(--excel-marque); }
+.taches .zone-notif { display: flex; align-items: center; gap: var(--e-3); color: var(--excel-texte); text-align: right; }
+.taches .heure { line-height: 1.2; }
+.icone-wouzz { position: relative; display: grid; place-items: center; width: var(--e-6); height: var(--e-6); }
+.icone-wouzz svg { width: 100%; height: 100%; }
+.icone-wouzz .rec-point { position: absolute; right: calc(var(--e-1) * -1); top: calc(var(--e-1) * -1); width: var(--e-2); height: var(--e-2); border-radius: var(--rayon-pilule); background: var(--accent); box-shadow: 0 0 0 2px var(--barre-taches); }
+
+/* Curseur et anneau (effet, visible dans la vidéo) */
+.curseur { position: absolute; left: 77%; top: 63%; width: var(--e-8); height: var(--e-8); transform: translate(-50%, -50%); pointer-events: none; }
+.curseur .anneau { position: absolute; inset: 0; border-radius: var(--rayon-pilule); border: 4px solid var(--anneau); box-shadow: 0 0 0 1px var(--anneau-lisere), inset 0 0 0 1px var(--anneau-lisere); }
+.curseur svg { position: absolute; left: 50%; top: 50%; width: var(--e-5); height: var(--e-6); }
+
+/* La barre d'enregistrement : régie lisible */
+.barre {
+  display: inline-flex; align-items: center; gap: var(--e-3);
+  min-height: var(--barre-hauteur); padding: var(--e-1) var(--e-1) var(--e-1) var(--e-1);
+  background: var(--surface); color: var(--texte); border-radius: var(--rayon-carte); box-shadow: var(--ombre-flottante);
+  font: var(--typo-texte-graisse) var(--typo-petit-taille)/1.2 var(--police-texte); white-space: nowrap;
+}
+.ecran .barre { position: absolute; top: var(--e-4); left: 50%; transform: translateX(-50%); z-index: 3; }
+.ecran .barre.entre { animation: barre-entre var(--duree-moyenne) var(--courbe-entree) both; }
+@keyframes barre-entre { from { opacity: 0; transform: translate(-50%, calc(var(--e-2) * -1)); } to { opacity: 1; transform: translate(-50%, 0); } }
+.barre .filet-v { align-self: stretch; width: 1px; margin: var(--e-2) 0; background: var(--filet); }
+
+.poignee {
+  display: grid; place-items: center; width: var(--cible); height: var(--cible); flex: none;
+  border: 0; border-radius: var(--rayon-controle); background: transparent; color: var(--texte-secondaire); cursor: grab;
+  transition: background-color var(--duree-rapide) var(--courbe-entree), color var(--duree-rapide) var(--courbe-entree);
+}
+.poignee svg { width: var(--e-4); height: var(--e-5); }
+.poignee:hover, .poignee.est-survol { background: var(--surface-relevee); color: var(--texte); }
+.poignee:active, .poignee.est-saisie { cursor: grabbing; background: var(--accent-doux); color: var(--texte); }
+
+.statut { display: flex; align-items: center; gap: var(--e-2); padding-right: var(--e-1); }
+.voyant { width: var(--e-3); height: var(--e-3); border-radius: var(--rayon-pilule); background: var(--accent); flex: none; }
+.voyant.pulse { animation: pulsation var(--duree-pulsation) ease-in-out infinite; }
+@keyframes pulsation { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.35; transform: scale(0.8); } }
+.voyant.attente { background: transparent; box-shadow: inset 0 0 0 2px var(--contour); }
+.rec { color: var(--accent); font-weight: 600; letter-spacing: 0.08em; }
+.statut .attente-texte { color: var(--texte-secondaire); }
+.chrono { font: 500 var(--typo-chrono-taille)/1 var(--police-mono); font-variant-numeric: tabular-nums; min-width: 5ch; }
+.chrono.inactif { color: var(--texte-secondaire); }
+
+.ecran-cible { display: flex; align-items: center; gap: var(--e-2); color: var(--texte); }
+.ecran-cible svg { width: var(--e-5); height: var(--e-5); color: var(--texte-secondaire); flex: none; }
+.ecran-cible .def { font-family: var(--police-mono); color: var(--texte-secondaire); }
+
+.arreter {
+  display: inline-flex; align-items: center; gap: var(--e-3); min-height: var(--cible); padding: 0 var(--e-3) 0 var(--e-4);
+  border: 0; border-radius: var(--rayon-bouton); background: var(--accent); color: var(--texte-sur-accent);
+  font: var(--bouton-graisse) var(--typo-texte-taille)/1 var(--police-texte); cursor: pointer;
+  transition: background-color var(--duree-rapide) var(--courbe-entree), transform var(--duree-rapide) var(--courbe-entree);
+}
+.arreter .carre { width: var(--e-3); height: var(--e-3); border-radius: 2px; background: currentColor; flex: none; }
+.arreter .raccourci { display: inline-flex; align-items: center; gap: var(--e-1); padding-left: var(--e-3); border-left: 1px solid var(--texte-sur-accent); font: 500 var(--typo-petit-taille)/1 var(--police-mono); }
+.arreter kbd { font: inherit; padding: var(--e-1) var(--e-1); border-radius: var(--rayon-controle); box-shadow: inset 0 0 0 1px var(--texte-sur-accent); }
+.arreter:hover, .arreter.est-survol { background: var(--accent-survol); transform: translateY(-1px); }
+.arreter:active, .arreter.est-presse { background: var(--accent-actif); transform: scale(0.98); }
+.arreter.est-focus { outline: 2px solid var(--focus); outline-offset: 2px; }
+.arreter:disabled { background: var(--desactive-fond); color: var(--desactive-texte); cursor: not-allowed; transform: none; }
+.arreter:disabled .raccourci { border-color: var(--desactive-texte); }
+.arreter:disabled kbd { box-shadow: inset 0 0 0 1px var(--desactive-texte); }
+
+/* Compte à rebours, au centre de l'écran enregistré */
+.compte { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: grid; justify-items: center; gap: var(--e-3); z-index: 2; }
+.compte .disque { position: relative; display: grid; place-items: center; width: 10rem; height: 10rem; border-radius: var(--rayon-pilule); background: var(--surface); box-shadow: var(--ombre-flottante); }
+.compte .chiffre { font: 500 var(--typo-compte-taille)/1 var(--police-mono); color: var(--texte); }
+.compte svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+.compte circle { fill: none; stroke-width: 4; }
+.compte .piste { stroke: var(--filet); }
+.compte .progression { stroke: var(--accent); stroke-dasharray: 465; animation: decompte var(--duree-decompte) linear infinite; }
+@keyframes decompte { from { stroke-dashoffset: 0; } to { stroke-dashoffset: 465; } }
+.compte .legende-compte { padding: var(--e-1) var(--e-3); border-radius: var(--rayon-controle); background: var(--surface); color: var(--texte); }
+
+/* Menu de l'icône (état prêt) */
+.menu-icone { position: absolute; right: var(--e-4); bottom: calc(var(--e-8) + var(--e-2)); width: 21rem; padding: var(--e-1); background: var(--surface); color: var(--texte); border-radius: var(--rayon-carte); box-shadow: var(--ombre-flottante); z-index: 3; font: var(--typo-texte-graisse) var(--typo-petit-taille)/1.3 var(--police-texte); }
+.menu-icone .item { display: flex; align-items: center; justify-content: space-between; gap: var(--e-3); min-height: var(--cible); padding: 0 var(--e-3); border-radius: var(--rayon-controle); }
+.menu-icone .item.principal { background: var(--accent-doux); font-weight: 500; }
+.menu-icone .item.principal .voyant { margin-right: var(--e-2); }
+.menu-icone .item .gauche { display: flex; align-items: center; gap: var(--e-2); }
+.menu-icone .item kbd { font: 500 var(--typo-petit-taille)/1 var(--police-mono); color: var(--texte-secondaire); }
+.menu-icone .coche { color: var(--accent); font-family: var(--police-mono); }
+.menu-icone hr { border: 0; height: 1px; margin: var(--e-1) var(--e-2); background: var(--filet); }
+
+/* Notification Windows (disque plein) */
+.notif { position: absolute; right: var(--e-4); bottom: calc(var(--e-8) + var(--e-2)); width: 25rem; padding: var(--e-4); background: var(--surface); color: var(--texte); border-radius: var(--rayon-carte); box-shadow: var(--ombre-flottante); z-index: 3; font: var(--typo-texte-graisse) var(--typo-petit-taille)/1.45 var(--police-texte); animation: notif-entre 300ms var(--courbe-entree) both; }
+@keyframes notif-entre { from { opacity: 0; transform: translateY(var(--e-4)); } to { opacity: 1; transform: none; } }
+.notif .app { display: flex; align-items: center; gap: var(--e-2); color: var(--texte-secondaire); margin-bottom: var(--e-3); }
+.notif .app .icone-wouzz { width: var(--e-4); height: var(--e-4); }
+.notif .titre-notif { display: flex; align-items: center; gap: var(--e-2); font-weight: 600; font-size: var(--typo-texte-taille); margin: 0 0 var(--e-1); }
+.notif .titre-notif svg { width: var(--e-5); height: var(--e-5); color: var(--erreur); flex: none; }
+.notif p { margin: 0; color: var(--texte-secondaire); }
+.notif code { font-family: var(--police-mono); color: var(--texte); overflow-wrap: anywhere; }
+.notif .actions { display: flex; justify-content: flex-end; margin-top: var(--e-4); }
+.bouton-secondaire { min-height: var(--cible); padding: 0 var(--e-4); border: 1px solid var(--contour); border-radius: var(--rayon-bouton); background: transparent; color: var(--texte); font: var(--bouton-graisse) var(--typo-petit-taille)/1 var(--police-texte); cursor: pointer; transition: background-color var(--duree-rapide) var(--courbe-entree), transform var(--duree-rapide) var(--courbe-entree); }
+.bouton-secondaire:hover { background: var(--surface-relevee); }
+.bouton-secondaire:active { transform: scale(0.98); }
+
+/* Légende sous l'écran */
+.legende { display: grid; grid-template-columns: 1fr 2fr; gap: var(--e-6); margin-top: var(--e-6); padding-top: var(--e-4); border-top: 1px solid var(--filet); }
+.legende h2 { font-size: var(--typo-titre-4-taille); line-height: var(--typo-titre-4-interligne); }
+.legende p { margin: 0; color: var(--texte-secondaire); max-width: 68ch; }
+.legende strong { color: var(--texte); font-weight: 500; }
+
+/* La barre, élément par élément, à taille réelle (index à filets) */
+.details { margin-top: var(--e-8); }
+.details > h2 { margin-bottom: var(--e-2); }
+.details > p { margin: 0 0 var(--e-6); color: var(--texte-secondaire); max-width: 68ch; }
+.index { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--filet); }
+.index li { display: grid; grid-template-columns: 4fr 8fr; gap: var(--e-6); align-items: center; padding: var(--e-6) 0; border-bottom: 1px solid var(--filet); transition: background-color var(--duree-rapide) var(--courbe-entree); }
+.index li:hover { background: var(--surface); }
+.index h3 { font-size: var(--typo-titre-4-taille); line-height: var(--typo-titre-4-interligne); padding-left: var(--e-2); }
+.index .quoi { margin: var(--e-1) 0 0; padding-left: var(--e-2); color: var(--texte-secondaire); }
+.index .scene { padding: var(--e-4); }
+.suite { display: flex; align-items: center; gap: var(--e-3); }
+.suite .mini { display: grid; place-items: center; width: 4.5rem; height: 4.5rem; border-radius: var(--rayon-pilule); background: var(--surface-relevee); font: 500 var(--typo-titre-2-taille)/1 var(--police-mono); }
+.suite .fleche { color: var(--texte-secondaire); font-family: var(--police-mono); }
+.zone-repere { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--e-2); }
+.zone-repere span { padding: var(--e-2) var(--e-3); border-top: 2px solid var(--contour); color: var(--texte-secondaire); }
+.zone-repere strong { display: block; color: var(--texte); font-weight: 500; }
+</style>
+</head>
+<body data-etat="normal">
+<div class="page">
+  <header class="entete">
+    <div>
+      <h1>Barre d'enregistrement</h1>
+      <p>US-004, variante v2 « Régie lisible ». La barre dit tout sans survol : le voyant, REC et le chrono, l'écran enregistré, le bouton Arrêter et son raccourci. Écran 2 en 1920 × 1080, réduit dans la maquette ; la barre garde sa taille réelle.</p>
+    </div>
+    <div class="etats" data-selecteur-etats role="group" aria-label="État montré">
+      <button type="button" data-etat="normal" aria-pressed="true">En cours</button>
+      <button type="button" data-etat="vide" aria-pressed="false">Prêt</button>
+      <button type="button" data-etat="chargement" aria-pressed="false">Compte à rebours</button>
+      <button type="button" data-etat="erreur" aria-pressed="false">Disque plein</button>
+    </div>
+  </header>
+
+  <main>
+    <section aria-labelledby="titre-ecran">
+      <h2 id="titre-ecran" class="visuellement-cache">Écran 2 pendant l'enregistrement</h2>
+      <div class="ecran">
+        <div class="xl-titre"><span class="marque" aria-hidden="true">X</span><span class="nom">Ventes 2026.xlsx · Enregistré sur ce PC</span><span>Claire Morel</span></div>
+        <div class="xl-onglets"><span>Fichier</span><span class="courant">Accueil</span><span>Insertion</span><span>Mise en page</span><span>Formules</span><span>Données</span><span>Révision</span><span>Affichage</span></div>
+        <div class="xl-ruban"><span>Coller</span><span>Police</span><span>Alignement</span><span>Nombre</span><span>Mise en forme conditionnelle</span><span>Tableau croisé dynamique</span></div>
+        <div class="xl-formule"><span>F10</span><span class="fx">fx</span><span>=SOMME(B10:E10)</span></div>
+        <div class="xl-grille">
+          <table>
+            <thead><tr><th class="col-ligne"></th><th class="col-region">A</th><th>B</th><th>C</th><th>D</th><th>E</th><th>F</th><th>G</th></tr></thead>
+            <tbody>
+              <tr><th>1</th><td class="titre-tableau" colspan="4">Ventes 2026 par région (k€)</td><td></td><td></td><td></td></tr>
+              <tr><th>2</th><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+              <tr class="ligne-entete"><th>3</th><td>Région</td><td class="n">T1</td><td class="n">T2</td><td class="n">T3</td><td class="n">T4</td><td class="n">Total</td><td></td></tr>
+              <tr><th>4</th><td>Auvergne-Rhône-Alpes</td><td class="n">412</td><td class="n">438</td><td class="n">401</td><td class="n">467</td><td class="n">1 718</td><td></td></tr>
+              <tr><th>5</th><td>Bretagne</td><td class="n">186</td><td class="n">194</td><td class="n">210</td><td class="n">228</td><td class="n">818</td><td></td></tr>
+              <tr><th>6</th><td>Grand Est</td><td class="n">241</td><td class="n">236</td><td class="n">252</td><td class="n">270</td><td class="n">999</td><td></td></tr>
+              <tr><th>7</th><td>Île-de-France</td><td class="n">655</td><td class="n">702</td><td class="n">688</td><td class="n">741</td><td class="n">2 786</td><td></td></tr>
+              <tr><th>8</th><td>Nouvelle-Aquitaine</td><td class="n">298</td><td class="n">305</td><td class="n">321</td><td class="n">344</td><td class="n">1 268</td><td></td></tr>
+              <tr><th>9</th><td>Occitanie</td><td class="n">274</td><td class="n">289</td><td class="n">296</td><td class="n">318</td><td class="n">1 177</td><td></td></tr>
+              <tr class="ligne-total"><th>10</th><td>Total</td><td class="n">2 066</td><td class="n">2 164</td><td class="n">2 168</td><td class="n">2 368</td><td class="n choisie">8 766</td><td></td></tr>
+              <tr><th>11</th><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+              <tr><th>12</th><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+              <tr><th>13</th><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="xl-feuilles"><span class="courant">Synthèse</span><span>Par région</span><span>TCD trimestres</span></div>
+        <div class="taches">
+          <span aria-hidden="true"></span>
+          <div class="apps" aria-hidden="true"><i></i><i></i><i class="xl"></i><i></i></div>
+          <div class="zone-notif">
+            <span class="icone-wouzz" aria-label="Icône de Wouzz près de l'horloge" role="img">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="var(--violet-700)" stroke-width="3"/><circle cx="12" cy="12" r="2.5" fill="var(--excel-texte)"/></svg>
+              <span class="rec-point" data-montre="normal"></span>
+            </span>
+            <span class="heure">14:36<br>06/12/2026</span>
+          </div>
+        </div>
+
+        <!-- Barre : enregistrement en cours -->
+        <div class="barre entre" role="toolbar" aria-label="Barre d'enregistrement" data-montre="normal">
+          <button type="button" class="poignee" aria-label="Déplacer la barre">
+            <svg viewBox="0 0 16 20" aria-hidden="true"><g fill="currentColor"><circle cx="5" cy="4" r="1.6"/><circle cx="11" cy="4" r="1.6"/><circle cx="5" cy="10" r="1.6"/><circle cx="11" cy="10" r="1.6"/><circle cx="5" cy="16" r="1.6"/><circle cx="11" cy="16" r="1.6"/></g></svg>
+          </button>
+          <div class="statut">
+            <span class="voyant pulse" aria-hidden="true"></span>
+            <span class="rec">REC</span><span class="visuellement-cache">Enregistrement en cours depuis</span>
+            <time class="chrono" datetime="PT4M12S">04:12</time>
+          </div>
+          <span class="filet-v" aria-hidden="true"></span>
+          <div class="ecran-cible">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="3" width="16" height="11" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M7 17h6M10 14v3" stroke="currentColor" stroke-width="1.6"/></svg>
+            <span>Écran 2</span><span class="def">1920×1080</span>
+          </div>
+          <span class="filet-v" aria-hidden="true"></span>
+          <button type="button" class="arreter" aria-keyshortcuts="Control+Shift+R">
+            <span class="carre" aria-hidden="true"></span>Arrêter
+            <span class="raccourci" aria-hidden="true"><kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>R</kbd></span>
+          </button>
+        </div>
+
+        <!-- Barre : compte à rebours -->
+        <div class="barre entre" role="toolbar" aria-label="Barre d'enregistrement" data-montre="chargement">
+          <button type="button" class="poignee" aria-label="Déplacer la barre">
+            <svg viewBox="0 0 16 20" aria-hidden="true"><g fill="currentColor"><circle cx="5" cy="4" r="1.6"/><circle cx="11" cy="4" r="1.6"/><circle cx="5" cy="10" r="1.6"/><circle cx="11" cy="10" r="1.6"/><circle cx="5" cy="16" r="1.6"/><circle cx="11" cy="16" r="1.6"/></g></svg>
+          </button>
+          <div class="statut">
+            <span class="voyant attente" aria-hidden="true"></span>
+            <span class="attente-texte">Départ dans 3 s</span>
+            <span class="chrono inactif">00:00</span>
+          </div>
+          <span class="filet-v" aria-hidden="true"></span>
+          <div class="ecran-cible">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="3" width="16" height="11" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M7 17h6M10 14v3" stroke="currentColor" stroke-width="1.6"/></svg>
+            <span>Écran 2</span><span class="def">1920×1080</span>
+          </div>
+          <span class="filet-v" aria-hidden="true"></span>
+          <button type="button" class="arreter" disabled>
+            <span class="carre" aria-hidden="true"></span>Arrêter
+            <span class="raccourci" aria-hidden="true"><kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>R</kbd></span>
+          </button>
+        </div>
+
+        <div class="compte" data-montre="chargement" role="status">
+          <div class="disque">
+            <svg viewBox="0 0 160 160" aria-hidden="true"><circle class="piste" cx="80" cy="80" r="74"/><circle class="progression" cx="80" cy="80" r="74"/></svg>
+            <span class="chiffre">3</span>
+          </div>
+          <span class="legende-compte">L'enregistrement de l'Écran 2 commence après le 1</span>
+        </div>
+
+        <div class="curseur" aria-hidden="true">
+          <span class="anneau"></span>
+          <svg viewBox="0 0 20 24"><path d="M1 1 L1 19 L6 14.5 L9.5 22 L12.5 20.7 L9 13.3 L15.5 13.3 Z" fill="var(--anneau-lisere)" stroke="var(--excel-fond)" stroke-width="1.4" stroke-linejoin="round"/></svg>
+        </div>
+
+        <!-- Prêt : menu de l'icône ouvert -->
+        <div class="menu-icone" role="menu" aria-label="Menu de Wouzz" data-montre="vide">
+          <div class="item principal" role="menuitem" tabindex="0"><span class="gauche"><span class="voyant" aria-hidden="true"></span>Démarrer l'enregistrement</span><kbd>Ctrl+Maj+R</kbd></div>
+          <hr>
+          <div class="item" role="menuitemcheckbox" aria-checked="true" tabindex="-1"><span>Anneau</span><span class="coche" aria-hidden="true">activé</span></div>
+          <div class="item" role="menuitemcheckbox" aria-checked="true" tabindex="-1"><span>Effets de clic</span><span class="coche" aria-hidden="true">activé</span></div>
+          <div class="item" role="menuitemcheckbox" aria-checked="true" tabindex="-1"><span>Affichage des touches</span><span class="coche" aria-hidden="true">activé</span></div>
+          <hr>
+          <div class="item" role="menuitem" tabindex="-1">Quitter Wouzz</div>
+        </div>
+
+        <!-- Disque plein : notification Windows -->
+        <div class="notif" role="alert" data-montre="erreur">
+          <div class="app">
+            <span class="icone-wouzz" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="var(--accent)" stroke-width="3"/><circle cx="12" cy="12" r="2.5" fill="var(--texte)"/></svg></span>
+            Wouzz
+          </div>
+          <p class="titre-notif"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10 5.5v5.5M10 13.5v1.2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Erreur : disque plein, enregistrement arrêté</p>
+          <p>Le disque C: n'a plus d'espace libre. Les 3 min 05 s déjà enregistrées sont gardées dans <code>Vidéos\Wouzz\2026-12-06 14-32.mp4</code>. Libérez de l'espace avant le prochain enregistrement.</p>
+          <div class="actions"><button type="button" class="bouton-secondaire">Fermer</button></div>
+        </div>
+      </div>
+
+      <div class="legende">
+        <h2 data-montre="normal">En cours · 04:12</h2>
+        <p data-montre="normal">La barre se pose en haut au centre de l'<strong>Écran 2</strong>, au-dessus du ruban d'Excel. Elle reste absente de la vidéo ; l'<strong>anneau</strong> autour du curseur, lui, y figure. La poignée à gauche déplace la barre à la souris.</p>
+        <h2 data-montre="vide">Prêt</h2>
+        <p data-montre="vide">Aucun enregistrement en cours, donc aucune barre. Le menu de l'icône près de l'horloge propose <strong>Démarrer l'enregistrement</strong> en tête, avec son raccourci Ctrl + Maj + R.</p>
+        <h2 data-montre="chargement">Compte à rebours · 3</h2>
+        <p data-montre="chargement">« 3 », « 2 », « 1 » s'affichent au centre de l'écran qui va être enregistré. La barre est déjà en place et annonce le départ ; son bouton <strong>Arrêter</strong> reste grisé jusqu'au 1. La vidéo commence après le 1.</p>
+        <h2 data-montre="erreur">Disque plein</h2>
+        <p data-montre="erreur">L'enregistrement s'est arrêté seul et la barre a disparu. La notification Windows dit pourquoi et où se trouve la vidéo gardée, lisible jusqu'au bout.</p>
+      </div>
+    </section>
+
+    <section class="details" aria-labelledby="titre-details">
+      <h2 id="titre-details">La barre à taille réelle, état par état</h2>
+      <p>Chaque état se lit d'un coup d'œil, sans info-bulle. Seul le contour du focus et le fond du bouton changent ; la largeur de la barre reste la même pour qu'elle ne saute pas pendant l'enregistrement.</p>
+      <ol class="index">
+        <li>
+          <div><h3>Les zones de la barre</h3><p class="quoi">Trois groupes séparés par des filets, lus de gauche à droite.</p></div>
+          <div class="scene zone-repere">
+            <span><strong>Voyant, REC, chrono</strong>ce qui se passe et depuis quand</span>
+            <span><strong>Écran 2</strong>ce qui est enregistré</span>
+            <span><strong>Arrêter, Ctrl + Maj + R</strong>comment finir</span>
+          </div>
+        </li>
+        <li>
+          <div><h3>Compte à rebours</h3><p class="quoi">Au centre de l'écran enregistré, une seconde par chiffre, puis la barre passe à REC 00:00.</p></div>
+          <div class="scene suite" aria-label="3, puis 2, puis 1, puis REC 00:00">
+            <span class="mini" aria-hidden="true">3</span><span class="fleche" aria-hidden="true">→</span>
+            <span class="mini" aria-hidden="true">2</span><span class="fleche" aria-hidden="true">→</span>
+            <span class="mini" aria-hidden="true">1</span><span class="fleche" aria-hidden="true">→</span>
+            <span class="barre" aria-hidden="true"><span class="statut"><span class="voyant pulse"></span><span class="rec">REC</span><span class="chrono">00:00</span></span></span>
+          </div>
+        </li>
+        <li>
+          <div><h3>Survol de Arrêter</h3><p class="quoi">Fond plus clair et légère élévation.</p></div>
+          <div class="scene">
+            <div class="barre" aria-hidden="true">
+              <span class="poignee"><svg viewBox="0 0 16 20"><g fill="currentColor"><circle cx="5" cy="4" r="1.6"/><circle cx="11" cy="4" r="1.6"/><circle cx="5" cy="10" r="1.6"/><circle cx="11" cy="10" r="1.6"/><circle cx="5" cy="16" r="1.6"/><circle cx="11" cy="16" r="1.6"/></g></svg></span>
+              <span class="statut"><span class="voyant pulse"></span><span class="rec">REC</span><span class="chrono">04:12</span></span>
+              <span class="filet-v"></span>
+              <span class="ecran-cible"><svg viewBox="0 0 20 20"><rect x="2" y="3" width="16" height="11" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M7 17h6M10 14v3" stroke="currentColor" stroke-width="1.6"/></svg><span>Écran 2</span><span class="def">1920×1080</span></span>
+              <span class="filet-v"></span>
+              <span class="arreter est-survol"><span class="carre"></span>Arrêter<span class="raccourci"><kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>R</kbd></span></span>
+            </div>
+          </div>
+        </li>
+        <li>
+          <div><h3>Focus clavier sur Arrêter</h3><p class="quoi">Contour violet clair de 2 px, décalé du bouton, visible sur la barre sombre.</p></div>
+          <div class="scene">
+            <div class="barre" aria-hidden="true">
+              <span class="poignee"><svg viewBox="0 0 16 20"><g fill="currentColor"><circle cx="5" cy="4" r="1.6"/><circle cx="11" cy="4" r="1.6"/><circle cx="5" cy="10" r="1.6"/><circle cx="11" cy="10" r="1.6"/><circle cx="5" cy="16" r="1.6"/><circle cx="11" cy="16" r="1.6"/></g></svg></span>
+              <span class="statut"><span class="voyant pulse"></span><span class="rec">REC</span><span class="chrono">04:12</span></span>
+              <span class="filet-v"></span>
+              <span class="ecran-cible"><svg viewBox="0 0 20 20"><rect x="2" y="3" width="16" height="11" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M7 17h6M10 14v3" stroke="currentColor" stroke-width="1.6"/></svg><span>Écran 2</span><span class="def">1920×1080</span></span>
+              <span class="filet-v"></span>
+              <span class="arreter est-focus"><span class="carre"></span>Arrêter<span class="raccourci"><kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>R</kbd></span></span>
+            </div>
+          </div>
+        </li>
+        <li>
+          <div><h3>Arrêter pressé</h3><p class="quoi">Le bouton se resserre (échelle 0,98) ; la barre disparaît, la vidéo est rangée dans Vidéos\Wouzz.</p></div>
+          <div class="scene">
+            <div class="barre" aria-hidden="true">
+              <span class="poignee"><svg viewBox="0 0 16 20"><g fill="currentColor"><circle cx="5" cy="4" r="1.6"/><circle cx="11" cy="4" r="1.6"/><circle cx="5" cy="10" r="1.6"/><circle cx="11" cy="10" r="1.6"/><circle cx="5" cy="16" r="1.6"/><circle cx="11" cy="16" r="1.6"/></g></svg></span>
+              <span class="statut"><span class="voyant pulse"></span><span class="rec">REC</span><span class="chrono">04:12</span></span>
+              <span class="filet-v"></span>
+              <span class="ecran-cible"><svg viewBox="0 0 20 20"><rect x="2" y="3" width="16" height="11" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M7 17h6M10 14v3" stroke="currentColor" stroke-width="1.6"/></svg><span>Écran 2</span><span class="def">1920×1080</span></span>
+              <span class="filet-v"></span>
+              <span class="arreter est-presse"><span class="carre"></span>Arrêter<span class="raccourci"><kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>R</kbd></span></span>
+            </div>
+          </div>
+        </li>
+        <li>
+          <div><h3>Déplacement</h3><p class="quoi">La poignée saisie prend le fond violet sombre ; la barre suit la souris, sans sortir de l'Écran 2.</p></div>
+          <div class="scene">
+            <div class="barre" aria-hidden="true">
+              <span class="poignee est-saisie"><svg viewBox="0 0 16 20"><g fill="currentColor"><circle cx="5" cy="4" r="1.6"/><circle cx="11" cy="4" r="1.6"/><circle cx="5" cy="10" r="1.6"/><circle cx="11" cy="10" r="1.6"/><circle cx="5" cy="16" r="1.6"/><circle cx="11" cy="16" r="1.6"/></g></svg></span>
+              <span class="statut"><span class="voyant pulse"></span><span class="rec">REC</span><span class="chrono">04:13</span></span>
+              <span class="filet-v"></span>
+              <span class="ecran-cible"><svg viewBox="0 0 20 20"><rect x="2" y="3" width="16" height="11" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M7 17h6M10 14v3" stroke="currentColor" stroke-width="1.6"/></svg><span>Écran 2</span><span class="def">1920×1080</span></span>
+              <span class="filet-v"></span>
+              <span class="arreter"><span class="carre"></span>Arrêter<span class="raccourci"><kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>R</kbd></span></span>
+            </div>
+          </div>
+        </li>
+      </ol>
+    </section>
+  </main>
+</div>
+<script>
+  const selecteur = document.querySelector('[data-selecteur-etats]');
+  selecteur.addEventListener('click', (evenement) => {
+    const bouton = evenement.target.closest('[data-etat]');
+    if (!bouton) return;
+    document.body.dataset.etat = bouton.dataset.etat;
+    selecteur.querySelectorAll('[data-etat]').forEach((b) => b.setAttribute('aria-pressed', String(b === bouton)));
+  });
+</script>
+</body>
+</html>
