@@ -5,7 +5,7 @@
 
 ## Où en êtes-vous ?
 
-Première version (US Indispensables planifiées) : 0/3 tâche(s) terminée(s).
+Première version (US Indispensables planifiées) : 0/5 tâche(s) terminée(s).
 
 Prochaine commande à copier : US-001 a des tâches à réaliser, à commencer par T1 – Voir un anneau autour du curseur, qui laisse passer les clics.
 
@@ -33,6 +33,7 @@ Tâche à reprendre : **T1 – Voir un anneau autour du curseur, qui laisse pass
 | Groupe | US | Priorité | Tâches | Terminées | Guide |
 |---|---|---|---|---|---|
 | curseur-en-evidence | US-001 – Repérer le curseur grâce à un anneau | Indispensable | 3 | 0/3 | [curseur-en-evidence/US-001-reperer-le-curseur-grace-a-un-anneau.md](curseur-en-evidence/US-001-reperer-le-curseur-grace-a-un-anneau.md) |
+| curseur-en-evidence | US-002 – Voir chaque clic | Indispensable | 2 | 0/2 | [curseur-en-evidence/US-002-voir-chaque-clic.md](curseur-en-evidence/US-002-voir-chaque-clic.md) |
 
 ## Conventions
 
