@@ -2,6 +2,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { App } from "@/app/app";
+import { MicWarningWindow } from "@/app/mic-warning/mic-warning";
 import { CountdownWindow } from "@/app/recording-bar/countdown-window";
 import { RecordingBarWindow } from "@/app/recording-bar/recording-bar-window";
 import "@/styles/theme.css";
@@ -11,6 +12,7 @@ import "@/styles/theme.css";
 const CONTROL_SCREENS: Record<string, React.ComponentType> = {
   countdown: CountdownWindow,
   "recording-bar": RecordingBarWindow,
+  "mic-warning": MicWarningWindow,
 };
 
 // Hors de Wouzz (page ouverte dans un navigateur), il n'y a pas de fenêtre Tauri : écran par défaut.

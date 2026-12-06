@@ -31,20 +31,20 @@ const READY_TIMEOUT: Duration = Duration::from_secs(3);
 
 /// Où se pose une fenêtre sur l'écran enregistré.
 #[derive(Clone, Copy)]
-enum Anchor {
+pub(super) enum Anchor {
     Center,
     TopCenter,
 }
 
 /// Une fenêtre de contrôle : taille logique (points) et comportement.
-struct WindowSpec {
-    label: &'static str,
-    width: f64,
-    height: f64,
-    anchor: Anchor,
+pub(super) struct WindowSpec {
+    pub(super) label: &'static str,
+    pub(super) width: f64,
+    pub(super) height: f64,
+    pub(super) anchor: Anchor,
     /// Le compte à rebours laisse passer les clics et ne prend pas le focus ; la barre, elle,
     /// reçoit la souris et le clavier (déplacement, bouton « Arrêter »).
-    is_interactive: bool,
+    pub(super) is_interactive: bool,
 }
 
 // Tailles : la pilule de la maquette fait 44 px de haut (≈ 195 px de large), le compte à rebours
@@ -99,7 +99,7 @@ impl ReadySignals {
 /// Adaptateur Tauri de `RecordingControls`.
 #[derive(Clone)]
 pub struct ControlWindows {
-    app: AppHandle,
+    pub(super) app: AppHandle,
     signals: Arc<ReadySignals>,
 }
 
@@ -113,7 +113,11 @@ impl ControlWindows {
 
     /// Crée la fenêtre cachée, la protège de la capture, la place sur l'écran : elle charge son
     /// contenu sans que personne (ni la vidéo) ne la voie.
-    fn open_hidden(&self, spec: &WindowSpec, monitor: &Monitor) -> Result<WebviewWindow, String> {
+    pub(super) fn open_hidden(
+        &self,
+        spec: &WindowSpec,
+        monitor: &Monitor,
+    ) -> Result<WebviewWindow, String> {
         self.signals.reset(spec.label);
         let window =
             WebviewWindowBuilder::new(&self.app, spec.label, WebviewUrl::App("index.html".into()))
@@ -140,7 +144,11 @@ impl ControlWindows {
     }
 
     /// Montre la fenêtre une fois son contenu chargé.
-    fn show_when_ready(&self, window: &WebviewWindow, label: &str) -> Result<(), String> {
+    pub(super) fn show_when_ready(
+        &self,
+        window: &WebviewWindow,
+        label: &str,
+    ) -> Result<(), String> {
         if !self.signals.wait(label, READY_TIMEOUT) {
             let _ = window.destroy();
             return Err(format!("fenêtre « {label} » : contenu non chargé à temps"));
@@ -162,7 +170,7 @@ impl ControlWindows {
     }
 
     /// L'écran choisi au démarrage (le même que la capture), sinon l'écran principal.
-    fn target_monitor(&self, screen: ScreenTarget) -> Option<Monitor> {
+    pub(super) fn target_monitor(&self, screen: ScreenTarget) -> Option<Monitor> {
         let chosen = self.app.available_monitors().ok().and_then(|monitors| {
             monitors.into_iter().find(|monitor| {
                 monitor.position() == &PhysicalPosition::new(screen.left, screen.top)

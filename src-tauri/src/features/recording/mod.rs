@@ -9,6 +9,9 @@ pub use domain::av_clock::AvClock;
 pub use domain::notice::Notice;
 pub use domain::recording_state::{DiskLimits, RecordingState};
 pub use domain::video_naming::LocalMoment;
+pub use microphone_gate::{
+    MicChoice, MicStatus, MicrophoneGate, MicrophoneProbe, MicrophonePrompt, VoicePlan,
+};
 pub use recording_service::{RecordingService, StopAction, ToggleOutcome};
 pub use session::{RecordingSession, SessionError, StartContext};
 pub use shared_recording::SharedRecording;
@@ -26,6 +29,7 @@ pub mod infrastructure {
     pub mod control_windows;
     pub mod disk_space;
     pub mod frame_scaler;
+    pub mod mic_warning_window;
     pub mod microphone;
     pub mod screen_recorder;
     pub mod system_context;
@@ -36,6 +40,7 @@ pub mod infrastructure {
 
 pub mod capture_watch;
 pub mod disk_guard;
+pub mod microphone_gate;
 pub mod recording_service;
 pub mod session;
 pub mod shared_recording;
@@ -79,6 +84,9 @@ pub trait Recorder: Send {
     fn has_ended(&self) -> bool {
         false
     }
+    /// La prochaine vidéo contiendra-t-elle la voix du micro ? Oui par défaut ; une doublure de test
+    /// qui n'enregistre rien n'a pas à le savoir.
+    fn use_voice(&mut self, _enabled: bool) {}
 }
 
 /// Les fenêtres de contrôle d'un enregistrement (compte à rebours, barre). Elles sont
@@ -127,7 +135,11 @@ pub enum MicrophoneRead {
 /// jamais au créateur.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MicrophoneError {
-    /// Aucun micro exploitable à l'ouverture.
+    /// Aucun micro branché à l'ouverture.
+    NoDevice,
+    /// Windows refuse l'accès au micro (paramètres de confidentialité).
+    AccessDenied,
+    /// Le micro n'a pas pu être ouvert, pour une autre raison.
     Open,
     /// La lecture du micro a échoué en cours de route.
     Read,

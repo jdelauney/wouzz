@@ -41,6 +41,8 @@ pub struct RecordingSession {
     disk_guard: Option<DiskGuard>,
     disk_watch: Option<DiskWatch>,
     capture_watch: Option<CaptureWatch>,
+    /// La prochaine vidéo (ou celle en cours) porte-t-elle la voix ? Non après « Enregistrer sans voix ».
+    has_voice: bool,
 }
 
 impl RecordingSession {
@@ -52,6 +54,7 @@ impl RecordingSession {
             disk_guard: None,
             disk_watch: None,
             capture_watch: None,
+            has_voice: true,
         }
     }
 
@@ -78,6 +81,16 @@ impl RecordingSession {
         if self.state.is_recording() {
             self.capture_watch = Some(watch);
         }
+    }
+
+    /// Décide, avant le démarrage, si la vidéo portera la voix du micro.
+    pub fn choose_voice(&mut self, has_voice: bool) {
+        self.has_voice = has_voice;
+    }
+
+    /// La vidéo porte-t-elle la voix ? Sert le voyant du micro de la barre (T16).
+    pub fn has_voice(&self) -> bool {
+        self.has_voice
     }
 
     pub fn state(&self) -> RecordingState {
@@ -159,6 +172,7 @@ impl RecordingSession {
             .state
             .begin_recording()
             .map_err(|_| SessionError::NotReady)?;
+        self.recorder.use_voice(self.has_voice);
         self.recorder
             .start(file.to_path_buf(), screen)
             .map_err(SessionError::Recorder)?;

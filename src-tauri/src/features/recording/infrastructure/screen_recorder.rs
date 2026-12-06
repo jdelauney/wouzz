@@ -159,20 +159,31 @@ impl GraphicsCaptureApiHandler for FrameWriter {
 type Capture = windows_capture::capture::CaptureControl<FrameWriter, BoxError>;
 
 /// Enregistre l'écran choisi au démarrage dans un fichier MP4.
-#[derive(Default)]
 pub struct ScreenRecorder {
     capture: Option<Capture>,
     voice: Option<VoiceThread>,
+    /// Faux après « Enregistrer sans voix » : le micro n'est alors pas ouvert.
+    is_voice_enabled: bool,
 }
 
 impl ScreenRecorder {
     pub fn new() -> Self {
-        Self::default()
+        Self {
+            capture: None,
+            voice: None,
+            is_voice_enabled: true,
+        }
+    }
+}
+
+impl Default for ScreenRecorder {
+    fn default() -> Self {
+        Self::new()
     }
 }
 
 /// Ouvre le micro par défaut et prépare son lien avec la capture. Sans micro exploitable, la
-/// vidéo part sans voix (l'avertissement au créateur est l'affaire de T15).
+/// vidéo part sans voix : le créateur en a déjà été averti avant le compte à rebours.
 fn open_voice() -> Option<(VoiceThread, VoiceLink)> {
     let clock: SharedClock = Arc::new(Mutex::new(AvClock::new(VOICE_SAMPLE_RATE)));
     let thread = VoiceThread::open(Arc::clone(&clock)).ok()?;
@@ -187,7 +198,11 @@ impl Recorder for ScreenRecorder {
         }
         keep_com_alive();
         let monitor = Monitor::from_raw_hmonitor(screen.handle as *mut c_void);
-        let (voice, link) = open_voice().unzip();
+        let (voice, link) = if self.is_voice_enabled {
+            open_voice().unzip()
+        } else {
+            (None, None)
+        };
         let job = CaptureJob {
             file,
             size: VideoFormat::output_size(screen.width, screen.height),
@@ -241,6 +256,10 @@ impl Recorder for ScreenRecorder {
 
     fn has_ended(&self) -> bool {
         self.capture.as_ref().is_some_and(Capture::is_finished)
+    }
+
+    fn use_voice(&mut self, enabled: bool) {
+        self.is_voice_enabled = enabled;
     }
 }
 

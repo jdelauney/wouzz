@@ -28,3 +28,23 @@ export function listenRecordingStarted(
     onStarted(event.payload),
   );
 }
+
+/** Quel avertissement du micro afficher : aucun micro branché, ou accès refusé par Windows. */
+export type MicWarningKind = "no-microphone" | "access-denied";
+
+/** Demande au cœur quel avertissement afficher ; `null` s'il n'y en a pas (fenêtre ouverte à tort). */
+export function fetchMicWarningKind(): Promise<MicWarningKind | null> {
+  return invoke<MicWarningKind | null>("mic_warning_kind");
+}
+
+/** Réponse du créateur : enregistrer sans voix, ou annuler (rien ne démarre). */
+export function answerMicWarning(
+  answer: "record-without-voice" | "cancel",
+): Promise<void> {
+  return invoke<void>("answer_mic_warning", { answer });
+}
+
+/** Ouvre la page du micro dans les paramètres de confidentialité de Windows ; rien ne démarre. */
+export function openMicrophoneSettings(): Promise<void> {
+  return invoke<void>("open_microphone_settings");
+}

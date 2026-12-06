@@ -28,27 +28,27 @@ Statut : ✅ terminée · US-005
 
 ### T15 – Être averti sans micro ou sans accès, et pouvoir enregistrer sans voix
 
-Statut : ⬜ à faire · US-005
+Statut : ✅ terminée · US-005
 
 > avant le compte à rebours, sans micro : « Aucun micro trouvé » avec « Enregistrer sans voix » et « Annuler » ; accès refusé : l'explication, « Ouvrir les paramètres du micro », « Enregistrer sans voix », « Annuler » ; la fenêtre n'est jamais dans la vidéo
 
 - ⚠️ Action de votre part : Tests : aucun (rythme rapide : « Aucun micro branché : avertissement, puis enregistrement sans voix », « Aucun micro branché, « Annuler » : rien ne démarre », « Accès au micro refusé dans Windows : explication et lien vers les paramètres » sont `@manuel`)
-- [ ] 🔵 Réaliser
+- [x] 🔵 Réaliser
   ```
   /pulse:implement US-005 T15
   ```
-- [ ] 🔵 Relire, puis tester vous-même
+- [x] 🔵 Relire, puis tester vous-même
   ```
   /pulse:review T15
   ```
-- [ ] 🔵 Enregistrer la version
+- [x] 🔵 Enregistrer la version
   ```
   /pulse:commit
   ```
 - ⚪ Ou les trois d'un coup, avec des points d'arrêt : `/pulse:spirc US-005 T15`
 
 🧪 Ce que vous vérifierez : US-005 critère 2 – micro débranché, « Démarrer » : avertissement ; « Enregistrer sans voix » : vidéo muette ; « Annuler » : aucune vidéo ; US-005 critère 3 – micro bloqué dans les paramètres de confidentialité : explication ; le bouton ouvre la page du micro des paramètres de Windows
-📄 Fichiers concernés : à créer : `src/app/mic-warning/mic-warning.tsx` · à modifier : `src-tauri/src/features/recording/mod.rs`, `src-tauri/src/lib.rs`
+📄 Fichiers concernés : à créer : `src/app/mic-warning/mic-warning.tsx`, `src/features/recording/ui/composites/mic-warning-dialog.tsx`, `src/features/recording/ui/containers/mic-warning.tsx`, `src/features/recording/ui/containers/mic-warning.test.tsx`, `src-tauri/src/features/recording/microphone_gate.rs`, `src-tauri/src/features/recording/infrastructure/mic_warning_window.rs`, `src-tauri/tests/mic_choice.rs` · à modifier : `src-tauri/src/features/recording/mod.rs`, `src-tauri/src/lib.rs`, `src-tauri/src/features/recording/infrastructure/microphone.rs`, `src-tauri/src/features/recording/session.rs`, `src-tauri/src/features/recording/infrastructure/screen_recorder.rs`, `src-tauri/src/features/recording/recording_service.rs`, `src-tauri/src/features/recording/infrastructure/control_windows.rs`, `src-tauri/src/features/tray/recording_actions.rs`, `src-tauri/capabilities/default.json`, `src/shared/lib/recording-api.ts`, `src/main.tsx`
 
 ### T16 – Voir si la voix est enregistrée, et garder la vidéo si le micro se débranche
 
@@ -56,7 +56,6 @@ Statut : ⬜ à faire · US-005
 
 > l'icône du micro de la barre est barrée quand la vidéo est sans voix ; un micro débranché en cours : l'image continue, la suite est muette, une notification Windows le signale
 
-- ⚠️ Avant : terminer et enregistrer T15 – Être averti sans micro ou sans accès, et pouvoir enregistrer sans voix.
 - ⚠️ Action de votre part : Tests : aucun (rythme rapide : « Micro débranché au bout de 2 minutes : la vidéo continue, muette ensuite », « Voyant du micro : barré quand la vidéo est sans voix » sont `@manuel`)
 - [ ] 🔵 Réaliser
   ```

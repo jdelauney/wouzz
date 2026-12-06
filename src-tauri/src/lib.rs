@@ -20,8 +20,14 @@ use features::overlay::domain::ring::Ring;
 use features::overlay::infrastructure::overlay_window::{Feeds, OverlayWindow};
 use features::recording::infrastructure::control_windows::{ControlWindows, window_ready};
 use features::recording::infrastructure::disk_space::{VolumeDiskSpace, configured_limits};
+use features::recording::infrastructure::mic_warning_window::{
+    MicWarningWindow, answer_mic_warning, mic_warning_kind, open_microphone_settings,
+};
+use features::recording::infrastructure::microphone::WasapiProbe;
 use features::recording::infrastructure::toast_notifier::ToastNotifier;
-use features::recording::{DiskGuard, Notice, Notifier, RecordingService, SharedRecording};
+use features::recording::{
+    DiskGuard, MicrophoneGate, Notice, Notifier, RecordingService, SharedRecording,
+};
 use features::tray::{MenuCaptureGuard, StartupStatus};
 use std::sync::Arc;
 use std::sync::mpsc::{self, Sender};
@@ -130,13 +136,16 @@ fn manage_recording(app: &tauri::App, notifier: &Arc<dyn Notifier>) {
     );
     let windows = ControlWindows::new(app.handle().clone());
     let shared = SharedRecording::for_screen(guard);
+    // Avant le compte à rebours, un micro absent ou refusé par Windows s'annonce dans la fenêtre « mic-warning ».
+    let warning = MicWarningWindow::new(windows.clone());
+    let gate = MicrophoneGate::new(Arc::new(WasapiProbe), Arc::new(warning.clone()));
     // La commande `window_ready` lit les fenêtres dans l'état de l'app ; le service en tient une copie.
-    app.manage(RecordingService::new(
-        shared,
-        Arc::new(windows.clone()),
-        Arc::clone(notifier),
-    ));
+    app.manage(
+        RecordingService::new(shared, Arc::new(windows.clone()), Arc::clone(notifier))
+            .with_microphone_gate(Arc::new(gate)),
+    );
     app.manage(windows);
+    app.manage(warning);
 }
 
 /// Raccourci Ctrl + Maj + R. S'il est déjà pris, le menu de l'icône reste utilisable ; l'infobulle
@@ -245,7 +254,13 @@ pub fn run() {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init())
-        .invoke_handler(tauri::generate_handler![window_ready, stop_recording])
+        .invoke_handler(tauri::generate_handler![
+            window_ready,
+            stop_recording,
+            mic_warning_kind,
+            answer_mic_warning,
+            open_microphone_settings
+        ])
         .setup(setup)
         .build(tauri::generate_context!())
         .expect("échec du démarrage de Wouzz");

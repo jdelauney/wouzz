@@ -12,7 +12,7 @@ use super::capture_watch::CaptureWatch;
 use super::infrastructure::system_context;
 use super::session::{RecordingSession, SessionError, StartContext};
 use super::shared_recording::SharedRecording;
-use super::{Notice, Notifier, RecorderError, RecordingControls};
+use super::{MicrophoneGate, Notice, Notifier, RecorderError, RecordingControls, VoicePlan};
 
 /// Mesure de la capture, deux fois par seconde : un écran débranché se voit en moins d'une seconde.
 const CAPTURE_CHECK_INTERVAL: Duration = Duration::from_millis(500);
@@ -28,6 +28,8 @@ pub enum ToggleOutcome {
     Stopped,
     /// Un démarrage ou un arrêt était déjà en cours, ou rien à arrêter : cet appui est ignoré.
     Busy,
+    /// Le créateur a annulé à l'avertissement du micro : rien n'a démarré, aucun fichier n'existe.
+    Cancelled,
     Failed(SessionError),
 }
 
@@ -37,6 +39,8 @@ pub struct RecordingService {
     controls: Arc<dyn RecordingControls>,
     notifier: Arc<dyn Notifier>,
     capture_check_interval: Duration,
+    /// Contrôle du micro avant le compte à rebours ; sans lui, la vidéo part toujours avec la voix.
+    microphone_gate: Option<Arc<MicrophoneGate>>,
 }
 
 impl RecordingService {
@@ -50,7 +54,15 @@ impl RecordingService {
             controls,
             notifier,
             capture_check_interval: CAPTURE_CHECK_INTERVAL,
+            microphone_gate: None,
         }
+    }
+
+    /// Branche le contrôle du micro : avant chaque démarrage, un micro absent ou refusé par Windows
+    /// donne lieu à un avertissement.
+    pub fn with_microphone_gate(mut self, gate: Arc<MicrophoneGate>) -> Self {
+        self.microphone_gate = Some(gate);
+        self
     }
 
     /// Espace entre deux mesures de la capture (les tests le réduisent pour ne pas attendre).
@@ -86,8 +98,35 @@ impl RecordingService {
         if session.state().is_recording() {
             return self.stop_session(&mut session);
         }
+        let Some(gate) = self.microphone_gate.clone() else {
+            return self.start_with_voice(&mut session, context, true);
+        };
+        // L'avertissement attend le créateur aussi longtemps qu'il faut : le verrou est rendu, pour
+        // que « Quitter », la barre et les surveillances ne restent pas bloqués derrière lui.
+        drop(session);
+        let has_voice = match gate.decide() {
+            None => return ToggleOutcome::Busy,
+            Some(VoicePlan::Cancelled) => return ToggleOutcome::Cancelled,
+            Some(VoicePlan::WithVoice) => true,
+            Some(VoicePlan::WithoutVoice) => false,
+        };
+        match self.shared.try_lock() {
+            Some(mut session) => self.start_with_voice(&mut session, context, has_voice),
+            None => ToggleOutcome::Busy,
+        }
+    }
+
+    fn start_with_voice(
+        &self,
+        session: &mut RecordingSession,
+        context: impl FnOnce() -> Result<StartContext, SessionError>,
+        has_voice: bool,
+    ) -> ToggleOutcome {
         match context() {
-            Ok(context) => self.start_session(&mut session, &context),
+            Ok(context) => {
+                session.choose_voice(has_voice);
+                self.start_session(session, &context)
+            }
             Err(error) => ToggleOutcome::Failed(error),
         }
     }

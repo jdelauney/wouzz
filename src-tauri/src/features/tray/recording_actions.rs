@@ -51,7 +51,8 @@ fn perform_recording_action<R: Runtime>(
         return ToggleOutcome::Busy;
     };
     let outcome = action(&controls.service);
-    if matches!(outcome, ToggleOutcome::Busy) {
+    // Appui ignoré ou annulé à l'avertissement du micro : rien n'a changé, rien à remettre à jour.
+    if matches!(outcome, ToggleOutcome::Busy | ToggleOutcome::Cancelled) {
         return outcome;
     }
     if matches!(outcome, ToggleOutcome::Started) {
