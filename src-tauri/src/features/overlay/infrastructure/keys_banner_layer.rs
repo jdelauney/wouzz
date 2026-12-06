@@ -42,7 +42,7 @@ impl KeysBannerLayer {
         })
     }
 
-    /// Montre le raccourci reçu, à la place de celui en cours.
+    /// Ajoute le raccourci reçu à la suite de ceux en cours (ou fait monter son compteur).
     pub fn show(&mut self, event: KeyEvent) {
         self.banner.show(event.text, event.at);
     }
@@ -63,14 +63,14 @@ impl KeysBannerLayer {
     /// À chaque image : masque le bandeau quand son temps est écoulé, sinon le dessine et le pose
     /// sur l'écran du curseur.
     pub fn draw_frame(&mut self, now: Instant, cursor: POINT) {
-        if self.banner.text_at(now).is_none() {
+        let Some(text) = self.banner.text_at(now) else {
             self.hide();
             return;
-        }
+        };
         if !self.use_screen_scale(monitor_dpi(cursor)) {
             return;
         }
-        let redrawn = self.redraw_if_text_changed(now);
+        let redrawn = self.redraw_if_text_changed(&text);
         self.place(cursor, redrawn);
     }
 
@@ -92,8 +92,8 @@ impl KeysBannerLayer {
     }
 
     /// Redessine si le texte a changé ; `true` si l'image a été refaite.
-    fn redraw_if_text_changed(&mut self, now: Instant) -> bool {
-        let (Some(canvas), Some(text)) = (self.canvas.as_ref(), self.banner.text_at(now)) else {
+    fn redraw_if_text_changed(&mut self, text: &str) -> bool {
+        let Some(canvas) = self.canvas.as_ref() else {
             return false;
         };
         if self.drawn_text.as_deref() == Some(text) || canvas.draw(text).is_err() {

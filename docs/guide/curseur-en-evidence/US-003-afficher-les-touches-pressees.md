@@ -52,27 +52,27 @@ Statut : ✅ terminée · US-003
 
 ### T8 – Enchaîner les raccourcis dans l'ordre, et regrouper les répétitions
 
-Statut : ⬜ à faire · US-003
+Statut : ✅ terminée · US-003
 
 > Ctrl + C puis Ctrl + V s'affichent dans l'ordre sans se chevaucher ; Ctrl + Z pressé trois fois s'affiche « Ctrl + Z ×3 »
 
 - ⚠️ Action de votre part : Tests : aucun (rythme rapide : « Ctrl + C puis Ctrl + V… », « Ctrl + Z pressé trois fois… » sont `@manuel`)
-- [ ] 🔵 Réaliser
+- [x] 🔵 Réaliser
   ```
   /pulse:implement US-003 T8
   ```
-- [ ] 🔵 Relire, puis tester vous-même
+- [x] 🔵 Relire, puis tester vous-même
   ```
   /pulse:review T8
   ```
-- [ ] 🔵 Enregistrer la version
+- [x] 🔵 Enregistrer la version
   ```
   /pulse:commit
   ```
 - ⚪ Ou les trois d'un coup, avec des points d'arrêt : `/pulse:spirc US-003 T8`
 
 🧪 Ce que vous vérifierez : US-003 critère 4 – Ctrl + C puis Ctrl + V en moins d'une seconde : les deux dans l'ordre ; US-003 critère 1 – Ctrl + Z trois fois : « Ctrl + Z ×3 »
-📄 Fichiers concernés : à modifier : `src-tauri/src/features/overlay/domain/keys_banner.rs`, `src-tauri/src/features/overlay/infrastructure/overlay_window.rs`
+📄 Fichiers concernés : à modifier : `src-tauri/src/features/overlay/domain/keys_banner.rs`, `src-tauri/src/features/overlay/infrastructure/keys_banner_layer.rs`
 
 ### T9 – Afficher aussi la frappe, sur option, jamais dans un mot de passe
 
@@ -80,7 +80,6 @@ Statut : ⬜ à faire · US-003
 
 > la case « Afficher aussi la frappe » du menu de l'icône (décochée au lancement) fait apparaître le texte tapé au fil de la frappe, effacé environ deux secondes après la dernière touche ; rien dans un champ de mot de passe
 
-- ⚠️ Avant : terminer et enregistrer T8 – Enchaîner les raccourcis dans l'ordre, et regrouper les répétitions.
 - ⚠️ Action de votre part : Tests : « Option "Afficher aussi la frappe" cochée et champ de mot de passe : rien ne s'affiche » (intégration, `@securite`) ; « Option cochée : la phrase tapée s'affiche » est `@manuel`
 - [ ] 🔵 Réaliser
   ```
