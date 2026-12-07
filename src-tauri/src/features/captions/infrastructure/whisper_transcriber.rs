@@ -1,0 +1,105 @@
+// Adaptateur de `whisper-rs` 0.16.0 (whisper.cpp sur le processeur) : seul endroit qui connaît
+// whisper. Il traduit ses segments (centièmes de seconde) en `Segment` du projet (millisecondes).
+// Langue fixée au français ; avancement et arrêt passent par les rappels de `FullParams`.
+
+use std::path::PathBuf;
+use std::sync::atomic::Ordering;
+use std::thread;
+
+use whisper_rs::{FullParams, SamplingStrategy, WhisperContext, WhisperContextParameters};
+
+use crate::features::captions::domain::caption_cues::Segment;
+use crate::features::captions::{TranscribeError, Transcriber, TranscriptionControl};
+
+/// Langue de la transcription (code de whisper) : le français, seule langue de la première version.
+const LANGUAGE: &str = "fr";
+/// Un centième de seconde de whisper, en millisecondes.
+const CENTISECOND_MS: i64 = 10;
+/// En dessous de 0,1 s de voix (16 kHz), whisper refuse l'entrée : rien à transcrire.
+const MIN_SAMPLES: usize = 1_600;
+/// Fils de calcul au plus : au-delà, whisper.cpp ne va pas plus vite et le PC se fige.
+const MAX_THREADS: usize = 8;
+
+pub struct WhisperTranscriber {
+    model: PathBuf,
+}
+
+impl WhisperTranscriber {
+    pub fn new(model: PathBuf) -> Self {
+        Self { model }
+    }
+}
+
+impl Transcriber for WhisperTranscriber {
+    fn transcribe(
+        &self,
+        voice: &[f32],
+        control: TranscriptionControl,
+    ) -> Result<Vec<Segment>, TranscribeError> {
+        if voice.len() < MIN_SAMPLES {
+            return Ok(Vec::new());
+        }
+        let context =
+            WhisperContext::new_with_params(&self.model, WhisperContextParameters::default())
+                .map_err(|error| failed("modèle illisible", &error))?;
+        let mut state = context
+            .create_state()
+            .map_err(|error| failed("état de whisper", &error))?;
+        let cancel = control.cancel.clone();
+        state
+            .full(french_params(control), voice)
+            .map_err(|error| failed("transcription", &error))?;
+        if cancel.load(Ordering::Relaxed) {
+            return Err(TranscribeError::Cancelled);
+        }
+        Ok(state
+            .as_iter()
+            .map(|segment| to_segment(&segment))
+            .collect())
+    }
+}
+
+/// Les réglages : glouton (le plus rapide), français, rien d'imprimé, avancement et arrêt branchés.
+fn french_params(control: TranscriptionControl) -> FullParams<'static, 'static> {
+    let mut params = FullParams::new(SamplingStrategy::Greedy { best_of: 1 });
+    params.set_language(Some(LANGUAGE));
+    params.set_translate(false);
+    params.set_n_threads(thread_count());
+    params.set_print_special(false);
+    params.set_print_progress(false);
+    params.set_print_realtime(false);
+    params.set_print_timestamps(false);
+    let TranscriptionControl {
+        cancel,
+        mut progress,
+    } = control;
+    params.set_progress_callback_safe(move |percent: i32| progress(percent));
+    // Piège de whisper-rs 0.16.0 : `set_abort_callback_safe` relit sa donnée comme le type EXACT de la
+    // fermeture alors qu'il l'a rangée dans un `Box<dyn FnMut>`. Passer ce `Box<dyn FnMut>` comme
+    // type de la fermeture rend les deux lectures identiques (sinon, l'arrêt est vu à tort au départ).
+    let abort: Box<dyn FnMut() -> bool> = Box::new(move || cancel.load(Ordering::Relaxed));
+    params.set_abort_callback_safe(abort);
+    params
+}
+
+fn thread_count() -> i32 {
+    let cores = thread::available_parallelism().map_or(4, usize::from);
+    cores.min(MAX_THREADS) as i32
+}
+
+fn to_segment(segment: &whisper_rs::WhisperSegment<'_>) -> Segment {
+    Segment {
+        start_ms: segment.start_timestamp() * CENTISECOND_MS,
+        end_ms: segment.end_timestamp() * CENTISECOND_MS,
+        text: segment
+            .to_str_lossy()
+            .map(|text| text.into_owned())
+            .unwrap_or_default(),
+    }
+}
+
+/// Le détail de whisper va au journal ; l'appelant ne reçoit qu'une erreur du projet.
+fn failed(step: &str, error: &whisper_rs::WhisperError) -> TranscribeError {
+    eprintln!("sous-titres : {step} ({error})");
+    TranscribeError::Failed
+}

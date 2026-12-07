@@ -154,7 +154,7 @@ Classes et patrons de conception : `CaptionCues` (domaine, valeurs pures) · `Tr
 
 > US terminée quand : « Sous-titres » coché, l'arrêt d'un enregistrement donne, en moins de temps que la vidéo et sans Internet une fois le modèle présent, un `.srt` en français de la seule voix du créateur, du même nom que la vidéo ; sans parole, un message et aucun fichier.
 
-- [ ] **T37 – Cocher « Sous-titres » et trouver le .srt de sa voix à côté de la vidéo** · US-012
+- [x] **T37 – Cocher « Sous-titres » et trouver le .srt de sa voix à côté de la vidéo** · US-012
   - Objectif : la case « Sous-titres » du menu de l'icône, gardée d'un lancement à l'autre ; cochée, l'arrêt de l'enregistrement produit `<nom de la vidéo>.srt` en français, de la voix seule, répliques de deux lignes de 42 caractères au plus, de 1 à 7 s, calées sur la vidéo (modèle posé à la main pour cette tâche)
   - Dépend de : T30 (mélange de US-014), T32 (pauses de US-015)
   - Fichiers : à créer : `src-tauri/src/features/captions/mod.rs`, `src-tauri/src/features/captions/domain/caption_cues.rs`, `src-tauri/src/features/captions/infrastructure/whisper_transcriber.rs`, `src-tauri/src/features/captions/infrastructure/voice_copy.rs`, `src-tauri/tests/caption_cues.rs` · à modifier : `src-tauri/Cargo.toml`, `src-tauri/src/features/recording/voice_feed.rs`, `src-tauri/src/features/recording/finish.rs`, `src-tauri/src/features/settings/mod.rs`, `src-tauri/src/features/tray/menu_items.rs`, `src-tauri/src/features/tray/mod.rs`, `src-tauri/src/lib.rs`
@@ -207,3 +207,6 @@ Classes et patrons de conception : `CaptionCues` (domaine, valeurs pures) · `Tr
 | Date | Tâche | Commit | Remarque (écart, limite connue, idée pour plus tard) |
 |---|---|---|---|
 | 2026-12-07 | — | — | plan validé ; avertissements gardés : T37 (12 fichiers), T38 (4), T39 (8), T40 (4) |
+| 2026-12-07 | T37 | — | plan modifié : votre décision, un seul modèle téléchargé pour le développement, `ggml-small-q5_1.bin` (≈ 190 Mo) ; la mesure ne porte que sur lui (8 min transcrites en 8 min au plus) ; s'il ne tient pas le seuil, arrêt et question |
+| 2026-12-07 | T37 | — | plan modifié : votre décision, la mesure de performance se fait sur 1 min de voix (1 min transcrite en 1 min au plus) au lieu de 8 min |
+| 2026-12-07 | T37 | feat(T37): écrit le .srt de la voix à côté de la vidéo | mode autonome · test reporté · rythme rapide · relecture de l'US à la fin ; mesure : `ggml-small-q5_1.bin`, 60 s de voix de synthèse française transcrites en 6,3 à 6,7 s (0,10 à 0,11 du temps réel, seuil tenu) ; écarts : copie de la voix branchée dans `frame_writer.rs` avant le mélange (`voice_feed.rs` et `finish.rs` intacts), `screen_recorder.rs`, `audio_start.rs`, `shared_recording.rs` modifiés, `whisper-rs` =0.16.0 ajouté (13 paquets) ; piège : `set_abort_callback_safe` de whisper-rs 0.16.0 exige un `Box<dyn FnMut() -> bool>` ; choix à confirmer : modèle absent → aucun .srt en silence jusqu'à T39, « Enregistrer sans voix » sans son du PC → aucun .srt, durée minimale de 1 s qui cède devant l'absence de chevauchement ; whisper.cpp compilé en 47 s ; 14 tests, 1 mesure ignorée, suite verte (lib 166) |

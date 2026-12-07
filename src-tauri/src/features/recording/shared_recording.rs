@@ -10,6 +10,7 @@ use super::disk_guard::DiskGuard;
 use super::infrastructure::screen_recorder::ScreenRecorder;
 use super::session::RecordingSession;
 use super::{SystemSoundOption, VoiceLossKind};
+use crate::features::captions::CaptionService;
 use crate::features::zoom::LiveZoomState;
 
 /// Attente maximale d'un appui quand une surveillance tient la session : son coup d'œil dure des
@@ -26,8 +27,10 @@ impl SharedRecording {
         disk_guard: DiskGuard,
         zoom: LiveZoomState,
         system_sound: SystemSoundOption,
+        captions: CaptionService,
     ) -> Self {
-        let session = RecordingSession::new(Box::new(ScreenRecorder::new(zoom, system_sound)));
+        let recorder = ScreenRecorder::new(zoom, system_sound, captions);
+        let session = RecordingSession::new(Box::new(recorder));
         Self::from_session(session.with_disk_guard(disk_guard))
     }
 

@@ -4,13 +4,16 @@
 // « Afficher aussi la frappe » (en mémoire seulement : décochée à chaque lancement).
 
 use crate::features::camera::CameraBubble;
+use crate::features::captions::CaptionOption;
 use crate::features::input::TypingOption;
 use crate::features::overlay::EffectsState;
 use crate::features::recording::infrastructure::screen_watch::ScreenWatch;
 use crate::features::recording::{RecordingService, SystemSoundOption};
+use crate::features::settings::SettingsService;
 use menu_items::{
-    ID_QUIT, ID_TOGGLE_CAMERA_BUBBLE, ID_TOGGLE_EFFECTS, ID_TOGGLE_PAUSE, ID_TOGGLE_RECORDING,
-    ID_TOGGLE_SYSTEM_SOUND, ID_TOGGLE_TYPING, MenuItems, system_sound_label, toggle_label,
+    ID_QUIT, ID_TOGGLE_CAMERA_BUBBLE, ID_TOGGLE_CAPTIONS, ID_TOGGLE_EFFECTS, ID_TOGGLE_PAUSE,
+    ID_TOGGLE_RECORDING, ID_TOGGLE_SYSTEM_SOUND, ID_TOGGLE_TYPING, InitialState, MenuItems,
+    system_sound_label, toggle_label,
 };
 use recording_actions::{quit_wouzz, run_recording_action};
 use tauri::menu::{Menu, MenuEvent};
@@ -62,6 +65,7 @@ struct MenuControls<R: Runtime> {
     effects: EffectsState,
     typing: TypingOption,
     system_sound: SystemSoundOption,
+    captions: CaptionOption,
     camera: CameraBubble,
     service: RecordingService,
     base_tooltip: &'static str,
@@ -74,13 +78,17 @@ pub fn start<R: Runtime>(app: &AppHandle<R>, status: StartupStatus) -> tauri::Re
     let effects = app.state::<EffectsState>().inner().clone();
     let typing = app.state::<TypingOption>().inner().clone();
     let system_sound = app.state::<SystemSoundOption>().inner().clone();
+    let captions = app.state::<CaptionOption>().inner().clone();
     let service = app.state::<RecordingService>().inner().clone();
     let camera = app.state::<CameraBubble>().inner().clone();
     let items = MenuItems::new(
         app,
-        effects.is_active(),
-        typing.is_enabled(),
-        system_sound.is_enabled(),
+        &InitialState {
+            effects_active: effects.is_active(),
+            typing_enabled: typing.is_enabled(),
+            system_sound_enabled: system_sound.is_enabled(),
+            captions_enabled: captions.is_enabled(),
+        },
     )?;
     let menu = items.menu(app)?;
     // Les contrôles restent dans l'état de l'app : la barre d'enregistrement passe par eux aussi.
@@ -88,6 +96,7 @@ pub fn start<R: Runtime>(app: &AppHandle<R>, status: StartupStatus) -> tauri::Re
         effects,
         typing,
         system_sound,
+        captions,
         camera,
         service,
         base_tooltip: tooltip(status),
@@ -133,6 +142,7 @@ fn handle_menu_event<R: Runtime>(
             }
         }
         ID_TOGGLE_SYSTEM_SOUND => toggle_system_sound(controls),
+        ID_TOGGLE_CAPTIONS => toggle_captions(app, controls),
         ID_TOGGLE_RECORDING => {
             // Le curseur est sur l'icône : l'écran enregistré est celui où le créateur travaillait.
             let screen = app
@@ -209,6 +219,22 @@ fn toggle_system_sound<R: Runtime>(controls: &MenuControls<R>) {
         || items.system_sound.set_text(label).is_err()
     {
         eprintln!("Mise à jour du menu impossible");
+    }
+}
+
+/// Coche ou décoche « Sous-titres » : lue au démarrage de l'enregistrement suivant, et gardée dans
+/// les réglages pour le prochain lancement. La case se recale sur l'état en mémoire, qui fait foi.
+fn toggle_captions<R: Runtime>(app: &AppHandle<R>, controls: &MenuControls<R>) {
+    let is_enabled = controls.captions.toggle();
+    if controls.items.captions.set_checked(is_enabled).is_err() {
+        eprintln!("Mise à jour du menu impossible");
+    }
+    if app
+        .state::<SettingsService>()
+        .save_captions_enabled(is_enabled)
+        .is_err()
+    {
+        eprintln!("Réglages : la case « Sous-titres » n'a pas pu être gardée");
     }
 }
 

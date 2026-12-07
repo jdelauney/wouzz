@@ -18,11 +18,13 @@ use windows_capture::settings::{
     MinimumUpdateIntervalSettings, SecondaryWindowSettings, Settings,
 };
 
-use super::audio_start::open_audio;
+use super::audio_start::{AudioStart, open_audio};
 use super::frame_writer::{CaptureJob, FrameWriter, log_failure};
 use super::microphone::VoiceThread;
 use super::qpc;
 use super::system_sound::SystemSoundThread;
+use crate::features::captions::CaptionService;
+use crate::features::captions::infrastructure::voice_copy::VoiceCopy;
 use crate::features::recording::domain::av_clock::{AvClock, VOICE_SAMPLE_RATE};
 use crate::features::recording::domain::video_format::{FRAME_RATE, VideoFormat};
 use crate::features::recording::{
@@ -58,10 +60,18 @@ pub struct ScreenRecorder {
     voice_fallback: bool,
     /// Le zoom en direct, dont la vidéo reprend la zone affichée.
     zoom: LiveZoomState,
+    /// Les sous-titres : copie de la voix au démarrage, transcription à l'arrêt.
+    captions: CaptionService,
+    /// Ce qu'il faut transcrire à l'arrêt : la copie de la voix et la vidéo qu'elle accompagne.
+    pending_captions: Option<(VoiceCopy, PathBuf)>,
 }
 
 impl ScreenRecorder {
-    pub fn new(zoom: LiveZoomState, system_sound_option: SystemSoundOption) -> Self {
+    pub fn new(
+        zoom: LiveZoomState,
+        system_sound_option: SystemSoundOption,
+        captions: CaptionService,
+    ) -> Self {
         Self {
             capture: None,
             voice: None,
@@ -72,6 +82,8 @@ impl ScreenRecorder {
             is_voice_enabled: true,
             voice_fallback: false,
             zoom,
+            captions,
+            pending_captions: None,
         }
     }
 }
@@ -109,7 +121,9 @@ impl Recorder for ScreenRecorder {
         let monitor = Monitor::from_raw_hmonitor(screen.handle as *mut c_void);
         let clock: SharedClock = Arc::new(Mutex::new(AvClock::new(VOICE_SAMPLE_RATE)));
         let sound = self.system_sound_option.is_enabled();
-        let audio = open_audio(&clock, self.is_voice_enabled, sound);
+        let mut audio = open_audio(&clock, self.is_voice_enabled, sound);
+        let copy = self.attach_voice_copy(&mut audio);
+        let video = file.clone();
         let job = CaptureJob {
             file,
             size: VideoFormat::output_size(screen.width, screen.height),
@@ -121,9 +135,13 @@ impl Recorder for ScreenRecorder {
         let settings = capture_settings(monitor, job);
         let capture = FrameWriter::start_free_threaded(settings).map_err(|error| {
             log_failure(&error.to_string());
+            if let Some(copy) = &copy {
+                copy.delete();
+            }
             RecorderError::Start
         })?;
         self.capture = Some(capture);
+        self.pending_captions = copy.map(|copy| (copy, video));
         self.clock = Some(clock);
         self.voice = audio.voice;
         self.system_sound = audio.system;
@@ -158,8 +176,10 @@ impl Recorder for ScreenRecorder {
         // un échec de la clôture ; seul le fichier clos compte alors.
         let stop_failed = stopped.is_err() && !ended_alone;
         if stop_failed || finished.is_err() {
+            self.drop_captions();
             return Err(RecorderError::Finish);
         }
+        self.start_captions();
         Ok(())
     }
 
@@ -209,6 +229,31 @@ impl Recorder for ScreenRecorder {
             Some(voice) => voice.loss.kind(),
             None if self.is_voice_enabled => Some(VoiceLossKind::Unavailable),
             None => None,
+        }
+    }
+}
+
+impl ScreenRecorder {
+    /// Case « Sous-titres » cochée : la voix est aussi copiée, avant le mélange avec le son du PC.
+    /// Sans piste de voix (« Enregistrer sans voix »), rien à copier.
+    fn attach_voice_copy(&self, audio: &mut AudioStart) -> Option<VoiceCopy> {
+        let link = audio.link.as_mut()?;
+        let (copy, writer) = self.captions.begin_copy()?;
+        link.copy = Some(writer);
+        Some(copy)
+    }
+
+    /// La vidéo est finalisée : la transcription part sur un fil à part, sans la retarder.
+    fn start_captions(&mut self) {
+        if let Some((copy, video)) = self.pending_captions.take() {
+            self.captions.transcribe_in_background(copy, video);
+        }
+    }
+
+    /// La vidéo n'a pas pu être finalisée : pas de sous-titres, et la copie de la voix s'efface.
+    fn drop_captions(&mut self) {
+        if let Some((copy, _)) = self.pending_captions.take() {
+            copy.delete();
         }
     }
 }

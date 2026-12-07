@@ -85,5 +85,6 @@ fn voice_link(voice: &VoiceThread, system: Option<&SystemSoundThread>) -> Option
         sink_port: voice.sink_port()?,
         loss: voice.loss.clone(),
         system: system.map(SystemSoundThread::track),
+        copy: None,
     })
 }

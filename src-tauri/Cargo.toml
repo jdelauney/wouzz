@@ -26,6 +26,7 @@ windows = { version = "=0.101.0", features = ["Foundation_Numerics", "Win32_Foun
 windows-capture = "=2.0.1"
 tauri-plugin-notification = "=2.8.1"
 wasapi = "=0.28.0"
+whisper-rs = "=0.16.0"
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration

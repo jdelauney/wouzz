@@ -3,6 +3,7 @@
 
 pub mod features {
     pub mod camera;
+    pub mod captions;
     pub mod input;
     pub mod overlay;
     pub mod recording;
@@ -21,6 +22,7 @@ use features::camera::infrastructure::bubble_window::BubbleWindow;
 use features::camera::infrastructure::camera_warning_window::{
     CameraWarningWindow, camera_warning_problem, close_camera_warning, open_camera_settings,
 };
+use features::captions::{CaptionOption, CaptionService};
 use features::input::infrastructure::focus_watcher::UiaFocusWatcher;
 use features::input::infrastructure::hotkey::GlobalHotkeys;
 use features::input::infrastructure::keyboard_hook::KeyboardHook;
@@ -88,7 +90,11 @@ fn manage_recording(app: &tauri::App, notifier: &Arc<dyn Notifier>) {
     // Décochée à chaque lancement ; le menu de l'icône la change, l'enregistreur la lit au démarrage.
     let system_sound = SystemSoundOption::default();
     app.manage(system_sound.clone());
-    let shared = SharedRecording::for_screen(guard, zoom, system_sound);
+    // La case « Sous-titres » garde son état d'un lancement à l'autre (réglages, lus avant ceci).
+    let captions_option = CaptionOption::new(app.state::<SettingsService>().captions_enabled());
+    app.manage(captions_option.clone());
+    let captions = CaptionService::for_app(captions_option);
+    let shared = SharedRecording::for_screen(guard, zoom, system_sound, captions);
     // Avant le compte à rebours, un micro absent ou refusé par Windows s'annonce dans la fenêtre « mic-warning ».
     let warning = MicWarningWindow::new(windows.clone());
     let gate = MicrophoneGate::new(Arc::new(WasapiProbe), Arc::new(warning.clone()));

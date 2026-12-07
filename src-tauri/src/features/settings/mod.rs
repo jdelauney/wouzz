@@ -36,6 +36,14 @@ pub struct Settings {
     /// ancien fichier reste lu tel quel.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub camera_bubble: Option<BubblePlace>,
+    /// La case « Sous-titres » du menu de l'icône. Facultative : absente d'un fichier d'avant US-012
+    /// (décochée), et omise tant qu'elle est décochée. Le format n'a pas changé de version.
+    #[serde(default, skip_serializing_if = "is_unchecked")]
+    pub captions_enabled: bool,
+}
+
+fn is_unchecked(value: &bool) -> bool {
+    !*value
 }
 
 impl Default for Settings {
@@ -45,6 +53,7 @@ impl Default for Settings {
             onboarding_done: false,
             active_preset: TUTORIAL_PRESET_NAME.to_string(),
             camera_bubble: None,
+            captions_enabled: false,
         }
     }
 }
@@ -129,6 +138,19 @@ impl SettingsService {
     pub fn save_camera_bubble(&self, place: BubblePlace) -> io::Result<()> {
         let mut updated = self.snapshot();
         updated.camera_bubble = Some(place.clamped());
+        self.store.save(&updated)?;
+        *self.current.lock().unwrap_or_else(PoisonError::into_inner) = updated;
+        Ok(())
+    }
+
+    pub fn captions_enabled(&self) -> bool {
+        self.snapshot().captions_enabled
+    }
+
+    /// Garde l'état de la case « Sous-titres » : écrit d'abord, retient ensuite.
+    pub fn save_captions_enabled(&self, is_enabled: bool) -> io::Result<()> {
+        let mut updated = self.snapshot();
+        updated.captions_enabled = is_enabled;
         self.store.save(&updated)?;
         *self.current.lock().unwrap_or_else(PoisonError::into_inner) = updated;
         Ok(())

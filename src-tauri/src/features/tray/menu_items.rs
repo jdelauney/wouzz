@@ -9,6 +9,7 @@ pub(super) const ID_TOGGLE_EFFECTS: &str = "toggle_effects";
 pub(super) const ID_TOGGLE_CAMERA_BUBBLE: &str = "toggle_camera_bubble";
 pub(super) const ID_TOGGLE_TYPING: &str = "toggle_typing";
 pub(super) const ID_TOGGLE_SYSTEM_SOUND: &str = "toggle_system_sound";
+pub(super) const ID_TOGGLE_CAPTIONS: &str = "toggle_captions";
 pub(super) const ID_QUIT: &str = "quit";
 const LABEL_START_RECORDING: &str = "Démarrer l'enregistrement";
 const LABEL_STOP_RECORDING: &str = "Arrêter l'enregistrement";
@@ -19,6 +20,7 @@ const LABEL_ENABLE_EFFECTS: &str = "Activer les effets";
 const LABEL_CAMERA_BUBBLE: &str = "Bulle caméra";
 const LABEL_SYSTEM_SOUND: &str = "Son du PC";
 const LABEL_SYSTEM_SOUND_NEXT: &str = "Son du PC (au prochain enregistrement)";
+const LABEL_CAPTIONS: &str = "Sous-titres";
 const LABEL_SHOW_TYPING: &str = "Afficher aussi la frappe";
 const ID_TYPING_WARNING: &str = "typing_warning";
 /// Entrée grisée sous la frappe : Wouzz masque les champs de mot de passe qu'il reconnaît, pas ceux
@@ -64,6 +66,14 @@ pub(super) fn pause_label(is_paused: bool) -> &'static str {
     }
 }
 
+/// L'état des cases et des libellés au moment où le menu se construit.
+pub(super) struct InitialState {
+    pub effects_active: bool,
+    pub typing_enabled: bool,
+    pub system_sound_enabled: bool,
+    pub captions_enabled: bool,
+}
+
 /// Les entrées du menu ; les premières changent de libellé ou de case pendant la vie de l'app.
 pub(super) struct MenuItems<R: Runtime> {
     pub record: MenuItem<R>,
@@ -74,17 +84,14 @@ pub(super) struct MenuItems<R: Runtime> {
     pub camera_bubble: CheckMenuItem<R>,
     pub typing: CheckMenuItem<R>,
     pub system_sound: CheckMenuItem<R>,
+    pub captions: CheckMenuItem<R>,
     typing_warning: MenuItem<R>,
     quit: MenuItem<R>,
 }
 
 impl<R: Runtime> MenuItems<R> {
-    pub fn new(
-        app: &AppHandle<R>,
-        effects_active: bool,
-        typing_enabled: bool,
-        system_sound_enabled: bool,
-    ) -> tauri::Result<Self> {
+    pub fn new(app: &AppHandle<R>, initial: &InitialState) -> tauri::Result<Self> {
+        let effects_active = initial.effects_active;
         Ok(Self {
             record: MenuItem::with_id(
                 app,
@@ -120,7 +127,7 @@ impl<R: Runtime> MenuItems<R> {
                 ID_TOGGLE_TYPING,
                 LABEL_SHOW_TYPING,
                 true,
-                typing_enabled,
+                initial.typing_enabled,
                 None::<&str>,
             )?,
             system_sound: CheckMenuItem::with_id(
@@ -128,7 +135,15 @@ impl<R: Runtime> MenuItems<R> {
                 ID_TOGGLE_SYSTEM_SOUND,
                 LABEL_SYSTEM_SOUND,
                 true,
-                system_sound_enabled,
+                initial.system_sound_enabled,
+                None::<&str>,
+            )?,
+            captions: CheckMenuItem::with_id(
+                app,
+                ID_TOGGLE_CAPTIONS,
+                LABEL_CAPTIONS,
+                true,
+                initial.captions_enabled,
                 None::<&str>,
             )?,
             typing_warning: MenuItem::with_id(
@@ -153,6 +168,7 @@ impl<R: Runtime> MenuItems<R> {
                 &self.typing,
                 &self.typing_warning,
                 &self.system_sound,
+                &self.captions,
                 &self.quit,
             ],
         )

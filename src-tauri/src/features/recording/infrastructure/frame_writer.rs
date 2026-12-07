@@ -13,6 +13,7 @@ use windows_capture::graphics_capture_api::InternalCaptureControl;
 use super::frame_scaler::{SourceImage, scale_region_flipped};
 use super::microphone::SinkPort;
 use super::video_encoding::{EncoderSink, SharedEncoder, create_encoder, lock_encoder};
+use crate::features::captions::infrastructure::voice_copy::{VoiceCopySink, VoiceCopyWriter};
 use crate::features::recording::domain::audio_mix::SharedTrack;
 use crate::features::recording::domain::video_format::VideoSize;
 use crate::features::recording::{AudioSink, MixingSink, SharedClock, VoiceLoss, VoiceLossKind};
@@ -28,6 +29,8 @@ pub(super) struct VoiceLink {
     pub(super) loss: VoiceLoss,
     /// Le son du PC, à mélanger à la voix ; `None` si la case est décochée ou la sortie son absente.
     pub(super) system: Option<SharedTrack>,
+    /// La copie de la voix pour les sous-titres, posée par l'enregistreur si la case est cochée.
+    pub(super) copy: Option<VoiceCopyWriter>,
 }
 
 /// La capture (Windows Graphics Capture) voit-elle déjà le grossissement plein écran de l'API
@@ -122,18 +125,11 @@ impl GraphicsCaptureApiHandler for FrameWriter {
     type Error = BoxError;
 
     fn new(context: Context<Self::Flags>) -> Result<Self, Self::Error> {
-        let job = context.flags;
-        let (encoder, voice) = create_encoder_or_silent(&job)?;
+        let mut job = context.flags;
+        let (encoder, has_voice) = create_encoder_or_silent(&job)?;
         let encoder: SharedEncoder = Arc::new(Mutex::new(Some(encoder)));
-        if let Some(link) = voice {
-            let sink: Box<dyn AudioSink> = Box::new(EncoderSink {
-                encoder: Arc::clone(&encoder),
-            });
-            // Avec le son du PC, la voix passe d'abord par le mélange.
-            let sink = match &link.system {
-                Some(track) => Box::new(MixingSink::new(sink, Arc::clone(track))),
-                None => sink,
-            };
+        if let Some(link) = job.voice.take().filter(|_| has_voice) {
+            let sink = voice_sink(link.system.as_ref(), link.copy, &encoder);
             // Le fil de la voix attend ce dépôt pour commencer à lire le micro.
             let _ = link.sink_port.send(sink);
         }
@@ -169,21 +165,39 @@ impl GraphicsCaptureApiHandler for FrameWriter {
     }
 }
 
-/// Crée l'encodeur avec la piste de voix prévue. Si l'encodeur la refuse, la vidéo part sans voix :
-/// la voix est marquée perdue (la barre se barre, le fil de la voix s'arrête).
-fn create_encoder_or_silent(
-    job: &CaptureJob,
-) -> Result<(VideoEncoder, Option<&VoiceLink>), BoxError> {
+/// Là où la voix est écrite : l'encodeur, précédé du mélange avec le son du PC si la case est cochée.
+/// La copie des sous-titres se place AVANT le mélange : elle ne reçoit que la voix du créateur.
+fn voice_sink(
+    system: Option<&SharedTrack>,
+    copy: Option<VoiceCopyWriter>,
+    encoder: &SharedEncoder,
+) -> Box<dyn AudioSink> {
+    let sink: Box<dyn AudioSink> = Box::new(EncoderSink {
+        encoder: Arc::clone(encoder),
+    });
+    let sink: Box<dyn AudioSink> = match system {
+        Some(track) => Box::new(MixingSink::new(sink, Arc::clone(track))),
+        None => sink,
+    };
+    match copy {
+        Some(copy) => Box::new(VoiceCopySink::new(sink, copy)),
+        None => sink,
+    }
+}
+
+/// Crée l'encodeur avec la piste de voix prévue ; dit si la voix y entre. Si l'encodeur la refuse, la
+/// vidéo part sans voix : la voix est marquée perdue (la barre se barre, le fil de la voix s'arrête).
+fn create_encoder_or_silent(job: &CaptureJob) -> Result<(VideoEncoder, bool), BoxError> {
     let voice = job.voice.as_ref();
     match create_encoder(&job.file, job.size, voice.is_some()) {
-        Ok(encoder) => Ok((encoder, voice)),
+        Ok(encoder) => Ok((encoder, voice.is_some())),
         // Une voix qui empêcherait la vidéo de démarrer ne vaut pas la vidéo : on la retire.
         Err(error) if voice.is_some() => {
             log_failure(&format!("piste de voix refusée, vidéo sans voix ({error})"));
             if let Some(link) = voice {
                 link.loss.mark(VoiceLossKind::Unavailable);
             }
-            Ok((create_encoder(&job.file, job.size, false)?, None))
+            Ok((create_encoder(&job.file, job.size, false)?, false))
         }
         Err(error) => Err(error.into()),
     }

@@ -21,7 +21,7 @@ Wouzz est une app de bureau Windows 11 construite avec Rust et Tauri 2 (cœur na
 | Connexion des utilisateurs (ou aucune) | aucune | — |
 | Code serveur (ou aucun) | aucun | — |
 | Hébergement | aucun (app installée) ; code dans un dépôt GitHub privé | — |
-| Services externes | aucun (100 % local, aucun envoi réseau) | — |
+| Services externes | aucun envoi de données : seul accès réseau, le téléchargement unique du modèle de transcription (Hugging Face, dépôt public `ggerganov/whisper.cpp`, en lecture, après accord du créateur, empreinte SHA-256 vérifiée) | — |
 | Tests automatiques | Rust : `cargo test` (tests dans le fichier + `src-tauri/tests/`) ; front : Vitest + Testing Library (jsdom) ; bout en bout : aucun | Vitest 5.1.2 ; `@testing-library/react` 16.3.3 ; jsdom 31.0.1 |
 | Qualité | `cargo fmt`, `cargo clippy` ; Biome (lint + format du front, hors Markdown) ; `tsc` (types) | Biome 2.6.10 |
 | Installeur | Bundler NSIS de Tauri → `Wouzz_x.y.z_x64-setup.exe` (non signé pour l'instant : avertissement SmartScreen) | — |
@@ -98,7 +98,7 @@ Le cœur Rust fait tout le travail lourd et garde toutes les données sur le PC.
 
 ## Données et contrôle d'accès
 
-- Où sont les données : sur le PC uniquement. Réglages et préréglages : `%APPDATA%\Wouzz\` (JSON). Vidéos et sous-titres : `Vidéos\Wouzz\`. Modèle de transcription : dans le dossier d'installation (fourni avec l'installeur ou copié une fois, à trancher à la spec de US-012).
+- Où sont les données : sur le PC uniquement. Réglages et préréglages : `%APPDATA%\Wouzz\` (JSON). Vidéos et sous-titres : `Vidéos\Wouzz\`. Modèle de transcription : `%LOCALAPPDATA%\Wouzz\models\ggml-small-q5_1.bin` (≈ 190 Mo, téléchargé une fois ; le dossier d'installation n'est pas inscriptible sans droits d'administrateur). Copie temporaire de la voix pendant la transcription : `%TEMP%\Wouzz\*.pcm`, effacée après usage.
 - Qui peut lire, créer, modifier, supprimer quoi : la session Windows du créateur seule (droits du système de fichiers).
 - Où ce contrôle est vérifié : par Windows (aucun serveur, aucun partage). Règles propres : les fenêtres de contrôle sont exclues de la capture ; l'affichage des touches se coupe dans un champ de mot de passe (vérifié dans le cœur Rust, pas dans l'interface).
 - Sauvegarde et restauration : aucune automatique ; un fichier de réglages abîmé est remplacé par le préréglage « Tutoriel » (US-016).
