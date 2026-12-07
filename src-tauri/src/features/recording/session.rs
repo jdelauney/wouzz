@@ -13,7 +13,9 @@ use super::domain::finished_video::FinishedVideo;
 use super::domain::recording_state::RecordingState;
 use super::domain::video_naming::LocalMoment;
 use super::infrastructure::video_folder;
-use super::{Recorder, RecorderError, RecordingControls, ScreenTarget, VoiceLossKind};
+use super::{
+    Recorder, RecorderError, RecordingControls, ScreenTarget, SystemSoundState, VoiceLossKind,
+};
 
 /// Pourquoi un démarrage ou un arrêt n'a pas eu lieu.
 #[derive(Debug)]
@@ -120,6 +122,15 @@ impl RecordingSession {
     /// Le créateur voulait la voix, et le micro est absent ou a disparu depuis le départ.
     pub fn has_lost_voice(&self) -> bool {
         self.voice_loss().is_some()
+    }
+
+    /// Ce que la vidéo en cours fait du son du PC (rien hors enregistrement).
+    pub fn system_sound(&self) -> SystemSoundState {
+        if self.state.is_recording() {
+            self.recorder.system_sound()
+        } else {
+            SystemSoundState::Off
+        }
     }
 
     pub fn state(&self) -> RecordingState {

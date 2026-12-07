@@ -35,3 +35,31 @@ describe("RecordingPill : voyant du micro", () => {
     expect(mic.className).toContain("after:-rotate-45");
   });
 });
+
+describe("RecordingPill : voyant du son du PC", () => {
+  afterEach(cleanup);
+
+  it("son du PC enregistré : une icône de haut-parleur le dit", () => {
+    render(
+      <RecordingPill
+        elapsedSeconds={5}
+        hasVoice
+        hasSystemSound
+        isStopping={false}
+        onStop={() => {}}
+      />,
+    );
+
+    expect(
+      screen.getByRole("img", { name: "Son du PC enregistré" }),
+    ).toBeDefined();
+  });
+
+  it("sans le son du PC : pas d'icône de haut-parleur", () => {
+    renderPill(true);
+
+    expect(
+      screen.queryByRole("img", { name: "Son du PC enregistré" }),
+    ).toBeNull();
+  });
+});

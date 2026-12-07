@@ -6,7 +6,7 @@ use std::thread;
 
 use tauri::{AppHandle, Manager, Runtime};
 
-use super::menu_items::recording_label;
+use super::menu_items::{recording_label, system_sound_label};
 use super::{MenuControls, TOOLTIP_RECORDING, TRAY_ID};
 use crate::features::input::infrastructure::hotkey::GlobalHotkeys;
 use crate::features::recording::{RecorderError, RecordingService, SessionError, ToggleOutcome};
@@ -76,6 +76,13 @@ fn refresh_menu_and_tooltip<R: Runtime>(
         .set_text(recording_label(is_recording))
     {
         eprintln!("Mise à jour du menu impossible : {error}");
+    }
+    // La vidéo est finie : le prochain enregistrement est celui de la case, le libellé redevient simple.
+    if !is_recording {
+        let _ = controls
+            .items
+            .system_sound
+            .set_text(system_sound_label(false));
     }
     let tooltip = match outcome {
         ToggleOutcome::Failed(error) => failure_tooltip(error).unwrap_or(controls.base_tooltip),

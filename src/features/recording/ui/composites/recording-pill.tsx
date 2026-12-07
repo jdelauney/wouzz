@@ -4,11 +4,14 @@ import "../recording.css";
 
 const MIC_LABEL_ACTIVE = "Micro actif";
 const MIC_LABEL_MUTED = "Sans voix";
+const SYSTEM_SOUND_LABEL = "Son du PC enregistré";
 
 interface RecordingPillProps {
   elapsedSeconds: number;
   /** La vidéo porte-t-elle la voix ? Sinon l'icône du micro est barrée. */
   hasVoice: boolean;
+  /** La vidéo porte-t-elle le son du PC ? Alors une icône de haut-parleur le dit. */
+  hasSystemSound?: boolean;
   isStopping: boolean;
   onStop: () => void;
 }
@@ -19,6 +22,7 @@ interface RecordingPillProps {
 export function RecordingPill({
   elapsedSeconds,
   hasVoice,
+  hasSystemSound = false,
   isStopping,
   onStop,
 }: RecordingPillProps) {
@@ -81,6 +85,30 @@ export function RecordingPill({
           <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
         </svg>
       </span>
+      {hasSystemSound && (
+        <span
+          data-tauri-drag-region
+          title={SYSTEM_SOUND_LABEL}
+          role="img"
+          aria-label={SYSTEM_SOUND_LABEL}
+          className="relative mx-0.5 inline-flex items-center justify-center text-(--texte-secondaire)"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            width="16"
+            height="16"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M11 5 6 9H3v6h3l5 4V5z" />
+            <path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" />
+          </svg>
+        </span>
+      )}
       <button
         type="button"
         onClick={onStop}

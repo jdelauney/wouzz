@@ -22,6 +22,8 @@ pub enum Notice {
     MicrophoneLost,
     /// La voix n'a pas pu démarrer (micro absent ou refusé, encodeur) : la vidéo part sans voix.
     VoiceUnavailable,
+    /// Aucune sortie son exploitable : la vidéo part sans le son du PC (la voix, elle, est gardée).
+    SystemSoundUnavailable,
     /// Windows refuse le zoom (grossissement de l'écran) : il ne s'allume pas.
     ZoomUnavailable,
 }
@@ -37,6 +39,7 @@ impl Notice {
             Self::CaptureStopped => "Enregistrement arrêté",
             Self::MicrophoneLost => "Micro débranché",
             Self::VoiceUnavailable => "Enregistrement sans voix",
+            Self::SystemSoundUnavailable => "Son du PC indisponible",
             Self::ZoomUnavailable => "Zoom indisponible",
         }
     }
@@ -70,6 +73,9 @@ impl Notice {
             Self::VoiceUnavailable => {
                 "La voix ne peut pas être enregistrée. L'enregistrement continue, sans voix."
             }
+            Self::SystemSoundUnavailable => {
+                "Le son du PC n'a pas pu être capté : aucune sortie son n'est disponible. L'enregistrement continue, sans le son du PC."
+            }
             Self::ZoomUnavailable => {
                 "Windows ne permet pas de grossir l'écran pour le moment. Le zoom ne s'est pas allumé ; le reste de Wouzz continue."
             }
@@ -81,7 +87,7 @@ impl Notice {
 mod tests {
     use super::*;
 
-    const ALL: [Notice; 10] = [
+    const ALL: [Notice; 11] = [
         Notice::DiskFullAtStart,
         Notice::DiskFullStopped,
         Notice::HotkeyTaken,
@@ -91,6 +97,7 @@ mod tests {
         Notice::CaptureStopped,
         Notice::MicrophoneLost,
         Notice::VoiceUnavailable,
+        Notice::SystemSoundUnavailable,
         Notice::ZoomUnavailable,
     ];
 
@@ -99,6 +106,13 @@ mod tests {
         let body = Notice::VoiceUnavailable.body();
         assert!(body.contains("L'enregistrement continue, sans voix"));
         assert_eq!(Notice::VoiceUnavailable.title(), "Enregistrement sans voix");
+    }
+
+    #[test]
+    fn system_sound_unavailable_says_the_recording_goes_on_without_it() {
+        let body = Notice::SystemSoundUnavailable.body();
+        assert!(body.contains("n'a pas pu être capté"));
+        assert!(body.contains("L'enregistrement continue"));
     }
 
     #[test]

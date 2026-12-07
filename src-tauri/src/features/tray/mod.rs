@@ -9,7 +9,7 @@ use crate::features::recording::infrastructure::screen_watch::ScreenWatch;
 use crate::features::recording::{RecordingService, SystemSoundOption};
 use menu_items::{
     ID_QUIT, ID_TOGGLE_EFFECTS, ID_TOGGLE_RECORDING, ID_TOGGLE_SYSTEM_SOUND, ID_TOGGLE_TYPING,
-    MenuItems, toggle_label,
+    MenuItems, system_sound_label, toggle_label,
 };
 use recording_actions::{quit_wouzz, run_recording_action};
 use tauri::menu::{Menu, MenuEvent};
@@ -134,9 +134,14 @@ fn handle_menu_event<R: Runtime>(
         }
         ID_TOGGLE_SYSTEM_SOUND => {
             // Lue au démarrage de l'enregistrement suivant ; la case se recale sur l'état en mémoire.
+            // Pendant un enregistrement, le libellé le dit : la vidéo en cours n'est pas touchée.
             let is_enabled = controls.system_sound.toggle();
-            if let Err(error) = controls.items.system_sound.set_checked(is_enabled) {
-                eprintln!("Mise à jour du menu impossible : {error}");
+            let label = system_sound_label(controls.service.is_recording());
+            let items = &controls.items;
+            if items.system_sound.set_checked(is_enabled).is_err()
+                || items.system_sound.set_text(label).is_err()
+            {
+                eprintln!("Mise à jour du menu impossible");
             }
         }
         ID_TOGGLE_RECORDING => {

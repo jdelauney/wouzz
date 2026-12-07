@@ -6,6 +6,7 @@ import { RecordingBar } from "./recording-bar";
 vi.mock("@/shared/lib/recording-api", () => ({
   listenRecordingStarted: vi.fn(),
   listenVoiceState: vi.fn(),
+  listenSystemSoundState: vi.fn(() => Promise.resolve(() => {})),
   notifyWindowReady: vi.fn(() => Promise.resolve()),
   requestStopRecording: vi.fn(() => Promise.resolve()),
 }));

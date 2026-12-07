@@ -15,7 +15,7 @@ use super::session::{RecordingSession, SessionError, StartContext};
 use super::shared_recording::SharedRecording;
 use super::{
     MicrophoneGate, Notice, Notifier, RecorderError, RecordingControls, ScreenTarget,
-    VoiceLossKind, VoicePlan,
+    SystemSoundState, VoiceLossKind, VoicePlan,
 };
 
 /// Mesure de la capture, deux fois par seconde : un écran débranché se voit en moins d'une seconde.
@@ -220,6 +220,16 @@ impl RecordingService {
         )
     }
 
+    /// L'icône de haut-parleur de la barre suit le son du PC de la vidéo ; sans sortie son, une
+    /// notification dit que la vidéo part sans lui.
+    fn announce_system_sound(&self, state: SystemSoundState) {
+        self.controls
+            .set_system_sound(state == SystemSoundState::Recorded);
+        if state == SystemSoundState::Unavailable {
+            self.notifier.notify(Notice::SystemSoundUnavailable);
+        }
+    }
+
     fn start_capture_watch(&self, stop: StopAction) -> CaptureWatch {
         let shared = self.shared.clone();
         let notifier = Arc::clone(&self.notifier);
@@ -268,6 +278,7 @@ impl RecordingService {
             Ok(_) => {
                 self.controls.show_bar();
                 self.controls.set_voice(session.has_voice());
+                self.announce_system_sound(session.system_sound());
                 ToggleOutcome::Started
             }
             Err(error) => {

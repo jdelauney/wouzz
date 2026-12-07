@@ -43,6 +43,22 @@ export function listenVoiceState(
   return listen<boolean>(VOICE_STATE_EVENT, (event) => onChange(event.payload));
 }
 
+// Nom de l'événement envoyé par le cœur quand la vidéo porte le son du PC : sa charge est vraie si
+// elle le porte (voir `control_windows.rs`).
+const SYSTEM_SOUND_STATE_EVENT = "system-sound-state";
+
+/**
+ * Écoute l'état du son du PC de la vidéo en cours ; `onChange` reçoit vrai si elle le porte.
+ * Renvoie la fonction qui arrête l'écoute.
+ */
+export function listenSystemSoundState(
+  onChange: (hasSystemSound: boolean) => void,
+): Promise<() => void> {
+  return listen<boolean>(SYSTEM_SOUND_STATE_EVENT, (event) =>
+    onChange(event.payload),
+  );
+}
+
 /** Quel avertissement du micro afficher : aucun micro branché, ou accès refusé par Windows. */
 export type MicWarningKind = "no-microphone" | "access-denied";
 

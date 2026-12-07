@@ -24,7 +24,8 @@ use super::system_sound::SystemSoundThread;
 use crate::features::recording::domain::av_clock::{AvClock, VOICE_SAMPLE_RATE};
 use crate::features::recording::domain::video_format::{FRAME_RATE, VideoFormat};
 use crate::features::recording::{
-    Recorder, RecorderError, ScreenTarget, SharedClock, SystemSoundOption, VoiceLossKind,
+    Recorder, RecorderError, ScreenTarget, SharedClock, SystemSoundOption, SystemSoundState,
+    VoiceLossKind,
 };
 use crate::features::zoom::LiveZoomState;
 use crate::features::zoom::domain::live_zoom::ScreenRect;
@@ -45,6 +46,8 @@ pub struct ScreenRecorder {
     system_sound: Option<SystemSoundThread>,
     /// La case « Son du PC » du menu, lue au démarrage de chaque enregistrement.
     system_sound_option: SystemSoundOption,
+    /// Ce que la vidéo en cours fait du son du PC (fixé au démarrage).
+    system_state: SystemSoundState,
     /// Faux après « Enregistrer sans voix » : le micro n'est alors pas ouvert.
     is_voice_enabled: bool,
     /// Le zoom en direct, dont la vidéo reprend la zone affichée.
@@ -58,31 +61,78 @@ impl ScreenRecorder {
             voice: None,
             system_sound: None,
             system_sound_option,
+            system_state: SystemSoundState::Off,
             is_voice_enabled: true,
             zoom,
         }
     }
 }
 
-/// Ouvre le micro par défaut et prépare son lien avec la capture. Sans micro exploitable, la
-/// vidéo part sans voix : le créateur en a déjà été averti avant le compte à rebours.
-fn open_voice(
-    with_system_sound: bool,
-) -> Option<(VoiceThread, Option<SystemSoundThread>, VoiceLink)> {
+/// Le son de la vidéo qui démarre : la voix, le son du PC, et leur lien avec la capture.
+struct AudioStart {
+    voice: Option<VoiceThread>,
+    system: Option<SystemSoundThread>,
+    link: Option<VoiceLink>,
+    system_state: SystemSoundState,
+}
+
+impl AudioStart {
+    /// Vidéo sans aucun son.
+    fn none(system_state: SystemSoundState) -> Self {
+        Self {
+            voice: None,
+            system: None,
+            link: None,
+            system_state,
+        }
+    }
+}
+
+/// Ouvre la sortie son si la case est cochée, puis la voix : le micro par défaut, ou une voix muette
+/// quand le créateur enregistre sans voix mais avec le son du PC. Sans micro exploitable, la vidéo
+/// part sans voix (le créateur en a déjà été averti avant le compte à rebours). Sans sortie son, la
+/// voix part seule et l'état « indisponible » déclenche la notification.
+fn open_audio(is_voice_enabled: bool, with_system_sound: bool) -> AudioStart {
     let clock: SharedClock = Arc::new(Mutex::new(AvClock::new(VOICE_SAMPLE_RATE)));
-    let thread = VoiceThread::open(Arc::clone(&clock)).ok()?;
-    let sink_port = thread.sink_port()?;
-    // Sans sortie son exploitable, la voix part seule (le voyant et la notification : T31).
     let system = with_system_sound
         .then(|| SystemSoundThread::open(Arc::clone(&clock)).ok())
         .flatten();
+    let opened = if is_voice_enabled {
+        VoiceThread::open(Arc::clone(&clock)).ok()
+    } else if system.is_some() {
+        VoiceThread::open_silent(Arc::clone(&clock)).ok()
+    } else {
+        None
+    };
+    let system_state = match (with_system_sound, system.is_some()) {
+        (false, _) => SystemSoundState::Off,
+        (true, true) => SystemSoundState::Recorded,
+        (true, false) => SystemSoundState::Unavailable,
+    };
+    let Some(voice) = opened else {
+        // Rien à mélanger sans voix : le son du PC s'arrête avec elle (fil fermé en quittant).
+        let state = if system.is_some() {
+            SystemSoundState::Off
+        } else {
+            system_state
+        };
+        return AudioStart::none(state);
+    };
+    let Some(sink_port) = voice.sink_port() else {
+        return AudioStart::none(SystemSoundState::Off);
+    };
     let link = VoiceLink {
         clock,
         sink_port,
-        loss: thread.loss.clone(),
+        loss: voice.loss.clone(),
         system: system.as_ref().map(SystemSoundThread::track),
     };
-    Some((thread, system, link))
+    AudioStart {
+        voice: Some(voice),
+        system,
+        link: Some(link),
+        system_state,
+    }
 }
 
 /// L'écran enregistré, en pixels du bureau (même repère que le zoom en direct).
@@ -116,19 +166,11 @@ impl Recorder for ScreenRecorder {
         }
         keep_com_alive();
         let monitor = Monitor::from_raw_hmonitor(screen.handle as *mut c_void);
-        let opened = if self.is_voice_enabled {
-            open_voice(self.system_sound_option.is_enabled())
-        } else {
-            None
-        };
-        let (voice, system, link) = match opened {
-            Some((voice, system, link)) => (Some(voice), system, Some(link)),
-            None => (None, None, None),
-        };
+        let audio = open_audio(self.is_voice_enabled, self.system_sound_option.is_enabled());
         let job = CaptureJob {
             file,
             size: VideoFormat::output_size(screen.width, screen.height),
-            voice: link,
+            voice: audio.link,
             screen: screen_rect(screen),
             zoom: self.zoom.clone(),
         };
@@ -138,8 +180,9 @@ impl Recorder for ScreenRecorder {
             RecorderError::Start
         })?;
         self.capture = Some(capture);
-        self.voice = voice;
-        self.system_sound = system;
+        self.voice = audio.voice;
+        self.system_sound = audio.system;
+        self.system_state = audio.system_state;
         Ok(())
     }
 
@@ -184,6 +227,10 @@ impl Recorder for ScreenRecorder {
     /// Sans voix demandée, sans micro à la réouverture ou micro disparu : non.
     fn has_voice(&self) -> bool {
         self.voice.as_ref().is_some_and(|voice| !voice.is_lost())
+    }
+
+    fn system_sound(&self) -> SystemSoundState {
+        self.system_state
     }
 
     /// Le micro a disparu, ou il ne s'est pas ouvert alors que la voix était demandée.

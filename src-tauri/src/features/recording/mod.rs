@@ -9,7 +9,7 @@ pub use domain::av_clock::AvClock;
 pub use domain::finished_video::{FinishedVideo, VideoState};
 pub use domain::notice::Notice;
 pub use domain::recording_state::{DiskLimits, RecordingState};
-pub use domain::system_sound_option::SystemSoundOption;
+pub use domain::system_sound_option::{SystemSoundOption, SystemSoundState};
 pub use domain::video_naming::LocalMoment;
 pub use microphone_gate::{
     MicChoice, MicStatus, MicrophoneGate, MicrophoneProbe, MicrophonePrompt, VoicePlan,
@@ -48,6 +48,7 @@ pub mod infrastructure {
     pub mod microphone_probe;
     pub mod screen_recorder;
     pub mod screen_watch;
+    pub mod silent_voice;
     pub mod system_context;
     pub mod system_sound;
     pub mod toast_notifier;
@@ -117,6 +118,10 @@ pub trait Recorder: Send {
     fn voice_loss(&self) -> Option<VoiceLossKind> {
         (!self.has_voice()).then_some(VoiceLossKind::Disappeared)
     }
+    /// Ce que la vidéo en cours fait du son du PC. Par défaut : rien (une doublure de test n'en capte pas).
+    fn system_sound(&self) -> SystemSoundState {
+        SystemSoundState::Off
+    }
 }
 
 /// Pourquoi la voix ne va pas à la vidéo : le micro a disparu en cours d'enregistrement, ou la voix
@@ -140,6 +145,8 @@ pub trait RecordingControls: Send + Sync {
     fn close_windows(&self);
     /// Dit à la barre si la vidéo porte la voix (icône du micro barrée sinon). Sans effet par défaut.
     fn set_voice(&self, _has_voice: bool) {}
+    /// Dit à la barre si la vidéo porte le son du PC (icône de haut-parleur). Sans effet par défaut.
+    fn set_system_sound(&self, _is_recorded: bool) {}
     /// L'arrêt commence : ouvre la fenêtre de fin de cette vidéo (« Finalisation… ») sur cet écran,
     /// sans attendre qu'elle s'affiche. Rend le numéro à donner à `video_finalized`. Par défaut,
     /// aucune fenêtre : une doublure de test n'en a pas.

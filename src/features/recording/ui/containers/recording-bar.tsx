@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import {
   listenRecordingStarted,
+  listenSystemSoundState,
   listenVoiceState,
   notifyWindowReady,
   requestStopRecording,
@@ -28,6 +29,8 @@ export function RecordingBar() {
   const [isStopping, setIsStopping] = useState(false);
   // Avec voix tant que le cœur ne dit pas le contraire (il le dit juste après le départ).
   const [hasVoice, setHasVoice] = useState(true);
+  // Sans le son du PC tant que le cœur ne dit pas le contraire.
+  const [hasSystemSound, setHasSystemSound] = useState(false);
   const elapsedSeconds = useElapsedSeconds(startedAt);
 
   useEffect(() => {
@@ -38,6 +41,7 @@ export function RecordingBar() {
     Promise.all([
       listenRecordingStarted(setStartedAt),
       listenVoiceState(setHasVoice),
+      listenSystemSoundState(setHasSystemSound),
     ])
       .then((stopListeners) => {
         if (isCancelled) {
@@ -73,6 +77,7 @@ export function RecordingBar() {
       <RecordingPill
         elapsedSeconds={elapsedSeconds}
         hasVoice={hasVoice}
+        hasSystemSound={hasSystemSound}
         isStopping={isStopping}
         onStop={stop}
       />

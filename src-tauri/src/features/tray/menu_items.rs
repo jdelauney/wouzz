@@ -13,6 +13,7 @@ const LABEL_STOP_RECORDING: &str = "Arrêter l'enregistrement";
 const LABEL_CUT_EFFECTS: &str = "Couper les effets";
 const LABEL_ENABLE_EFFECTS: &str = "Activer les effets";
 const LABEL_SYSTEM_SOUND: &str = "Son du PC";
+const LABEL_SYSTEM_SOUND_NEXT: &str = "Son du PC (au prochain enregistrement)";
 const LABEL_SHOW_TYPING: &str = "Afficher aussi la frappe";
 const ID_TYPING_WARNING: &str = "typing_warning";
 /// Entrée grisée sous la frappe : Wouzz masque les champs de mot de passe qu'il reconnaît, pas ceux
@@ -27,6 +28,15 @@ pub(super) fn toggle_label(effects_active: bool) -> &'static str {
         LABEL_CUT_EFFECTS
     } else {
         LABEL_ENABLE_EFFECTS
+    }
+}
+
+/// Libellé de la case « Son du PC » : pendant un enregistrement, un changement vaut pour le suivant.
+pub(super) fn system_sound_label(is_recording: bool) -> &'static str {
+    if is_recording {
+        LABEL_SYSTEM_SOUND_NEXT
+    } else {
+        LABEL_SYSTEM_SOUND
     }
 }
 

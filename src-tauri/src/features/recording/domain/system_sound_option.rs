@@ -5,6 +5,18 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+/// Ce que la vidéo en cours fait du son du PC.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum SystemSoundState {
+    /// Case décochée au démarrage : rien du PC n'entre dans la vidéo.
+    #[default]
+    Off,
+    /// Case cochée et sortie son captée : le son du PC est dans la vidéo.
+    Recorded,
+    /// Case cochée, mais aucune sortie son exploitable : la vidéo part sans le son du PC.
+    Unavailable,
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct SystemSoundOption {
     is_enabled: Arc<AtomicBool>,

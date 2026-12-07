@@ -175,6 +175,10 @@ impl RecordingControls for FinishWindows {
         self.controls.set_voice(has_voice);
     }
 
+    fn set_system_sound(&self, is_recorded: bool) {
+        self.controls.set_system_sound(is_recorded);
+    }
+
     /// L'ouverture d'une fenêtre se fait sur un fil à part : l'arrêt n'attend pas son affichage.
     fn show_finish(&self, video: FinishedVideo, screen: ScreenTarget) -> Option<u32> {
         let id = self.desk.register(video);

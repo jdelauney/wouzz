@@ -27,6 +27,8 @@ const BAR_LABEL: &str = "recording-bar";
 pub const EVENT_RECORDING_STARTED: &str = "recording-started";
 /// Événement envoyé à la barre quand la vidéo gagne ou perd la voix ; sa charge est vraie si elle l'a.
 pub const EVENT_VOICE_STATE: &str = "voice-state";
+/// Événement envoyé à la barre quand la vidéo porte le son du PC ; sa charge est vraie si elle le porte.
+pub const EVENT_SYSTEM_SOUND_STATE: &str = "system-sound-state";
 
 const COUNTDOWN_DURATION: Duration = Duration::from_secs(3);
 /// Temps laissé à une fenêtre pour charger son contenu avant qu'on s'en passe.
@@ -229,6 +231,12 @@ impl RecordingControls for ControlWindows {
     fn set_voice(&self, has_voice: bool) {
         // Barre déjà fermée (arrêt en cours) : il n'y a plus d'icône à mettre à jour.
         let _ = self.app.emit_to(BAR_LABEL, EVENT_VOICE_STATE, has_voice);
+    }
+
+    fn set_system_sound(&self, is_recorded: bool) {
+        let _ = self
+            .app
+            .emit_to(BAR_LABEL, EVENT_SYSTEM_SOUND_STATE, is_recorded);
     }
 }
 
