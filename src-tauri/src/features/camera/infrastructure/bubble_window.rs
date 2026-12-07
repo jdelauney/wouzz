@@ -15,6 +15,7 @@
 // que les arguments du navigateur diffèrent de ceux des autres fenêtres) et deux arguments qui
 // acceptent d'office la demande ; l'accès réel reste soumis aux paramètres de confidentialité de Windows.
 
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
@@ -37,8 +38,10 @@ pub const CAMERA_BUBBLE_LABEL: &str = "camera-bubble";
 const DATA_FOLDER: &str = "camera-bubble-webview";
 
 /// Les arguments par défaut de Tauri (écrasés dès qu'on en donne) plus l'acceptation d'office de
-/// la caméra : `use-fake-ui-for-media-stream` (documenté par Microsoft) et
-/// `auto-accept-camera-and-microphone-capture` (celui que Microsoft recommande en second choix).
+/// la caméra, pour que WebView2 n'affiche pas sa demande dans la bulle (elle serait dans la vidéo) :
+/// `use-fake-ui-for-media-stream` (documenté par Microsoft) et `auto-accept-camera-and-microphone-capture`
+/// (celui que Microsoft recommande ; il accepte aussi le micro, jamais demandé : `audio: false`).
+/// Le choix entre les deux se confirmera au test sur le PC.
 const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection \
      --use-fake-ui-for-media-stream --auto-accept-camera-and-microphone-capture";
 
@@ -53,6 +56,8 @@ pub struct BubbleWindow {
     /// si la bulle en est partie.
     last_saved: Arc<Mutex<Option<BubblePlace>>>,
     saver: DebouncedSave,
+    /// Le diamètre voulu par le créateur (pixels physiques), rendu après un changement d'échelle d'écran.
+    diameter: Arc<AtomicU32>,
 }
 
 impl BubbleWindow {
@@ -66,6 +71,7 @@ impl BubbleWindow {
             app,
             last_saved,
             saver,
+            diameter: Arc::new(AtomicU32::new(DEFAULT_DIAMETER)),
         }
     }
 
@@ -83,17 +89,30 @@ impl BubbleWindow {
             .last_saved
             .lock()
             .unwrap_or_else(PoisonError::into_inner) = Some(place);
-        // Après la pose : les déplacements qu'elle provoque ne sont pas un geste du créateur.
-        let saver = self.saver.clone();
-        window.on_window_event(move |event| {
-            if matches!(event, WindowEvent::Moved(_)) {
-                saver.touch();
-            }
-        });
+        self.diameter.store(place.diameter, Ordering::SeqCst);
+        self.listen(&window);
         // Montrée tout de suite : la page charge sur un fond sombre, puis l'image arrive.
         window
             .show()
             .map_err(|error| format!("affichage de la bulle caméra : {error}"))
+    }
+
+    /// Un déplacement est un geste (la place sera gardée) ; un changement d'échelle d'écran remet le
+    /// diamètre voulu. Installée après la pose : ses propres déplacements ne sont pas un geste.
+    fn listen(&self, window: &WebviewWindow) {
+        let saver = self.saver.clone();
+        let app = self.app.clone();
+        let diameter = Arc::clone(&self.diameter);
+        window.on_window_event(move |event| match event {
+            WindowEvent::Moved(_) => saver.touch(),
+            // Windows garde la taille logique, donc la physique change : fil à part, une fois par changement.
+            WindowEvent::ScaleFactorChanged { .. } => {
+                let wanted = diameter.load(Ordering::SeqCst);
+                let app = app.clone();
+                std::thread::spawn(move || restore_diameter(&app, wanted));
+            }
+            _ => {}
+        });
     }
 
     /// Un cran de molette : la bulle grandit ou rétrécit autour de son centre, entre 120 et
@@ -108,6 +127,7 @@ impl BubbleWindow {
             return Ok(());
         }
         shape_and_place(&window, next)?;
+        self.diameter.store(next.diameter, Ordering::SeqCst);
         self.saver.touch();
         Ok(())
     }
@@ -192,6 +212,21 @@ fn shape_and_place(window: &WebviewWindow, place: BubblePlace) -> Result<(), Str
         .and_then(|()| window.set_position(position))
         .map_err(|error| format!("placement de la bulle caméra : {error}"))?;
     make_round(window, side as i32)
+}
+
+/// Remet la bulle à son diamètre voulu après un changement d'échelle d'écran, puis refait la découpe
+/// ronde. Un seul appel par changement d'échelle : pas de boucle si Windows change encore la taille.
+fn restore_diameter(app: &AppHandle, diameter: u32) {
+    let Some(window) = app.get_webview_window(CAMERA_BUBBLE_LABEL) else {
+        return;
+    };
+    let result = window
+        .set_size(PhysicalSize::new(diameter, diameter))
+        .map_err(|error| format!("taille de la bulle caméra : {error}"))
+        .and_then(|()| make_round(&window, diameter as i32));
+    if let Err(reason) = result {
+        eprintln!("bulle caméra : {reason}");
+    }
 }
 
 /// Où est la bulle maintenant (la fenêtre n'a pas de bordure : dehors = dedans).

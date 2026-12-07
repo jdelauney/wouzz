@@ -8,11 +8,14 @@
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use crate::features::overlay::EffectsState;
-use domain::camera_problem::is_bubble_shown;
+use domain::bubble_rules::is_bubble_shown;
+use domain::camera_problem::CameraProblem;
 use infrastructure::bubble_window::BubbleWindow;
+use infrastructure::camera_warning_window::CameraWarningWindow;
 
 pub mod domain {
     pub mod bubble_placement;
+    pub mod bubble_rules;
     pub mod camera_problem;
 }
 
@@ -35,18 +38,27 @@ struct BubbleState {
 pub struct CameraBubble {
     window: BubbleWindow,
     effects: EffectsState,
+    /// Le message « indisponible » quand la bulle ne peut pas s'ouvrir.
+    warning: CameraWarningWindow,
     /// Tenu pendant toute une ouverture ou fermeture : deux clics rapides se suivent, sans
     /// ouvrir deux fenêtres.
     state: Arc<Mutex<BubbleState>>,
 }
 
 impl CameraBubble {
-    pub fn new(window: BubbleWindow, effects: EffectsState) -> Self {
+    pub fn new(window: BubbleWindow, effects: EffectsState, warning: CameraWarningWindow) -> Self {
         Self {
             window,
             effects,
+            warning,
             state: Arc::new(Mutex::new(BubbleState::default())),
         }
+    }
+
+    /// Ferme la bulle en gardant sa place, avant de quitter. Sans le verrou de l'état : une ouverture
+    /// en cours peut attendre le fil principal, qui est celui d'ici.
+    pub fn close(&self) {
+        self.window.close();
     }
 
     fn state(&self) -> MutexGuard<'_, BubbleState> {
@@ -59,8 +71,8 @@ impl CameraBubble {
     }
 
     /// Coche la case si elle est décochée, la décoche sinon, et rend la case obtenue. Une bulle
-    /// qui n'a pas pu s'ouvrir décoche la case (la raison technique va au journal). Bloque le
-    /// temps de créer la WebView2 : à appeler hors du fil principal.
+    /// qui n'a pas pu s'ouvrir décoche la case et montre le message « indisponible » (la raison
+    /// technique va au journal). Bloque le temps de créer la WebView2 : à appeler hors du fil principal.
     pub fn toggle(&self) -> bool {
         let mut state = self.state();
         state.is_checked = !state.is_checked;
@@ -99,6 +111,10 @@ impl CameraBubble {
                 Err(reason) => {
                     eprintln!("bulle caméra : {reason}");
                     state.is_checked = false;
+                    // Le créateur doit savoir pourquoi la case se décoche, sans bloquer le fil principal.
+                    if let Err(reason) = self.warning.show(CameraProblem::Unavailable) {
+                        eprintln!("message de la caméra : {reason}");
+                    }
                 }
             }
         } else {

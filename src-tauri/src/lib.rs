@@ -118,14 +118,16 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     app.manage(effects);
     let notifier: Arc<dyn Notifier> = Arc::new(ToastNotifier::new(app.handle().clone()));
     manage_recording(app, &notifier);
-    // Éteinte à chaque lancement : le menu de l'icône (créé plus bas) l'allume.
     // Le message d'erreur de la webcam est une fenêtre de contrôle : protégée de la capture.
     let controls = app.state::<ControlWindows>().inner().clone();
-    app.manage(CameraWarningWindow::new(controls));
+    let warning = CameraWarningWindow::new(controls);
+    app.manage(warning.clone());
+    // Éteinte à chaque lancement : le menu de l'icône (créé plus bas) l'allume.
     let effects = app.state::<EffectsState>().inner().clone();
     app.manage(CameraBubble::new(
         BubbleWindow::new(app.handle().clone()),
         effects,
+        warning,
     ));
     start_menu_protection(app);
     let hotkey = start_hotkey(app, notifier.as_ref());
@@ -157,6 +159,10 @@ fn stop_features(app: &tauri::AppHandle) {
     // Le raccourci d'abord : plus aucune prise ne peut démarrer pendant la finalisation.
     if let Some(hotkey) = app.try_state::<GlobalHotkeys>() {
         hotkey.stop();
+    }
+    // La bulle se ferme (sa place est gardée tout de suite, la webcam relâchée) avant la finalisation.
+    if let Some(camera) = app.try_state::<CameraBubble>() {
+        camera.close();
     }
     // L'écran revient à la normale avant la finalisation, qui peut durer.
     if let Some(magnifier) = app.try_state::<Magnifier>() {

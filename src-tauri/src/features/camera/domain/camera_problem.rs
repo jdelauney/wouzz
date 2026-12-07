@@ -1,5 +1,4 @@
-// Les raisons pour lesquelles la webcam ne s'allume pas, et la règle « la bulle est-elle visible ? ».
-// Ni l'une ni l'autre ne dépend de Windows ni de Tauri.
+// Les raisons pour lesquelles la webcam ne s'allume pas. Ne dépend ni de Windows ni de Tauri.
 
 use serde::{Deserialize, Serialize};
 
@@ -18,23 +17,9 @@ pub enum CameraProblem {
     Unavailable,
 }
 
-/// La bulle est visible quand la case est cochée ET que les effets sont actifs. Effets coupés, la
-/// case reste cochée mais la fenêtre est détruite (la webcam s'éteint) ; elle revient avec les effets.
-pub fn is_bubble_shown(is_checked: bool, effects_active: bool) -> bool {
-    is_checked && effects_active
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{CameraProblem, is_bubble_shown};
-
-    #[test]
-    fn bubble_is_shown_only_when_checked_and_effects_active() {
-        assert!(is_bubble_shown(true, true));
-        assert!(!is_bubble_shown(true, false));
-        assert!(!is_bubble_shown(false, true));
-        assert!(!is_bubble_shown(false, false));
-    }
+    use super::CameraProblem;
 
     #[test]
     fn problem_is_read_from_a_closed_list_of_words() {
