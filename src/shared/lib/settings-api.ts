@@ -28,3 +28,67 @@ export function listenSettingsState(
 export function closeSettings(): Promise<void> {
   return invoke<void>("close_settings");
 }
+
+/** Une pastille de la palette fixe, envoyée par le cœur : `id` est le nom écrit dans le fichier. */
+export type PaletteEntry = { id: string; label: string; hex: string };
+
+/** Les réglages de la rubrique « Anneau » (mêmes noms que dans `settings.json`). */
+export type RingAppearance = {
+  color: string;
+  size: number;
+  thickness: number;
+  opacity: number;
+};
+
+/** Tous les réglages d'apparence ; une rubrique de plus s'ajoute ici avec sa sous-structure. */
+export type Appearance = { ring: RingAppearance };
+
+export type AppearanceView = {
+  appearance: Appearance;
+  palette: PaletteEntry[];
+};
+
+/** Les réglages que le cœur accepte : une liste fermée, comme côté Rust (`Setting`). */
+export type SettingId =
+  | "ring_color"
+  | "ring_size"
+  | "ring_thickness"
+  | "ring_opacity";
+
+/** Les rubriques que « Rétablir » sait ramener (`Section` côté Rust). */
+export type SectionId = "ring";
+
+export type SettingValue = number | string;
+
+// Les commandes partent l'une après l'autre : sans cela, « garder » pourrait être traité avant la
+// dernière valeur du curseur et écrire une valeur en retard.
+let queue: Promise<unknown> = Promise.resolve();
+
+function inOrder<T>(command: () => Promise<T>): Promise<T> {
+  const result = queue.then(command, command);
+  queue = result.catch(() => undefined);
+  return result;
+}
+
+/** Les valeurs en cours et la palette, à l'ouverture. */
+export function fetchAppearance(): Promise<AppearanceView> {
+  return invoke<AppearanceView>("appearance_view");
+}
+
+/** Applique un réglage aussitôt, sans l'écrire ; le cœur borne la valeur et rend le résultat. */
+export function applySetting(
+  setting: SettingId,
+  value: SettingValue,
+): Promise<Appearance> {
+  return inOrder(() => invoke<Appearance>("apply_setting", { setting, value }));
+}
+
+/** Garde les valeurs en cours dans le fichier : à la fin d'un geste, jamais à chaque valeur. */
+export function commitAppearance(): Promise<void> {
+  return inOrder(() => invoke<void>("commit_appearance"));
+}
+
+/** « Rétablir » : la rubrique reprend les valeurs du préréglage ; le cœur écrit le fichier. */
+export function resetSection(section: SectionId): Promise<Appearance> {
+  return inOrder(() => invoke<Appearance>("reset_section", { section }));
+}

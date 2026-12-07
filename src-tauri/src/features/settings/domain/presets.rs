@@ -1,6 +1,7 @@
 // Les préréglages de Wouzz : des ensembles nommés de réglages appliqués d'un clic. Ils sont écrits
 // dans le code (pas dans le fichier de réglages) : un fichier abîmé ne peut donc pas les défaire.
 
+use super::appearance::Appearance;
 use crate::features::recording::domain::video_format::{FRAME_RATE, OUTPUT_HEIGHT};
 
 /// Nom du préréglage proposé à la première utilisation, tel qu'il est écrit dans les réglages.
@@ -31,6 +32,12 @@ impl Preset {
             video_height: OUTPUT_HEIGHT,
             frame_rate: FRAME_RATE,
         }
+    }
+
+    /// Les réglages d'apparence du préréglage : ce à quoi « Rétablir » revient, et ce que prend un
+    /// fichier sans `appearance`. Un seul préréglage existe : ce sont les valeurs du « Tutoriel ».
+    pub fn appearance(&self) -> Appearance {
+        Appearance::tutorial()
     }
 
     /// Le préréglage de ce nom, ou rien si le nom est inconnu (réglages modifiés à la main).

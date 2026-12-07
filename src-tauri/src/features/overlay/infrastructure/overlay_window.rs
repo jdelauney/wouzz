@@ -29,6 +29,7 @@ use crate::features::input::{ClickEvent, KeyEvent, SharedFieldState};
 use crate::features::overlay::domain::ring::Ring;
 use crate::features::overlay::domain::spotlight::Spotlight;
 use crate::features::overlay::{AnnotationsState, Effect, EffectsState};
+use crate::features::settings::AppearanceState;
 
 /// Pause entre deux vérifications quand les effets sont coupés.
 const HIDDEN_POLL_DELAY: Duration = Duration::from_millis(50);
@@ -38,8 +39,10 @@ const RAISE_INTERVAL: Duration = Duration::from_millis(100);
 
 /// Ce que le calque lit à chaque image : l'état des effets (projecteur compris) et celui des
 /// annotations, les clics à marquer, les touches à montrer, et l'état du champ qui confirme le texte tapé.
+/// Les réglages d'apparence (Réglages) ne sont relus que quand leur numéro de version change.
 pub struct Feeds {
     pub effects: EffectsState,
+    pub appearance: AppearanceState,
     pub annotations: AnnotationsState,
     pub clicks: Receiver<ClickEvent>,
     pub keys: Receiver<KeyEvent>,
@@ -59,13 +62,14 @@ impl OverlayWindow {
     /// appartient au fil qui l'a créée) et attend qu'il soit prêt.
     /// `feeds.clicks` apporte les appuis du bouton gauche ou droit, qui donnent chacun une onde ;
     /// `feeds.keys` apporte les raccourcis et le texte tapé à montrer dans le bandeau.
+    /// L'anneau est dessiné d'après `feeds.appearance`, et redessiné quand les Réglages le changent.
     /// Renvoie la raison de l'échec si la fenêtre ou l'image n'ont pas pu être créées.
-    pub fn start(ring: Ring, feeds: Feeds) -> std::result::Result<Self, String> {
+    pub fn start(feeds: Feeds) -> std::result::Result<Self, String> {
         let stop_requested = Arc::new(AtomicBool::new(false));
         let thread_stop = Arc::clone(&stop_requested);
         let (ready_sender, ready_receiver) = mpsc::channel();
         let thread = thread::spawn(move || {
-            run(&ring, &feeds, &thread_stop, &ready_sender);
+            run(&feeds, &thread_stop, &ready_sender);
         });
         match ready_receiver.recv() {
             Ok(Ok(())) => Ok(Self {
@@ -98,7 +102,6 @@ impl Drop for OverlayWindow {
 
 /// Corps du fil : prépare la boucle, dit au fil appelant si c'est prêt, puis la fait tourner.
 fn run(
-    ring: &Ring,
     feeds: &Feeds,
     stop_requested: &AtomicBool,
     ready: &mpsc::Sender<std::result::Result<(), String>>,
@@ -106,7 +109,7 @@ fn run(
     // Le calque doit connaître les pixels réels de chaque écran, quelle que soit son échelle.
     // SAFETY : réglage du fil courant, sans pointeur.
     unsafe { SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
-    match OverlayLoop::new(ring, feeds.field.clone(), feeds.annotations.clone()) {
+    match OverlayLoop::new(feeds) {
         Ok(mut overlay) => {
             let _ = ready.send(Ok(()));
             overlay.run(feeds, stop_requested);
@@ -121,6 +124,8 @@ fn run(
 /// fait à l'image précédente (affiché ou non, dernière remise au premier plan).
 pub(super) struct OverlayLoop {
     pub(super) base_ring: Ring,
+    /// Version des réglages d'apparence dont `base_ring` est tiré.
+    pub(super) ring_version: u64,
     // Les autres couches sont déclarées avant la fenêtre de l'anneau : celle-ci retire la
     // classe de fenêtre en dernier.
     pub(super) spotlight: SpotlightLayer,
@@ -136,21 +141,21 @@ pub(super) struct OverlayLoop {
 }
 
 impl OverlayLoop {
-    fn new(
-        base_ring: &Ring,
-        field: SharedFieldState,
-        annotations: AnnotationsState,
-    ) -> Result<Self> {
+    fn new(feeds: &Feeds) -> Result<Self> {
+        // Le numéro d'abord, les valeurs ensuite : un changement entre les deux est relu à la 1re image.
+        let ring_version = feeds.appearance.version();
+        let base_ring = Ring::from_appearance(&feeds.appearance.current().ring);
         // La fenêtre de l'anneau d'abord : elle enregistre la classe que les autres réutilisent.
         let window = LayeredWindow::create(base_ring.canvas_size())?;
         Ok(Self {
-            base_ring: *base_ring,
+            base_ring,
+            ring_version,
             spotlight: SpotlightLayer::create(Spotlight::default())?,
-            annotations: AnnotationLayer::create(annotations)?,
+            annotations: AnnotationLayer::create(feeds.annotations.clone())?,
             waves: WaveLayer::default(),
-            keys: KeysBannerLayer::create(field)?,
+            keys: KeysBannerLayer::create(feeds.field.clone())?,
             window,
-            rendering: ScaledRing::render(base_ring, STANDARD_DPI)?,
+            rendering: ScaledRing::render(&base_ring, STANDARD_DPI)?,
             is_shown: false,
             last_raise: Instant::now(),
             raise_now: false,
@@ -180,6 +185,7 @@ impl OverlayLoop {
         self.draw_annotations();
         self.start_waves(&feeds.clicks, feeds.effects.shows(Effect::ClickEffects));
         if feeds.effects.shows(Effect::Ring) {
+            self.refresh_ring(&feeds.appearance);
             self.run_frame();
         } else {
             // Anneau coupé : il disparaît, le reste du calque garde son rang au premier plan.

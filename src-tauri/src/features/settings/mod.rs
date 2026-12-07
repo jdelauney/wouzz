@@ -8,16 +8,21 @@ use serde::{Deserialize, Serialize};
 
 use crate::features::camera::domain::bubble_placement::BubblePlace;
 use crate::features::recording::MicrophoneEntry;
+use domain::appearance::Appearance;
+pub use domain::appearance_state::AppearanceState;
 pub use domain::presets::Preset;
 use domain::presets::TUTORIAL_PRESET_NAME;
 use infrastructure::settings_store::FileSettingsStore;
 
 pub mod domain {
+    pub mod appearance;
+    pub mod appearance_state;
     pub mod onboarding_session;
     pub mod presets;
 }
 
 pub mod infrastructure {
+    pub mod appearance_commands;
     pub mod mic_check;
     pub mod onboarding_window;
     pub mod settings_store;
@@ -47,6 +52,10 @@ pub struct Settings {
     /// d'avant US-029 et tant que le micro par défaut de Windows est gardé. Même version de format.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub microphone: Option<MicrophoneEntry>,
+    /// Les réglages des effets (US-016). Facultatifs : un fichier d'avant les Réglages n'en a pas et
+    /// prend les valeurs du « Tutoriel ». Même version de format.
+    #[serde(default)]
+    pub appearance: Appearance,
 }
 
 fn is_unchecked(value: &bool) -> bool {
@@ -62,6 +71,7 @@ impl Default for Settings {
             camera_bubble: None,
             captions_enabled: false,
             microphone: None,
+            appearance: Preset::tutorial().appearance(),
         }
     }
 }
@@ -70,7 +80,8 @@ impl Settings {
     /// Version ou préréglage inconnus : le fichier vient d'ailleurs ou a été modifié, on repart du
     /// défaut (accueil compris) plutôt que de deviner. Seule la taille de la bulle, modifiable à la
     /// main sans rien casser d'autre, est simplement ramenée entre 120 et 400 px ; un micro aux
-    /// identifiant ou nom démesurés est ignoré (micro par défaut).
+    /// identifiant ou nom démesurés est ignoré (micro par défaut) ; chaque réglage d'apparence est
+    /// ramené dans ses bornes.
     pub fn or_default_if_invalid(self) -> Self {
         let is_known =
             self.version == SETTINGS_VERSION && Preset::named(&self.active_preset).is_some();
@@ -80,6 +91,7 @@ impl Settings {
         Self {
             camera_bubble: self.camera_bubble.map(BubblePlace::clamped),
             microphone: self.microphone.filter(MicrophoneEntry::is_within_limits),
+            appearance: self.appearance.clamped(),
             ..self
         }
     }
@@ -102,12 +114,24 @@ pub trait SettingsStore: Send + Sync {
 pub struct SettingsService {
     store: Arc<dyn SettingsStore>,
     current: Mutex<Settings>,
+    /// Une écriture à la fois : copie, écriture et remplacement se font sous ce verrou, pour que deux
+    /// `save_*` simultanés ne s'écrasent pas. `current` n'est jamais tenu pendant l'écriture disque.
+    writing: Mutex<()>,
+    /// Les réglages d'apparence en cours : le calque les relit, les Réglages les changent. Ils
+    /// peuvent être en avance sur `current.appearance` entre deux fins de geste.
+    appearance: AppearanceState,
 }
 
 impl SettingsService {
     pub fn load(store: Arc<dyn SettingsStore>) -> Self {
-        let current = Mutex::new(store.load());
-        Self { store, current }
+        let settings = store.load();
+        let appearance = AppearanceState::new(settings.appearance);
+        Self {
+            store,
+            current: Mutex::new(settings),
+            writing: Mutex::new(()),
+            appearance,
+        }
     }
 
     /// Les réglages du fichier `%APPDATA%\Wouzz\settings.json`.
@@ -132,11 +156,7 @@ impl SettingsService {
     /// Mémorise la fin de l'accueil : écrit d'abord, retient ensuite, pour que l'état en mémoire
     /// ne dise pas « terminé » si le fichier n'a pas pu être écrit.
     pub fn mark_onboarding_done(&self) -> io::Result<()> {
-        let mut updated = self.snapshot();
-        updated.onboarding_done = true;
-        self.store.save(&updated)?;
-        *self.current.lock().unwrap_or_else(PoisonError::into_inner) = updated;
-        Ok(())
+        self.update(|settings| settings.onboarding_done = true)
     }
 
     pub fn camera_bubble(&self) -> Option<BubblePlace> {
@@ -146,11 +166,7 @@ impl SettingsService {
     /// Garde la place de la bulle. Appelé une seule fois à la fin d'un déplacement ou d'une série
     /// de crans de molette, jamais à chaque pixel : le disque est lent.
     pub fn save_camera_bubble(&self, place: BubblePlace) -> io::Result<()> {
-        let mut updated = self.snapshot();
-        updated.camera_bubble = Some(place.clamped());
-        self.store.save(&updated)?;
-        *self.current.lock().unwrap_or_else(PoisonError::into_inner) = updated;
-        Ok(())
+        self.update(|settings| settings.camera_bubble = Some(place.clamped()))
     }
 
     pub fn captions_enabled(&self) -> bool {
@@ -159,11 +175,7 @@ impl SettingsService {
 
     /// Garde l'état de la case « Sous-titres » : écrit d'abord, retient ensuite.
     pub fn save_captions_enabled(&self, is_enabled: bool) -> io::Result<()> {
-        let mut updated = self.snapshot();
-        updated.captions_enabled = is_enabled;
-        self.store.save(&updated)?;
-        *self.current.lock().unwrap_or_else(PoisonError::into_inner) = updated;
-        Ok(())
+        self.update(|settings| settings.captions_enabled = is_enabled)
     }
 
     pub fn microphone(&self) -> Option<MicrophoneEntry> {
@@ -172,8 +184,26 @@ impl SettingsService {
 
     /// Garde le micro choisi (`None` : le micro par défaut de Windows) : écrit d'abord, retient ensuite.
     pub fn save_microphone(&self, microphone: Option<MicrophoneEntry>) -> io::Result<()> {
+        self.update(|settings| settings.microphone = microphone)
+    }
+
+    /// Les réglages d'apparence en cours, à partager avec le calque.
+    pub fn appearance_state(&self) -> AppearanceState {
+        self.appearance.clone()
+    }
+
+    /// Garde les réglages d'apparence en cours dans le fichier. Appelé à la fin d'un geste (curseur
+    /// relâché, pastille cliquée, « Rétablir »), jamais à chaque valeur du curseur : le disque est lent.
+    pub fn save_appearance(&self) -> io::Result<()> {
+        let appearance = self.appearance.current();
+        self.update(|settings| settings.appearance = appearance)
+    }
+
+    /// Écrit d'abord, retient ensuite : si le fichier ne peut pas être écrit, la mémoire reste telle quelle.
+    fn update(&self, change: impl FnOnce(&mut Settings)) -> io::Result<()> {
+        let _writing = self.writing.lock().unwrap_or_else(PoisonError::into_inner);
         let mut updated = self.snapshot();
-        updated.microphone = microphone;
+        change(&mut updated);
         self.store.save(&updated)?;
         *self.current.lock().unwrap_or_else(PoisonError::into_inner) = updated;
         Ok(())

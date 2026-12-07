@@ -1,6 +1,8 @@
 // La fenêtre Réglages : une barre latérale à huit rubriques, la rubrique ouverte à droite, une ligne
 // d'état « Wouzz est actif » en bas. Les réglages de chaque rubrique arrivent avec les tâches
-// suivantes (T53 à T56) ; la rubrique ouverte ne montre ici que son titre.
+// suivantes (T53 à T56) ; pour l'instant, « Anneau » est réglable, les autres rubriques montrent leur titre.
+// Chaque valeur du curseur est envoyée au cœur (l'effet suit en direct) ; le fichier n'est écrit qu'à la
+// fin du geste (relâchement, clic sur une pastille, « Rétablir »).
 // Pendant un enregistrement, la page ne propose aucun réglage : « Arrêtez l'enregistrement pour
 // régler les effets » (le cœur ferme aussi les Réglages quand un enregistrement démarre).
 // Fenêtre de contrôle : le cœur la protège de la capture avant de la montrer ; Échap la ferme.
@@ -9,6 +11,8 @@ import { useEffect, useState } from "react";
 import { CATEGORIES, type CategoryId } from "@/features/settings/ui/categories";
 import { SettingsSidebar } from "@/features/settings/ui/composites/settings-sidebar";
 import { SettingsTitleBar } from "@/features/settings/ui/composites/settings-title-bar";
+import { useAppearance } from "@/features/settings/ui/containers/use-appearance";
+import { RingSection } from "@/features/settings/ui/sections/ring-section";
 import { notifyWindowReady } from "@/shared/lib/recording-api";
 import {
   closeSettings,
@@ -75,6 +79,7 @@ function useSettingsWindow(isReady: boolean) {
 
 export function Settings() {
   const state = useSettingsState();
+  const appearance = useAppearance();
   const [selectedId, setSelectedId] = useState<CategoryId>(CATEGORIES[0].id);
   useSettingsWindow(state !== null);
   if (state === null) return null;
@@ -101,7 +106,23 @@ export function Settings() {
               {RECORDING_MESSAGE}
             </p>
           ) : (
-            <h1 className="text-lg font-semibold">{selected.title}</h1>
+            <>
+              <h1 className="mb-6 text-lg font-semibold">{selected.title}</h1>
+              {selected.id === "ring" && appearance.view && (
+                <RingSection
+                  ring={appearance.view.appearance.ring}
+                  palette={appearance.view.palette}
+                  onChange={appearance.change}
+                  onCommit={appearance.commit}
+                  onReset={() => appearance.reset("ring")}
+                />
+              )}
+              {appearance.problem && (
+                <p role="alert" className="mt-4 text-sm text-(--erreur)">
+                  {appearance.problem}
+                </p>
+              )}
+            </>
           )}
         </main>
       </div>

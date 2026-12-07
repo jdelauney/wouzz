@@ -1,0 +1,145 @@
+// Les commandes que la page des Réglages appelle pour régler les effets : lire les valeurs, appliquer
+// un réglage, le garder, « Rétablir » une rubrique. Le cœur reste la seule source : il borne chaque
+// valeur (S5), n'obéit qu'à la fenêtre `settings`, et refuse tout pendant un enregistrement.
+// Commandes asynchrones : elles ne passent jamais par le fil principal, et la session
+// d'enregistrement n'est lue que sans attente (`recording_flags_now`).
+
+use serde::Serialize;
+use tauri::State;
+
+use super::settings_window::SETTINGS_LABEL;
+use crate::features::recording::RecordingService;
+use crate::features::settings::SettingsService;
+use crate::features::settings::domain::appearance::{
+    Appearance, PaletteEntry, Section, Setting, SettingValue, palette_entries,
+};
+
+const NOT_ALLOWED: &str = "Réglage refusé.";
+const RECORDING_MESSAGE: &str = "Arrêtez l'enregistrement pour régler les effets.";
+const REFUSED_VALUE_MESSAGE: &str = "Ce réglage n'accepte pas cette valeur.";
+const SAVE_FAILED_MESSAGE: &str =
+    "Le réglage est appliqué, mais Wouzz n'a pas pu le garder : il sera perdu à la fermeture.";
+
+/// Ce que la page reçoit : les valeurs courantes et la palette fixe des pastilles.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct AppearanceView {
+    pub appearance: Appearance,
+    pub palette: Vec<PaletteEntry>,
+}
+
+/// Seule la fenêtre des Réglages règle quelque chose, et jamais pendant un enregistrement. Son nom vient
+/// de Tauri, jamais de la page.
+fn ensure_allowed(window: &tauri::Window, recording: &RecordingService) -> Result<(), String> {
+    let flags = recording.recording_flags_now();
+    check_allowed(
+        window.label() == SETTINGS_LABEL,
+        flags.is_recording || flags.is_paused,
+    )
+}
+
+fn check_allowed(is_settings_window: bool, is_recording: bool) -> Result<(), String> {
+    if !is_settings_window {
+        return Err(NOT_ALLOWED.to_string());
+    }
+    if is_recording {
+        return Err(RECORDING_MESSAGE.to_string());
+    }
+    Ok(())
+}
+
+/// Les valeurs en cours et la palette, à l'ouverture de la page.
+#[tauri::command]
+pub async fn appearance_view(
+    window: tauri::Window,
+    settings: State<'_, SettingsService>,
+) -> Result<AppearanceView, String> {
+    if window.label() != SETTINGS_LABEL {
+        return Err(NOT_ALLOWED.to_string());
+    }
+    Ok(AppearanceView {
+        appearance: settings.appearance_state().current(),
+        palette: palette_entries(),
+    })
+}
+
+/// Applique un réglage aussitôt (le calque le relit à l'image suivante), sans écrire le fichier : la
+/// page l'appelle à chaque valeur du curseur. Rend les valeurs bornées par le cœur.
+#[tauri::command]
+pub async fn apply_setting(
+    window: tauri::Window,
+    setting: Setting,
+    value: SettingValue,
+    settings: State<'_, SettingsService>,
+    recording: State<'_, RecordingService>,
+) -> Result<Appearance, String> {
+    ensure_allowed(&window, &recording)?;
+    settings
+        .appearance_state()
+        .apply(setting, &value)
+        .map_err(|_| REFUSED_VALUE_MESSAGE.to_string())
+}
+
+/// Garde les valeurs en cours dans `settings.json` : la page l'appelle à la fin d'un geste (curseur
+/// relâché, pastille cliquée). Seule la raison technique va au journal.
+#[tauri::command]
+pub async fn commit_appearance(
+    window: tauri::Window,
+    settings: State<'_, SettingsService>,
+    recording: State<'_, RecordingService>,
+) -> Result<(), String> {
+    ensure_allowed(&window, &recording)?;
+    save(&settings)
+}
+
+/// « Rétablir » : la rubrique reprend les valeurs du préréglage, les autres ne bougent pas ; le
+/// geste est fini, donc le fichier est écrit.
+#[tauri::command]
+pub async fn reset_section(
+    window: tauri::Window,
+    section: Section,
+    settings: State<'_, SettingsService>,
+    recording: State<'_, RecordingService>,
+) -> Result<Appearance, String> {
+    ensure_allowed(&window, &recording)?;
+    let appearance = settings.appearance_state().reset(section);
+    save(&settings)?;
+    Ok(appearance)
+}
+
+fn save(settings: &SettingsService) -> Result<(), String> {
+    settings.save_appearance().map_err(|error| {
+        eprintln!("réglages : écriture impossible : {error}");
+        SAVE_FAILED_MESSAGE.to_string()
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_the_settings_window_may_change_a_setting() {
+        assert_eq!(check_allowed(false, false), Err(NOT_ALLOWED.to_string()));
+        assert_eq!(check_allowed(true, false), Ok(()));
+    }
+
+    #[test]
+    fn a_recording_in_progress_refuses_every_setting() {
+        assert_eq!(
+            check_allowed(true, true),
+            Err(RECORDING_MESSAGE.to_string())
+        );
+    }
+
+    #[test]
+    fn view_is_sent_to_the_page_with_the_file_names() {
+        let view = AppearanceView {
+            appearance: Appearance::tutorial(),
+            palette: palette_entries(),
+        };
+        let json = serde_json::to_string(&view).unwrap();
+        assert!(json.starts_with(
+            r##"{"appearance":{"ring":{"color":"violet","size":56,"thickness":4,"opacity":100}},"palette":[{"id":"violet","label":"Violet","hex":"#b85df1"}"##
+        ));
+    }
+}

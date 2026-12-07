@@ -57,6 +57,9 @@ use features::recording::{
     SharedRecording, SystemSoundOption,
 };
 use features::settings::SettingsService;
+use features::settings::infrastructure::appearance_commands::{
+    appearance_view, apply_setting, commit_appearance, reset_section,
+};
 use features::settings::infrastructure::mic_check as mic;
 use features::settings::infrastructure::onboarding_window::{
     finish_onboarding, onboarding_ready, quit_onboarding,
@@ -316,7 +319,11 @@ pub fn run() {
             panel_choose_microphone,
             panel_resize,
             settings_state,
-            close_settings
+            close_settings,
+            appearance_view,
+            apply_setting,
+            commit_appearance,
+            reset_section
         ])
         .setup(setup)
         .build(tauri::generate_context!())

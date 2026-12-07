@@ -1,0 +1,101 @@
+// L'état des réglages d'apparence de la page : lu à l'ouverture, changé à chaque valeur (appliqué par
+// le cœur aussitôt), gardé à la fin d'un geste. La page montre tout de suite la valeur choisie ; le
+// cœur la borne et reste la seule source : après un refus ou un échec d'écriture, la page relit ses valeurs.
+
+import { useCallback, useEffect, useState } from "react";
+import {
+  type Appearance,
+  type AppearanceView,
+  applySetting,
+  commitAppearance,
+  fetchAppearance,
+  resetSection,
+  type SectionId,
+  type SettingId,
+  type SettingValue,
+} from "@/shared/lib/settings-api";
+
+const READ_FAILED =
+  "Les réglages n'ont pas pu être lus. Fermez et rouvrez les Réglages.";
+const SAVE_FAILED =
+  "Le réglage est appliqué, mais Wouzz n'a pas pu le garder : il sera perdu à la fermeture.";
+const REFUSED = "Ce réglage n'a pas pu être appliqué.";
+
+/** Le réglage d'une rubrique, dans la forme du cœur (`Appearance`). */
+function withSetting(
+  appearance: Appearance,
+  setting: SettingId,
+  value: SettingValue,
+): Appearance {
+  const ring = { ...appearance.ring };
+  if (setting === "ring_color") ring.color = String(value);
+  if (setting === "ring_size") ring.size = Number(value);
+  if (setting === "ring_thickness") ring.thickness = Number(value);
+  if (setting === "ring_opacity") ring.opacity = Number(value);
+  return { ...appearance, ring };
+}
+
+export function useAppearance() {
+  const [view, setView] = useState<AppearanceView | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  const read = useCallback(() => {
+    return fetchAppearance()
+      .then(setView)
+      .catch((error: unknown) => {
+        console.error("réglages : lecture impossible", error);
+        setProblem(READ_FAILED);
+      });
+  }, []);
+
+  useEffect(() => {
+    read();
+  }, [read]);
+
+  const change = useCallback(
+    (setting: SettingId, value: SettingValue) => {
+      setProblem(null);
+      setView((current) =>
+        current
+          ? {
+              ...current,
+              appearance: withSetting(current.appearance, setting, value),
+            }
+          : current,
+      );
+      applySetting(setting, value).catch((error: unknown) => {
+        console.error("réglages : réglage refusé", error);
+        setProblem(REFUSED);
+        read();
+      });
+    },
+    [read],
+  );
+
+  const commit = useCallback(() => {
+    commitAppearance().catch((error: unknown) => {
+      console.error("réglages : écriture impossible", error);
+      setProblem(SAVE_FAILED);
+    });
+  }, []);
+
+  const reset = useCallback(
+    (section: SectionId) => {
+      setProblem(null);
+      resetSection(section)
+        .then((appearance) =>
+          setView((current) =>
+            current ? { ...current, appearance } : current,
+          ),
+        )
+        .catch((error: unknown) => {
+          console.error("réglages : rétablissement impossible", error);
+          setProblem(SAVE_FAILED);
+          read();
+        });
+    },
+    [read],
+  );
+
+  return { view, problem, change, commit, reset };
+}

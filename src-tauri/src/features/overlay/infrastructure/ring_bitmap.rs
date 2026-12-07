@@ -34,7 +34,8 @@ impl RingBitmap {
     }
 }
 
-/// Dessine le liseré sombre puis le trait violet par-dessus.
+/// Dessine le trait de l'anneau et, de chaque côté, son liseré sombre. Le liseré est posé à côté du
+/// trait et non dessous : une opacité réduite laisse alors voir la couleur choisie, sans fond sombre.
 fn stroke_ring(target: &ID2D1DCRenderTarget, ring: &Ring) -> Result<()> {
     let center = ring.canvas_size() as f32 / 2.0;
     let ellipse = D2D1_ELLIPSE {
@@ -45,20 +46,36 @@ fn stroke_ring(target: &ID2D1DCRenderTarget, ring: &Ring) -> Result<()> {
         radiusX: ring.radius,
         radiusY: ring.radius,
     };
-    let outline_stroke = ring.thickness + 2.0 * ring.outline_width;
+    // Rayon du milieu de chaque liseré : au bord extérieur et au bord intérieur du trait.
+    let outline_offset = (ring.thickness + ring.outline_width) / 2.0;
+    let outer_outline = D2D1_ELLIPSE {
+        radiusX: ring.radius + outline_offset,
+        radiusY: ring.radius + outline_offset,
+        ..ellipse
+    };
+    let inner_outline = D2D1_ELLIPSE {
+        radiusX: ring.radius - outline_offset,
+        radiusY: ring.radius - outline_offset,
+        ..ellipse
+    };
     // SAFETY : la cible est valide ; les pinceaux et l'ellipse vivent jusqu'à la fin du dessin.
     unsafe {
-        let outline_brush =
-            target.CreateSolidColorBrush(&to_d2d_color(ring.outline_color), None)?;
-        let ring_brush = target.CreateSolidColorBrush(&to_d2d_color(ring.color), None)?;
+        let outline_brush = target.CreateSolidColorBrush(
+            &to_d2d_color_with_opacity(ring.outline_color, ring.opacity),
+            None,
+        )?;
+        let ring_brush = target
+            .CreateSolidColorBrush(&to_d2d_color_with_opacity(ring.color, ring.opacity), None)?;
         target.BeginDraw();
         target.Clear(Some(&TRANSPARENT));
-        target.DrawEllipse(
-            &ellipse,
-            &outline_brush,
-            outline_stroke,
-            None::<&ID2D1StrokeStyle>,
-        );
+        for outline in [&outer_outline, &inner_outline] {
+            target.DrawEllipse(
+                outline,
+                &outline_brush,
+                ring.outline_width,
+                None::<&ID2D1StrokeStyle>,
+            );
+        }
         target.DrawEllipse(
             &ellipse,
             &ring_brush,
@@ -70,11 +87,15 @@ fn stroke_ring(target: &ID2D1DCRenderTarget, ring: &Ring) -> Result<()> {
 }
 
 pub(super) fn to_d2d_color(color: Color) -> D2D1_COLOR_F {
+    to_d2d_color_with_opacity(color, 1.0)
+}
+
+fn to_d2d_color_with_opacity(color: Color, opacity: f32) -> D2D1_COLOR_F {
     D2D1_COLOR_F {
         r: f32::from(color.red) / 255.0,
         g: f32::from(color.green) / 255.0,
         b: f32::from(color.blue) / 255.0,
-        a: 1.0,
+        a: opacity,
     }
 }
 

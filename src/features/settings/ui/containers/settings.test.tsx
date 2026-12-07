@@ -14,6 +14,10 @@ vi.mock("@/shared/lib/settings-api", () => ({
   fetchSettingsState: vi.fn(),
   listenSettingsState: vi.fn(),
   closeSettings: vi.fn(() => Promise.resolve()),
+  fetchAppearance: vi.fn(),
+  applySetting: vi.fn(),
+  commitAppearance: vi.fn(),
+  resetSection: vi.fn(),
 }));
 vi.mock("@/shared/lib/recording-api", () => ({
   notifyWindowReady: vi.fn(() => Promise.resolve()),
@@ -21,8 +25,31 @@ vi.mock("@/shared/lib/recording-api", () => ({
 
 let pushState: (state: api.SettingsState) => void;
 
+const PALETTE = [
+  { id: "violet", label: "Violet", hex: "#b85df1" },
+  { id: "bleu", label: "Bleu", hex: "#3b82f6" },
+  { id: "vert", label: "Vert", hex: "#3eab5e" },
+];
+const TUTORIAL_APPEARANCE: api.Appearance = {
+  ring: { color: "violet", size: 56, thickness: 4, opacity: 100 },
+};
+
+// Radix mesure la poignée du curseur avec ResizeObserver, absent de jsdom.
+class ResizeObserverStub {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+vi.stubGlobal("ResizeObserver", ResizeObserverStub);
+
 async function showSettings(isRecording: boolean) {
   vi.mocked(api.fetchSettingsState).mockResolvedValue({ isRecording });
+  vi.mocked(api.fetchAppearance).mockResolvedValue({
+    appearance: TUTORIAL_APPEARANCE,
+    palette: PALETTE,
+  });
+  vi.mocked(api.applySetting).mockResolvedValue(TUTORIAL_APPEARANCE);
+  vi.mocked(api.commitAppearance).mockResolvedValue();
   vi.mocked(api.listenSettingsState).mockImplementation((onChange) => {
     pushState = onChange;
     return Promise.resolve(() => {});
@@ -136,5 +163,79 @@ describe("Settings", () => {
     fireEvent.keyDown(window, { key: "Escape" });
 
     expect(api.closeSettings).toHaveBeenCalled();
+  });
+
+  describe("rubrique Anneau", () => {
+    it("montre les pastilles, les trois curseurs et leur valeur lue à droite", async () => {
+      await showSettings(false);
+      await screen.findByRole("radio", { name: "Violet" });
+
+      expect(
+        screen
+          .getByRole("radio", { name: "Violet" })
+          .getAttribute("aria-checked"),
+      ).toBe("true");
+      expect(screen.getByRole("radio", { name: "Bleu" })).toBeDefined();
+      expect(
+        screen
+          .getByRole("slider", { name: "Taille" })
+          .getAttribute("aria-valuetext"),
+      ).toBe("56 px");
+      expect(screen.getByText("56 px").className).toContain("font-mono");
+      expect(screen.getByText("4 px")).toBeDefined();
+      expect(screen.getByText("100 %")).toBeDefined();
+    });
+
+    it("une pastille s'applique aussitôt puis est gardée", async () => {
+      await showSettings(false);
+
+      fireEvent.click(await screen.findByRole("radio", { name: "Bleu" }));
+
+      expect(api.applySetting).toHaveBeenCalledWith("ring_color", "bleu");
+      expect(api.commitAppearance).toHaveBeenCalledTimes(1);
+    });
+
+    it("une flèche change la taille d'un cran, appliquée puis gardée", async () => {
+      await showSettings(false);
+      const size = await screen.findByRole("slider", { name: "Taille" });
+
+      fireEvent.keyDown(size, { key: "ArrowLeft" });
+
+      expect(api.applySetting).toHaveBeenCalledWith("ring_size", 55);
+      expect(screen.getByText("55 px")).toBeDefined();
+      expect(api.commitAppearance).toHaveBeenCalledTimes(1);
+    });
+
+    it("« Rétablir » reprend les valeurs rendues par le cœur", async () => {
+      await showSettings(false);
+      vi.mocked(api.resetSection).mockResolvedValue(TUTORIAL_APPEARANCE);
+      const size = await screen.findByRole("slider", { name: "Taille" });
+      fireEvent.keyDown(size, { key: "End" });
+      expect(screen.getByText("96 px")).toBeDefined();
+
+      fireEvent.click(screen.getByRole("button", { name: "Rétablir" }));
+
+      expect(api.resetSection).toHaveBeenCalledWith("ring");
+      expect(await screen.findByText("56 px")).toBeDefined();
+    });
+
+    it("un réglage non gardé est signalé, la valeur reste affichée", async () => {
+      await showSettings(false);
+      vi.mocked(api.commitAppearance).mockRejectedValue("disque plein");
+      vi.spyOn(console, "error").mockImplementation(() => {});
+
+      fireEvent.click(await screen.findByRole("radio", { name: "Vert" }));
+
+      expect((await screen.findByRole("alert")).textContent).toContain(
+        "n'a pas pu le garder",
+      );
+    });
+
+    it("pendant un enregistrement, aucun réglage n'est proposé", async () => {
+      await showSettings(true);
+
+      expect(screen.queryByRole("slider", { name: "Taille" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Rétablir" })).toBeNull();
+    });
   });
 });

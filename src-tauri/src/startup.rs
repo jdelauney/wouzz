@@ -9,11 +9,11 @@ use crate::features::input::infrastructure::hotkey::GlobalHotkeys;
 use crate::features::input::infrastructure::keyboard_hook::KeyboardHook;
 use crate::features::input::infrastructure::mouse_hook::MouseHook;
 use crate::features::input::{ClickEvent, KeyEvent};
-use crate::features::overlay::domain::ring::Ring;
 use crate::features::overlay::infrastructure::overlay_window::{Feeds, OverlayWindow};
 use crate::features::overlay::{AnnotationsState, Effect, EffectsState};
 use crate::features::recording::infrastructure::toast_notifier::ToastNotifier;
 use crate::features::recording::{Notice, Notifier};
+use crate::features::settings::SettingsService;
 use crate::features::tray::{MenuCaptureGuard, StartupStatus};
 use crate::features::zoom::LiveZoomState;
 use crate::features::zoom::infrastructure::magnifier::Magnifier;
@@ -41,6 +41,7 @@ pub(crate) fn start_inputs_and_overlay(app: &tauri::App, effects: &EffectsState)
     ) && focus;
     let feeds = Feeds {
         effects: effects.clone(),
+        appearance: app.state::<SettingsService>().appearance_state(),
         annotations: annotations.clone(),
         clicks: click_receiver,
         keys: key_receiver,
@@ -128,7 +129,7 @@ fn start_focus_watcher(app: &tauri::App, field: SharedFieldState) -> bool {
 
 /// Le calque tourne tant que Wouzz tourne : l'état géré par Tauri le garde en vie.
 fn start_overlay(app: &tauri::App, feeds: Feeds) -> bool {
-    match OverlayWindow::start(Ring::default(), feeds) {
+    match OverlayWindow::start(feeds) {
         Ok(overlay) => {
             app.manage(overlay);
             true
