@@ -142,7 +142,7 @@ Classes et patrons de conception : `VideoName` (objet de valeur : un nom accept�
 
 - [ ] **T22 – Mettre en ligne la première version** · US-006
   - Objectif : construire l'installeur `Wouzz_0.1.0_x64-setup.exe` et l'installer sur un PC Windows 11 : de l'installation au premier enregistrement en moins de 2 minutes (définition de la première version du PRD)
-  - Dépend de : T1 à T21
+  - Dépend de : T1 à T21, et toutes les autres US du projet : **à faire en tout dernier**, quand toutes les US seront réalisées (décision de la personne, 2026-12-07)
   - Fichiers : à modifier : `src-tauri/tauri.conf.json`
   - Vérification : US-006 critère 1 – sur le PC, installer, choisir « Tutoriel », lancer un enregistrement d'un clic, l'arrêter : la fenêtre de fin montre la vidéo, qui contient l'anneau, les clics, les touches et la voix ; chronomètre : moins de 2 minutes
   - Tests : aucun (vérification manuelle de la première version)
@@ -183,3 +183,4 @@ Classes et patrons de conception : `VideoName` (objet de valeur : un nom accept�
 | 2026-12-07 | US-006 | (ce commit) | correction de l'examen de l'US : 6 Moyenne et 5 Basse corrigés (rapport `revues/PLAN-SPEC-US-006-retrouver-la-video-a-la-fin/US-2026-12-07.md`) ; fenêtre ajustée à la carte, nom libre proposé, actions qui attendent le renommage ; limite : le verrou de 30 s à 1 min après l'arrêt vient d'un autre programme (Wouzz relâche la vidéo en moins d'1 ms) |
 | 2026-12-07 | — | 016e13d, f688e4a | audit de sécurité de fin de série : 🟠, 0 bloquant, 2 corrigés (S12 CSP, S9 avertissement sur la frappe) · aidd_docs/securite/2026-12-07-US-001-US-002-US-003-US-004-US-005-US-007-US-006.md ; mention de confidentialité avant T22 |
 | 2026-12-07 | — | (ce commit) | test groupé concluant (fiche SMOKE-TEST de l'US, app en développement) |
+| 2026-12-07 | T22 | (ce commit) | reportée par la personne : à faire en tout dernier, quand toutes les US seront réalisées ; avant elle, mention de confidentialité (README) et `cargo audit` |
