@@ -49,6 +49,7 @@ Tâche à reprendre : **T22 – Mettre en ligne la première version** (⬜ à f
 | camera-et-sous-titres | US-013 – Incruster les sous-titres dans la vidéo | Essentiel | 4 | 0/4 | [camera-et-sous-titres/US-013-incruster-les-sous-titres.md](camera-et-sous-titres/US-013-incruster-les-sous-titres.md) |
 | piloter-depuis-l-icone | US-027 – Ouvrir le panneau de l'icône | Essentiel | 3 | 0/3 | [piloter-depuis-l-icone/US-027-ouvrir-le-panneau-de-l-icone.md](piloter-depuis-l-icone/US-027-ouvrir-le-panneau-de-l-icone.md) |
 | piloter-depuis-l-icone | US-028 – Couper un effet à la fois depuis le panneau | Essentiel | 2 | 0/2 | [piloter-depuis-l-icone/US-028-couper-un-effet-a-la-fois.md](piloter-depuis-l-icone/US-028-couper-un-effet-a-la-fois.md) |
+| piloter-depuis-l-icone | US-029 – Choisir son micro depuis le panneau | Essentiel | 2 | 0/2 | [piloter-depuis-l-icone/US-029-choisir-son-micro-depuis-le-panneau.md](piloter-depuis-l-icone/US-029-choisir-son-micro-depuis-le-panneau.md) |
 
 ## Conventions
 
