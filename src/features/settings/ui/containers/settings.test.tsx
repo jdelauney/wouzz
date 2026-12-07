@@ -25,9 +25,17 @@ vi.mock("@/shared/lib/settings-api", () => ({
   fetchVideoFolder: vi.fn(() => Promise.resolve(null)),
   pickVideoFolder: vi.fn(),
   fetchPresets: vi.fn(() =>
-    Promise.resolve({ names: ["Tutoriel"], active: "Tutoriel", max: 20 }),
+    Promise.resolve({
+      names: ["Tutoriel"],
+      active: "Tutoriel",
+      modified: false,
+      max: 20,
+    }),
   ),
   saveCurrentAsPreset: vi.fn(),
+  choosePreset: vi.fn(),
+  updatePreset: vi.fn(),
+  listenPresetsChanged: vi.fn(() => Promise.resolve(() => {})),
 }));
 vi.mock("@/shared/lib/recording-api", () => ({
   notifyWindowReady: vi.fn(() => Promise.resolve()),
@@ -385,6 +393,7 @@ describe("Settings", () => {
     const WITH_ONE = {
       names: ["Tutoriel", "Formation en salle"],
       active: "Tutoriel",
+      modified: false,
       max: 20,
     };
 
@@ -397,6 +406,72 @@ describe("Settings", () => {
       expect(
         screen.getByText(/Enregistrez vos réglages sous un nom/),
       ).toBeDefined();
+    });
+
+    it("« Choisir » demande le préréglage au cœur et la liste montre le nouvel actif", async () => {
+      vi.mocked(api.fetchPresets).mockResolvedValueOnce(WITH_ONE);
+      vi.mocked(api.choosePreset).mockResolvedValue({
+        ...WITH_ONE,
+        active: "Formation en salle",
+      });
+      await showSettings(false);
+
+      fireEvent.click(
+        await screen.findByRole("button", {
+          name: "Choisir le préréglage Formation en salle",
+        }),
+      );
+
+      expect(api.choosePreset).toHaveBeenCalledWith("Formation en salle");
+      expect(
+        (await screen.findByRole("list", { name: "Préréglages" })).textContent,
+      ).toBe("Tutoriel" + "Choisir" + "Formation en salle" + "Actif");
+    });
+
+    it("un préréglage du créateur modifié montre « (modifié) » et « Mettre à jour », qui l'enregistre", async () => {
+      const modified = {
+        ...WITH_ONE,
+        active: "Formation en salle",
+        modified: true,
+      };
+      vi.mocked(api.fetchPresets).mockResolvedValueOnce(modified);
+      vi.mocked(api.updatePreset).mockResolvedValue({
+        ...modified,
+        modified: false,
+      });
+      await showSettings(false);
+      const list = await screen.findByRole("list", { name: "Préréglages" });
+      expect(list.textContent).toContain("Actif (modifié)");
+
+      fireEvent.click(
+        screen.getByRole("button", {
+          name: "Mettre à jour le préréglage Formation en salle",
+        }),
+      );
+
+      expect(api.updatePreset).toHaveBeenCalledTimes(1);
+      expect(
+        await screen.findByRole("list", { name: "Préréglages" }),
+      ).toBeDefined();
+      expect(list.textContent).not.toContain("(modifié)");
+      expect(
+        screen.queryByRole("button", { name: /Mettre à jour/ }),
+      ).toBeNull();
+    });
+
+    it("« Tutoriel » modifié montre « (modifié) » mais aucun bouton « Mettre à jour »", async () => {
+      vi.mocked(api.fetchPresets).mockResolvedValueOnce({
+        ...WITH_ONE,
+        modified: true,
+      });
+      await showSettings(false);
+
+      const list = await screen.findByRole("list", { name: "Préréglages" });
+
+      expect(list.textContent).toContain("Actif (modifié)");
+      expect(
+        screen.queryByRole("button", { name: /Mettre à jour/ }),
+      ).toBeNull();
     });
 
     it("un nom enregistré arrive dans la liste et le champ est vidé", async () => {
@@ -442,6 +517,7 @@ describe("Settings", () => {
       vi.mocked(api.saveCurrentAsPreset).mockResolvedValue({
         names: ["Tutoriel", "<b>gras</b>"],
         active: "Tutoriel",
+        modified: false,
         max: 20,
       });
       const field = await screen.findByRole("textbox", { name: "Nom" });

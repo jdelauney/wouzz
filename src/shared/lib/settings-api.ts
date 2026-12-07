@@ -186,7 +186,23 @@ export function pickVideoFolder(): Promise<string | null> {
 }
 
 /** La liste des préréglages (« Tutoriel » d'abord), celui qui est actif et le nombre maximal, lus par le cœur. */
-export type PresetsView = { names: string[]; active: string; max: number };
+export type PresetsView = {
+  names: string[];
+  active: string;
+  /** Un réglage a changé depuis le choix du préréglage actif : « (modifié) ». */
+  modified: boolean;
+  max: number;
+};
+
+// Nom de l'événement envoyé par le cœur quand un préréglage est choisi (d'où que ce soit) ou mis à jour.
+const PRESETS_CHANGED_EVENT = "settings-presets-changed";
+
+/** Écoute les choix et mises à jour de préréglage ; renvoie la fonction qui arrête l'écoute. */
+export function listenPresetsChanged(
+  onChange: () => void,
+): Promise<() => void> {
+  return listen<null>(PRESETS_CHANGED_EVENT, () => onChange());
+}
 
 /** Les préréglages, à l'ouverture de la rubrique. */
 export function fetchPresets(): Promise<PresetsView> {
@@ -199,4 +215,14 @@ export function fetchPresets(): Promise<PresetsView> {
  */
 export function saveCurrentAsPreset(name: string): Promise<PresetsView> {
   return invoke<PresetsView>("save_preset", { name });
+}
+
+/** Choisit ce préréglage : le cœur pose aussitôt ses réglages (comme la liste du panneau). */
+export function choosePreset(name: string): Promise<PresetsView> {
+  return invoke<PresetsView>("choose_preset", { name });
+}
+
+/** « Mettre à jour » : les réglages du moment remplacent ceux du préréglage actif (refusé pour « Tutoriel »). */
+export function updatePreset(): Promise<PresetsView> {
+  return invoke<PresetsView>("update_preset");
 }

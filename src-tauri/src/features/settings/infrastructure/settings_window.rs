@@ -14,11 +14,13 @@ use std::thread;
 use serde::Serialize;
 use tauri::{AppHandle, Manager, Monitor, State, WebviewWindow};
 
+use super::preset_commands::live_settings;
 use crate::features::recording::RecordingService;
 use crate::features::recording::infrastructure::control_windows::{
     Anchor, ControlWindows, WindowSpec,
 };
 use crate::features::settings::SettingsService;
+use crate::features::settings::preset_service::PresetService;
 
 pub const SETTINGS_LABEL: &str = "settings";
 /// Événement reçu par la fenêtre : la charge est un `SettingsView`, renvoyé à chaque changement
@@ -168,9 +170,12 @@ fn save_changed_in_background(app: AppHandle) {
     let spawned = thread::Builder::new()
         .name("ecriture-reglages".to_string())
         .spawn(move || {
-            if let Err(error) = app.state::<SettingsService>().save_appearance_if_changed() {
+            let settings = app.state::<SettingsService>();
+            if let Err(error) = settings.save_appearance_if_changed() {
                 log_failure(&format!("écriture impossible : {error}"));
             }
+            app.state::<PresetService>()
+                .keep_modified_flag(&settings, &live_settings(&app));
         });
     if let Err(error) = spawned {
         log_failure(&format!("écriture impossible : {error}"));

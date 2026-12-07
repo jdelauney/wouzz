@@ -36,8 +36,8 @@ use features::input::infrastructure::focus_watcher::UiaFocusWatcher;
 use features::input::infrastructure::hotkey::GlobalHotkeys;
 use features::input::infrastructure::keyboard_hook::KeyboardHook;
 use features::input::infrastructure::mouse_hook::MouseHook;
-use features::overlay::EffectsState;
 use features::overlay::infrastructure::overlay_window::OverlayWindow;
+use features::overlay::{Effect, EffectsState};
 use features::recording::infrastructure::capture_protection::warn_if_lifted;
 use features::recording::infrastructure::control_windows::{ControlWindows, window_ready};
 use features::recording::infrastructure::disk_space::{VolumeDiskSpace, configured_limits};
@@ -69,14 +69,16 @@ use features::settings::infrastructure::mic_check as mic;
 use features::settings::infrastructure::onboarding_window::{
     finish_onboarding, onboarding_ready, quit_onboarding,
 };
-use features::settings::infrastructure::preset_commands::{presets_view, save_preset};
+use features::settings::infrastructure::preset_commands::{
+    choose_preset, presets_view, save_preset, update_preset,
+};
 use features::settings::infrastructure::settings_window::{
     SettingsWindow, close_settings, settings_state,
 };
 use features::settings::preset_service::PresetService;
 use features::tray::{
     MenuCaptureGuard, PanelWindow, StartupStatus, close_panel, panel_action,
-    panel_choose_microphone, panel_resize, panel_snapshot, quit_from_panel,
+    panel_choose_microphone, panel_choose_preset, panel_resize, panel_snapshot, quit_from_panel,
 };
 use features::zoom::LiveZoomState;
 use features::zoom::infrastructure::magnifier::Magnifier;
@@ -185,12 +187,19 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     // Les réglages d'abord : le préréglage actif (« Tutoriel » si le fichier manque ou est abîmé)
     // décide des effets montrés dès le lancement ; pendant l'accueil ils restent éteints.
     let settings = SettingsService::load_from_app_data();
+    // Les préréglages du créateur : à part des réglages, une entrée abîmée est écartée seule. Le préréglage
+    // actif qui n'existe plus redonne « Tutoriel » ; ses interrupteurs sont posés dès le lancement
+    // (la bulle caméra, le son du PC et les sous-titres gardent leur règle de lancement).
+    let presets = PresetService::load_from_app_data();
+    let active = presets.settle_active(&settings);
     let effects =
         EffectsState::at_launch(settings.has_effects_at_launch(), &settings.active_preset());
+    effects.set_switch(Effect::Ring, active.effects.ring);
+    effects.set_switch(Effect::ClickEffects, active.effects.click_effects);
+    effects.set_switch(Effect::KeyDisplay, active.effects.key_display);
+    effects.set_switch(Effect::Spotlight, active.effects.spotlight);
     let damaged_settings = settings.take_damage_to_report();
     app.manage(settings);
-    // Les préréglages du créateur : à part des réglages, une entrée abîmée est écartée seule.
-    let presets = PresetService::load_from_app_data();
     let discarded_presets = presets.take_discard_to_report();
     app.manage(presets);
     let started = start_inputs_and_overlay(app, &effects);
@@ -359,6 +368,9 @@ pub fn run() {
             apply_setting,
             presets_view,
             save_preset,
+            choose_preset,
+            update_preset,
+            panel_choose_preset,
             commit_appearance,
             reset_section,
             camera_choices,

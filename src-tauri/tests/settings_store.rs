@@ -51,16 +51,32 @@ fn unreadable_settings_restart_on_tutorial_without_crashing() {
 }
 
 #[test]
-fn unknown_version_or_preset_restarts_on_defaults() {
+fn unknown_version_or_impossible_preset_name_restarts_on_defaults() {
     let unknown = [
         r#"{"version": 2, "onboarding_done": true, "active_preset": "Tutoriel"}"#,
-        r#"{"version": 1, "onboarding_done": true, "active_preset": "Inconnu"}"#,
+        r#"{"version": 1, "onboarding_done": true, "active_preset": "Deux
+lignes"}"#,
+        r#"{"version": 1, "onboarding_done": true, "active_preset": " "}"#,
     ];
     for content in unknown {
         let folder = TempFolder::new();
         folder.write_raw(content.as_bytes());
         assert_first_launch_with_tutorial(&folder.service());
     }
+}
+
+// US-017 : un nom possible mais absent de `presets.json` n'abîme pas les réglages (l'accueil reste fait) ;
+// le lancement le remplace par « Tutoriel » (voir `PresetService::settle_active`).
+#[test]
+fn possible_preset_name_is_kept_and_tutorial_stays_the_active_preset_meanwhile() {
+    let folder = TempFolder::new();
+    folder.write_raw(br#"{"version": 1, "onboarding_done": true, "active_preset": "Formation"}"#);
+
+    let service = folder.service();
+
+    assert!(!service.is_onboarding_needed());
+    assert_eq!(service.active_preset_name(), "Formation");
+    assert_eq!(service.active_preset(), Preset::tutorial());
 }
 
 #[test]

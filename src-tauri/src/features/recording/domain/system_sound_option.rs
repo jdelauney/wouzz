@@ -40,6 +40,11 @@ impl SystemSoundOption {
         self.is_enabled.load(Ordering::Relaxed)
     }
 
+    /// Pose l'option à cette valeur (le choix d'un préréglage).
+    pub fn set(&self, is_enabled: bool) {
+        self.is_enabled.store(is_enabled, Ordering::Relaxed);
+    }
+
     /// Inverse l'option d'un seul geste et renvoie le nouvel état.
     pub fn toggle(&self) -> bool {
         !self.is_enabled.fetch_xor(true, Ordering::Relaxed)

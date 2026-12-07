@@ -13,6 +13,7 @@ use crate::features::recording::MicrophoneEntry;
 use domain::appearance::{Appearance, Section};
 pub use domain::appearance_state::AppearanceState;
 use domain::camera_appearance::{is_valid_camera_name, is_valid_folder_text};
+use domain::preset_book::PresetName;
 pub use domain::presets::Preset;
 use domain::presets::TUTORIAL_PRESET_NAME;
 use infrastructure::settings_store::FileSettingsStore;
@@ -31,6 +32,7 @@ pub mod domain {
     pub mod video_folder_choice;
 }
 
+pub mod preset_live;
 pub mod preset_service;
 
 pub mod infrastructure {
@@ -80,6 +82,10 @@ pub struct Settings {
     /// Il ne s'écrit que par la boîte « Choisir un dossier » ouverte par le cœur.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub video_folder: Option<String>,
+    /// Un réglage d'apparence a changé depuis le choix du préréglage actif (US-017) : « (modifié) ».
+    /// Facultatif : absent d'un fichier d'avant les préréglages du créateur. Même version de format.
+    #[serde(default, skip_serializing_if = "is_unchecked")]
+    pub preset_modified: bool,
 }
 
 fn is_unchecked(value: &bool) -> bool {
@@ -98,6 +104,7 @@ impl Default for Settings {
             appearance: Preset::tutorial().appearance(),
             camera_device: None,
             video_folder: None,
+            preset_modified: false,
         }
     }
 }
@@ -116,7 +123,7 @@ impl Settings {
     /// Les réglages lus, ou `None` si le fichier est à refuser en entier (voir `or_default_if_invalid`).
     pub fn into_valid(self) -> Option<Self> {
         let is_known = self.version == SETTINGS_VERSION
-            && Preset::named(&self.active_preset).is_some()
+            && is_preset_name(&self.active_preset)
             && self.appearance.is_within_bounds();
         is_known.then(|| Self {
             camera_bubble: self.camera_bubble.map(BubblePlace::clamped),
@@ -131,6 +138,12 @@ impl Settings {
     pub fn preset(&self) -> Preset {
         Preset::named(&self.active_preset).unwrap_or_else(Preset::tutorial)
     }
+}
+
+/// Le nom du préréglage actif est un nom possible (« Tutoriel » ou celui d'un préréglage du créateur) ;
+/// qu'il existe encore dans `presets.json` se vérifie au lancement (`PresetService::settle_active`).
+fn is_preset_name(name: &str) -> bool {
+    PresetName::parse(name).is_ok_and(|parsed| parsed.as_str() == name)
 }
 
 /// Où les réglages sont gardés (fichier en production, dossier temporaire dans les tests).
@@ -214,6 +227,16 @@ impl SettingsService {
 
     pub fn active_preset(&self) -> Preset {
         self.snapshot().preset()
+    }
+
+    /// Le nom du préréglage actif, « Tutoriel » ou celui d'un préréglage du créateur.
+    pub fn active_preset_name(&self) -> String {
+        self.snapshot().active_preset
+    }
+
+    /// Le drapeau « (modifié) » gardé dans le fichier (relu au lancement).
+    pub fn is_preset_modified(&self) -> bool {
+        self.snapshot().preset_modified
     }
 
     /// Les effets sont montrés dès le lancement, sauf pendant l'accueil : ils s'allument à

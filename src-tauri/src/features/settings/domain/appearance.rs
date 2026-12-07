@@ -111,14 +111,19 @@ impl Appearance {
 
     /// Ramène une rubrique, et elle seule, aux valeurs du « Tutoriel ».
     pub fn reset(&mut self, section: Section) {
+        self.reset_to(section, &Self::tutorial());
+    }
+
+    /// Ramène une rubrique, et elle seule, aux valeurs de `source` (le préréglage actif).
+    pub fn reset_to(&mut self, section: Section, source: &Appearance) {
         match section {
-            Section::Ring => self.ring = RingAppearance::tutorial(),
-            Section::Clicks => self.clicks = ClicksAppearance::tutorial(),
-            Section::Keys => self.keys = KeysAppearance::tutorial(),
-            Section::Spotlight => self.spotlight = SpotlightAppearance::tutorial(),
-            Section::Zoom => self.zoom = ZoomAppearance::tutorial(),
-            Section::Annotations => self.annotations = AnnotationsAppearance::tutorial(),
-            Section::Camera => self.camera = CameraAppearance::tutorial(),
+            Section::Ring => self.ring = source.ring,
+            Section::Clicks => self.clicks = source.clicks,
+            Section::Keys => self.keys = source.keys,
+            Section::Spotlight => self.spotlight = source.spotlight,
+            Section::Zoom => self.zoom = source.zoom,
+            Section::Annotations => self.annotations = source.annotations,
+            Section::Camera => self.camera = source.camera,
             // Le dossier des vidéos est un texte gardé dans `Settings` : `SettingsService` le rétablit.
             Section::Recording => {}
         }

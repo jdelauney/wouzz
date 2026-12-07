@@ -27,6 +27,7 @@ use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}
 use tauri::{AppHandle, Manager, Monitor, PhysicalPosition, PhysicalSize, Runtime, WebviewWindow};
 
 pub use menu_protection::MenuCaptureGuard;
+pub use panel_presets::{choose_preset, panel_choose_preset};
 pub use panel_state::{
     panel_action, panel_choose_microphone, panel_snapshot, publish as publish_panel,
 };
@@ -38,6 +39,7 @@ mod menu_protection;
 mod panel_mic_watch;
 mod panel_microphone;
 mod panel_placement;
+mod panel_presets;
 mod panel_state;
 #[cfg(test)]
 mod panel_tests;
@@ -123,6 +125,7 @@ pub fn start(app: &AppHandle, status: StartupStatus) -> tauri::Result<()> {
         base_tooltip: tooltip(status),
         items,
     };
+    controls.begin_presets();
     // Les contrôles restent dans l'état de l'app : la barre d'enregistrement passe par eux aussi.
     let sink = AppPanelSink { app: app.clone() };
     app.manage(PanelController::new(Arc::new(controls), Arc::new(sink)));

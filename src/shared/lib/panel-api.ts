@@ -37,6 +37,8 @@ export type PanelSnapshot = {
   /** Les préréglages (« Tutoriel » d'abord) et celui qui est actif. */
   presets: string[];
   activePreset: string;
+  /** Un réglage a changé depuis le choix du préréglage actif : le panneau ajoute « (modifié) ». */
+  presetModified: boolean;
 };
 
 /** Les seules actions que le cœur accepte du panneau ; toute autre est refusée. */
@@ -88,6 +90,11 @@ export function sendPanelAction(action: PanelAction): Promise<void> {
 /** Le micro choisi (`null` : le défaut de Windows). Le cœur refuse un identifiant hors de sa liste. */
 export function chooseMicrophone(microphoneId: string | null): Promise<void> {
   return invoke<void>("panel_choose_microphone", { microphoneId });
+}
+
+/** Le préréglage choisi dans la liste : le cœur pose ses réglages aussitôt. Il refuse un nom qui n'existe plus. */
+export function choosePreset(name: string): Promise<void> {
+  return invoke<void>("panel_choose_preset", { name });
 }
 
 /** La hauteur du contenu, en points : le cœur replace le panneau au-dessus de l'icône, bas collé. */

@@ -12,6 +12,7 @@ vi.mock("@/shared/lib/panel-api", () => ({
   closePanel: vi.fn(() => Promise.resolve()),
   quitFromPanel: vi.fn(() => Promise.resolve()),
   resizePanel: vi.fn(() => Promise.resolve()),
+  choosePreset: vi.fn(() => Promise.resolve()),
 }));
 vi.mock("@/shared/lib/recording-api", () => ({
   notifyWindowReady: vi.fn(() => Promise.resolve()),
@@ -40,6 +41,7 @@ const IDLE: PanelSnapshot = {
   microphoneMissing: false,
   presets: ["Tutoriel", "Formation en salle"],
   activePreset: "Tutoriel",
+  presetModified: false,
 };
 
 let pushState: (snapshot: PanelSnapshot) => void;
@@ -81,6 +83,22 @@ describe("Panel", () => {
     const list = screen.getByRole("combobox", { name: "Préréglage" });
 
     expect(list.textContent).toBe("Tutoriel");
+  });
+
+  it("un réglage changé depuis le choix du préréglage ajoute « (modifié) » à son nom", async () => {
+    await showPanel(IDLE);
+
+    act(() =>
+      pushState({
+        ...IDLE,
+        activePreset: "Formation en salle",
+        presetModified: true,
+      }),
+    );
+
+    expect(
+      screen.getByRole("combobox", { name: "Préréglage" }).textContent,
+    ).toBe("Formation en salle (modifié)");
   });
 
   it("la hauteur du contenu est demandée au cœur à chaque changement de taille", async () => {

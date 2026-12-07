@@ -8,7 +8,7 @@ use std::io;
 use serde::{Deserialize, Serialize};
 
 use super::appearance::Appearance;
-use super::presets::TUTORIAL_PRESET_NAME;
+use super::presets::{Preset, TUTORIAL_PRESET_NAME};
 
 /// Nombre de préréglages au plus, « Tutoriel » compris.
 pub const MAX_PRESETS: usize = 20;
@@ -24,6 +24,9 @@ pub enum PresetError {
     NameTaken,
     TooMany,
     InvalidContent,
+    /// « Tutoriel » est écrit dans le code : il ne se met pas à jour.
+    Protected,
+    NotFound,
 }
 
 impl PresetError {
@@ -39,6 +42,10 @@ impl PresetError {
                 "20 préréglages au plus sont possibles, « Tutoriel » compris. Supprimez-en un d'abord."
             }
             Self::InvalidContent => "Ces réglages ne peuvent pas être enregistrés.",
+            Self::Protected => {
+                "« Tutoriel » ne peut pas être modifié. Enregistrez vos réglages sous un autre nom."
+            }
+            Self::NotFound => "Ce préréglage n'existe plus.",
         }
     }
 }
@@ -98,6 +105,11 @@ impl PresetContent {
     fn is_within_bounds(&self) -> bool {
         self.appearance.is_within_bounds()
     }
+
+    /// Les effets sont montrés dès qu'un des trois effets de base est actif (comme `Preset::has_effects`).
+    pub fn has_effects(&self) -> bool {
+        self.effects.ring || self.effects.click_effects || self.effects.key_display
+    }
 }
 
 /// Un préréglage du créateur : son nom (déjà validé) et son contenu.
@@ -143,6 +155,34 @@ impl PresetBook {
             name: name.0,
             content,
         });
+        Ok(())
+    }
+
+    /// Le contenu du préréglage de ce nom (exact), « Tutoriel » compris.
+    pub fn content_of(&self, name: &str) -> Option<PresetContent> {
+        if name == TUTORIAL_PRESET_NAME {
+            return Some(Preset::tutorial().content());
+        }
+        self.customs
+            .iter()
+            .find(|preset| preset.name == name)
+            .map(|preset| preset.content)
+    }
+
+    /// Remplace le contenu d'un préréglage du créateur (« Mettre à jour »). « Tutoriel » est refusé.
+    pub fn update(&mut self, name: &str, content: PresetContent) -> Result<(), PresetError> {
+        if name == TUTORIAL_PRESET_NAME {
+            return Err(PresetError::Protected);
+        }
+        if !content.is_within_bounds() {
+            return Err(PresetError::InvalidContent);
+        }
+        let preset = self
+            .customs
+            .iter_mut()
+            .find(|preset| preset.name == name)
+            .ok_or(PresetError::NotFound)?;
+        preset.content = content;
         Ok(())
     }
 

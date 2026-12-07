@@ -1,13 +1,17 @@
-// La rubrique « Préréglages » avec ses données : la liste lue à l'ouverture, et l'enregistrement des
+// La rubrique « Préréglages » avec ses données : la liste lue à l'ouverture (et relue quand un préréglage est
+// choisi ailleurs, par le panneau), le choix d'un préréglage, « Mettre à jour », et l'enregistrement des
 // réglages du moment sous un nom. Le cœur contrôle le nom et lit lui-même les réglages : la page n'envoie
 // que le nom. Un refus arrive en message, la saisie reste dans le champ.
 
 import { useCallback, useEffect, useState } from "react";
 import { PresetsSection } from "@/features/settings/ui/sections/presets-section";
 import {
+  choosePreset,
   fetchPresets,
+  listenPresetsChanged,
   type PresetsView,
   saveCurrentAsPreset,
+  updatePreset,
 } from "@/shared/lib/settings-api";
 
 const READ_FAILED = "Les préréglages n'ont pas pu être lus.";
@@ -26,18 +30,53 @@ function usePresets() {
 
   useEffect(() => {
     let isCancelled = false;
-    fetchPresets()
-      .then((read) => {
-        if (!isCancelled) setView(read);
+    let stopListening: (() => void) | undefined;
+    const read = () =>
+      fetchPresets()
+        .then((fresh) => {
+          if (!isCancelled) setView(fresh);
+        })
+        .catch((error: unknown) => {
+          console.error("réglages : préréglages illisibles", error);
+          if (!isCancelled) setProblem(READ_FAILED);
+        });
+    // L'écoute d'abord, la lecture ensuite : aucun choix ne passe entre les deux.
+    listenPresetsChanged(() => {
+      read();
+    })
+      .then((stop) => {
+        if (isCancelled) return stop();
+        stopListening = stop;
+        return read();
       })
       .catch((error: unknown) => {
-        console.error("réglages : préréglages illisibles", error);
-        if (!isCancelled) setProblem(READ_FAILED);
+        console.error("réglages : écoute impossible", error);
+        read();
       });
     return () => {
       isCancelled = true;
+      stopListening?.();
     };
   }, []);
+
+  /** Choisir ou mettre à jour : le cœur répond par la liste à jour, ou par un message de refus. */
+  const run = useCallback((action: () => Promise<PresetsView>) => {
+    setProblem(null);
+    setIsSaving(true);
+    action()
+      .then(setView)
+      .catch((error: unknown) => {
+        console.error("réglages : préréglage refusé", error);
+        setProblem(messageOf(error));
+      })
+      .finally(() => setIsSaving(false));
+  }, []);
+
+  const choose = useCallback(
+    (preset: string) => run(() => choosePreset(preset)),
+    [run],
+  );
+  const update = useCallback(() => run(updatePreset), [run]);
 
   const save = useCallback(() => {
     setProblem(null);
@@ -59,7 +98,7 @@ function usePresets() {
     setProblem(null);
   }, []);
 
-  return { view, name, isSaving, problem, save, changeName };
+  return { view, name, isSaving, problem, save, changeName, choose, update };
 }
 
 export function PresetsPane() {
@@ -75,12 +114,15 @@ export function PresetsPane() {
     <PresetsSection
       names={presets.view.names}
       active={presets.view.active}
+      isModified={presets.view.modified}
       max={presets.view.max}
       name={presets.name}
       problem={presets.problem}
       isSaving={presets.isSaving}
       onNameChange={presets.changeName}
       onSave={presets.save}
+      onChoose={presets.choose}
+      onUpdate={presets.update}
     />
   );
 }

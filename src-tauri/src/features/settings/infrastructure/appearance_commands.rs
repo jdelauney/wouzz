@@ -5,8 +5,9 @@
 // d'enregistrement n'est lue que sans attente (`recording_flags_now`).
 
 use serde::Serialize;
-use tauri::State;
+use tauri::{AppHandle, State};
 
+use super::preset_commands::live_settings;
 use super::settings_window::SETTINGS_LABEL;
 use crate::features::camera::CameraBubble;
 use crate::features::recording::RecordingService;
@@ -14,6 +15,7 @@ use crate::features::settings::SettingsService;
 use crate::features::settings::domain::appearance::{
     Appearance, PaletteEntry, Section, Setting, SettingValue, palette_entries,
 };
+use crate::features::settings::preset_service::PresetService;
 
 const NOT_ALLOWED: &str = "Réglage refusé.";
 const RECORDING_MESSAGE: &str = "Arrêtez l'enregistrement pour régler les effets.";
@@ -94,28 +96,38 @@ pub async fn apply_setting(
 #[tauri::command]
 pub async fn commit_appearance(
     window: tauri::Window,
+    app: AppHandle,
     settings: State<'_, SettingsService>,
+    presets: State<'_, PresetService>,
     recording: State<'_, RecordingService>,
 ) -> Result<(), String> {
     ensure_allowed(&window, &recording)?;
-    save(&settings)
+    save(&settings)?;
+    // « (modifié) » se garde avec les valeurs : au prochain lancement, le préréglage actif l'affiche encore.
+    presets.keep_modified_flag(&settings, &live_settings(&app));
+    Ok(())
 }
 
-/// « Rétablir » : la rubrique reprend les valeurs du préréglage, les autres ne bougent pas ; le
+/// « Rétablir » : la rubrique reprend les valeurs du préréglage actif, les autres ne bougent pas ; le
 /// geste est fini, donc le fichier est écrit.
 #[tauri::command]
 pub async fn reset_section(
     window: tauri::Window,
     section: Section,
+    app: AppHandle,
     settings: State<'_, SettingsService>,
+    presets: State<'_, PresetService>,
     recording: State<'_, RecordingService>,
     camera: State<'_, CameraBubble>,
 ) -> Result<Appearance, String> {
     ensure_allowed(&window, &recording)?;
-    let appearance = settings.appearance_state().reset(section);
+    // Les valeurs du préréglage actif : « Tutoriel » ou celles du préréglage du créateur.
+    let source = presets.reset_source(&settings);
+    let appearance = settings.appearance_state().reset_to(section, &source);
     // Une seule écriture : les valeurs d'apparence et, pour la bulle et l'enregistrement, la caméra et
     // le dossier remis à leur défaut.
     settings.save_reset(section).map_err(save_failed)?;
+    presets.keep_modified_flag(&settings, &live_settings(&app));
     if section == Section::Camera {
         apply_bubble_look(&camera);
     }
@@ -124,7 +136,7 @@ pub async fn reset_section(
 
 /// La forme ou la caméra de la bulle a changé : la bulle ouverte suit. Un échec n'annule pas le réglage
 /// (il est déjà gardé) : il va au journal.
-pub(super) fn apply_bubble_look(camera: &CameraBubble) {
+pub(crate) fn apply_bubble_look(camera: &CameraBubble) {
     if let Err(reason) = camera.apply_look() {
         eprintln!("réglages : bulle caméra : {reason}");
     }

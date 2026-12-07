@@ -15,6 +15,7 @@ import { MicLevel } from "@/features/panel/ui/containers/mic-level";
 import { PanelToggles } from "@/features/panel/ui/sections/panel-toggles";
 import {
   chooseMicrophone,
+  choosePreset,
   closePanel,
   fetchPanelSnapshot,
   listenPanelState,
@@ -39,6 +40,10 @@ function request(action: PanelAction) {
 
 function requestMicrophone(microphoneId: string | null) {
   chooseMicrophone(microphoneId).catch(logFailure("choix du micro impossible"));
+}
+
+function requestPreset(name: string) {
+  choosePreset(name).catch(logFailure("choix du préréglage impossible"));
 }
 
 function openSettings() {
@@ -127,6 +132,8 @@ export function Panel() {
         <PresetSelect
           presets={snapshot.presets}
           active={snapshot.activePreset}
+          isModified={snapshot.presetModified}
+          onChoose={requestPreset}
         />
         <PanelToggles
           snapshot={snapshot}

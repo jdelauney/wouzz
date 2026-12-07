@@ -58,6 +58,9 @@ pub(super) trait PanelDeps: Send + Sync {
     fn refresh_tray(&self, outcome: &ToggleOutcome);
     fn watch_recording(&self, stop: StopAction);
     fn quit(&self);
+    /// Applique le préréglage de ce nom (interrupteurs, apparence, son du PC, sous-titres, bulle caméra) ;
+    /// `false` si le nom n'existe pas. `publish` sert à la fin du travail de la bulle caméra.
+    fn apply_preset(&self, name: &str, publish: Publish) -> bool;
 }
 
 // Concret (`Wry`) : la fenêtre du panneau (`PanelWindow`) est typée pour l'exécution Wry.
@@ -89,12 +92,8 @@ impl PanelDeps for MenuControls<Wry> {
             microphone_missing: state.is_choice_missing(),
             // Lectures brèves, sans disque : ce fil est le fil principal.
             presets: self.app.state::<PresetService>().names(),
-            active_preset: self
-                .app
-                .state::<SettingsService>()
-                .active_preset()
-                .name
-                .to_string(),
+            active_preset: self.app.state::<SettingsService>().active_preset_name(),
+            preset_modified: self.is_preset_modified(),
         }
     }
 
@@ -191,6 +190,10 @@ impl PanelDeps for MenuControls<Wry> {
     fn quit(&self) {
         quit_wouzz(&self.app, &self.service);
     }
+
+    fn apply_preset(&self, name: &str, publish: Publish) -> bool {
+        self.choose_preset_named(name, publish)
+    }
 }
 
 impl PanelController {
@@ -252,7 +255,7 @@ impl PanelController {
 /// Créer la WebView2 de la bulle bloque le fil qui la crée : le travail part sur un fil à part. La
 /// marque « occupée » est posée ici, sur le fil principal, avant ce fil ; elle tombe avant la
 /// publication de fin.
-fn run_camera_action(
+pub(super) fn run_camera_action(
     camera: &CameraBubble,
     publish: Publish,
     action: impl FnOnce(&CameraBubble) + Send + 'static,

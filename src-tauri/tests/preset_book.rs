@@ -8,13 +8,19 @@ use std::io;
 use std::sync::Arc;
 
 use common::TempFolder;
+use wouzz_lib::features::captions::CaptionOption;
+use wouzz_lib::features::overlay::{Effect, EffectsState};
+use wouzz_lib::features::recording::SystemSoundOption;
 use wouzz_lib::features::settings::domain::appearance::{
-    Appearance, PaletteColor, SpotlightAppearance,
+    Appearance, PaletteColor, Section, Setting, SettingValue, SpotlightAppearance,
 };
+use wouzz_lib::features::settings::domain::appearance_state::AppearanceState;
 use wouzz_lib::features::settings::domain::preset_book::{
     EffectSwitches, LoadedPresets, PresetBook, PresetContent, PresetError, PresetsStore,
 };
+use wouzz_lib::features::settings::domain::presets::Preset;
 use wouzz_lib::features::settings::infrastructure::presets_store::FilePresetsStore;
+use wouzz_lib::features::settings::preset_live::LiveSettings;
 use wouzz_lib::features::settings::preset_service::{CreateError, PresetService};
 
 fn content() -> PresetContent {
@@ -241,4 +247,195 @@ fn preset_is_not_created_when_the_file_cannot_be_written() {
     );
     assert_eq!(service.names(), vec!["Tutoriel"]);
     assert!(!CreateError::NotSaved.message().contains("disque plein"));
+}
+
+/// Les réglages en vie au départ : ceux de « Tutoriel », sans bulle caméra, son du PC ni sous-titres.
+fn live_tutorial() -> LiveSettings {
+    let effects = EffectsState::new();
+    effects.set_switch(Effect::Spotlight, false);
+    effects.set_switch(Effect::Camera, false);
+    LiveSettings {
+        effects,
+        system_sound: SystemSoundOption::default(),
+        captions: CaptionOption::new(false),
+        appearance: AppearanceState::new(Appearance::tutorial()),
+    }
+}
+
+// US-017-2 – Choisir un préréglage change tous ses réglages, et il reste actif à la relance
+#[test]
+fn choosing_a_preset_applies_every_one_of_its_settings() {
+    let folder = TempFolder::new();
+    let settings = folder.service();
+    let presets = service_in(&folder);
+    presets
+        .create("Formation en salle", content())
+        .expect("création");
+    let live = live_tutorial();
+    live.captions.set(true);
+
+    let applied = presets.choose("Formation en salle", &settings, &live, true);
+
+    assert_eq!(applied, Some(content()));
+    // La bulle caméra est suivie par le panneau : tout le reste est déjà posé.
+    let mut expected = content();
+    expected.effects.camera = false;
+    assert_eq!(live.read(), expected);
+    assert!(!presets.is_modified(&live));
+    let relaunched = folder.service();
+    assert_eq!(relaunched.active_preset_name(), "Formation en salle");
+    assert!(!relaunched.is_preset_modified());
+    assert_eq!(
+        relaunched.appearance_state().current(),
+        content().appearance
+    );
+    assert_eq!(presets.choose("Disparu", &settings, &live, true), None);
+    assert_eq!(settings.active_preset_name(), "Formation en salle");
+
+    // Sans le modèle, les sous-titres ne s'allument pas : la case reste décochée.
+    let mut with_captions = content();
+    with_captions.captions = true;
+    presets
+        .create("Avec sous-titres", with_captions)
+        .expect("création");
+    presets.choose("Avec sous-titres", &settings, &live, false);
+    assert!(!live.captions.is_enabled());
+    presets.choose("Avec sous-titres", &settings, &live, true);
+    assert!(live.captions.is_enabled());
+
+    presets.choose("Tutoriel", &settings, &live, true);
+    assert!(live.read().effects.ring);
+    assert!(!live.read().effects.spotlight && !live.system_sound.is_enabled());
+}
+
+// US-017-2 – Un réglage changé lève « modifié » ; « Mettre à jour » l'enregistre et le baisse
+#[test]
+fn modified_flag_is_raised_by_a_change_then_lowered_by_the_update() {
+    let folder = TempFolder::new();
+    let settings = folder.service();
+    let presets = service_in(&folder);
+    presets
+        .create("Formation en salle", content())
+        .expect("création");
+    let live = live_tutorial();
+    presets.choose("Formation en salle", &settings, &live, true);
+
+    live.appearance
+        .apply(Setting::RingSize, &SettingValue::Number(32))
+        .expect("réglage");
+    assert!(presets.is_modified(&live));
+    presets.keep_modified_flag(&settings, &live);
+    assert!(
+        folder.service().is_preset_modified(),
+        "gardé pour la relance"
+    );
+
+    presets
+        .update_active(&settings, &live)
+        .expect("mise à jour");
+    assert!(!presets.is_modified(&live));
+    assert!(!folder.service().is_preset_modified());
+    let reloaded = FilePresetsStore::new(folder.0.clone()).load();
+    assert_eq!(reloaded.book.customs()[0].content.appearance.ring.size, 32);
+    assert_eq!(
+        reloaded.book.customs()[0].content.effects,
+        content().effects
+    );
+
+    // Un interrupteur changé lève aussi « modifié » ; le remettre le baisse.
+    live.effects.set_switch(Effect::Ring, true);
+    assert!(presets.is_modified(&live));
+    live.effects.set_switch(Effect::Ring, false);
+    assert!(!presets.is_modified(&live));
+
+    // « Tutoriel » ne se met pas à jour : refusé, rien n'est écrit.
+    presets.choose("Tutoriel", &settings, &live, true);
+    live.appearance
+        .apply(Setting::RingSize, &SettingValue::Number(32))
+        .expect("réglage");
+    assert_eq!(
+        presets.update_active(&settings, &live),
+        refused(PresetError::Protected)
+    );
+    assert!(presets.is_modified(&live));
+    let written = fs::read_to_string(presets_file(&folder)).expect("fichier");
+    assert!(!written.contains("Tutoriel"));
+}
+
+// US-017-2 – « Rétablir » une rubrique suit le préréglage actif
+#[test]
+fn reset_follows_the_active_preset() {
+    let folder = TempFolder::new();
+    let settings = folder.service();
+    let presets = service_in(&folder);
+    let mut custom = content();
+    custom.appearance.ring.size = 80;
+    presets.create("Grand anneau", custom).expect("création");
+    let live = live_tutorial();
+
+    assert_eq!(presets.reset_source(&settings), Appearance::tutorial());
+    presets.choose("Grand anneau", &settings, &live, true);
+    live.appearance
+        .apply(Setting::RingSize, &SettingValue::Number(30))
+        .expect("réglage");
+    live.appearance
+        .apply(Setting::SpotlightRadius, &SettingValue::Number(300))
+        .expect("réglage");
+
+    let source = presets.reset_source(&settings);
+    let restored = live.appearance.reset_to(Section::Ring, &source);
+
+    assert_eq!(restored.ring.size, 80);
+    assert_eq!(
+        restored.spotlight.radius, 300,
+        "les autres rubriques ne bougent pas"
+    );
+}
+
+// US-017-2 – Préréglage actif introuvable au lancement : « Tutoriel »
+#[test]
+fn missing_active_preset_gives_tutorial_at_launch() {
+    let folder = TempFolder::new();
+    folder.write_raw(
+        br#"{"version":1,"onboarding_done":true,"active_preset":"Disparu","preset_modified":true,"appearance":{"ring":{"size":80}}}"#,
+    );
+    let settings = folder.service();
+    assert_eq!(
+        settings.active_preset_name(),
+        "Disparu",
+        "le nom est lu tel quel"
+    );
+
+    let active = service_in(&folder).settle_active(&settings);
+
+    assert_eq!(active, Preset::tutorial().content());
+    assert_eq!(settings.active_preset_name(), "Tutoriel");
+    assert!(!settings.is_preset_modified());
+    assert_eq!(
+        settings.appearance_state().current(),
+        Appearance::tutorial()
+    );
+    let relaunched = folder.service();
+    assert_eq!(relaunched.active_preset_name(), "Tutoriel");
+    assert!(!relaunched.is_onboarding_needed());
+}
+
+// US-017-2 – Un préréglage actif qui existe encore est gardé au lancement
+#[test]
+fn existing_active_preset_is_kept_at_launch() {
+    let folder = TempFolder::new();
+    let presets = service_in(&folder);
+    presets
+        .create("Formation en salle", content())
+        .expect("création");
+    let settings = folder.service();
+    presets.choose("Formation en salle", &settings, &live_tutorial(), true);
+
+    let relaunched_settings = folder.service();
+    let relaunched = service_in(&folder);
+    assert_eq!(relaunched.settle_active(&relaunched_settings), content());
+    assert_eq!(
+        relaunched_settings.active_preset_name(),
+        "Formation en salle"
+    );
 }

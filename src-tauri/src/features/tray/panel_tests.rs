@@ -37,6 +37,7 @@ struct FakeState {
     microphone: MicrophoneOption,
     plugged_microphones: Vec<MicrophoneEntry>,
     microphone_saves: usize,
+    chosen_presets: Vec<String>,
 }
 
 #[derive(Default)]
@@ -78,6 +79,7 @@ impl PanelDeps for FakeDeps {
             microphone_missing: microphone.is_choice_missing(),
             presets: vec!["Tutoriel".to_string()],
             active_preset: "Tutoriel".to_string(),
+            preset_modified: false,
         }
     }
 
@@ -192,6 +194,11 @@ impl PanelDeps for FakeDeps {
     }
 
     fn quit(&self) {}
+
+    fn apply_preset(&self, name: &str, _publish: Publish) -> bool {
+        self.state().chosen_presets.push(name.to_string());
+        name == "Tutoriel"
+    }
 }
 
 /// L'envoi faux : garde chaque instantané envoyé, dans l'ordre.
@@ -225,6 +232,16 @@ fn last_sent(sink: &RecordingSink) -> PanelView {
 
 fn sent_count(sink: &RecordingSink) -> usize {
     sink.0.lock().unwrap().len()
+}
+
+#[test]
+fn choosing_a_preset_asks_the_core_then_publishes_even_when_it_is_gone() {
+    let (deps, sink, controller) = setup();
+    assert!(controller.choose_preset("Tutoriel"));
+    assert_eq!(sent_count(&sink), 1);
+    assert!(!controller.choose_preset("Supprimé"));
+    assert_eq!(sent_count(&sink), 2, "l'état réel est republié");
+    assert_eq!(deps.state().chosen_presets, vec!["Tutoriel", "Supprimé"]);
 }
 
 #[test]

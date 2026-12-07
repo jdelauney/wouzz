@@ -11,6 +11,7 @@ import {
   commitAppearance,
   fetchAppearance,
   type KeysPosition,
+  listenPresetsChanged,
   resetSection,
   type SectionId,
   type SettingId,
@@ -121,6 +122,26 @@ export function useAppearance() {
 
   useEffect(() => {
     read();
+  }, [read]);
+
+  // Un préréglage choisi (par le panneau ou la liste) a posé d'autres valeurs : les rubriques les relisent.
+  useEffect(() => {
+    let isCancelled = false;
+    let stopListening: (() => void) | undefined;
+    listenPresetsChanged(() => {
+      read();
+    })
+      .then((stop) => {
+        if (isCancelled) return stop();
+        stopListening = stop;
+      })
+      .catch((error: unknown) =>
+        console.error("réglages : écoute des préréglages impossible", error),
+      );
+    return () => {
+      isCancelled = true;
+      stopListening?.();
+    };
   }, [read]);
 
   const change = useCallback(

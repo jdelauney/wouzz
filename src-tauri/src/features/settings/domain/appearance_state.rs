@@ -62,6 +62,24 @@ impl AppearanceState {
         .unwrap_or_else(|SettingRefused| self.current())
     }
 
+    /// Ramène une rubrique, et elle seule, aux valeurs de `source` (le préréglage actif).
+    pub fn reset_to(&self, section: Section, source: &Appearance) -> Appearance {
+        self.change(|appearance| {
+            appearance.reset_to(section, source);
+            Ok(())
+        })
+        .unwrap_or_else(|SettingRefused| self.current())
+    }
+
+    /// Remplace tous les réglages d'un coup (choix d'un préréglage) ; rend les valeurs qui en résultent.
+    pub fn replace(&self, source: &Appearance) -> Appearance {
+        self.change(|appearance| {
+            *appearance = *source;
+            Ok(())
+        })
+        .unwrap_or_else(|SettingRefused| self.current())
+    }
+
     fn change(
         &self,
         edit: impl FnOnce(&mut Appearance) -> Result<(), SettingRefused>,
