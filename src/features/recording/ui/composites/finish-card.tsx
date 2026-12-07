@@ -1,10 +1,16 @@
 import type { CaptionStatus, FinishedVideo } from "@/shared/lib/finish-api";
 import "../recording.css";
 import { CloseAction, FinishActions } from "./finish-actions";
-import { ActionError, CaptionsNotice, FinishStatus } from "./finish-status";
+import {
+  ActionError,
+  CaptionsNotice,
+  FinishStatus,
+  SubtitledNotice,
+} from "./finish-status";
 import { FinishTitleBar } from "./finish-title-bar";
 import type { NameFeedback } from "./name-feedback";
 import { RenameField } from "./rename-field";
+import type { SubtitledVersion } from "./subtitled-version";
 import { useFinishFocus } from "./use-finish-focus";
 
 interface FinishCardProps {
@@ -22,6 +28,10 @@ interface FinishCardProps {
   /** Où en sont les sous-titres ; `null` s'ils n'étaient pas demandés. */
   captions: CaptionStatus | null;
   onCancelCaptions: () => void;
+  /** Où en est la version sous-titrée de la vidéo. */
+  subtitled: SubtitledVersion;
+  onCreateSubtitled: () => void;
+  onOpenSubtitled: () => void;
   onOpen: () => void;
   onReveal: () => void;
   onOpenFolder: () => void;
@@ -40,6 +50,9 @@ export function FinishCard({
   onRename,
   captions,
   onCancelCaptions,
+  subtitled,
+  onCreateSubtitled,
+  onOpenSubtitled,
   onOpen,
   onReveal,
   onOpenFolder,
@@ -81,7 +94,11 @@ export function FinishCard({
           onOpen={onOpen}
           onReveal={onReveal}
           onOpenFolder={onOpenFolder}
+          subtitled={subtitled}
+          onCreateSubtitled={onCreateSubtitled}
+          onOpenSubtitled={onOpenSubtitled}
         />
+        <SubtitledNotice version={subtitled} />
         {message !== null && !isMissing && <ActionError message={message} />}
         <CloseAction onClose={onClose} />
       </div>

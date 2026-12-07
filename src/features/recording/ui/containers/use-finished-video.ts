@@ -6,6 +6,10 @@ import {
   listenVideoReady,
 } from "@/shared/lib/finish-api";
 import { type Captions, useCaptions } from "./use-captions";
+import {
+  type SubtitledVersionController,
+  useSubtitledVersion,
+} from "./use-subtitled-version";
 import { useVideoActions } from "./use-video-actions";
 import { useVideoRename, type VideoRename } from "./use-video-rename";
 
@@ -19,6 +23,8 @@ export interface FinishedVideoController extends VideoRename {
   isBusy: boolean;
   /** Les sous-titres de la vidéo : avancement, résultat, « Annuler ». */
   captions: Captions;
+  /** La version sous-titrée : création, résultat, « Ouvrir ». */
+  subtitled: SubtitledVersionController;
   open: () => void;
   reveal: () => void;
   openFolder: () => void;
@@ -86,6 +92,7 @@ export function useFinishedVideo(): FinishedVideoController {
   });
 
   const captions = useCaptions();
+  const subtitled = useSubtitledVersion();
 
   return {
     ...renaming,
@@ -93,6 +100,7 @@ export function useFinishedVideo(): FinishedVideoController {
     video,
     message,
     captions,
+    subtitled,
     close: closeFinishWindow,
   };
 }

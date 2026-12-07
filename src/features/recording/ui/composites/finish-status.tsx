@@ -1,6 +1,7 @@
 import type { CaptionStatus, FinishedVideo } from "@/shared/lib/finish-api";
 import { FinishButton } from "../elements/finish-button";
 import { FinishGlyph } from "../elements/finish-glyph";
+import type { SubtitledVersion } from "./subtitled-version";
 
 const DETAIL_VALUE = "font-mono text-sm font-medium text-(--texte)";
 
@@ -131,6 +132,40 @@ function TranscribingNotice({ percent, onCancel }: TranscribingNoticeProps) {
       </FinishButton>
     </div>
   );
+}
+
+interface SubtitledNoticeProps {
+  version: SubtitledVersion;
+}
+
+// La version sous-titrée sous les sous-titres : la création en cours, puis le résultat (ou le refus du
+// cœur, en rouge, avec sa piste). La vidéo d'origine reste intacte dans tous les cas.
+export function SubtitledNotice({ version }: SubtitledNoticeProps) {
+  switch (version.kind) {
+    case "creating":
+      return (
+        <p
+          role="status"
+          className="mt-4 flex items-center gap-3 rounded-(--rayon-controle) bg-(--surface-relevee) px-4 py-3"
+        >
+          <span
+            aria-hidden="true"
+            className="size-5 shrink-0 rounded-full border-2 border-(--filet) border-t-(--accent) [animation:finish-spin_800ms_linear_infinite]"
+          />
+          Version sous-titrée en cours de création…
+        </p>
+      );
+    case "created":
+      return version.openError === null ? (
+        <CaptionsResult text="Version sous-titrée créée" hasCheck />
+      ) : (
+        <CaptionsResult text={version.openError} isProblem />
+      );
+    case "failed":
+      return <CaptionsResult text={version.message} isProblem />;
+    default:
+      return null;
+  }
 }
 
 interface CaptionsResultProps {

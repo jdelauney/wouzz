@@ -23,6 +23,7 @@ use tauri_plugin_opener::OpenerExt;
 use super::control_windows::{Anchor, ControlWindows, WindowSpec};
 use super::video_move::move_without_replacing;
 use crate::features::captions::jobs::{CaptionJobs, CaptionStatus};
+use crate::features::captions::subtitled_versions::SubtitledVersions;
 use crate::features::recording::finish::{FinishDesk, MoveRefused, OpenRefused, VideoFolder};
 use crate::features::recording::{
     FinishedVideo, RecordingControls, RecordingService, ScreenTarget,
@@ -81,6 +82,8 @@ pub struct FinishWindows {
     pub(super) folder: Arc<SystemVideoFolder>,
     /// Les transcriptions : la fenêtre en lit l'état et peut les annuler.
     pub(super) captions: CaptionJobs,
+    /// Les versions sous-titrées créées depuis ces fenêtres.
+    pub(super) subtitled: SubtitledVersions,
 }
 
 impl FinishWindows {
@@ -95,6 +98,7 @@ impl FinishWindows {
             desk,
             folder: Arc::new(folder),
             captions,
+            subtitled: SubtitledVersions::default(),
         }
     }
 
@@ -119,8 +123,10 @@ impl FinishWindows {
             .map_err(|error| format!("fenêtre de fin : {error}"))?;
         let desk = Arc::clone(&self.desk);
         let captions = self.captions.clone();
+        let subtitled = self.subtitled.clone();
         window.on_window_event(move |event| {
             if matches!(event, WindowEvent::Destroyed) {
+                subtitled.forget(id);
                 // Fermer la fenêtre n'arrête pas la transcription : seul son suivi s'efface.
                 if let Some(recorded) = desk.recorded_path(id) {
                     captions.release(&recorded);

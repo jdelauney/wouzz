@@ -5,8 +5,11 @@
 use tauri::{LogicalSize, State};
 
 use super::finish_window::{FINISH_WIDTH, FinishWindows, video_id_of};
+use crate::features::captions::infrastructure::subtitled_video::{
+    SubtitledError, create_subtitled_video as create_video_with_captions,
+};
 use crate::features::captions::jobs::CaptionStatus;
-use crate::features::recording::finish::VideoView;
+use crate::features::recording::finish::{VideoFolder, VideoView};
 
 /// Hauteur logique minimale de la fenêtre : en dessous, la carte serait illisible.
 const MIN_HEIGHT: f64 = 120.0;
@@ -57,6 +60,49 @@ pub async fn open_finished_video(
         .desk
         .open(id, finish.folder.as_ref())
         .map_err(|error| error.message())
+}
+
+/// « Créer une version sous-titrée » : `<nom> (sous-titres).mp4` à côté de la vidéo, avec le `.srt` qui
+/// est sur le disque. Rend la main une fois le fichier créé, ou avec un message pour le créateur. Le
+/// travail est long : il tourne sur un fil à part, la fenêtre reste libre.
+#[tauri::command]
+pub async fn create_subtitled_video(
+    window: tauri::Window,
+    finish: State<'_, FinishWindows>,
+) -> Result<(), String> {
+    let id = video_id(&window).ok_or_else(not_a_finish_window)?;
+    let video = finish
+        .desk
+        .current_path(id)
+        .filter(|path| finish.desk.is_ready(id) && path.is_file())
+        .ok_or("La vidéo est introuvable : Wouzz ne peut pas créer sa version sous-titrée.")?;
+    if !finish.subtitled.begin(id) {
+        return Err("La version sous-titrée est déjà créée ou en cours de création.".to_string());
+    }
+    let created = tauri::async_runtime::spawn_blocking(move || create_video_with_captions(&video))
+        .await
+        .unwrap_or(Err(SubtitledError::CannotEncode));
+    finish.subtitled.finish(id, created.as_ref().ok().cloned());
+    created
+        .map(|_| ())
+        .map_err(|error| error.message().to_string())
+}
+
+/// « Ouvrir » la version sous-titrée créée depuis cette fenêtre, dans le lecteur par défaut.
+#[tauri::command]
+pub async fn open_subtitled_video(
+    window: tauri::Window,
+    finish: State<'_, FinishWindows>,
+) -> Result<(), String> {
+    let id = video_id(&window).ok_or_else(not_a_finish_window)?;
+    let path = finish
+        .subtitled
+        .created_path(id)
+        .filter(|path| path.is_file())
+        .ok_or("La version sous-titrée est introuvable.")?;
+    finish.folder.open(&path).map_err(|_| {
+        "Windows n'a pas pu ouvrir la vidéo. Vérifiez qu'un lecteur vidéo est installé.".to_string()
+    })
 }
 
 /// « Renommer » : le nom tapé par le créateur (sans extension). Le cœur le revérifie et construit

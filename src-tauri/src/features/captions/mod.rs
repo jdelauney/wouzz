@@ -18,16 +18,26 @@ use infrastructure::whisper_transcriber::WhisperTranscriber;
 use jobs::{CaptionJobs, CaptionStatus, move_srt};
 
 pub mod jobs;
+pub mod subtitled_versions;
 
 pub mod domain {
+    pub mod burn_layout;
     pub mod caption_cues;
+    pub mod srt_reader;
+    pub mod subtitled_name;
 }
 
 pub mod infrastructure {
+    pub mod caption_painter;
+    pub mod file_flags;
+    pub mod media_session;
+    pub mod memory_budget;
     pub mod model_commands;
     pub mod model_download;
     pub mod model_window;
     pub mod sha256;
+    pub mod subtitled_video;
+    pub mod video_reader;
     pub mod voice_copy;
     pub mod whisper_transcriber;
     pub mod winhttp_source;

@@ -72,6 +72,19 @@ export function cancelCaptions(): Promise<void> {
   return invoke<void>("cancel_captions");
 }
 
+/**
+ * « Créer une version sous-titrée » : le cœur écrit `<nom> (sous-titres).mp4` à côté de la vidéo. La
+ * promesse se termine quand le fichier existe ; elle échoue avec un message lisible par le créateur.
+ */
+export function createSubtitledVideo(): Promise<void> {
+  return invoke<void>("create_subtitled_video");
+}
+
+/** « Ouvrir » la version sous-titrée créée depuis cette fenêtre, dans le lecteur par défaut. */
+export function openSubtitledVideo(): Promise<void> {
+  return invoke<void>("open_subtitled_video");
+}
+
 /** « Ouvrir » : lecteur par défaut de Windows. Échoue avec un message lisible par le créateur. */
 export function openFinishedVideo(): Promise<void> {
   return invoke<void>("open_finished_video");

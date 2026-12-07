@@ -141,7 +141,7 @@ Classes et patrons de conception : `SrtReader`, `BurnLayout` (domaine, valeurs p
 
 > US terminée quand : depuis la fenêtre de fin, « Créer une version sous-titrée » donne un second MP4 de même qualité, sous-titres lisibles et synchronisés, jamais cachés par la bulle ; l'original est intact ; sans `.srt`, Wouzz propose de les générer d'abord.
 
-- [ ] **T41 – « Créer une version sous-titrée » et lire les sous-titres dans l'image** · US-013
+- [x] **T41 – « Créer une version sous-titrée » et lire les sous-titres dans l'image** · US-013
   - Objectif : le bouton « Créer une version sous-titrée » de la fenêtre de fin crée `<nom> (sous-titres).mp4` à côté de l'original : chaque réplique du `.srt` (tel qu'il est sur le disque) écrite en blanc sur un bandeau sombre, en bas et centrée, hauteur ≈ 1/20 de l'image ; même définition, fluidité et son ; original intact ; « Ouvrir » lit la version
   - Dépend de : T40
   - Fichiers : à créer : `src-tauri/src/features/captions/domain/srt_reader.rs`, `src-tauri/src/features/captions/domain/burn_layout.rs`, `src-tauri/src/features/captions/infrastructure/subtitled_video.rs`, `src-tauri/tests/burn_layout.rs` · à modifier : `src-tauri/src/features/captions/mod.rs`, `src-tauri/src/features/recording/infrastructure/finish_commands.rs`, `src-tauri/Cargo.toml`, `src/features/recording/ui/composites/finish-actions.tsx`, `src/shared/lib/finish-api.ts`
@@ -190,3 +190,4 @@ Classes et patrons de conception : `SrtReader`, `BurnLayout` (domaine, valeurs p
 | Date | Tâche | Commit | Remarque (écart, limite connue, idée pour plus tard) |
 |---|---|---|---|
 | 2026-12-07 | — | — | plan validé ; avertissements gardés : T41 (9 fichiers), T42 (4), T43 (4), T44 (6) |
+| 2026-12-07 | T41 | feat(T41): crée une version sous-titrée de la vidéo | mode autonome · test reporté · rythme rapide · relecture de l'US à la fin ; écarts : créés en plus `subtitled_name.rs`, `video_reader.rs`, `media_session.rs`, `caption_painter.rs`, `memory_budget.rs`, `file_flags.rs`, `subtitled_versions.rs`, `tests/subtitled_video.rs`, `use-subtitled-version.ts`, `subtitled-version.ts` ; modifiés en plus `finish_window.rs`, `lib.rs`, `finish-card.tsx`, `finish-status.tsx`, `finish.tsx`, `use-finished-video.ts` ; 2 features de `windows` (aucune bibliothèque) ; choix à confirmer : texte dessiné par GDI (Segoe UI) plutôt que Direct2D, bandeau gris foncé à 70 %, nom suivant `(sous-titres) (2)`, frein mémoire à +1 Go ; limites : .srt en ANSI mal lu (accents), durée de réencodage d'une vraie vidéo 1080p non mesurée (à noter en T42), pas d'avancement ni d'annulation avant T42 ; 13 tests verts, clippy, fmt, check propres, vitest 61 |

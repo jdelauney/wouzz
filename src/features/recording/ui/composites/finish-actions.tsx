@@ -1,6 +1,7 @@
 import type { Ref } from "react";
 import { FinishButton } from "../elements/finish-button";
 import { FinishGlyph } from "../elements/finish-glyph";
+import type { SubtitledVersion } from "./subtitled-version";
 
 interface FinishActionsProps {
   /** Le bouton principal (« Ouvrir », ou « Ouvrir le dossier » si la vidéo a disparu) : il reçoit le focus. */
@@ -9,6 +10,9 @@ interface FinishActionsProps {
   isMissing: boolean;
   /** Une action est en cours : les boutons attendent pour qu'elle ne parte qu'une fois. */
   isBusy: boolean;
+  subtitled: SubtitledVersion;
+  onCreateSubtitled: () => void;
+  onOpenSubtitled: () => void;
   onOpen: () => void;
   onReveal: () => void;
   onOpenFolder: () => void;
@@ -23,6 +27,9 @@ export function FinishActions({
   isFinalizing,
   isMissing,
   isBusy,
+  subtitled,
+  onCreateSubtitled,
+  onOpenSubtitled,
   onOpen,
   onReveal,
   onOpenFolder,
@@ -59,6 +66,20 @@ export function FinishActions({
             <FinishGlyph name="folder" className={GLYPH} />
             Afficher dans le dossier
           </FinishButton>
+          {subtitled.kind === "created" ? (
+            <FinishButton variant="secondary" onClick={onOpenSubtitled}>
+              <FinishGlyph name="play" className={GLYPH} />
+              Ouvrir la version sous-titrée
+            </FinishButton>
+          ) : (
+            <FinishButton
+              variant="secondary"
+              disabled={isDisabled || subtitled.kind === "creating"}
+              onClick={onCreateSubtitled}
+            >
+              Créer une version sous-titrée
+            </FinishButton>
+          )}
         </>
       )}
     </div>
