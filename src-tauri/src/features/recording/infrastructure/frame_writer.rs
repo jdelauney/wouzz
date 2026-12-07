@@ -10,6 +10,7 @@ use windows_capture::encoder::VideoEncoder;
 use windows_capture::frame::Frame;
 use windows_capture::graphics_capture_api::InternalCaptureControl;
 
+use super::bubble_sampler::BubbleSampler;
 use super::frame_scaler::{SourceImage, scale_region_flipped};
 use super::microphone::SinkPort;
 use super::video_encoding::{EncoderSink, SharedEncoder, create_encoder, lock_encoder};
@@ -52,6 +53,8 @@ pub(super) struct CaptureJob {
     /// L'écran enregistré (pixels du bureau) et le zoom en direct dont la vidéo reprend la zone.
     pub(super) screen: ScreenRect,
     pub(super) zoom: LiveZoomState,
+    /// Note où est la bulle caméra dans l'image, pour les sous-titres de la version sous-titrée.
+    pub(super) bubble: BubbleSampler,
 }
 
 /// Reçoit chaque image de l'écran et la donne à l'encodeur.
@@ -63,6 +66,7 @@ pub(super) struct FrameWriter {
     screen: ScreenRect,
     zoom: LiveZoomState,
     clock: SharedClock,
+    bubble: BubbleSampler,
 }
 
 impl FrameWriter {
@@ -140,6 +144,7 @@ impl GraphicsCaptureApiHandler for FrameWriter {
             screen: job.screen,
             zoom: job.zoom,
             clock: job.clock,
+            bubble: job.bubble,
         })
     }
 
@@ -153,6 +158,7 @@ impl GraphicsCaptureApiHandler for FrameWriter {
             return Ok(());
         };
         let region = self.zoomed_region(frame.width(), frame.height());
+        self.bubble.sample(timestamp, region);
         let is_whole = region == PixelRect::full(frame.width(), frame.height());
         let is_video_size = frame.width() == self.size.width && frame.height() == self.size.height;
         // Le chemin direct date l'image par sa capture : après une pause, cette date serait fausse.

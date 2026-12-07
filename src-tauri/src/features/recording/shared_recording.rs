@@ -10,6 +10,7 @@ use super::disk_guard::DiskGuard;
 use super::infrastructure::screen_recorder::ScreenRecorder;
 use super::session::RecordingSession;
 use super::{SystemSoundOption, VoiceLossKind};
+use crate::features::camera::bubble_tracking::BubbleTracking;
 use crate::features::captions::CaptionService;
 use crate::features::zoom::LiveZoomState;
 
@@ -28,8 +29,9 @@ impl SharedRecording {
         zoom: LiveZoomState,
         system_sound: SystemSoundOption,
         captions: CaptionService,
+        bubble: BubbleTracking,
     ) -> Self {
-        let recorder = ScreenRecorder::new(zoom, system_sound, captions);
+        let recorder = ScreenRecorder::new(zoom, system_sound, captions, bubble);
         let session = RecordingSession::new(Box::new(recorder));
         Self::from_session(session.with_disk_guard(disk_guard))
     }

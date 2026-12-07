@@ -13,9 +13,12 @@ use domain::camera_problem::CameraProblem;
 use infrastructure::bubble_window::BubbleWindow;
 use infrastructure::camera_warning_window::CameraWarningWindow;
 
+pub mod bubble_tracking;
+
 pub mod domain {
     pub mod bubble_placement;
     pub mod bubble_rules;
+    pub mod bubble_trace;
     pub mod camera_problem;
 }
 

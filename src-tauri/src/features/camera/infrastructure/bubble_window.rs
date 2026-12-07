@@ -26,6 +26,7 @@ use tauri::{
 use windows::Win32::Foundation::HWND;
 use windows::Win32::Graphics::Gdi::{CreateEllipticRgn, DeleteObject, HGDIOBJ, SetWindowRgn};
 
+use crate::features::camera::bubble_tracking::BubbleSpot;
 use crate::features::camera::domain::bubble_placement::{
     BubblePlace, DEFAULT_DIAMETER, WorkArea, initial_place, resized_around_center, wheel_diameter,
 };
@@ -58,10 +59,12 @@ pub struct BubbleWindow {
     saver: DebouncedSave,
     /// Le diamètre voulu par le créateur (pixels physiques), rendu après un changement d'échelle d'écran.
     diameter: Arc<AtomicU32>,
+    /// Où est la bulle maintenant : lu par la capture pour noter sa place dans la vidéo.
+    spot: BubbleSpot,
 }
 
 impl BubbleWindow {
-    pub fn new(app: AppHandle) -> Self {
+    pub fn new(app: AppHandle, spot: BubbleSpot) -> Self {
         let last_saved = Arc::new(Mutex::new(None));
         let saver = {
             let (app, last_saved) = (app.clone(), Arc::clone(&last_saved));
@@ -72,6 +75,7 @@ impl BubbleWindow {
             last_saved,
             saver,
             diameter: Arc::new(AtomicU32::new(DEFAULT_DIAMETER)),
+            spot,
         }
     }
 
@@ -90,6 +94,7 @@ impl BubbleWindow {
             .lock()
             .unwrap_or_else(PoisonError::into_inner) = Some(place);
         self.diameter.store(place.diameter, Ordering::SeqCst);
+        self.spot.set(Some(place));
         self.listen(&window);
         // Montrée tout de suite : la page charge sur un fond sombre, puis l'image arrive.
         window
@@ -103,8 +108,12 @@ impl BubbleWindow {
         let saver = self.saver.clone();
         let app = self.app.clone();
         let diameter = Arc::clone(&self.diameter);
+        let spot = self.spot.clone();
         window.on_window_event(move |event| match event {
-            WindowEvent::Moved(_) => saver.touch(),
+            WindowEvent::Moved(position) => {
+                spot.move_to(position.x, position.y);
+                saver.touch();
+            }
             // Windows garde la taille logique, donc la physique change : fil à part, une fois par changement.
             WindowEvent::ScaleFactorChanged { .. } => {
                 let wanted = diameter.load(Ordering::SeqCst);
@@ -128,6 +137,7 @@ impl BubbleWindow {
         }
         shape_and_place(&window, next)?;
         self.diameter.store(next.diameter, Ordering::SeqCst);
+        self.spot.set(Some(next));
         self.saver.touch();
         Ok(())
     }
@@ -136,6 +146,7 @@ impl BubbleWindow {
     /// webcam, le voyant s'éteint.
     pub fn close(&self) {
         save_if_moved(&self.app, &self.last_saved);
+        self.spot.set(None);
         if let Some(window) = self.app.get_webview_window(CAMERA_BUBBLE_LABEL) {
             let _ = window.destroy();
         }

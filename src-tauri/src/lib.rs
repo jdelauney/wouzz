@@ -15,6 +15,7 @@ pub mod features {
 mod startup;
 
 use features::camera::CameraBubble;
+use features::camera::bubble_tracking::BubbleTracking;
 use features::camera::infrastructure::bubble_commands::{
     report_camera_problem, resize_camera_bubble,
 };
@@ -83,7 +84,7 @@ fn is_first_instance() -> bool {
 }
 
 /// L'enregistrement : sa session (avec la surveillance du disque) et ses fenêtres de contrôle.
-fn manage_recording(app: &tauri::App, notifier: &Arc<dyn Notifier>) {
+fn manage_recording(app: &tauri::App, notifier: &Arc<dyn Notifier>, bubble: BubbleTracking) {
     let guard = DiskGuard::new(
         Arc::new(VolumeDiskSpace),
         Arc::clone(notifier),
@@ -107,7 +108,7 @@ fn manage_recording(app: &tauri::App, notifier: &Arc<dyn Notifier>) {
     // Une copie de voix laissée par un arrêt brutal ne reste pas sur le disque.
     captions.clean_leftover_copies();
     let caption_jobs = captions.jobs().clone();
-    let shared = SharedRecording::for_screen(guard, zoom, system_sound, captions);
+    let shared = SharedRecording::for_screen(guard, zoom, system_sound, captions, bubble);
     // Avant le compte à rebours, un micro absent ou refusé par Windows s'annonce dans la fenêtre « mic-warning ».
     let warning = MicWarningWindow::new(windows.clone());
     let gate = MicrophoneGate::new(Arc::new(WasapiProbe), Arc::new(warning.clone()));
@@ -136,7 +137,11 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let started = start_inputs_and_overlay(app, &effects);
     app.manage(effects);
     let notifier: Arc<dyn Notifier> = Arc::new(ToastNotifier::new(app.handle().clone()));
-    manage_recording(app, &notifier);
+    // La place de la bulle et les traces de ses déplacements : la bulle les écrit, l'enregistreur et
+    // la fenêtre de fin les lisent.
+    let bubble = BubbleTracking::default();
+    app.manage(bubble.clone());
+    manage_recording(app, &notifier, bubble.clone());
     // Le message d'erreur de la webcam est une fenêtre de contrôle : protégée de la capture.
     let controls = app.state::<ControlWindows>().inner().clone();
     let warning = CameraWarningWindow::new(controls);
@@ -144,7 +149,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     // Éteinte à chaque lancement : le menu de l'icône (créé plus bas) l'allume.
     let effects = app.state::<EffectsState>().inner().clone();
     app.manage(CameraBubble::new(
-        BubbleWindow::new(app.handle().clone()),
+        BubbleWindow::new(app.handle().clone(), bubble.spot),
         effects,
         warning,
     ));

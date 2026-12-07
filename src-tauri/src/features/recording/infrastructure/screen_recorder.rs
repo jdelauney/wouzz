@@ -19,10 +19,13 @@ use windows_capture::settings::{
 };
 
 use super::audio_start::{AudioStart, open_audio};
+use super::bubble_sampler::{BubbleSampler, SharedTrace};
 use super::frame_writer::{CaptureJob, FrameWriter, log_failure};
 use super::microphone::VoiceThread;
 use super::qpc;
 use super::system_sound::SystemSoundThread;
+use crate::features::camera::bubble_tracking::BubbleTracking;
+use crate::features::camera::domain::bubble_trace::BubbleTrace;
 use crate::features::captions::CaptionService;
 use crate::features::captions::infrastructure::voice_copy::VoiceCopy;
 use crate::features::captions::jobs::CaptionStatus;
@@ -65,6 +68,10 @@ pub struct ScreenRecorder {
     captions: CaptionService,
     /// Ce qu'il faut transcrire à l'arrêt : la copie de la voix et la vidéo qu'elle accompagne.
     pending_captions: Option<(VoiceCopy, PathBuf)>,
+    /// La bulle caméra : sa place du moment, et les traces gardées pour la version sous-titrée.
+    bubble: BubbleTracking,
+    /// La trace de la vidéo en cours, gardée sous le nom de son fichier à l'arrêt.
+    trace: Option<(PathBuf, SharedTrace)>,
 }
 
 impl ScreenRecorder {
@@ -72,6 +79,7 @@ impl ScreenRecorder {
         zoom: LiveZoomState,
         system_sound_option: SystemSoundOption,
         captions: CaptionService,
+        bubble: BubbleTracking,
     ) -> Self {
         Self {
             capture: None,
@@ -85,6 +93,8 @@ impl ScreenRecorder {
             zoom,
             captions,
             pending_captions: None,
+            bubble,
+            trace: None,
         }
     }
 }
@@ -127,13 +137,21 @@ impl Recorder for ScreenRecorder {
         // Sous-titres cochés sans aucune piste de voix : rien à copier, donc rien à transcrire.
         let is_silent = audio.link.is_none() && self.captions.is_enabled();
         let video = file.clone();
+        let trace: SharedTrace = Arc::new(Mutex::new(BubbleTrace::default()));
+        let size = VideoFormat::output_size(screen.width, screen.height);
         let job = CaptureJob {
             file,
-            size: VideoFormat::output_size(screen.width, screen.height),
+            size,
             voice: audio.link,
             clock: Arc::clone(&clock),
             screen: screen_rect(screen),
             zoom: self.zoom.clone(),
+            bubble: BubbleSampler::new(
+                self.bubble.spot.clone(),
+                screen_rect(screen),
+                size,
+                Arc::clone(&trace),
+            ),
         };
         let settings = capture_settings(monitor, job);
         let capture = FrameWriter::start_free_threaded(settings).map_err(|error| {
@@ -147,6 +165,7 @@ impl Recorder for ScreenRecorder {
         if is_silent {
             self.captions.jobs().settle(&video, CaptionStatus::NoSpeech);
         }
+        self.trace = Some((video.clone(), trace));
         self.pending_captions = copy.map(|copy| (copy, video));
         self.clock = Some(clock);
         self.voice = audio.voice;
@@ -182,9 +201,11 @@ impl Recorder for ScreenRecorder {
         // un échec de la clôture ; seul le fichier clos compte alors.
         let stop_failed = stopped.is_err() && !ended_alone;
         if stop_failed || finished.is_err() {
+            self.trace = None;
             self.drop_captions();
             return Err(RecorderError::Finish);
         }
+        self.keep_bubble_trace();
         self.start_captions();
         Ok(())
     }
@@ -247,6 +268,16 @@ impl ScreenRecorder {
         let (copy, writer) = self.captions.begin_copy()?;
         link.copy = Some(writer);
         Some(copy)
+    }
+
+    /// La vidéo est finalisée : sa trace de la bulle est gardée pour la version sous-titrée.
+    fn keep_bubble_trace(&mut self) {
+        if let Some((video, trace)) = self.trace.take() {
+            let noted = trace
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            self.bubble.traces.keep(video, noted.clone());
+        }
     }
 
     /// La vidéo est finalisée : la transcription part sur un fil à part, sans la retarder.

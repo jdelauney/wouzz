@@ -2,6 +2,7 @@
 // aucune vidéo, aucune police. La largeur d'un texte est une doublure (28 px par lettre pour un texte
 // de 54 px, soit 0,52 de sa hauteur).
 
+use wouzz_lib::features::camera::domain::bubble_trace::{BubbleTrace, ImageRect};
 use wouzz_lib::features::captions::domain::burn_layout::{BurnLayout, MAX_BURNED_LINES};
 use wouzz_lib::features::captions::domain::srt_reader::{SrtReader, cue_index_at};
 use wouzz_lib::features::captions::domain::subtitled_name::SubtitledName;
@@ -154,4 +155,109 @@ fn subtitled_name_never_overwrites() {
         SubtitledName::free_name("Tuto", &taken),
         "Tuto (sous-titres) (3).mp4"
     );
+}
+
+fn bubble_at(x: u32, y: u32) -> ImageRect {
+    ImageRect {
+        x,
+        y,
+        width: 200,
+        height: 200,
+    }
+}
+
+fn two_lines() -> Vec<String> {
+    lines(&["Bonjour à tous", "et bienvenue"])
+}
+
+#[test]
+fn band_goes_just_above_the_bubble_at_the_instant_of_the_cue() {
+    // La bulle est à droite du bandeau pendant 1 min (rien ne gêne), puis glissée sous lui : la
+    // réplique passe au-dessus d'elle ; une fois la bulle partie, elle redescend.
+    let layout = BurnLayout::new(WIDTH, HEIGHT);
+    let mut trace = BubbleTrace::default();
+    trace.note(0, Some(bubble_at(1500, 800)));
+    trace.note(60_000, Some(bubble_at(900, 800)));
+    trace.note(90_000, None);
+    let place = |millisecond| {
+        layout
+            .place_avoiding(&two_lines(), &measure, trace.at(millisecond))
+            .expect("réplique")
+    };
+
+    let normal = layout.place(&two_lines(), &measure).expect("réplique");
+    let (aside, above, gone) = (place(30_000), place(70_000), place(95_000));
+
+    assert_eq!(aside.band, normal.band, "bulle à côté : en bas");
+    let band = above.band;
+    assert!(band.y + band.height <= 800, "au-dessus de la bulle");
+    assert!(
+        800 - (band.y + band.height) <= HEIGHT / 20,
+        "juste au-dessus"
+    );
+    assert_eq!(band.x, normal.band.x, "toujours centrée");
+    assert!(band.x + band.width <= WIDTH);
+    assert_eq!(gone.band, normal.band, "bulle partie : en bas");
+}
+
+#[test]
+fn a_bubble_outside_the_image_is_ignored() {
+    // Bulle sur un autre écran : la conversion la dit absente, les sous-titres restent en bas.
+    use wouzz_lib::features::camera::domain::bubble_placement::BubblePlace;
+    use wouzz_lib::features::camera::domain::bubble_trace::{DesktopView, to_image};
+    let screen = DesktopView {
+        left: 0,
+        top: 0,
+        width: 1920,
+        height: 1080,
+    };
+    let elsewhere = BubblePlace {
+        x: 2100,
+        y: 800,
+        diameter: 200,
+    };
+    let layout = BurnLayout::new(WIDTH, HEIGHT);
+
+    let bubble = to_image(Some(elsewhere), screen, (WIDTH, HEIGHT));
+    let placed = layout
+        .place_avoiding(&two_lines(), &measure, bubble)
+        .expect("réplique");
+
+    assert_eq!(bubble, None);
+    assert_eq!(
+        placed.band,
+        layout.place(&two_lines(), &measure).expect("réplique").band
+    );
+}
+
+#[test]
+fn a_bubble_at_the_top_leaves_the_captions_at_the_bottom() {
+    let layout = BurnLayout::new(WIDTH, HEIGHT);
+
+    let placed = layout
+        .place_avoiding(&two_lines(), &measure, Some(bubble_at(1500, 24)))
+        .expect("réplique");
+
+    assert_eq!(
+        placed.band,
+        layout.place(&two_lines(), &measure).expect("réplique").band
+    );
+    assert!(placed.band.y > HEIGHT / 2);
+}
+
+#[test]
+fn a_huge_bubble_never_pushes_the_band_out_of_the_image() {
+    let layout = BurnLayout::new(WIDTH, HEIGHT);
+    let covering = ImageRect {
+        x: 0,
+        y: 0,
+        width: WIDTH,
+        height: HEIGHT,
+    };
+
+    let placed = layout
+        .place_avoiding(&two_lines(), &measure, Some(covering))
+        .expect("réplique");
+
+    assert!(placed.band.y + placed.band.height <= HEIGHT);
 }

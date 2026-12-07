@@ -92,12 +92,16 @@ struct Rendered {
     coverage: Vec<u8>,
 }
 
+/// Ce qui décide du dessin d'une réplique : laquelle, et où est la bulle caméra à cet instant.
+type CacheKey = (usize, Option<BandRect>);
+
 /// Dessine les répliques d'une vidéo ; garde le masque de la dernière réplique dessinée.
 pub struct CaptionPainter {
     size: VideoSize,
     layout: BurnLayout,
     font: TextFont,
-    cached: Option<(usize, Option<Rendered>)>,
+    /// La dernière réplique dessinée, avec la bulle qu'elle évitait : l'une ou l'autre change, on redessine.
+    cached: Option<(CacheKey, Option<Rendered>)>,
 }
 
 impl CaptionPainter {
@@ -111,23 +115,28 @@ impl CaptionPainter {
         }
     }
 
-    /// Mélange la réplique `index` (de lignes `lines`) à l'image `pixels`. L'index sert à reconnaître
-    /// la réplique d'une image à l'autre.
-    pub fn paint(&mut self, pixels: &mut [u8], index: usize, lines: &[String]) {
-        if self
-            .cached
-            .as_ref()
-            .is_none_or(|(known, _)| *known != index)
-        {
-            self.cached = Some((index, self.render(lines)));
+    /// Mélange la réplique `index` (de lignes `lines`) à l'image `pixels`, au-dessus de `bubble` si elle
+    /// la croise. L'index sert à reconnaître la réplique d'une image à l'autre.
+    pub fn paint(
+        &mut self,
+        pixels: &mut [u8],
+        index: usize,
+        lines: &[String],
+        bubble: Option<BandRect>,
+    ) {
+        let key = (index, bubble);
+        if self.cached.as_ref().is_none_or(|(known, _)| *known != key) {
+            self.cached = Some((key, self.render(lines, bubble)));
         }
         if let Some((_, Some(rendered))) = &self.cached {
             blend(pixels, self.size, rendered);
         }
     }
 
-    fn render(&self, lines: &[String]) -> Option<Rendered> {
-        let placement = self.layout.place(lines, &|text| self.font.width_of(text))?;
+    fn render(&self, lines: &[String], bubble: Option<BandRect>) -> Option<Rendered> {
+        let placement =
+            self.layout
+                .place_avoiding(lines, &|text| self.font.width_of(text), bubble)?;
         let coverage = self.draw_text(&placement)?;
         Some(Rendered {
             band: placement.band,

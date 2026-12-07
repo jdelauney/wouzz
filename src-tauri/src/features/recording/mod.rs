@@ -38,6 +38,7 @@ pub mod domain {
 
 pub mod infrastructure {
     pub mod audio_start;
+    pub mod bubble_sampler;
     pub mod capture_protection;
     pub mod control_windows;
     pub mod countdown_window;

@@ -3,7 +3,8 @@
 // est mesurée par l'appelant (`measure`), donc la règle se teste sans police ni écran.
 //
 // Garantie (spec US-013) : le bandeau reste toujours entièrement dans l'image, même pour une réplique
-// très longue écrite à la main dans le `.srt`.
+// très longue écrite à la main dans le `.srt`. Une réplique qui croiserait la bulle caméra passe juste
+// au-dessus d'elle, toujours centrée.
 
 /// Hauteur du texte = hauteur de l'image / 20.
 const TEXT_HEIGHT_DIVISOR: u32 = 20;
@@ -21,15 +22,11 @@ const PADDING_DIVISOR: u32 = 3;
 const ELLIPSIS: char = '…';
 /// Plus petite taille de texte : sous cette taille l'image n'est plus une vidéo.
 const MIN_TEXT_PX: u32 = 8;
+/// Espace entre le bandeau et la bulle qu'il évite : hauteur du texte / 3.
+const BUBBLE_GAP_DIVISOR: u32 = 3;
 
-/// Un rectangle de l'image, en pixels, origine en haut à gauche.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct BandRect {
-    pub x: u32,
-    pub y: u32,
-    pub width: u32,
-    pub height: u32,
-}
+/// Un rectangle de l'image, en pixels, origine en haut à gauche (le même que celui de la bulle caméra).
+pub use crate::features::camera::domain::bubble_trace::ImageRect as BandRect;
 
 /// Ce qu'il faut dessiner pour une réplique.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -65,6 +62,17 @@ impl BurnLayout {
     /// Place la réplique (`lines`, telles qu'écrites dans le `.srt`). `measure` donne la largeur en
     /// pixels d'un texte à la taille `text_px()`. `None` si la réplique n'a aucun texte.
     pub fn place(&self, lines: &[String], measure: &dyn Fn(&str) -> u32) -> Option<CuePlacement> {
+        self.place_avoiding(lines, measure, None)
+    }
+
+    /// Comme `place`, en évitant la bulle caméra (`bubble`, dans l'image) : si le bandeau la croise, il
+    /// monte juste au-dessus d'elle. Bulle absente ou qui ne croise rien : le bandeau reste en bas.
+    pub fn place_avoiding(
+        &self,
+        lines: &[String],
+        measure: &dyn Fn(&str) -> u32,
+        bubble: Option<BandRect>,
+    ) -> Option<CuePlacement> {
         let text_px = self.text_px();
         let padding_px = text_px / PADDING_DIVISOR;
         let max_text = self.max_band_width().saturating_sub(2 * padding_px).max(1);
@@ -78,6 +86,7 @@ impl BurnLayout {
             widest + 2 * padding_px,
             lines.len() as u32 * line_px + 2 * padding_px,
         );
+        let band = self.above(band, bubble);
         Some(CuePlacement {
             text_px,
             line_px,
@@ -89,6 +98,19 @@ impl BurnLayout {
 
     fn max_band_width(&self) -> u32 {
         self.width * MAX_BAND_WIDTH_PERCENT / 100
+    }
+
+    /// Le bandeau, remonté juste au-dessus de la bulle s'il la croise. Sans place au-dessus, il va en
+    /// haut de l'image : jamais hors de l'image.
+    fn above(&self, band: BandRect, bubble: Option<BandRect>) -> BandRect {
+        let Some(bubble) = bubble.filter(|bubble| crosses(&band, bubble)) else {
+            return band;
+        };
+        let gap = self.text_px() / BUBBLE_GAP_DIVISOR;
+        BandRect {
+            y: bubble.y.saturating_sub(band.height + gap),
+            ..band
+        }
     }
 
     /// Bandeau centré, posé en bas : sa marge basse vaut la hauteur du texte, sans sortir de l'image.
@@ -103,6 +125,14 @@ impl BurnLayout {
             height,
         }
     }
+}
+
+/// Les deux rectangles ont-ils des pixels en commun ?
+fn crosses(first: &BandRect, second: &BandRect) -> bool {
+    first.x < second.x + second.width
+        && second.x < first.x + first.width
+        && first.y < second.y + second.height
+        && second.y < first.y + first.height
 }
 
 /// Chaque ligne du `.srt` reste une ligne si elle tient ; sinon elle est coupée entre deux mots. Au-delà

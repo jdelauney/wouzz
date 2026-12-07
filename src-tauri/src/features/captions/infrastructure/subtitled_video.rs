@@ -20,6 +20,7 @@ use super::caption_painter::CaptionPainter;
 use super::file_flags::set_hidden;
 use super::memory_budget::MemoryBudget;
 use super::video_reader::{Decoded, VideoReader};
+use crate::features::camera::domain::bubble_trace::BubbleTrace;
 use crate::features::captions::domain::caption_cues::{Cue, srt_path_of};
 use crate::features::captions::domain::srt_reader::{SrtReader, cue_index_at};
 use crate::features::captions::domain::subtitled_name::SubtitledName;
@@ -95,11 +96,21 @@ pub fn create_subtitled_video(video: &Path) -> Result<PathBuf, SubtitledError> {
 /// efface son fichier de travail : aucun fichier à moitié écrit, l'original n'est jamais touché.
 pub fn create_subtitled_video_with(
     video: &Path,
+    control: SubtitledControl,
+) -> Result<PathBuf, SubtitledError> {
+    create_subtitled_video_avoiding(video, control, &BubbleTrace::default())
+}
+
+/// Comme `create_subtitled_video_with`, et les répliques évitent la bulle caméra là où `bubble` dit
+/// qu'elle était à chaque instant de la vidéo.
+pub fn create_subtitled_video_avoiding(
+    video: &Path,
     mut control: SubtitledControl,
+    bubble: &BubbleTrace,
 ) -> Result<PathBuf, SubtitledError> {
     let cues = read_cues(video)?;
     let (target, part) = target_and_part(video)?;
-    let burned = burn_into(video, &part, &cues, &mut control);
+    let burned = burn_into(video, &part, &cues, bubble, &mut control);
     let published = burned.and_then(|()| publish(&part, &target, &control.cancel));
     if published.is_err() {
         let _ = fs::remove_file(&part);
@@ -134,6 +145,7 @@ fn burn_into(
     video: &Path,
     part: &Path,
     cues: &[Cue],
+    bubble: &BubbleTrace,
     control: &mut SubtitledControl,
 ) -> Result<(), SubtitledError> {
     let mut reader = VideoReader::open(video).map_err(|error| {
@@ -149,6 +161,7 @@ fn burn_into(
         encoder,
         painter: CaptionPainter::new(reader.size),
         cues,
+        bubble,
         budget: MemoryBudget::start(),
         duration: reader.duration,
         control,
@@ -171,6 +184,8 @@ struct Burner<'a> {
     encoder: VideoEncoder,
     painter: CaptionPainter,
     cues: &'a [Cue],
+    /// Où était la bulle caméra à chaque instant de la vidéo.
+    bubble: &'a BubbleTrace,
     budget: MemoryBudget,
     /// Durée de la vidéo (centaines de nanosecondes) ; 0 si le fichier ne l'annonce pas.
     duration: i64,
@@ -213,7 +228,9 @@ impl Burner<'_> {
     fn burn(&mut self, pixels: &mut [u8], timestamp: i64) {
         let milliseconds = timestamp / TICKS_PER_MILLISECOND;
         if let Some(index) = cue_index_at(self.cues, milliseconds) {
-            self.painter.paint(pixels, index, &self.cues[index].lines);
+            let bubble = self.bubble.at(milliseconds);
+            self.painter
+                .paint(pixels, index, &self.cues[index].lines, bubble);
         }
     }
 }

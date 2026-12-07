@@ -5,8 +5,9 @@
 use tauri::{Emitter, LogicalSize, State};
 
 use super::finish_window::{EVENT_SUBTITLED_PROGRESS, FINISH_WIDTH, FinishWindows, video_id_of};
+use crate::features::camera::bubble_tracking::BubbleTracking;
 use crate::features::captions::infrastructure::subtitled_video::{
-    SubtitledControl, SubtitledError, create_subtitled_video_with,
+    SubtitledControl, SubtitledError, create_subtitled_video_avoiding,
 };
 use crate::features::captions::jobs::CaptionStatus;
 use crate::features::recording::finish::{VideoFolder, VideoView};
@@ -70,8 +71,15 @@ pub async fn open_finished_video(
 pub async fn create_subtitled_video(
     window: tauri::Window,
     finish: State<'_, FinishWindows>,
+    tracking: State<'_, BubbleTracking>,
 ) -> Result<(), String> {
     let id = video_id(&window).ok_or_else(not_a_finish_window)?;
+    // Où était la bulle caméra pendant l'enregistrement (rien pour une vidéo d'une session passée).
+    let bubble = finish
+        .desk
+        .recorded_path(id)
+        .map(|recorded| tracking.traces.of(&recorded))
+        .unwrap_or_default();
     let video = finish
         .desk
         .current_path(id)
@@ -88,10 +96,11 @@ pub async fn create_subtitled_video(
         }
     });
     let control = SubtitledControl { cancel, progress };
-    let created =
-        tauri::async_runtime::spawn_blocking(move || create_subtitled_video_with(&video, control))
-            .await
-            .unwrap_or(Err(SubtitledError::CannotEncode));
+    let created = tauri::async_runtime::spawn_blocking(move || {
+        create_subtitled_video_avoiding(&video, control, &bubble)
+    })
+    .await
+    .unwrap_or(Err(SubtitledError::CannotEncode));
     finish.subtitled.finish(id, created.as_ref().ok().cloned());
     created
         .map(|_| ())
