@@ -1,10 +1,13 @@
 // Les interrupteurs et boutons du panneau, sous le préréglage, dans l'ordre de lecture : « Effets »,
-// « Enregistrer » ou « Arrêter » (« Pause » pendant un enregistrement), « Afficher la frappe »,
-// « Son du PC », « Sous-titres », puis « Bulle caméra ». Présentation seule : chaque geste remonte par
-// `onAction`, et le container l'envoie au cœur.
+// « Enregistrer » ou « Arrêter », « Afficher la frappe », « Son du PC », « Sous-titres », « Bulle caméra »,
+// puis « Pause » pendant un enregistrement. Présentation seule : chaque geste remonte par `onAction`, et
+// le container l'envoie au cœur.
 
 import { PanelRow } from "@/features/panel/ui/composites/panel-row";
-import { RecordingButtons } from "@/features/panel/ui/composites/recording-buttons";
+import {
+  PauseButton,
+  RecordButton,
+} from "@/features/panel/ui/composites/recording-buttons";
 import type { PanelAction, PanelSnapshot } from "@/shared/lib/panel-api";
 
 // Wouzz masque les champs de mot de passe qu'il reconnaît, pas ceux d'un terminal ou d'un bureau
@@ -17,7 +20,7 @@ type TogglesProps = {
   onAction: (action: PanelAction) => void;
 };
 
-/** Le groupe sous le préréglage : l'effet, l'enregistrement, puis les autres cases. */
+/** Le groupe sous le préréglage : l'effet, l'enregistrement, les autres cases, puis la pause. */
 export function PanelToggles({ snapshot, onAction }: TogglesProps) {
   return (
     <div className="flex flex-col gap-3">
@@ -26,13 +29,17 @@ export function PanelToggles({ snapshot, onAction }: TogglesProps) {
         isChecked={snapshot.effectsActive}
         onToggle={() => onAction("toggle_effects")}
       />
-      <RecordingButtons
+      <RecordButton
         isRecording={snapshot.isRecording}
-        isPaused={snapshot.isPaused}
         onToggleRecording={() => onAction("toggle_recording")}
-        onTogglePause={() => onAction("toggle_pause")}
       />
       <OptionToggles snapshot={snapshot} onAction={onAction} />
+      {snapshot.isRecording ? (
+        <PauseButton
+          isPaused={snapshot.isPaused}
+          onTogglePause={() => onAction("toggle_pause")}
+        />
+      ) : null}
     </div>
   );
 }

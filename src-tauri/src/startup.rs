@@ -157,7 +157,7 @@ pub(crate) fn start_menu_protection(app: &tauri::App) {
 
 /// Raccourcis Ctrl + Maj + R (enregistrement), S (projecteur), D (annotations) et G (zoom), posés indépendamment :
 /// chacun déjà pris ailleurs est dit par sa propre notification, sans gêner l'autre. Renvoie `true`
-/// si Ctrl + Maj + R est posé ; sinon le menu de l'icône reste utilisable et l'infobulle le dit
+/// si Ctrl + Maj + R est posé ; sinon le panneau de l'icône et le menu de secours (clic droit) restent utilisables, et l'infobulle le dit
 /// (`StartupStatus`).
 pub(crate) fn start_hotkey(app: &tauri::App, notifier: &dyn Notifier) -> bool {
     let recording_handle = app.handle().clone();

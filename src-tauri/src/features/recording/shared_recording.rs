@@ -1,6 +1,7 @@
 // La session d'enregistrement partagée entre le menu de l'icône, le raccourci, la barre et les
 // surveillances : une seule session, derrière un verrou.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, TryLockError};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -8,6 +9,7 @@ use std::time::{Duration, Instant};
 use super::Recorder;
 use super::disk_guard::DiskGuard;
 use super::infrastructure::screen_recorder::ScreenRecorder;
+use super::recording_service::RecordingService;
 use super::session::RecordingSession;
 use super::{SystemSoundOption, VoiceLossKind};
 use crate::features::camera::bubble_tracking::BubbleTracking;
@@ -18,8 +20,41 @@ use crate::features::zoom::LiveZoomState;
 /// microsecondes, un démarrage ou un arrêt dure bien plus et fait ignorer l'appui.
 const BRIEF_WAIT: Duration = Duration::from_millis(20);
 
+/// Ce que le panneau montre de l'enregistrement : une prise est-elle en cours, et est-elle en pause ?
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RecordingFlags {
+    pub is_recording: bool,
+    pub is_paused: bool,
+}
+
+/// Le dernier état lu sans attendre, rangé dans deux atomiques : le panneau le lit sur le fil principal,
+/// qui ne doit pas attendre la session. Mis à jour à chaque lecture réussie, sous le verrou.
+#[derive(Default)]
+struct LastKnown {
+    is_recording: AtomicBool,
+    is_paused: AtomicBool,
+}
+
+impl LastKnown {
+    fn store(&self, flags: RecordingFlags) {
+        self.is_recording
+            .store(flags.is_recording, Ordering::Release);
+        self.is_paused.store(flags.is_paused, Ordering::Release);
+    }
+
+    fn load(&self) -> RecordingFlags {
+        RecordingFlags {
+            is_recording: self.is_recording.load(Ordering::Acquire),
+            is_paused: self.is_paused.load(Ordering::Acquire),
+        }
+    }
+}
+
 #[derive(Clone)]
-pub struct SharedRecording(Arc<Mutex<RecordingSession>>);
+pub struct SharedRecording {
+    session: Arc<Mutex<RecordingSession>>,
+    last_known: Arc<LastKnown>,
+}
 
 impl SharedRecording {
     /// Session branchée sur l'écran de Windows, avec la surveillance de l'espace disque ; la vidéo
@@ -41,21 +76,40 @@ impl SharedRecording {
     }
 
     pub fn from_session(session: RecordingSession) -> Self {
-        Self(Arc::new(Mutex::new(session)))
+        Self {
+            session: Arc::new(Mutex::new(session)),
+            last_known: Arc::default(),
+        }
     }
 
-    /// Un enregistrement est-il en cours ? (Faux aussi pendant un démarrage ou un arrêt.)
+    /// Un enregistrement est-il en cours ? Attend la session : pendant un démarrage ou un arrêt, la
+    /// réponse vaut l'état une fois cette opération finie. À ne pas appeler depuis le fil principal.
     pub fn is_recording(&self) -> bool {
-        self.0
+        self.session
             .lock()
             .is_ok_and(|session| session.state().is_recording())
     }
 
     /// L'enregistrement est-il en pause ? (Reste vrai pendant le compte à rebours de reprise.)
     pub fn is_paused(&self) -> bool {
-        self.0
+        self.session
             .lock()
             .is_ok_and(|session| session.state().is_paused())
+    }
+
+    /// L'état pour le panneau, lu sans attendre. Si un démarrage ou un arrêt tient la session, rend le
+    /// dernier état connu : le panneau est republié à la fin de cette opération.
+    pub fn recording_flags_now(&self) -> RecordingFlags {
+        let Some(session) = self.try_lock() else {
+            return self.last_known.load();
+        };
+        let state = session.state();
+        let flags = RecordingFlags {
+            is_recording: state.is_recording(),
+            is_paused: state.is_paused(),
+        };
+        self.last_known.store(flags);
+        flags
     }
 
     /// La capture s'est-elle arrêtée seule ? Sans attendre : pendant un démarrage ou un arrêt, la
@@ -79,12 +133,12 @@ impl SharedRecording {
 
     /// Prend la session et attend qu'un démarrage ou un arrêt en cours se termine.
     pub(super) fn lock_waiting(&self) -> MutexGuard<'_, RecordingSession> {
-        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+        self.session.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// Prend la session sans attendre ; `None` si un démarrage ou un arrêt est en cours.
     pub(super) fn try_lock(&self) -> Option<MutexGuard<'_, RecordingSession>> {
-        match self.0.try_lock() {
+        match self.session.try_lock() {
             Ok(session) => Some(session),
             Err(TryLockError::WouldBlock) => None,
             Err(TryLockError::Poisoned(poisoned)) => Some(poisoned.into_inner()),
@@ -105,6 +159,14 @@ impl SharedRecording {
             }
             thread::yield_now();
         }
+    }
+}
+
+/// Le service relaie la lecture du panneau : la session partagée reste sa seule source.
+impl RecordingService {
+    /// L'état pour le panneau, lu sans attendre (voir `SharedRecording::recording_flags_now`).
+    pub fn recording_flags_now(&self) -> RecordingFlags {
+        self.shared.recording_flags_now()
     }
 }
 
@@ -159,6 +221,36 @@ mod tests {
         });
         is_held.recv().expect("la session est tenue");
         assert!(shared.try_lock_briefly().is_none());
+        operation.join().expect("opération terminée");
+    }
+
+    /// Une session tenue par un démarrage ou un arrêt : la lecture pour le panneau rend aussitôt le
+    /// dernier état connu, sans attendre la fin de l'opération.
+    #[test]
+    fn a_held_session_gives_the_last_known_state_at_once() {
+        let shared = SharedRecording::with_recorder(Box::new(Idle));
+        let known = RecordingFlags {
+            is_recording: true,
+            is_paused: true,
+        };
+        shared.last_known.store(known);
+        let holder = shared.clone();
+        let (held, is_held) = mpsc::channel();
+        let (release, is_released) = mpsc::channel::<()>();
+        let operation = thread::spawn(move || {
+            let _session = holder.lock_waiting();
+            let _ = held.send(());
+            let _ = is_released.recv_timeout(Duration::from_secs(5));
+        });
+        is_held.recv().expect("la session est tenue");
+        let started = Instant::now();
+        let flags = shared.recording_flags_now();
+        assert!(
+            started.elapsed() < Duration::from_secs(1),
+            "la lecture a attendu la session"
+        );
+        assert_eq!(flags, known);
+        let _ = release.send(());
         operation.join().expect("opération terminée");
     }
 }

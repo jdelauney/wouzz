@@ -164,11 +164,11 @@ describe("Panel", () => {
     expect(names).toEqual([
       "Effets",
       "Arrêter",
-      "Pause",
       "Afficher la frappe",
       "Son du PC (au prochain enregistrement)",
       "Sous-titres",
       "Bulle caméra",
+      "Pause",
       "Quitter",
     ]);
     expect(focusables.every((element) => element.tabIndex >= 0)).toBe(true);

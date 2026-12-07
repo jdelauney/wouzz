@@ -46,11 +46,13 @@ pub(super) trait PanelDeps: Send + Sync {
 // Concret (`Wry`) : la fenêtre du panneau (`PanelWindow`) est typée pour l'exécution Wry.
 impl PanelDeps for MenuControls<Wry> {
     fn view(&self) -> PanelView {
+        // Lecture sans attente : ce fil ne doit pas attendre un démarrage ou un arrêt en cours.
+        let recording = self.service.recording_flags_now();
         PanelView {
             snapshot: PanelSnapshot {
                 effects_active: self.effects.is_active(),
-                is_recording: self.service.is_recording(),
-                is_paused: self.service.is_paused(),
+                is_recording: recording.is_recording,
+                is_paused: recording.is_paused,
                 typing_enabled: self.typing.is_enabled(),
                 system_sound_enabled: self.system_sound.is_enabled(),
                 captions_enabled: self.captions.is_enabled(),
@@ -184,10 +186,21 @@ fn run_camera_action(
     let busy = worker.begin_action();
     publish();
     thread::spawn(move || {
+        // Déclaré en premier, donc rendu en dernier : la publication part après la chute de la marque
+        // « occupée », y compris si l'action panique (sinon la case resterait désactivée).
+        let _published_at_end = PublishAtEnd(publish);
+        let _busy = busy;
         action(&worker);
-        drop(busy);
-        publish();
     });
+}
+
+/// Publie le panneau quand il tombe : fin normale de l'action de la bulle, ou panique.
+struct PublishAtEnd(Publish);
+
+impl Drop for PublishAtEnd {
+    fn drop(&mut self) {
+        (self.0)();
+    }
 }
 
 /// Garde l'état de la case « Sous-titres » dans les réglages, puis le montre au panneau.

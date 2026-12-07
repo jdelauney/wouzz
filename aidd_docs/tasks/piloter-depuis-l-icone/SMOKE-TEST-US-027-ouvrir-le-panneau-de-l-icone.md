@@ -43,14 +43,14 @@
 3. Rouvrez-le, coupez l'interrupteur **Effets**, bougez la souris et cliquez quelque part, puis rétablissez-le.
 4. Rouvrez-le, cliquez **Arrêter**. Lisez la vidéo.
 
-**Vous devez voir** : 1. le panneau se ferme, l'enregistrement démarre ; 2. le bouton dit **Arrêter**, **Pause** est présent et met en pause ; 3. l'anneau et les effets de clic disparaissent aussitôt puis reviennent ; 4. la fenêtre de fin ; dans la vidéo, les effets absents pendant la coupure, **et le panneau absent de toute la vidéo**.
+**Vous devez voir** : 1. le panneau se ferme, l'enregistrement démarre ; 2. le bouton dit **Arrêter**, **Pause** est présent, entre **Bulle caméra** et **Quitter**, et met en pause ; 3. l'anneau et les effets de clic disparaissent aussitôt puis reviennent ; 4. la fenêtre de fin ; dans la vidéo, les effets absents pendant la coupure, **et le panneau absent de toute la vidéo**.
 
 ### Étape 5 – Le panneau suit le raccourci (point corrigé)
 
 1. Ouvrez le panneau, appuyez sur **Ctrl + Maj + R**.
-2. Pendant le compte à rebours, rouvrez le panneau.
+2. Pendant le compte à rebours, rouvrez le panneau et basculez aussitôt **Son du PC**.
 
-**Vous devez voir** : le bouton du panneau passe à **Arrêter** sans avoir à le rouvrir ; deux clics rapides sur **Enregistrer** ne lancent jamais deux enregistrements.
+**Vous devez voir** : Wouzz ne se fige pas (point corrigé à la relecture de contrôle) ; le bouton du panneau passe à **Arrêter** sans avoir à le rouvrir ; deux clics rapides sur **Enregistrer** ne lancent jamais deux enregistrements.
 
 ### Étape 6 – Bulle caméra : aucun gel (point corrigé, critique)
 
