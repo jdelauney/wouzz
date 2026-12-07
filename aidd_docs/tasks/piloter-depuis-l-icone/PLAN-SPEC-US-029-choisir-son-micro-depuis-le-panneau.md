@@ -119,7 +119,7 @@ Classes et patrons de conception : `MicrophoneChoice` (valeur : défaut ou ident
 
 > US terminée quand : le créateur choisit son micro dans le panneau, la vidéo suivante enregistre sa voix avec lui, le choix est gardé ; s'il manque, le micro par défaut prend le relais avec une notification ; sans micro, « Aucun micro trouvé ».
 
-- [ ] **T50 – Choisir son micro dans le panneau et l'entendre dans la vidéo suivante** · US-029
+- [x] **T50 – Choisir son micro dans le panneau et l'entendre dans la vidéo suivante** · US-029
   - Objectif : la ligne « Micro » du panneau ouvre une liste déroulante, « Micro par défaut de Windows » en tête (choix de départ), puis les micros branchés ; le micro choisi enregistre la voix de l'enregistrement suivant ; choisi pendant un enregistrement : « au prochain enregistrement » ; gardé à la relance
   - Dépend de : T49
   - Fichiers : à créer : `src-tauri/src/features/recording/infrastructure/microphone_list.rs`, `src/features/panel/ui/composites/mic-select.tsx`, `src/shared/ui/select.tsx` · à modifier : `src-tauri/src/features/recording/infrastructure/microphone.rs`, `src-tauri/src/features/settings/mod.rs`, `src-tauri/src/features/tray/panel_state.rs`, `src/features/panel/ui/containers/panel.tsx`
@@ -148,3 +148,4 @@ Classes et patrons de conception : `MicrophoneChoice` (valeur : défaut ou ident
 | Date | Tâche | Commit | Remarque (écart, limite connue, idée pour plus tard) |
 |---|---|---|---|
 | 2026-12-07 | — | — | plan validé ; avertissements gardés : T50 (7 fichiers), T51 (5) |
+| 2026-12-07 | T50 | feat(T50): choisit son micro dans le panneau | mode autonome · test reporté · rythme rapide · relecture de l'US à la fin ; écarts : `select.tsx` écrit à la main sur `radix-ui` et `lucide-react` déjà installés (`shadcn add` non lancé, aucun paquet ajouté), domaine dans `recording/domain/microphone_choice.rs`, ligne dans `panel-toggles.tsx` ; modifiés en plus `lib.rs`, `shared_recording.rs`, `screen_recorder.rs`, `audio_start.rs`, `recording/mod.rs`, `panel_toggles.rs`, `panel_window.rs`, `tray/mod.rs`, `panel_tests.rs`, `panel-api.ts` ; nouvelle commande `panel_choose_microphone` (liste blanche, nom repris de la liste) ; liste relue sur un fil à part à l'ouverture du panneau ; choix à confirmer : repli sur le micro par défaut dès T50 si le choisi ne s'ouvre pas (notification en T51), écriture de `settings.json` sur le fil de la commande ; limites : liste déroulante peut-être rognée par la hauteur du panneau, sonde et jauge encore sur le micro par défaut (T51), rien d'essayé avec deux vrais micros ; une erreur du lieur LNK1000 passagère ; Rust +10 tests, vitest +2, suites vertes (lib 218, vitest 83) |

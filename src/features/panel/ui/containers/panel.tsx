@@ -1,6 +1,6 @@
 // Le panneau de l'icône : le préréglage actif en tête, l'interrupteur des effets, « Enregistrer » ou
 // « Arrêter », « Pause » pendant un enregistrement, « Afficher la frappe », « Son du PC »,
-// « Sous-titres », « Bulle caméra », « Quitter » en bas. Tout se pilote au clavier : Tab suit
+// « Sous-titres », « Micro », « Bulle caméra », « Quitter » en bas. Tout se pilote au clavier : Tab suit
 // l'ordre de lecture, Espace ou Entrée active (boutons et interrupteurs natifs).
 // Aucun état métier ici : le cœur envoie un instantané à chaque changement (raccourci, barre,
 // menu ou panneau) et la page l'affiche ; chaque geste est une demande au cœur. La page mesure
@@ -11,6 +11,7 @@
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { PanelToggles } from "@/features/panel/ui/sections/panel-toggles";
 import {
+  chooseMicrophone,
   closePanel,
   fetchPanelPreset,
   fetchPanelSnapshot,
@@ -32,6 +33,10 @@ function logFailure(what: string) {
 
 function request(action: PanelAction) {
   sendPanelAction(action).catch(logFailure(`action « ${action} » impossible`));
+}
+
+function requestMicrophone(microphoneId: string | null) {
+  chooseMicrophone(microphoneId).catch(logFailure("choix du micro impossible"));
 }
 
 function quitWouzz() {
@@ -137,7 +142,11 @@ export function Panel() {
           <p className="text-sm text-(--texte-secondaire)">Préréglage</p>
           <p className="text-lg leading-tight font-semibold">{preset}</p>
         </div>
-        <PanelToggles snapshot={snapshot} onAction={request} />
+        <PanelToggles
+          snapshot={snapshot}
+          onAction={request}
+          onChooseMicrophone={requestMicrophone}
+        />
         <Button
           type="button"
           variant="ghost"

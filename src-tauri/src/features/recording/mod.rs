@@ -8,6 +8,9 @@ pub use capture_watch::CaptureWatch;
 pub use disk_guard::{DiskFull, DiskGuard, DiskWatch, OnFull};
 pub use domain::av_clock::AvClock;
 pub use domain::finished_video::{FinishedVideo, VideoState};
+pub use domain::microphone_choice::{
+    ChoiceRefused, MicrophoneChoice, MicrophoneEntry, MicrophoneOption,
+};
 pub use domain::notice::Notice;
 pub use domain::recorded_time::RecordedTime;
 pub use domain::recording_state::{DiskLimits, RecordingState};
@@ -26,6 +29,7 @@ pub mod domain {
     pub mod audio_mix;
     pub mod av_clock;
     pub mod finished_video;
+    pub mod microphone_choice;
     pub mod notice;
     pub mod recorded_time;
     pub mod recording_state;
@@ -52,6 +56,7 @@ pub mod infrastructure {
     pub mod mic_level;
     pub mod mic_warning_window;
     pub mod microphone;
+    pub mod microphone_list;
     pub mod microphone_open_error;
     pub mod microphone_probe;
     pub mod pc_sound_notes;

@@ -30,6 +30,11 @@ const IDLE: PanelSnapshot = {
   captionsEnabled: false,
   cameraEnabled: false,
   cameraBusy: false,
+  microphones: [
+    { id: "usb-1", name: "Rode NT-USB" },
+    { id: "cam-1", name: "Micro de la webcam" },
+  ],
+  microphoneId: null,
 };
 
 let pushState: (snapshot: PanelSnapshot) => void;
@@ -259,9 +264,32 @@ describe("Panel", () => {
       "Arrêter",
       "Son du PC (au prochain enregistrement)",
       "Sous-titres",
+      "Micro par défaut de Windows",
       "Pause",
       "Quitter",
     ]);
     expect(focusables.every((element) => element.tabIndex >= 0)).toBe(true);
+  });
+
+  it("la ligne « Micro » montre le micro par défaut, puis le micro choisi par le cœur", async () => {
+    await showPanel(IDLE);
+    expect(
+      screen.getByRole("combobox", { name: "Micro" }).textContent,
+    ).toContain("Micro par défaut de Windows");
+
+    act(() => pushState({ ...IDLE, microphoneId: "usb-1" }));
+
+    expect(
+      screen.getByRole("combobox", { name: "Micro" }).textContent,
+    ).toContain("Rode NT-USB");
+  });
+
+  it("« au prochain enregistrement » n'apparaît que pendant un enregistrement", async () => {
+    await showPanel(IDLE);
+    expect(screen.queryByText("au prochain enregistrement")).toBeNull();
+
+    act(() => pushState({ ...IDLE, isRecording: true, microphoneId: "cam-1" }));
+
+    expect(screen.getByText("au prochain enregistrement")).toBeDefined();
   });
 });

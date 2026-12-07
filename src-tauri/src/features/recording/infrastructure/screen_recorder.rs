@@ -32,8 +32,8 @@ use crate::features::captions::jobs::CaptionStatus;
 use crate::features::recording::domain::av_clock::{AvClock, VOICE_SAMPLE_RATE};
 use crate::features::recording::domain::video_format::{FRAME_RATE, VideoFormat};
 use crate::features::recording::{
-    Recorder, RecorderError, ScreenTarget, SharedClock, SystemSoundOption, SystemSoundState,
-    VoiceLossKind,
+    MicrophoneOption, Recorder, RecorderError, ScreenTarget, SharedClock, SystemSoundOption,
+    SystemSoundState, VoiceLossKind,
 };
 use crate::features::zoom::LiveZoomState;
 use crate::features::zoom::domain::live_zoom::ScreenRect;
@@ -54,6 +54,8 @@ pub struct ScreenRecorder {
     system_sound: Option<SystemSoundThread>,
     /// La case « Son du PC » du menu, lue au démarrage de chaque enregistrement.
     system_sound_option: SystemSoundOption,
+    /// Le micro choisi dans le panneau, lu au démarrage de chaque enregistrement.
+    microphone_option: MicrophoneOption,
     /// Ce que la vidéo en cours fait du son du PC (fixé au démarrage).
     system_state: SystemSoundState,
     /// L'horloge commune de la vidéo en cours : elle porte l'origine et les pauses.
@@ -78,6 +80,7 @@ impl ScreenRecorder {
     pub fn new(
         zoom: LiveZoomState,
         system_sound_option: SystemSoundOption,
+        microphone_option: MicrophoneOption,
         captions: CaptionService,
         bubble: BubbleTracking,
     ) -> Self {
@@ -86,6 +89,7 @@ impl ScreenRecorder {
             voice: None,
             system_sound: None,
             system_sound_option,
+            microphone_option,
             system_state: SystemSoundState::Off,
             clock: None,
             is_voice_enabled: true,
@@ -132,7 +136,9 @@ impl Recorder for ScreenRecorder {
         let monitor = Monitor::from_raw_hmonitor(screen.handle as *mut c_void);
         let clock: SharedClock = Arc::new(Mutex::new(AvClock::new(VOICE_SAMPLE_RATE)));
         let sound = self.system_sound_option.is_enabled();
-        let mut audio = open_audio(&clock, self.is_voice_enabled, sound);
+        // Le micro est lu ici, au démarrage : un choix fait pendant la vidéo vaut pour la suivante.
+        let choice = self.microphone_option.choice();
+        let mut audio = open_audio(&clock, self.is_voice_enabled, sound, choice);
         let copy = self.attach_voice_copy(&mut audio);
         // Sous-titres cochés sans aucune piste de voix : rien à copier, donc rien à transcrire.
         let is_silent = audio.link.is_none() && self.captions.is_enabled();

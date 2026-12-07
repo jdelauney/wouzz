@@ -9,7 +9,9 @@ use super::panel_state::{PanelAction, PanelController, PanelSink, PanelSnapshot,
 use super::panel_toggles::{PanelDeps, Publish};
 use super::recording_actions::RecordingOp;
 use crate::features::overlay::Effect;
-use crate::features::recording::{ScreenTarget, StopAction, ToggleOutcome};
+use crate::features::recording::{
+    MicrophoneEntry, MicrophoneOption, ScreenTarget, StopAction, ToggleOutcome,
+};
 
 /// Ce que les fausses dépendances tiennent : ce que le panneau montre, et ce qu'on leur a demandé.
 #[derive(Default)]
@@ -30,6 +32,9 @@ struct FakeState {
     ops: Vec<RecordingOp>,
     tray_refreshes: usize,
     watches: usize,
+    microphone: MicrophoneOption,
+    plugged_microphones: Vec<MicrophoneEntry>,
+    microphone_saves: usize,
 }
 
 #[derive(Default)]
@@ -63,6 +68,8 @@ impl PanelDeps for FakeDeps {
                 camera_enabled: s.camera_enabled,
             },
             camera_busy: s.camera_busy,
+            microphones: s.microphone.devices(),
+            microphone_id: s.microphone.choice().id().map(str::to_owned),
         }
     }
 
@@ -99,6 +106,23 @@ impl PanelDeps for FakeDeps {
 
     fn toggle_camera(&self, _publish: Publish) {
         flip(&mut self.state().camera_enabled);
+    }
+
+    fn choose_microphone(&self, id: Option<&str>) -> bool {
+        let mut s = self.state();
+        let accepted = s.microphone.choose(id).is_ok();
+        s.microphone_saves += usize::from(accepted);
+        accepted
+    }
+
+    /// La liste « arrive » tout de suite : la doublure ne lance pas de fil.
+    fn refresh_microphones(&self, publish: Publish) {
+        let state = self.state();
+        state
+            .microphone
+            .replace_devices(state.plugged_microphones.clone());
+        drop(state);
+        publish();
     }
 
     fn close_panel_for_recording(&self) -> Option<Option<ScreenTarget>> {
@@ -168,7 +192,12 @@ fn setup() -> (Arc<FakeDeps>, Arc<RecordingSink>, PanelController) {
 
 /// Le dernier instantané envoyé ; le test échoue si rien n'a été envoyé.
 fn last_sent(sink: &RecordingSink) -> PanelView {
-    *sink.0.lock().unwrap().last().expect("un instantané envoyé")
+    sink.0
+        .lock()
+        .unwrap()
+        .last()
+        .cloned()
+        .expect("un instantané envoyé")
 }
 
 fn sent_count(sink: &RecordingSink) -> usize {
@@ -278,4 +307,61 @@ fn publish_sends_the_state_read_at_send_time() {
     deps.state().recording = true;
     controller.publish();
     assert!(last_sent(&sink).snapshot.is_recording);
+}
+
+fn plug_microphones(deps: &FakeDeps) {
+    deps.state().plugged_microphones = vec![
+        MicrophoneEntry {
+            id: "usb-1".to_string(),
+            name: "Rode NT-USB".to_string(),
+        },
+        MicrophoneEntry {
+            id: "cam-1".to_string(),
+            name: "Micro de la webcam".to_string(),
+        },
+    ];
+}
+
+/// Le panneau qui s'ouvre relit la liste, la republie ; le choix, d'abord le défaut, s'applique et se republie.
+#[test]
+fn chosen_microphone_is_published_and_kept() {
+    let (deps, sink, controller) = setup();
+    plug_microphones(&deps);
+    controller.refresh_microphones();
+    let sent = last_sent(&sink);
+    assert_eq!(sent.microphones.len(), 2);
+    assert_eq!(sent.microphone_id, None);
+
+    controller.choose_microphone(Some("usb-1"));
+    assert_eq!(last_sent(&sink).microphone_id.as_deref(), Some("usb-1"));
+    assert_eq!(deps.state().microphone_saves, 1);
+
+    controller.choose_microphone(None);
+    assert_eq!(last_sent(&sink).microphone_id, None);
+}
+
+/// Un identifiant hors de la liste est refusé : rien n'est gardé, l'état réel revient au panneau.
+#[test]
+fn unknown_microphone_is_refused_and_the_real_state_comes_back() {
+    let (deps, sink, controller) = setup();
+    plug_microphones(&deps);
+    controller.refresh_microphones();
+    controller.choose_microphone(Some("cam-1"));
+    controller.choose_microphone(Some("micro-debranche"));
+    assert_eq!(last_sent(&sink).microphone_id.as_deref(), Some("cam-1"));
+    assert_eq!(deps.state().microphone_saves, 1);
+}
+
+/// Choisi pendant un enregistrement : le choix est pris pour la vidéo suivante, la vidéo en cours ne bouge pas.
+#[test]
+fn microphone_chosen_while_recording_leaves_the_recording_alone() {
+    let (deps, sink, controller) = setup();
+    plug_microphones(&deps);
+    controller.refresh_microphones();
+    controller.recording(RecordingOp::Toggle);
+    controller.choose_microphone(Some("usb-1"));
+    let sent = last_sent(&sink);
+    assert!(sent.snapshot.is_recording);
+    assert_eq!(sent.microphone_id.as_deref(), Some("usb-1"));
+    assert_eq!(deps.state().ops.len(), 1);
 }

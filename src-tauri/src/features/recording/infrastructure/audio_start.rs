@@ -6,7 +6,7 @@ use std::sync::Arc;
 use super::frame_writer::VoiceLink;
 use super::microphone::VoiceThread;
 use super::system_sound::SystemSoundThread;
-use crate::features::recording::{SharedClock, SystemSoundState};
+use crate::features::recording::{MicrophoneChoice, SharedClock, SystemSoundState};
 
 /// Le son de la vidéo qui démarre : la voix, le son du PC, et leur lien avec la capture.
 pub(super) struct AudioStart {
@@ -31,7 +31,7 @@ impl AudioStart {
     }
 }
 
-/// Ouvre la sortie son si la case est cochée, puis la voix : le micro par défaut, ou une voix muette
+/// Ouvre la sortie son si la case est cochée, puis la voix : le micro choisi (sinon le défaut), ou une voix muette
 /// quand le créateur enregistre sans voix ou que le micro ne s'ouvre pas, pour garder le son du PC.
 /// Sans micro ni son du PC, la vidéo part sans voix (le créateur en a été averti avant le compte à
 /// rebours). Sans sortie son, la voix part seule et l'état « indisponible » déclenche la notification.
@@ -39,12 +39,13 @@ pub(super) fn open_audio(
     clock: &SharedClock,
     is_voice_enabled: bool,
     with_system_sound: bool,
+    choice: MicrophoneChoice,
 ) -> AudioStart {
     let system = with_system_sound
         .then(|| SystemSoundThread::open(Arc::clone(clock)).ok())
         .flatten();
     let microphone = is_voice_enabled
-        .then(|| VoiceThread::open(Arc::clone(clock)).ok())
+        .then(|| VoiceThread::open(Arc::clone(clock), choice).ok())
         .flatten();
     let voice_fallback = is_voice_enabled && microphone.is_none();
     let voice = pick_voice(clock, microphone, system.as_ref());

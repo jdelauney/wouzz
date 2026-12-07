@@ -7,6 +7,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use serde::{Deserialize, Serialize};
 
 use crate::features::camera::domain::bubble_placement::BubblePlace;
+use crate::features::recording::MicrophoneEntry;
 pub use domain::presets::Preset;
 use domain::presets::TUTORIAL_PRESET_NAME;
 use infrastructure::settings_store::FileSettingsStore;
@@ -41,6 +42,10 @@ pub struct Settings {
     /// (décochée), et omise tant qu'elle est décochée. Le format n'a pas changé de version.
     #[serde(default, skip_serializing_if = "is_unchecked")]
     pub captions_enabled: bool,
+    /// Le micro choisi dans le panneau (identifiant Windows et nom). Facultatif : absent d'un fichier
+    /// d'avant US-029 et tant que le micro par défaut de Windows est gardé. Même version de format.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub microphone: Option<MicrophoneEntry>,
 }
 
 fn is_unchecked(value: &bool) -> bool {
@@ -55,6 +60,7 @@ impl Default for Settings {
             active_preset: TUTORIAL_PRESET_NAME.to_string(),
             camera_bubble: None,
             captions_enabled: false,
+            microphone: None,
         }
     }
 }
@@ -62,7 +68,8 @@ impl Default for Settings {
 impl Settings {
     /// Version ou préréglage inconnus : le fichier vient d'ailleurs ou a été modifié, on repart du
     /// défaut (accueil compris) plutôt que de deviner. Seule la taille de la bulle, modifiable à la
-    /// main sans rien casser d'autre, est simplement ramenée entre 120 et 400 px.
+    /// main sans rien casser d'autre, est simplement ramenée entre 120 et 400 px ; un micro aux
+    /// identifiant ou nom démesurés est ignoré (micro par défaut).
     pub fn or_default_if_invalid(self) -> Self {
         let is_known =
             self.version == SETTINGS_VERSION && Preset::named(&self.active_preset).is_some();
@@ -71,6 +78,7 @@ impl Settings {
         }
         Self {
             camera_bubble: self.camera_bubble.map(BubblePlace::clamped),
+            microphone: self.microphone.filter(MicrophoneEntry::is_within_limits),
             ..self
         }
     }
@@ -157,10 +165,65 @@ impl SettingsService {
         Ok(())
     }
 
+    pub fn microphone(&self) -> Option<MicrophoneEntry> {
+        self.snapshot().microphone
+    }
+
+    /// Garde le micro choisi (`None` : le micro par défaut de Windows) : écrit d'abord, retient ensuite.
+    pub fn save_microphone(&self, microphone: Option<MicrophoneEntry>) -> io::Result<()> {
+        let mut updated = self.snapshot();
+        updated.microphone = microphone;
+        self.store.save(&updated)?;
+        *self.current.lock().unwrap_or_else(PoisonError::into_inner) = updated;
+        Ok(())
+    }
+
     fn snapshot(&self) -> Settings {
         self.current
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .clone()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const OLD_FILE: &str = r#"{"version":1,"onboarding_done":true,"active_preset":"Tutoriel"}"#;
+
+    #[test]
+    fn old_settings_without_microphone_are_read_with_the_default_microphone() {
+        let settings: Settings = serde_json::from_str(OLD_FILE).unwrap();
+        let settings = settings.or_default_if_invalid();
+        assert!(settings.onboarding_done);
+        assert_eq!(settings.microphone, None);
+    }
+
+    #[test]
+    fn microphone_is_kept_when_within_limits() {
+        let settings = Settings {
+            microphone: Some(MicrophoneEntry {
+                id: "{0.0.1.00000000}.{usb}".to_string(),
+                name: "Rode NT-USB".to_string(),
+            }),
+            ..Settings::default()
+        };
+        assert_eq!(settings.clone().or_default_if_invalid(), settings);
+    }
+
+    #[test]
+    fn microphone_with_a_huge_name_is_ignored() {
+        let settings = Settings {
+            microphone: Some(MicrophoneEntry {
+                id: "usb".to_string(),
+                name: "x".repeat(10_000),
+            }),
+            onboarding_done: true,
+            ..Settings::default()
+        };
+        let read = settings.or_default_if_invalid();
+        assert_eq!(read.microphone, None);
+        assert!(read.onboarding_done);
     }
 }

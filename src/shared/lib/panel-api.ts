@@ -9,6 +9,9 @@ export function fetchPanelPreset(): Promise<string | null> {
   return invoke<string | null>("panel_preset");
 }
 
+/** Un micro branché : son identifiant Windows (stable d'un lancement à l'autre) et son nom affiché. */
+export type MicrophoneEntry = { id: string; name: string };
+
 /** L'état que montre le panneau, construit par le cœur (la page n'a aucun état métier). */
 export type PanelSnapshot = {
   effectsActive: boolean;
@@ -26,6 +29,10 @@ export type PanelSnapshot = {
   cameraEnabled: boolean;
   /** Vrai pendant l'ouverture ou la fermeture de la bulle : l'interrupteur est alors désactivé. */
   cameraBusy: boolean;
+  /** Les micros branchés, relus par le cœur à l'ouverture du panneau. */
+  microphones: MicrophoneEntry[];
+  /** L'identifiant du micro choisi ; `null` : le micro par défaut de Windows. */
+  microphoneId: string | null;
 };
 
 /** Les seules actions que le cœur accepte du panneau ; toute autre est refusée. */
@@ -62,6 +69,11 @@ export function listenPanelState(
 /** Demande une action au cœur ; l'état qui en résulte revient par `listenPanelState`. */
 export function sendPanelAction(action: PanelAction): Promise<void> {
   return invoke<void>("panel_action", { action });
+}
+
+/** Le micro choisi (`null` : le défaut de Windows). Le cœur refuse un identifiant hors de sa liste. */
+export function chooseMicrophone(microphoneId: string | null): Promise<void> {
+  return invoke<void>("panel_choose_microphone", { microphoneId });
 }
 
 /** La hauteur du contenu, en points : le cœur replace le panneau au-dessus de l'icône, bas collé. */

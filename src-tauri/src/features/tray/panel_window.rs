@@ -151,6 +151,8 @@ impl PanelWindow {
             self.remember_opened_screen();
             // L'état est à jour avant que le panneau n'apparaisse.
             super::panel_state::publish(&self.controls.app);
+            // La liste des micros se relit sur un fil à part et se republie à son arrivée.
+            super::panel_state::refresh_microphones(&self.controls.app);
             if let Err(reason) = self.show_above(&window, icon) {
                 log_failure(&reason);
             }

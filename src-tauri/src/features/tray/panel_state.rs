@@ -1,7 +1,7 @@
 // L'état que montre le panneau de l'icône, et ce que le panneau peut demander.
 //
 // Le cœur construit UN instantané (effets, enregistrement, pause, frappe, son du PC, sous-titres,
-// bulle caméra) et l'envoie à la fenêtre `panel` à chaque changement, d'où qu'il vienne (raccourci,
+// bulle caméra, micro choisi et micros branchés) et l'envoie à la fenêtre `panel` à chaque changement, d'où qu'il vienne (raccourci,
 // barre, menu, panneau) : le panneau n'a aucun état métier, il affiche ce reçu. Les actions de la
 // page forment une liste fermée ; toute autre est refusée.
 //
@@ -17,6 +17,7 @@ use super::panel_toggles::{PanelDeps, Publish};
 use super::panel_window::PANEL_LABEL;
 use super::recording_actions::RecordingOp;
 use crate::features::overlay::Effect;
+use crate::features::recording::MicrophoneEntry;
 
 /// Événement reçu par la fenêtre `panel` : la charge est un `PanelView`.
 const EVENT_PANEL_STATE: &str = "panel-state";
@@ -40,12 +41,16 @@ pub struct PanelSnapshot {
 
 /// Ce que la page reçoit : l'instantané, plus ce qui ne dure que le temps d'une action de la bulle
 /// caméra (l'interrupteur est alors désactivé). Le champ s'ajoute à côté de `PanelSnapshot`, qui reste l'état.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PanelView {
     #[serde(flatten)]
     pub snapshot: PanelSnapshot,
     pub camera_busy: bool,
+    /// Les micros branchés (copie lue sans attente, rafraîchie sur un fil à part) et l'identifiant du
+    /// micro choisi ; `None` : le micro par défaut de Windows.
+    pub microphones: Vec<MicrophoneEntry>,
+    pub microphone_id: Option<String>,
 }
 
 /// Les seules actions que la page peut demander ; son nom vient de la page, donc inconnu par défaut.
@@ -163,6 +168,13 @@ impl PanelController {
     }
 }
 
+/// Relit la liste des micros sur un fil à part, puis republie ; appelé à l'ouverture du panneau.
+pub fn refresh_microphones<R: Runtime>(app: &AppHandle<R>) {
+    if let Some(controller) = app.try_state::<PanelController>() {
+        controller.refresh_microphones();
+    }
+}
+
 /// Envoie l'instantané au panneau, s'il existe ; sans effet tant que les contrôles de l'icône ne sont
 /// pas prêts. Appelé par la fenêtre du panneau à son ouverture.
 pub fn publish<R: Runtime>(app: &AppHandle<R>) {
@@ -191,6 +203,24 @@ pub fn panel_action(window: tauri::Window, app: AppHandle, action: String) -> Re
     let action = PanelAction::parse(&action).ok_or("action inconnue")?;
     if let Some(controller) = app.try_state::<PanelController>() {
         controller.dispatch(action);
+    }
+    Ok(())
+}
+
+/// Le micro choisi dans la liste déroulante : `None` pour « Micro par défaut de Windows », sinon
+/// l'identifiant d'un micro de la liste. Refusé si la demande ne vient pas de la fenêtre `panel` ;
+/// un identifiant inconnu est refusé par le cœur, qui republie alors l'état réel.
+#[tauri::command]
+pub fn panel_choose_microphone(
+    window: tauri::Window,
+    app: AppHandle,
+    microphone_id: Option<String>,
+) -> Result<(), String> {
+    if window.label() != PANEL_LABEL {
+        return Err("action refusée".to_string());
+    }
+    if let Some(controller) = app.try_state::<PanelController>() {
+        controller.choose_microphone(microphone_id.as_deref());
     }
     Ok(())
 }
@@ -274,11 +304,16 @@ mod tests {
                 camera_enabled: true,
             },
             camera_busy: true,
+            microphones: vec![MicrophoneEntry {
+                id: "usb-1".to_string(),
+                name: "Rode NT-USB".to_string(),
+            }],
+            microphone_id: Some("usb-1".to_string()),
         })
         .unwrap();
         assert_eq!(
             json,
-            r#"{"effectsActive":true,"ringEnabled":true,"clickEffectsEnabled":true,"keyDisplayEnabled":true,"spotlightEnabled":true,"isRecording":false,"isPaused":false,"typingEnabled":false,"systemSoundEnabled":false,"captionsEnabled":false,"cameraEnabled":true,"cameraBusy":true}"#
+            r#"{"effectsActive":true,"ringEnabled":true,"clickEffectsEnabled":true,"keyDisplayEnabled":true,"spotlightEnabled":true,"isRecording":false,"isPaused":false,"typingEnabled":false,"systemSoundEnabled":false,"captionsEnabled":false,"cameraEnabled":true,"cameraBusy":true,"microphones":[{"id":"usb-1","name":"Rode NT-USB"}],"microphoneId":"usb-1"}"#
         );
     }
 }

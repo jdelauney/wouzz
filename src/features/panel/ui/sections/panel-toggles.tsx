@@ -1,8 +1,9 @@
 // Les interrupteurs et boutons du panneau, sous le préréglage, dans l'ordre de lecture : « Effets »,
-// « Enregistrer » ou « Arrêter », « Son du PC », « Sous-titres », puis « Pause » pendant un enregistrement.
+// « Enregistrer » ou « Arrêter », « Son du PC », « Sous-titres », « Micro », puis « Pause » pendant un enregistrement.
 // Les effets (« Anneau » à « Bulle caméra », « Afficher la frappe » sous « Affichage des touches ») suivent
 // « Effets ». Présentation seule : chaque geste remonte par `onAction`, et le container l'envoie au cœur.
 
+import { MicSelect } from "@/features/panel/ui/composites/mic-select";
 import { PanelRow } from "@/features/panel/ui/composites/panel-row";
 import {
   PauseButton,
@@ -24,8 +25,16 @@ type TogglesProps = {
   onAction: (action: PanelAction) => void;
 };
 
+type PanelTogglesProps = TogglesProps & {
+  onChooseMicrophone: (microphoneId: string | null) => void;
+};
+
 /** Le groupe sous le préréglage : l'effet, l'enregistrement, les autres interrupteurs, puis la pause. */
-export function PanelToggles({ snapshot, onAction }: TogglesProps) {
+export function PanelToggles({
+  snapshot,
+  onAction,
+  onChooseMicrophone,
+}: PanelTogglesProps) {
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-col gap-1">
@@ -41,6 +50,12 @@ export function PanelToggles({ snapshot, onAction }: TogglesProps) {
         onToggleRecording={() => onAction("toggle_recording")}
       />
       <OptionToggles snapshot={snapshot} onAction={onAction} />
+      <MicSelect
+        microphones={snapshot.microphones}
+        selectedId={snapshot.microphoneId}
+        isRecording={snapshot.isRecording}
+        onChoose={onChooseMicrophone}
+      />
       {snapshot.isRecording ? (
         <PauseButton
           isPaused={snapshot.isPaused}

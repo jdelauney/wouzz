@@ -53,7 +53,8 @@ use features::recording::infrastructure::microphone_probe::WasapiProbe;
 use features::recording::infrastructure::screen_watch::ScreenWatch;
 use features::recording::infrastructure::toast_notifier::ToastNotifier;
 use features::recording::{
-    DiskGuard, MicrophoneGate, Notifier, RecordingService, SharedRecording, SystemSoundOption,
+    DiskGuard, MicrophoneChoice, MicrophoneGate, MicrophoneOption, Notifier, RecordingService,
+    SharedRecording, SystemSoundOption,
 };
 use features::settings::SettingsService;
 use features::settings::infrastructure::mic_check as mic;
@@ -61,8 +62,8 @@ use features::settings::infrastructure::onboarding_window::{
     finish_onboarding, onboarding_ready, quit_onboarding,
 };
 use features::tray::{
-    MenuCaptureGuard, PanelWindow, StartupStatus, close_panel, panel_action, panel_preset,
-    panel_resize, panel_snapshot, quit_from_panel,
+    MenuCaptureGuard, PanelWindow, StartupStatus, close_panel, panel_action,
+    panel_choose_microphone, panel_preset, panel_resize, panel_snapshot, quit_from_panel,
 };
 use features::zoom::LiveZoomState;
 use features::zoom::infrastructure::magnifier::Magnifier;
@@ -102,6 +103,12 @@ fn manage_recording(app: &tauri::App, notifier: &Arc<dyn Notifier>, bubble: Bubb
     // Décochée à chaque lancement ; le menu de l'icône la change, l'enregistreur la lit au démarrage.
     let system_sound = SystemSoundOption::default();
     app.manage(system_sound.clone());
+    // Le micro choisi se retrouve d'un lancement à l'autre (réglages, lus avant ceci) ; la liste des
+    // micros branchés est déposée plus tard par le panneau, sur un fil à part.
+    let saved_microphone = app.state::<SettingsService>().microphone();
+    let microphone =
+        MicrophoneOption::with_choice(MicrophoneChoice::from_setting(saved_microphone));
+    app.manage(microphone.clone());
     // La case « Sous-titres » garde son état d'un lancement à l'autre (réglages, lus avant ceci) ;
     // elle ne reste cochée que si le modèle est encore là (effacé : la première coche le redemande).
     let model_window =
@@ -116,7 +123,8 @@ fn manage_recording(app: &tauri::App, notifier: &Arc<dyn Notifier>, bubble: Bubb
     // La fenêtre de fin génère elle-même les sous-titres d'une vidéo qui n'en a pas (US-013).
     let caption_service = captions.clone();
     app.manage(CaptionsPromptWindow::new(windows.clone()));
-    let shared = SharedRecording::for_screen(guard, zoom, system_sound, captions, bubble);
+    let shared =
+        SharedRecording::for_screen(guard, zoom, system_sound, microphone, captions, bubble);
     // Avant le compte à rebours, un micro absent ou refusé par Windows s'annonce dans la fenêtre « mic-warning ».
     let warning = MicWarningWindow::new(windows.clone());
     let gate = MicrophoneGate::new(Arc::new(WasapiProbe), Arc::new(warning.clone()));
@@ -291,6 +299,7 @@ pub fn run() {
             panel_preset,
             panel_snapshot,
             panel_action,
+            panel_choose_microphone,
             panel_resize
         ])
         .setup(setup)

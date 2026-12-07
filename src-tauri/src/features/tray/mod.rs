@@ -10,8 +10,11 @@ use crate::features::captions::CaptionOption;
 use crate::features::captions::infrastructure::model_window::CaptionModelWindow;
 use crate::features::input::TypingOption;
 use crate::features::overlay::EffectsState;
+use crate::features::recording::infrastructure::microphone_list::{
+    MicrophoneList, WasapiMicrophoneList,
+};
 use crate::features::recording::infrastructure::screen_watch::ScreenWatch;
-use crate::features::recording::{RecordingService, SystemSoundOption};
+use crate::features::recording::{MicrophoneOption, RecordingService, SystemSoundOption};
 use menu_items::{ID_QUIT, ID_TOGGLE_RECORDING, MenuItems};
 use panel_placement::{PixelRect, panel_position};
 use panel_state::{AppPanelSink, PanelController};
@@ -22,7 +25,9 @@ use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}
 use tauri::{AppHandle, Manager, Monitor, PhysicalPosition, PhysicalSize, Runtime, WebviewWindow};
 
 pub use menu_protection::MenuCaptureGuard;
-pub use panel_state::{panel_action, panel_snapshot, publish as publish_panel};
+pub use panel_state::{
+    panel_action, panel_choose_microphone, panel_snapshot, publish as publish_panel,
+};
 pub use panel_toggles::refresh_camera_switch;
 pub use panel_window::{PanelWindow, close_panel, panel_preset, panel_resize, quit_from_panel};
 
@@ -78,6 +83,8 @@ struct MenuControls<R: Runtime> {
     effects: EffectsState,
     typing: TypingOption,
     system_sound: SystemSoundOption,
+    microphone: MicrophoneOption,
+    microphone_list: Arc<dyn MicrophoneList>,
     captions: CaptionOption,
     captions_model: CaptionModelWindow,
     camera: CameraBubble,
@@ -97,6 +104,8 @@ pub fn start(app: &AppHandle, status: StartupStatus) -> tauri::Result<()> {
         effects: app.state::<EffectsState>().inner().clone(),
         typing: app.state::<TypingOption>().inner().clone(),
         system_sound: app.state::<SystemSoundOption>().inner().clone(),
+        microphone: app.state::<MicrophoneOption>().inner().clone(),
+        microphone_list: Arc::new(WasapiMicrophoneList),
         captions: app.state::<CaptionOption>().inner().clone(),
         captions_model: app.state::<CaptionModelWindow>().inner().clone(),
         camera: app.state::<CameraBubble>().inner().clone(),

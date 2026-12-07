@@ -11,7 +11,7 @@ use super::disk_guard::DiskGuard;
 use super::infrastructure::screen_recorder::ScreenRecorder;
 use super::recording_service::RecordingService;
 use super::session::RecordingSession;
-use super::{SystemSoundOption, VoiceLossKind};
+use super::{MicrophoneOption, SystemSoundOption, VoiceLossKind};
 use crate::features::camera::bubble_tracking::BubbleTracking;
 use crate::features::captions::CaptionService;
 use crate::features::zoom::LiveZoomState;
@@ -58,15 +58,16 @@ pub struct SharedRecording {
 
 impl SharedRecording {
     /// Session branchée sur l'écran de Windows, avec la surveillance de l'espace disque ; la vidéo
-    /// reprend la zone du zoom en direct, et l'option « Son du PC » est lue à chaque démarrage.
+    /// reprend la zone du zoom en direct, et les options « Son du PC » et micro sont lues à chaque démarrage.
     pub fn for_screen(
         disk_guard: DiskGuard,
         zoom: LiveZoomState,
         system_sound: SystemSoundOption,
+        microphone: MicrophoneOption,
         captions: CaptionService,
         bubble: BubbleTracking,
     ) -> Self {
-        let recorder = ScreenRecorder::new(zoom, system_sound, captions, bubble);
+        let recorder = ScreenRecorder::new(zoom, system_sound, microphone, captions, bubble);
         let session = RecordingSession::new(Box::new(recorder));
         Self::from_session(session.with_disk_guard(disk_guard))
     }

@@ -38,6 +38,11 @@ pub(super) trait PanelDeps: Send + Sync {
     /// `publish` sert à la fin de la demande de modèle, si elle est nécessaire.
     fn toggle_captions(&self, publish: Publish);
     fn toggle_camera(&self, publish: Publish);
+    /// Applique le micro choisi (`None` : le défaut de Windows) et le garde dans les réglages ;
+    /// `false` si le choix est refusé (identifiant absent de la liste en cours).
+    fn choose_microphone(&self, id: Option<&str>) -> bool;
+    /// Relit la liste des micros sur un fil à part ; `publish` part quand elle est à jour.
+    fn refresh_microphones(&self, publish: Publish);
     /// Si le panneau est ouvert, il se ferme et rend l'écran retenu à l'ouverture ; sinon `None`.
     fn close_panel_for_recording(&self) -> Option<Option<ScreenTarget>>;
     fn run_recording(&self, op: RecordingOp) -> ToggleOutcome;
@@ -66,6 +71,9 @@ impl PanelDeps for MenuControls<Wry> {
                 camera_enabled: self.camera.is_switch_on(),
             },
             camera_busy: self.camera.is_busy(),
+            // Copies : la liste est énumérée ailleurs, ce fil ne parle jamais à WASAPI.
+            microphones: self.microphone.devices(),
+            microphone_id: self.microphone.choice().id().map(str::to_owned),
         }
     }
 
@@ -110,6 +118,30 @@ impl PanelDeps for MenuControls<Wry> {
         // L'interrupteur change tout de suite (atomique) ; la fenêtre et la webcam suivent sur un fil à part.
         self.camera.toggle_switch();
         run_camera_action(&self.camera, publish, CameraBubble::sync_with_effects);
+    }
+
+    fn choose_microphone(&self, id: Option<&str>) -> bool {
+        let Ok(choice) = self.microphone.choose(id) else {
+            return false;
+        };
+        let saved = self
+            .app
+            .state::<SettingsService>()
+            .save_microphone(choice.entry().cloned());
+        if saved.is_err() {
+            eprintln!("Réglages : le micro choisi n'a pas pu être gardé");
+        }
+        true
+    }
+
+    fn refresh_microphones(&self, publish: Publish) {
+        let option = self.microphone.clone();
+        let list = Arc::clone(&self.microphone_list);
+        // L'énumération WASAPI (COM) peut durer : jamais sur le fil principal.
+        thread::spawn(move || {
+            option.replace_devices(list.list());
+            publish();
+        });
     }
 
     fn close_panel_for_recording(&self) -> Option<Option<ScreenTarget>> {
@@ -179,6 +211,20 @@ impl PanelController {
         }
         self.deps.toggle_camera(self.publisher());
         self.publish();
+    }
+
+    /// Le micro choisi dans la liste : lu au démarrage du prochain enregistrement, jamais pendant celui
+    /// en cours. Un choix refusé (liste périmée) relit la liste ; l'état réel est republié dans les deux cas.
+    pub(super) fn choose_microphone(&self, id: Option<&str>) {
+        if !self.deps.choose_microphone(id) {
+            self.deps.refresh_microphones(self.publisher());
+        }
+        self.publish();
+    }
+
+    /// Relit la liste des micros branchés (panneau qui s'ouvre) ; elle se republie à la fin.
+    pub(super) fn refresh_microphones(&self) {
+        self.deps.refresh_microphones(self.publisher());
     }
 
     /// « Enregistrer » ou « Arrêter » : le panneau se ferme aussitôt. Un second clic parti avant la

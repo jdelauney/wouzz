@@ -1,4 +1,4 @@
-// Le micro par défaut de Windows, lu par WASAPI (`wasapi` 0.28) en mode partagé, événementiel.
+// Le micro choisi (sinon le micro par défaut de Windows), lu par WASAPI (`wasapi` 0.28) en mode partagé, événementiel.
 // Windows convertit lui-même vers 48 kHz, stéréo, 16 bits (`autoconvert`) : c'est le format de la
 // piste AAC de la vidéo. Un micro mono est dupliqué sur les deux canaux par Windows ; un micro
 // stéréo garde ses deux canaux. Chaque paquet garde l'instant QPC de sa capture, donné par WASAPI, que
@@ -19,8 +19,8 @@ use wasapi::{
 use super::microphone_open_error::classify_open_error;
 use crate::features::recording::domain::av_clock::{VOICE_CHANNELS, VOICE_SAMPLE_RATE};
 use crate::features::recording::{
-    AudioPacket, AudioSink, Microphone, MicrophoneError, MicrophoneRead, SharedClock, VoiceFeed,
-    VoiceLoss, wait_for_sink,
+    AudioPacket, AudioSink, Microphone, MicrophoneChoice, MicrophoneError, MicrophoneRead,
+    SharedClock, VoiceFeed, VoiceLoss, wait_for_sink,
 };
 
 /// Attente maximale d'un paquet avant de rendre la main pour vérifier l'arrêt.
@@ -46,7 +46,13 @@ impl WasapiMicrophone {
     /// Ouvre le micro par défaut : rôle « communications » d'abord (un micro-casque en fait
     /// souvent son périphérique de communication), puis rôle « console ».
     pub fn open() -> Result<Self, MicrophoneError> {
-        Self::try_open().map_err(|error| {
+        Self::open_choice(&MicrophoneChoice::Default)
+    }
+
+    /// Ouvre le micro choisi par le créateur ; s'il ne s'ouvre pas (débranché, identifiant changé),
+    /// le micro par défaut de Windows prend le relais pour que la vidéo ait sa voix.
+    pub fn open_choice(choice: &MicrophoneChoice) -> Result<Self, MicrophoneError> {
+        Self::try_open(choice).map_err(|error| {
             let kind = classify_open_error(&error);
             log_failure(&format!(
                 "ouverture du micro impossible ({kind:?}, {error})"
@@ -55,8 +61,17 @@ impl WasapiMicrophone {
         })
     }
 
-    fn try_open() -> Result<Self, WasapiError> {
+    fn try_open(choice: &MicrophoneChoice) -> Result<Self, WasapiError> {
         let enumerator = DeviceEnumerator::new()?;
+        if let Some(id) = choice.id() {
+            let opened = enumerator
+                .get_device(id)
+                .and_then(|device| Self::open_on(&device));
+            match opened {
+                Ok(microphone) => return Ok(microphone),
+                Err(_) => log_failure("micro choisi introuvable, micro par défaut utilisé"),
+            }
+        }
         let device = enumerator
             .get_default_device_for_role(Direction::Capture, Role::Communications)
             .or_else(|_| {
@@ -173,8 +188,8 @@ pub struct VoiceThread {
 impl VoiceThread {
     /// Ouvre le micro sur un nouveau fil ; `Err` si aucun micro n'est exploitable (la vidéo
     /// partira alors sans voix). Le son ne commence qu'à l'arrivée de l'encodeur.
-    pub fn open(clock: SharedClock) -> Result<Self, MicrophoneError> {
-        Self::open_source(clock, VoiceSource::Microphone)
+    pub fn open(clock: SharedClock, choice: MicrophoneChoice) -> Result<Self, MicrophoneError> {
+        Self::open_source(clock, VoiceSource::Microphone(choice))
     }
 
     /// Voix muette (« Enregistrer sans voix » avec le son du PC) : rien à ouvrir, l'horloge la fait avancer.
@@ -249,15 +264,17 @@ struct VoiceJob {
 }
 
 /// D'où vient le son de la piste « voix ».
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 enum VoiceSource {
-    Microphone,
+    Microphone(MicrophoneChoice),
     Silent,
 }
 
 fn open_source(job: &VoiceJob) -> Result<Option<Box<dyn Microphone>>, MicrophoneError> {
-    match job.source {
-        VoiceSource::Microphone => Ok(Some(Box::new(WasapiMicrophone::open()?))),
+    match &job.source {
+        VoiceSource::Microphone(choice) => {
+            Ok(Some(Box::new(WasapiMicrophone::open_choice(choice)?)))
+        }
         VoiceSource::Silent => Ok(None),
     }
 }
