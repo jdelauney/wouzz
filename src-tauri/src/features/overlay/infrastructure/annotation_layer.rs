@@ -1,5 +1,5 @@
 // Les annotations à l'écran : une fenêtre en couches par écran, redessinée seulement quand un trait
-// change. Le raccourci Ctrl + Maj + D demande le dessin (fil des raccourcis) ; le maintien, lui, est
+// change. Le raccourci du dessin (Ctrl + Maj + D d'origine) demande le dessin (fil des raccourcis) ; le maintien, lui, est
 // relu à chaque image par l'état réel des touches, jamais par un événement : un relâchement manqué
 // laisserait sinon la souris à la fenêtre. Pendant le maintien, les fenêtres prennent la souris
 // (curseur crayon, aucun clic n'atteint l'application) et la position du curseur trace le trait ;
@@ -31,7 +31,7 @@ pub struct AnnotationLayer {
     pen_version: u64,
     screens: Vec<ScreenAnnotations>,
     last_screens_refresh: Option<Instant>,
-    /// Ctrl + Maj + D est maintenu : la souris dessine.
+    /// Le raccourci du dessin est maintenu : la souris dessine.
     is_holding: bool,
     /// Le bouton principal était enfoncé à l'image précédente.
     was_pointer_pressed: bool,
@@ -108,7 +108,7 @@ impl AnnotationLayer {
         }
     }
 
-    /// Le raccourci vient d'être pressé et les trois touches sont encore enfoncées : le maintien
+    /// Le raccourci vient d'être pressé et ses touches sont encore enfoncées : le maintien
     /// commence. Un appui trop bref pour être vu à l'image suivante ne fait rien.
     fn follow_chord(&mut self) {
         // Échap, retenu par le hook clavier : tous les traits disparaissent.
@@ -116,11 +116,12 @@ impl AnnotationLayer {
             self.clear_strokes();
         }
         let was_requested = self.state.take_drawing_request();
+        let shortcut = self.state.hold_shortcut();
         if self.is_holding {
-            if !is_chord_down() {
+            if !is_chord_down(shortcut) {
                 self.end_hold();
             }
-        } else if was_requested && is_chord_down() {
+        } else if was_requested && is_chord_down(shortcut) {
             self.begin_hold();
         }
     }

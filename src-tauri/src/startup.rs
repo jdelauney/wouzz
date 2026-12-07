@@ -3,6 +3,7 @@
 // et rend `false`, l'icône prévient ensuite le créateur (`StartupStatus`).
 
 use crate::features::input::domain::field_state::SharedFieldState;
+use crate::features::input::domain::shortcut::ShortcutAction;
 use crate::features::input::domain::typing_option::TypingOption;
 use crate::features::input::infrastructure::focus_watcher::UiaFocusWatcher;
 use crate::features::input::infrastructure::hotkey::GlobalHotkeys;
@@ -80,7 +81,7 @@ fn start_mouse_hook(
     }
 }
 
-/// Fil du zoom en direct. Sans lui, Ctrl + Maj + G n'a aucun effet (voir `toggle_zoom`) mais le reste
+/// Fil du zoom en direct. Sans lui, le raccourci du zoom n'a aucun effet (voir `toggle_zoom`) mais le reste
 /// continue : seule la raison technique est écrite dans le journal.
 fn start_magnifier(app: &tauri::App, zoom: LiveZoomState, effects: EffectsState) {
     let notifier = Arc::new(ToastNotifier::new(app.handle().clone()));
@@ -153,41 +154,37 @@ pub(crate) fn start_menu_protection(app: &tauri::App) {
     }
 }
 
-/// Raccourcis Ctrl + Maj + R (enregistrement), S (projecteur), D (annotations) et G (zoom), posés indépendamment :
-/// chacun déjà pris ailleurs est dit par sa propre notification, sans gêner l'autre. Renvoie `true`
-/// si Ctrl + Maj + R est posé ; sinon le panneau de l'icône et le menu de secours (clic droit) restent utilisables, et l'infobulle le dit
-/// (`StartupStatus`).
+/// Raccourcis de chaque action (enregistrement, projecteur, annotations, zoom), posés indépendamment d'après la
+/// table des réglages : chacun déjà pris ailleurs est dit par sa propre notification, sans gêner les autres.
+/// Renvoie `true` si le raccourci de l'enregistrement est posé ; sinon le panneau de l'icône et le menu de secours
+/// (clic droit) restent utilisables, et l'infobulle le dit (`StartupStatus`).
 pub(crate) fn start_hotkey(app: &tauri::App, notifier: &dyn Notifier) -> bool {
-    let recording_handle = app.handle().clone();
-    let spotlight_handle = app.handle().clone();
-    let annotation_handle = app.handle().clone();
-    let zoom_handle = app.handle().clone();
-    let (hotkeys, status) = GlobalHotkeys::start(
-        move || crate::features::tray::toggle_recording_from_hotkey(&recording_handle),
-        move || toggle_spotlight(&spotlight_handle),
-        move || request_drawing(&annotation_handle),
-        move || toggle_zoom(&zoom_handle),
-    );
-    if let Err(reason) = &status.recording {
-        eprintln!("raccourci Ctrl + Maj + R indisponible : {reason}");
-        notifier.notify(Notice::HotkeyTaken);
-    }
-    if let Err(reason) = &status.spotlight {
-        eprintln!("raccourci Ctrl + Maj + S indisponible : {reason}");
-        notifier.notify(Notice::SpotlightHotkeyTaken);
-    }
-    if let Err(reason) = &status.annotation {
-        eprintln!("raccourci Ctrl + Maj + D indisponible : {reason}");
-        notifier.notify(Notice::AnnotationHotkeyTaken);
-    }
-    if let Err(reason) = &status.zoom {
-        eprintln!("raccourci Ctrl + Maj + G indisponible : {reason}");
-        notifier.notify(Notice::ZoomHotkeyTaken);
+    let table = app.state::<SettingsService>().shortcuts();
+    app.state::<AnnotationsState>()
+        .set_hold_shortcut(table.get(ShortcutAction::Annotate));
+    let handle = app.handle().clone();
+    let (hotkeys, status) = GlobalHotkeys::start(table.clone(), move |action| {
+        run_action(&handle, action);
+    });
+    for (action, reason) in status.failures() {
+        let shortcut = table.get(action).label();
+        eprintln!("raccourci {shortcut} indisponible : {reason}");
+        notifier.notify(Notice::ShortcutTaken { action, shortcut });
     }
     if let Some(hotkeys) = hotkeys {
         app.manage(hotkeys);
     }
-    status.recording.is_ok()
+    status.is_ok(ShortcutAction::Record)
+}
+
+/// Ce que fait chaque raccourci. Une action de plus (US-031) ajoute son cas ici.
+fn run_action(app: &tauri::AppHandle, action: ShortcutAction) {
+    match action {
+        ShortcutAction::Record => crate::features::tray::toggle_recording_from_hotkey(app),
+        ShortcutAction::Spotlight => toggle_spotlight(app),
+        ShortcutAction::Annotate => request_drawing(app),
+        ShortcutAction::Zoom => toggle_zoom(app),
+    }
 }
 
 /// Change l'interrupteur « Projecteur » (le même que celui du panneau), puis prévient le panneau.

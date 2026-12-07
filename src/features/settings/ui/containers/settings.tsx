@@ -1,8 +1,8 @@
-// La fenêtre Réglages : une barre latérale à neuf rubriques (« Préréglages » en tête), la rubrique ouverte à droite, une ligne
+// La fenêtre Réglages : une barre latérale à dix rubriques (« Préréglages » en tête), la rubrique ouverte à droite, une ligne
 // d'état « Wouzz est actif » en bas. Les réglages de chaque rubrique arrivent avec les tâches
 // suivantes (T53 à T56) ; les huit rubriques sont réglables : « Anneau », « Effets de clic »,
 // « Affichage des touches », « Projecteur », « Zoom », « Annotations », « Bulle caméra » (caméra et forme)
-// et « Enregistrement » (dossier des vidéos).
+// et « Enregistrement » (dossier des vidéos) ; « Raccourcis » (US-018) attribue un raccourci à chaque action.
 // Chaque valeur du curseur est envoyée au cœur (l'effet suit en direct) ; le fichier n'est écrit qu'à la
 // fin du geste (relâchement, clic sur une pastille, « Rétablir »).
 // Pendant un enregistrement, la page ne propose aucun réglage : « Arrêtez l'enregistrement pour
@@ -20,6 +20,7 @@ import { SettingsTitleBar } from "@/features/settings/ui/composites/settings-tit
 import { CameraPane } from "@/features/settings/ui/containers/camera-pane";
 import { PresetsPane } from "@/features/settings/ui/containers/presets-pane";
 import { RecordingPane } from "@/features/settings/ui/containers/recording-pane";
+import { ShortcutsPane } from "@/features/settings/ui/containers/shortcuts-pane";
 import { useAppearance } from "@/features/settings/ui/containers/use-appearance";
 import { AnnotationsSection } from "@/features/settings/ui/sections/annotations-section";
 import { ClicksSection } from "@/features/settings/ui/sections/clicks-section";
@@ -172,6 +173,7 @@ const PANES: Record<CategoryId, PaneRender> = {
   recording: (_view, api) => (
     <RecordingPane onReset={() => api.reset("recording")} />
   ),
+  shortcuts: () => <ShortcutsPane />,
 };
 
 type PaneContentProps = {

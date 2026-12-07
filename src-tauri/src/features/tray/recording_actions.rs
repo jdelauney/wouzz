@@ -119,11 +119,11 @@ pub(super) fn update_tray<R: Runtime>(controls: &MenuControls<R>, outcome: &Togg
     {
         eprintln!("Mise à jour du menu impossible : {error}");
     }
-    let tooltip = match outcome {
-        ToggleOutcome::Failed(error) => failure_tooltip(error).unwrap_or(controls.base_tooltip),
+    let tooltip: &str = match outcome {
+        ToggleOutcome::Failed(error) => failure_tooltip(error).unwrap_or(&controls.base_tooltip),
         _ if is_recording && controls.service.is_paused() => TOOLTIP_PAUSED,
         _ if is_recording => TOOLTIP_RECORDING,
-        _ => controls.base_tooltip,
+        _ => &controls.base_tooltip,
     };
     if let Some(tray) = controls.app.tray_by_id(TRAY_ID) {
         let _ = tray.set_tooltip(Some(tooltip));

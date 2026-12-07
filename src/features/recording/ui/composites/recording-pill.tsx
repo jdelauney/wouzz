@@ -1,4 +1,5 @@
 import { formatChrono } from "@/shared/lib/format-chrono";
+import { useShortcutLabel } from "@/shared/lib/use-shortcut-label";
 import { cn } from "@/shared/lib/utils";
 import { PillButton } from "../elements/pill-button";
 import "../recording.css";
@@ -6,6 +7,8 @@ import "../recording.css";
 const MIC_LABEL_ACTIVE = "Micro actif";
 const MIC_LABEL_MUTED = "Sans voix";
 const SYSTEM_SOUND_LABEL = "Son du PC enregistré";
+/** Avant la réponse du cœur : le raccourci d'origine de « Enregistrer ou arrêter ». */
+const RECORD_SHORTCUT_ORIGIN = "Ctrl + Maj + R";
 
 interface RecordingPillProps {
   elapsedSeconds: number;
@@ -36,6 +39,8 @@ export function RecordingPill({
   onStop,
 }: RecordingPillProps) {
   const micLabel = hasVoice ? MIC_LABEL_ACTIVE : MIC_LABEL_MUTED;
+  // Le raccourci réglé dans « Raccourcis », pas celui d'origine.
+  const stopShortcut = useShortcutLabel("record", RECORD_SHORTCUT_ORIGIN);
   return (
     <div
       role="toolbar"
@@ -151,7 +156,7 @@ export function RecordingPill({
         </span>
       )}
       <PillButton
-        label="Arrêter l'enregistrement (Ctrl + Maj + R)"
+        label={`Arrêter l'enregistrement (${stopShortcut})`}
         onClick={onStop}
         disabled={isStopping}
         className="peer"
@@ -165,7 +170,7 @@ export function RecordingPill({
       >
         Arrêter l'enregistrement
         <kbd className="font-mono text-[0.8125rem] leading-none font-medium whitespace-nowrap text-(--texte-secondaire)">
-          Ctrl + Maj + R
+          {stopShortcut}
         </kbd>
       </span>
     </div>

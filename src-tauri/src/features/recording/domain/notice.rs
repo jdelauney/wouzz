@@ -3,6 +3,8 @@
 
 use std::borrow::Cow;
 
+use crate::features::input::domain::shortcut::ShortcutAction;
+
 /// Ce que Wouzz a à dire par notification.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Notice {
@@ -10,14 +12,12 @@ pub enum Notice {
     DiskFullAtStart,
     /// Le disque s'est rempli en cours de route : l'enregistrement s'est arrêté, la vidéo est gardée.
     DiskFullStopped,
-    /// Ctrl + Maj + R est déjà pris par une autre application.
-    HotkeyTaken,
-    /// Ctrl + Maj + S (projecteur) est déjà pris par une autre application.
-    SpotlightHotkeyTaken,
-    /// Ctrl + Maj + D (annotations) est déjà pris par une autre application.
-    AnnotationHotkeyTaken,
-    /// Ctrl + Maj + G (zoom) est déjà pris par une autre application.
-    ZoomHotkeyTaken,
+    /// Le raccourci de cette action (`shortcut`, par exemple « Ctrl + Maj + R ») est déjà pris par une
+    /// autre application.
+    ShortcutTaken {
+        action: ShortcutAction,
+        shortcut: String,
+    },
     /// La capture s'est arrêtée seule (écran débranché, écriture refusée) : la vidéo est gardée.
     CaptureStopped,
     /// Le micro a disparu (débranché) : l'image continue, la suite de la vidéo est sans voix.
@@ -47,10 +47,7 @@ impl Notice {
     pub fn title(&self) -> &'static str {
         match self {
             Self::DiskFullAtStart | Self::DiskFullStopped => "Disque plein",
-            Self::HotkeyTaken
-            | Self::SpotlightHotkeyTaken
-            | Self::AnnotationHotkeyTaken
-            | Self::ZoomHotkeyTaken => "Raccourci indisponible",
+            Self::ShortcutTaken { .. } => "Raccourci indisponible",
             Self::CaptureStopped => "Enregistrement arrêté",
             Self::MicrophoneLost => "Micro débranché",
             Self::VoiceUnavailable => "Enregistrement sans voix",
@@ -76,6 +73,12 @@ impl Notice {
                     "« {name} » est introuvable : la bulle utilise la caméra par défaut de Windows."
                 ));
             }
+            Self::ShortcutTaken { action, shortcut } => {
+                return Cow::Owned(format!(
+                    "{shortcut} est déjà pris par une autre application. {}",
+                    taken_consequence(*action)
+                ));
+            }
             Self::ChosenFolderMissing => {
                 "Le dossier des vidéos choisi est introuvable. Cette vidéo est enregistrée dans Vidéos\\Wouzz."
             }
@@ -84,18 +87,6 @@ impl Notice {
             }
             Self::DiskFullStopped => {
                 "L'enregistrement s'est arrêté : le disque est plein. Votre vidéo a été gardée dans Vidéos\\Wouzz."
-            }
-            Self::HotkeyTaken => {
-                "Ctrl + Maj + R est déjà pris par une autre application. Utilisez le menu de l'icône de Wouzz pour enregistrer."
-            }
-            Self::SpotlightHotkeyTaken => {
-                "Ctrl + Maj + S est déjà pris par une autre application. Vous ne pourrez pas allumer le projecteur au clavier."
-            }
-            Self::AnnotationHotkeyTaken => {
-                "Ctrl + Maj + D est déjà pris par une autre application. Vous ne pourrez pas dessiner à l'écran au clavier."
-            }
-            Self::ZoomHotkeyTaken => {
-                "Ctrl + Maj + G est déjà pris par une autre application. Vous ne pourrez pas zoomer au clavier."
             }
             Self::CaptureStopped => {
                 "L'enregistrement s'est arrêté : l'écran n'est plus disponible. Votre vidéo a été gardée dans Vidéos\\Wouzz."
@@ -123,18 +114,28 @@ impl Notice {
     }
 }
 
+/// Ce que le créateur ne peut plus faire au clavier, ou comment faire autrement.
+fn taken_consequence(action: ShortcutAction) -> &'static str {
+    match action {
+        ShortcutAction::Record => "Utilisez le menu de l'icône de Wouzz pour enregistrer.",
+        ShortcutAction::Spotlight => "Vous ne pourrez pas allumer le projecteur au clavier.",
+        ShortcutAction::Annotate => "Vous ne pourrez pas dessiner à l'écran au clavier.",
+        ShortcutAction::Zoom => "Vous ne pourrez pas zoomer au clavier.",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn all() -> [Notice; 16] {
-        [
+    fn all() -> Vec<Notice> {
+        let taken = ShortcutAction::ALL.map(|action| Notice::ShortcutTaken {
+            action,
+            shortcut: action.origin().label(),
+        });
+        let mut notices = vec![
             Notice::DiskFullAtStart,
             Notice::DiskFullStopped,
-            Notice::HotkeyTaken,
-            Notice::SpotlightHotkeyTaken,
-            Notice::AnnotationHotkeyTaken,
-            Notice::ZoomHotkeyTaken,
             Notice::CaptureStopped,
             Notice::MicrophoneLost,
             Notice::VoiceUnavailable,
@@ -147,7 +148,21 @@ mod tests {
                 name: "Caméra USB Lumo".to_string(),
             },
             missing_microphone("Rode NT-USB"),
-        ]
+        ];
+        notices.extend(taken);
+        notices
+    }
+
+    #[test]
+    fn taken_shortcut_names_the_shortcut_in_use() {
+        let notice = Notice::ShortcutTaken {
+            action: ShortcutAction::Zoom,
+            shortcut: "Ctrl + Alt + Z".to_string(),
+        };
+        assert_eq!(
+            notice.body(),
+            "Ctrl + Alt + Z est déjà pris par une autre application. Vous ne pourrez pas zoomer au clavier."
+        );
     }
 
     fn missing_microphone(name: &str) -> Notice {

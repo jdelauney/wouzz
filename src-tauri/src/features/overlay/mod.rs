@@ -5,6 +5,8 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use crate::features::input::domain::shortcut::{HeldShortcut, Shortcut};
+
 pub mod domain {
     pub mod annotation;
     pub mod click_wave;
@@ -42,7 +44,7 @@ pub mod infrastructure {
 // Les interrupteurs des effets vivent dans `domain::effects_state` ; ces chemins restent valides.
 pub use domain::effects_state::{Effect, EffectsState};
 
-/// État des annotations, partagé entre le fil du raccourci Ctrl + Maj + D (qui demande le dessin),
+/// État des annotations, partagé entre le fil des raccourcis (qui demande le dessin),
 /// le calque (qui le démarre et dit si des traits existent) et, plus tard, le hook clavier (qui
 /// lit « des traits existent » sans verrou). Les traits eux-mêmes restent dans le calque, en mémoire.
 #[derive(Clone, Debug, Default)]
@@ -52,9 +54,21 @@ pub struct AnnotationsState {
     clear_requested: Arc<AtomicBool>,
     is_holding: Arc<AtomicBool>,
     escape_held: Arc<AtomicBool>,
+    /// Le raccourci du dessin (US-018) : le calque relit ses touches pendant le maintien.
+    hold_shortcut: HeldShortcut,
 }
 
 impl AnnotationsState {
+    /// Le raccourci qu'on maintient pour dessiner (Ctrl + Maj + D tant que le créateur ne l'a pas changé).
+    pub fn hold_shortcut(&self) -> Shortcut {
+        self.hold_shortcut.get()
+    }
+
+    /// Le créateur a changé le raccourci du dessin : le maintien suit les nouvelles touches.
+    pub fn set_hold_shortcut(&self, shortcut: Shortcut) {
+        self.hold_shortcut.set(shortcut);
+    }
+
     /// Au moins un trait est à l'écran.
     pub fn has_strokes(&self) -> bool {
         self.has_strokes.load(Ordering::Relaxed)
@@ -72,7 +86,7 @@ impl AnnotationsState {
         effects_active
     }
 
-    /// Le maintien de Ctrl + Maj + D est en cours (posé par le calque) : le hook souris n'y voit
+    /// Le maintien du raccourci du dessin est en cours (posé par le calque) : le hook souris n'y voit
     /// aucun clic à animer, les appuis servent à tracer.
     pub fn is_holding(&self) -> bool {
         self.is_holding.load(Ordering::Relaxed)

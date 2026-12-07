@@ -10,7 +10,8 @@ export type CategoryId =
   | "zoom"
   | "annotations"
   | "camera"
-  | "recording";
+  | "recording"
+  | "shortcuts";
 
 export type Category = { id: CategoryId; title: string };
 
@@ -24,4 +25,5 @@ export const CATEGORIES: readonly Category[] = [
   { id: "annotations", title: "Annotations" },
   { id: "camera", title: "Bulle caméra" },
   { id: "recording", title: "Enregistrement" },
+  { id: "shortcuts", title: "Raccourcis" },
 ];

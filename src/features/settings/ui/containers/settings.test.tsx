@@ -38,6 +38,10 @@ vi.mock("@/shared/lib/settings-api", () => ({
   renamePreset: vi.fn(),
   deletePreset: vi.fn(),
   listenPresetsChanged: vi.fn(() => Promise.resolve(() => {})),
+  fetchShortcuts: vi.fn(() => Promise.resolve([])),
+  beginShortcutCapture: vi.fn(() => Promise.resolve()),
+  endShortcutCapture: vi.fn(() => Promise.resolve()),
+  assignShortcut: vi.fn(),
 }));
 vi.mock("@/shared/lib/recording-api", () => ({
   notifyWindowReady: vi.fn(() => Promise.resolve()),
@@ -105,6 +109,7 @@ const EXPECTED_TITLES = [
   "Annotations",
   "Bulle caméra",
   "Enregistrement",
+  "Raccourcis",
 ];
 
 describe("Settings", () => {
@@ -113,14 +118,14 @@ describe("Settings", () => {
   });
   afterEach(cleanup);
 
-  it("la barre latérale montre les neuf rubriques, « Préréglages » ouverte en tête, et la ligne d'état", async () => {
+  it("la barre latérale montre les dix rubriques, « Préréglages » ouverte en tête, et la ligne d'état", async () => {
     await showSettings(false);
 
     const items = screen.getAllByRole("button", {
       name: new RegExp(`^(${EXPECTED_TITLES.join("|")})$`),
     });
     expect(items.map((item) => item.textContent)).toEqual(EXPECTED_TITLES);
-    expect(CATEGORIES).toHaveLength(9);
+    expect(CATEGORIES).toHaveLength(10);
     expect(
       screen
         .getByRole("button", { name: "Préréglages" })
@@ -161,16 +166,12 @@ describe("Settings", () => {
     press("Effets de clic", "ArrowUp");
     press("Anneau", "ArrowUp");
     press("Préréglages", "ArrowUp");
-    expect(
-      screen.getByRole("heading", { name: "Enregistrement" }),
-    ).toBeDefined();
+    expect(screen.getByRole("heading", { name: "Raccourcis" })).toBeDefined();
 
-    press("Enregistrement", "Home");
+    press("Raccourcis", "Home");
     expect(screen.getByRole("heading", { name: "Préréglages" })).toBeDefined();
     press("Préréglages", "End");
-    expect(
-      screen.getByRole("heading", { name: "Enregistrement" }),
-    ).toBeDefined();
+    expect(screen.getByRole("heading", { name: "Raccourcis" })).toBeDefined();
   });
 
   it("Tab atteint chaque rubrique : aucune n'est exclue de l'ordre du clavier", async () => {

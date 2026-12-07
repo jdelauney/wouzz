@@ -7,6 +7,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use crate::features::camera::domain::bubble_placement::BubblePlace;
+use crate::features::input::domain::shortcut::ShortcutMap;
 use crate::features::recording::MicrophoneEntry;
 use domain::appearance::Section;
 pub use domain::appearance_state::AppearanceState;
@@ -44,6 +45,7 @@ pub mod infrastructure {
     pub mod presets_store;
     pub mod settings_store;
     pub mod settings_window;
+    pub mod shortcut_commands;
 }
 
 /// Où les réglages sont gardés (fichier en production, dossier temporaire dans les tests).
@@ -230,6 +232,16 @@ impl SettingsService {
     /// Garde le dossier des vidéos (`None` : `Vidéos\Wouzz`) : écrit d'abord, retient ensuite.
     pub fn save_video_folder(&self, folder: Option<String>) -> io::Result<()> {
         self.update(|settings| settings.video_folder = folder)
+    }
+
+    /// Les raccourcis en vigueur (ceux d'origine, sauf ceux que le créateur a changés).
+    pub fn shortcuts(&self) -> ShortcutMap {
+        self.snapshot().shortcuts
+    }
+
+    /// Garde la table des raccourcis : écrit d'abord, retient ensuite.
+    pub fn save_shortcuts(&self, shortcuts: ShortcutMap) -> io::Result<()> {
+        self.update(|settings| settings.shortcuts = shortcuts)
     }
 
     /// Écrit d'abord, retient ensuite : si le fichier ne peut pas être écrit, la mémoire reste telle quelle.

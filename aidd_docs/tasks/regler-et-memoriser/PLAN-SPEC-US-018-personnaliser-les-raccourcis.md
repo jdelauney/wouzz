@@ -126,7 +126,7 @@ Classes et patrons de conception : `Shortcut` (valeur validée) · `ShortcutMap`
 
 > US terminée quand : le créateur attribue un raccourci à une action en le pressant dans la rubrique « Raccourcis » ; il marche dans toute application et reste à la relance ; un raccourci refusé (combinaison, Wouzz, Windows, autre application) donne un message et garde l'ancien ; « Rétablir » ramène celui d'origine.
 
-- [ ] **T60 – Attribuer un raccourci à une action en le pressant** · US-018
+- [x] **T60 – Attribuer un raccourci à une action en le pressant** · US-018
   - Objectif : rubrique « Raccourcis » des Réglages : une ligne par action avec sa capsule ; clic sur la capsule : « Pressez votre raccourci… », les raccourcis de Wouzz suspendus ; le raccourci pressé est attribué, marche dans toute application et reste à la relance ; Échap annule ; une combinaison non acceptée (lettre seule) : message, ancien gardé ; les libellés de Wouzz suivent
   - Dépend de : T59, T23, T25, T28
   - Fichiers : à créer : `src-tauri/src/features/input/domain/shortcut.rs`, `src/features/settings/ui/sections/shortcuts-section.tsx`, `src-tauri/tests/shortcuts.rs` · à modifier : `src-tauri/src/features/input/infrastructure/hotkey.rs`, `src-tauri/src/features/settings/mod.rs`, `src-tauri/src/features/settings/infrastructure/settings_window.rs`, `src-tauri/src/features/overlay/infrastructure/overlay_window.rs`, `src-tauri/src/startup.rs`, `src/shared/lib/settings-api.ts`, `src/features/recording/ui/composites/recording-pill.tsx`
@@ -140,7 +140,7 @@ Classes et patrons de conception : `Shortcut` (valeur validée) · `ShortcutMap`
   - Vérification : US-018 critère 2 – Ctrl + Maj + S pour le zoom : « déjà pris par Projecteur » ; Win + L : « réservé par Windows » ; zoom inchangé ; US-018 critère 3 – « Rétablir » : Ctrl + Maj + G revient
   - Tests : intégration : « conflit Wouzz », « combinaisons réservées », « rétablir », « rétablir en conflit »
 
-- [ ] **T62 – Mettre en place l'icône de Wouzz** · demande du 2026-12-07
+- [~] **T62 – Mettre en place l'icône de Wouzz** · demande du 2026-12-07
   - Objectif : l'icône fournie (`src-tauri/icons/wouzz-source.png`, W dans un anneau avec un curseur) remplace l'icône actuelle près de l'horloge, dans l'installeur, la barre des tâches et les fenêtres ; les coins hors du carré arrondi sont transparents
   - Dépend de : aucune
   - Fichiers : à modifier : `src-tauri/icons/*`, `src-tauri/tauri.conf.json` (si besoin)
@@ -167,3 +167,4 @@ Classes et patrons de conception : `Shortcut` (valeur validée) · `ShortcutMap`
 | Date | Tâche | Commit | Remarque (écart, limite connue, idée pour plus tard) |
 |---|---|---|---|
 | 2026-12-07 | — | — | plan validé ; avertissements gardés : T60 (10 fichiers), T61 (5) ; T62 ajoutée à la demande de la personne (icône) |
+| 2026-12-07 | T60 | feat(T60): attribue un raccourci à une action en le pressant | mode autonome · test reporté · rythme rapide · relecture de l'US à la fin ; écarts : créés `hotkey_table.rs` (limite de 300 lignes), `shortcut_commands.rs` (à la place de `settings_window.rs`), `shortcut-capture.ts`, `shortcuts-pane.tsx`, `use-shortcut-label.ts` ; modifiés en plus `physical_input.rs`, `annotation_layer.rs`, `overlay/mod.rs`, `notice.rs` (`ShortcutTaken { action, shortcut }`), `tray/mod.rs`, `recording_actions.rs`, `start-reminder.tsx`, `categories.ts`, `settings.tsx` ; fil des raccourcis piloté par boîte aux lettres + `PostThreadMessageW`, jamais attendu par le fil principal ; capture : tous les raccourcis retirés puis reposés à la fin, au `blur`, à la perte du focus et à la fermeture des Réglages, minuteur de secours 120 s ; conflit entre actions de Wouzz et « déjà pris par une autre application » faits dès T60 (avancés de T61) ; bornes : lettres, chiffres, F1–F24, Ctrl ou Alt obligatoire sauf F5–F12 seule ; choix à confirmer : rubrique « Raccourcis » en dernier, textes des messages, ordre « Ctrl + Alt + Maj + Win », commande `shortcut_label` lisible par toute fenêtre (libellé seul), barre et accueil lisent le libellé à l'ouverture ; limites : reprise après capture qui échoue journalisée sans avertir, `lib.rs` > 300 lignes (déjà 400), rien vu à l'écran ; Rust +11 tests d'intégration et unitaires, vitest +6, suites vertes (lib 296, shortcuts 11, vitest 137) |

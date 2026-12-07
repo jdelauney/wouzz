@@ -11,6 +11,7 @@ pub use domain::typing_option::TypingOption;
 pub mod domain {
     pub mod field_state;
     pub mod key_display_rules;
+    pub mod shortcut;
     pub mod typing_option;
 }
 
@@ -18,6 +19,7 @@ pub mod infrastructure {
     pub mod focus_watcher;
     pub mod hook_thread;
     pub mod hotkey;
+    mod hotkey_table;
     pub mod keyboard_hook;
     pub mod keyboard_layout;
     pub mod mouse_hook;

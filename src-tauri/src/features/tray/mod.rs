@@ -9,12 +9,14 @@ use crate::features::camera::CameraBubble;
 use crate::features::captions::CaptionOption;
 use crate::features::captions::infrastructure::model_window::CaptionModelWindow;
 use crate::features::input::TypingOption;
+use crate::features::input::domain::shortcut::ShortcutAction;
 use crate::features::overlay::EffectsState;
 use crate::features::recording::infrastructure::microphone_list::{
     MicrophoneList, WasapiMicrophoneList,
 };
 use crate::features::recording::infrastructure::screen_watch::ScreenWatch;
 use crate::features::recording::{MicrophoneOption, RecordingService, SystemSoundOption};
+use crate::features::settings::SettingsService;
 use crate::features::settings::infrastructure::settings_window::SettingsWindow;
 use menu_items::{ID_QUIT, ID_SETTINGS, ID_TOGGLE_RECORDING, MenuItems};
 use panel_mic_watch::PanelMicWatch;
@@ -55,7 +57,13 @@ const TOOLTIP_CLICKS_FAILED: &str =
     "Wouzz – les effets de clic n'ont pas pu démarrer. Relancez Wouzz.";
 const TOOLTIP_KEYS_FAILED: &str =
     "Wouzz – l'affichage des touches n'a pas pu démarrer. Relancez Wouzz.";
-const TOOLTIP_HOTKEY_FAILED: &str = "Wouzz – le raccourci Ctrl + Maj + R est déjà pris par une autre application. Le panneau de l'icône reste disponible.";
+
+/// L'infobulle quand le raccourci de l'enregistrement (`shortcut`, par exemple « Ctrl + Maj + R ») est déjà pris.
+fn hotkey_failed_tooltip(shortcut: &str) -> String {
+    format!(
+        "Wouzz – le raccourci {shortcut} est déjà pris par une autre application. Le panneau de l'icône reste disponible."
+    )
+}
 
 /// Ce qui a pu démarrer : le calque, l'écoute des clics, l'écoute du clavier, le raccourci.
 #[derive(Clone, Copy)]
@@ -67,17 +75,17 @@ pub struct StartupStatus {
 }
 
 /// Infobulle selon ce qui a échoué au démarrage ; le calque prime sur les clics, puis sur le clavier, puis sur le raccourci.
-fn tooltip(status: StartupStatus) -> &'static str {
+fn tooltip(status: StartupStatus, recording_shortcut: &str) -> String {
     if !status.overlay {
-        TOOLTIP_OVERLAY_FAILED
+        TOOLTIP_OVERLAY_FAILED.to_string()
     } else if !status.clicks {
-        TOOLTIP_CLICKS_FAILED
+        TOOLTIP_CLICKS_FAILED.to_string()
     } else if !status.keys {
-        TOOLTIP_KEYS_FAILED
+        TOOLTIP_KEYS_FAILED.to_string()
     } else if !status.hotkey {
-        TOOLTIP_HOTKEY_FAILED
+        hotkey_failed_tooltip(recording_shortcut)
     } else {
-        TOOLTIP
+        TOOLTIP.to_string()
     }
 }
 
@@ -99,7 +107,7 @@ struct MenuControls<R: Runtime> {
     service: RecordingService,
     panel: PanelWindow,
     settings: SettingsWindow,
-    base_tooltip: &'static str,
+    base_tooltip: String,
     items: MenuItems<R>,
 }
 
@@ -108,6 +116,12 @@ struct MenuControls<R: Runtime> {
 pub fn start(app: &AppHandle, status: StartupStatus) -> tauri::Result<()> {
     let items = MenuItems::new(app)?;
     let menu = items.menu(app)?;
+    let recording_shortcut = app
+        .state::<SettingsService>()
+        .shortcuts()
+        .get(ShortcutAction::Record)
+        .label();
+    let base_tooltip = tooltip(status, &recording_shortcut);
     let controls = MenuControls {
         app: app.clone(),
         effects: app.state::<EffectsState>().inner().clone(),
@@ -122,14 +136,14 @@ pub fn start(app: &AppHandle, status: StartupStatus) -> tauri::Result<()> {
         service: app.state::<RecordingService>().inner().clone(),
         panel: app.state::<PanelWindow>().inner().clone(),
         settings: app.state::<SettingsWindow>().inner().clone(),
-        base_tooltip: tooltip(status),
+        base_tooltip: base_tooltip.clone(),
         items,
     };
     controls.begin_presets();
     // Les contrôles restent dans l'état de l'app : la barre d'enregistrement passe par eux aussi.
     let sink = AppPanelSink { app: app.clone() };
     app.manage(PanelController::new(Arc::new(controls), Arc::new(sink)));
-    build_tray_icon(app, &menu, status)?;
+    build_tray_icon(app, &menu, &base_tooltip)?;
     // Le panneau se charge caché dès maintenant : le premier clic l'ouvre sans attendre.
     if let Some(panel) = app.try_state::<PanelWindow>() {
         panel.preload();
@@ -140,10 +154,10 @@ pub fn start(app: &AppHandle, status: StartupStatus) -> tauri::Result<()> {
 fn build_tray_icon<R: Runtime>(
     app: &AppHandle<R>,
     menu: &Menu<R>,
-    status: StartupStatus,
+    base_tooltip: &str,
 ) -> tauri::Result<()> {
     let mut builder = TrayIconBuilder::with_id(TRAY_ID)
-        .tooltip(tooltip(status))
+        .tooltip(base_tooltip)
         .menu(menu)
         // Le menu ne s'ouvre qu'au clic droit : le clic gauche ouvre le panneau.
         .show_menu_on_left_click(false)

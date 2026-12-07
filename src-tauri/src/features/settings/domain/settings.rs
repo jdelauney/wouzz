@@ -4,6 +4,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::features::camera::domain::bubble_placement::BubblePlace;
+use crate::features::input::domain::shortcut::ShortcutMap;
 use crate::features::recording::MicrophoneEntry;
 
 use super::appearance::Appearance;
@@ -50,6 +51,11 @@ pub struct Settings {
     /// Facultatif : absent d'un fichier d'avant les préréglages du créateur. Même version de format.
     #[serde(default, skip_serializing_if = "is_unchecked")]
     pub preset_modified: bool,
+    /// Les raccourcis que le créateur a changés (US-018) : seuls ceux qui diffèrent de l'origine. Facultatif :
+    /// absent d'un fichier d'avant les raccourcis réglables. Lu sans confiance, action par action : un
+    /// raccourci absent ou invalide fait reprendre l'origine pour cette action seule. Même version de format.
+    #[serde(default, skip_serializing_if = "ShortcutMap::is_default")]
+    pub shortcuts: ShortcutMap,
 }
 
 fn is_unchecked(value: &bool) -> bool {
@@ -69,6 +75,7 @@ impl Default for Settings {
             camera_device: None,
             video_folder: None,
             preset_modified: false,
+            shortcuts: ShortcutMap::default(),
         }
     }
 }

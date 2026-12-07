@@ -75,6 +75,9 @@ use features::settings::infrastructure::preset_commands::{
 use features::settings::infrastructure::settings_window::{
     SettingsWindow, close_settings, settings_state,
 };
+use features::settings::infrastructure::shortcut_commands::{
+    assign_shortcut, begin_shortcut_capture, end_shortcut_capture, shortcut_label, shortcuts_view,
+};
 use features::settings::preset_live::LiveSettings;
 use features::settings::preset_service::PresetService;
 use features::tray::{
@@ -372,6 +375,11 @@ pub fn run() {
             update_preset,
             rename_preset,
             delete_preset,
+            shortcuts_view,
+            shortcut_label,
+            begin_shortcut_capture,
+            end_shortcut_capture,
+            assign_shortcut,
             panel_choose_preset,
             commit_appearance,
             reset_section,
@@ -394,6 +402,12 @@ pub fn run() {
                 code: None, api, ..
             } => api.prevent_exit(),
             tauri::RunEvent::Exit => stop_features(app),
+            // Une capture de raccourci jamais close : les raccourcis reviennent quand les Réglages perdent le focus ou se ferment.
+            tauri::RunEvent::WindowEvent { label, event, .. } => {
+                features::settings::infrastructure::shortcut_commands::on_window_event(
+                    app, &label, &event,
+                );
+            }
             _ => {}
         }
     });
