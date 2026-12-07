@@ -18,6 +18,7 @@ use crate::features::recording::RecordingService;
 use crate::features::recording::infrastructure::control_windows::{
     Anchor, ControlWindows, WindowSpec,
 };
+use crate::features::settings::SettingsService;
 
 pub const SETTINGS_LABEL: &str = "settings";
 /// Événement reçu par la fenêtre : la charge est un `SettingsView`, renvoyé à chaque changement
@@ -79,6 +80,7 @@ impl SettingsWindow {
     /// Ferme les Réglages s'ils sont ouverts ; les valeurs déjà réglées restent. Ne bloque jamais.
     pub fn close(&self) {
         if let Some(window) = self.controls.app.get_webview_window(SETTINGS_LABEL) {
+            save_changed_in_background(self.controls.app.clone());
             let _ = window.destroy();
         }
     }
@@ -146,16 +148,33 @@ pub async fn close_settings(window: tauri::Window, app: AppHandle) {
     if !is_settings(&window) {
         return;
     }
-    if let Some(webview) = app.get_webview_window(SETTINGS_LABEL)
-        && let Err(error) = webview.destroy()
-    {
-        log_failure(&format!("fermeture impossible : {error}"));
+    if let Some(webview) = app.get_webview_window(SETTINGS_LABEL) {
+        save_changed_in_background(app.clone());
+        if let Err(error) = webview.destroy() {
+            log_failure(&format!("fermeture impossible : {error}"));
+        }
     }
 }
 
 /// Seule la raison technique va au journal ; le créateur garde le panneau et le menu de secours.
 fn log_failure(reason: &str) {
     eprintln!("réglages : {reason}");
+}
+
+/// Écrit, sur un fil à part, les valeurs d'apparence restées en mémoire à la fermeture (en plein geste,
+/// le curseur n'a pas été relâché) ; rien n'est écrit si rien n'a changé. Le disque est lent : jamais
+/// sur le fil qui ferme la fenêtre.
+fn save_changed_in_background(app: AppHandle) {
+    let spawned = thread::Builder::new()
+        .name("ecriture-reglages".to_string())
+        .spawn(move || {
+            if let Err(error) = app.state::<SettingsService>().save_appearance_if_changed() {
+                log_failure(&format!("écriture impossible : {error}"));
+            }
+        });
+    if let Err(error) = spawned {
+        log_failure(&format!("écriture impossible : {error}"));
+    }
 }
 
 #[cfg(test)]

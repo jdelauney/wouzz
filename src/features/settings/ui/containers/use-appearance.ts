@@ -23,48 +23,87 @@ const SAVE_FAILED =
   "Le réglage est appliqué, mais Wouzz n'a pas pu le garder : il sera perdu à la fermeture.";
 const REFUSED = "Ce réglage n'a pas pu être appliqué.";
 
+/** Écrit un réglage dans l'apparence : rend la forme du cœur (`Appearance`) avec ce seul champ changé. */
+type SettingWriter = (
+  appearance: Appearance,
+  value: SettingValue,
+) => Appearance;
+
+/**
+ * Une écriture par réglage, rangée par rubrique : chaque entrée dit où le réglage va (rubrique et champ)
+ * et comment sa valeur est lue. Une table plutôt qu'une suite de conditions sur l'identifiant.
+ */
+const SETTING_WRITERS: Record<SettingId, SettingWriter> = {
+  ring_color: (a, v) => ({ ...a, ring: { ...a.ring, color: String(v) } }),
+  ring_size: (a, v) => ({ ...a, ring: { ...a.ring, size: Number(v) } }),
+  ring_thickness: (a, v) => ({
+    ...a,
+    ring: { ...a.ring, thickness: Number(v) },
+  }),
+  ring_opacity: (a, v) => ({ ...a, ring: { ...a.ring, opacity: Number(v) } }),
+  clicks_left_color: (a, v) => ({
+    ...a,
+    clicks: { ...a.clicks, left_color: String(v) },
+  }),
+  clicks_right_color: (a, v) => ({
+    ...a,
+    clicks: { ...a.clicks, right_color: String(v) },
+  }),
+  clicks_size: (a, v) => ({ ...a, clicks: { ...a.clicks, size: Number(v) } }),
+  clicks_duration: (a, v) => ({
+    ...a,
+    clicks: { ...a.clicks, duration_ms: Number(v) },
+  }),
+  keys_position: (a, v) => ({
+    ...a,
+    keys: { ...a.keys, position: String(v) as KeysPosition },
+  }),
+  keys_text_size: (a, v) => ({
+    ...a,
+    keys: { ...a.keys, text_size: Number(v) },
+  }),
+  keys_duration: (a, v) => ({
+    ...a,
+    keys: { ...a.keys, duration_ms: Number(v) },
+  }),
+  spotlight_radius: (a, v) => ({
+    ...a,
+    spotlight: { ...a.spotlight, radius: Number(v) },
+  }),
+  spotlight_darkness: (a, v) => ({
+    ...a,
+    spotlight: { ...a.spotlight, darkness: Number(v) },
+  }),
+  zoom_start: (a, v) => ({
+    ...a,
+    zoom: { ...a.zoom, start_tenths: Number(v) },
+  }),
+  annotations_color: (a, v) => ({
+    ...a,
+    annotations: { ...a.annotations, color: String(v) },
+  }),
+  annotations_thickness: (a, v) => ({
+    ...a,
+    annotations: { ...a.annotations, thickness: Number(v) },
+  }),
+  camera_shape: (a, v) => ({
+    ...a,
+    camera: { ...a.camera, shape: String(v) as BubbleShape },
+  }),
+};
+
 /** Le réglage d'une rubrique, dans la forme du cœur (`Appearance`). */
 function withSetting(
   appearance: Appearance,
   setting: SettingId,
   value: SettingValue,
 ): Appearance {
-  const ring = { ...appearance.ring };
-  const clicks = { ...appearance.clicks };
-  const keys = { ...appearance.keys };
-  const spotlight = { ...appearance.spotlight };
-  const zoom = { ...appearance.zoom };
-  const annotations = { ...appearance.annotations };
-  const camera = { ...appearance.camera };
-  if (setting === "ring_color") ring.color = String(value);
-  if (setting === "ring_size") ring.size = Number(value);
-  if (setting === "ring_thickness") ring.thickness = Number(value);
-  if (setting === "ring_opacity") ring.opacity = Number(value);
-  if (setting === "clicks_left_color") clicks.left_color = String(value);
-  if (setting === "clicks_right_color") clicks.right_color = String(value);
-  if (setting === "clicks_size") clicks.size = Number(value);
-  if (setting === "clicks_duration") clicks.duration_ms = Number(value);
-  if (setting === "keys_position")
-    keys.position = String(value) as KeysPosition;
-  if (setting === "keys_text_size") keys.text_size = Number(value);
-  if (setting === "keys_duration") keys.duration_ms = Number(value);
-  if (setting === "spotlight_radius") spotlight.radius = Number(value);
-  if (setting === "spotlight_darkness") spotlight.darkness = Number(value);
-  if (setting === "zoom_start") zoom.start_tenths = Number(value);
-  if (setting === "annotations_color") annotations.color = String(value);
-  if (setting === "annotations_thickness")
-    annotations.thickness = Number(value);
-  if (setting === "camera_shape") camera.shape = String(value) as BubbleShape;
-  return {
-    ...appearance,
-    ring,
-    clicks,
-    keys,
-    spotlight,
-    zoom,
-    annotations,
-    camera,
-  };
+  return SETTING_WRITERS[setting](appearance, value);
+}
+
+/** Le cœur refuse parfois avec un message sans chemin technique : on le montre tel quel, sinon le texte général. */
+function refusalOf(error: unknown): string {
+  return typeof error === "string" && error.length > 0 ? error : REFUSED;
 }
 
 export function useAppearance() {
@@ -97,7 +136,7 @@ export function useAppearance() {
       );
       applySetting(setting, value).catch((error: unknown) => {
         console.error("réglages : réglage refusé", error);
-        setProblem(REFUSED);
+        setProblem(refusalOf(error));
         read();
       });
     },

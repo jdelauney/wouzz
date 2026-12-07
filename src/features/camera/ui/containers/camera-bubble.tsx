@@ -65,15 +65,48 @@ function useBubbleLook(): BubbleLook | null {
   return look;
 }
 
+/** Ouvre une caméra par son identifiant, sans son. */
+function openDevice(deviceId: string): Promise<MediaStream> {
+  return navigator.mediaDevices.getUserMedia({
+    video: { deviceId: { exact: deviceId } },
+    audio: false,
+  });
+}
+
+/**
+ * Après l'échec de la caméra par défaut (occupée, absente), tente la caméra choisie par son nom : elle peut
+ * être libre. Sans elle, l'erreur d'origine remonte, comme avant.
+ */
+async function openChosenWebcam(
+  name: string,
+  defaultError: unknown,
+): Promise<MediaStream> {
+  // Sans liste des caméras, l'erreur d'origine reste celle qui est signalée.
+  const devices = await navigator.mediaDevices
+    .enumerateDevices()
+    .catch(() => null);
+  const wanted = devices && findCameraByName(devices, name);
+  if (!wanted) throw defaultError;
+  return openDevice(wanted.deviceId);
+}
+
 /**
  * Ouvre la caméra voulue. Sans nom : la caméra par défaut. Avec un nom : la caméra par défaut est ouverte
  * d'abord (la WebView ne donne les noms des caméras qu'une fois l'accès accordé), puis la caméra de ce nom
- * la remplace ; sans caméra de ce nom, la caméra par défaut reste, et `isChosenMissing` le dit.
+ * la remplace ; sans caméra de ce nom, la caméra par défaut reste, et `isChosenMissing` le dit. Si la caméra
+ * par défaut ne s'ouvre pas, la caméra de ce nom est tentée avant de signaler le problème.
  */
-async function openWebcam(
+export async function openWebcam(
   name: string | null,
 ): Promise<{ stream: MediaStream; isChosenMissing: boolean }> {
-  const first = await navigator.mediaDevices.getUserMedia(WEBCAM_CONSTRAINTS);
+  let first: MediaStream;
+  try {
+    first = await navigator.mediaDevices.getUserMedia(WEBCAM_CONSTRAINTS);
+  } catch (error: unknown) {
+    if (name === null) throw error;
+    const stream = await openChosenWebcam(name, error);
+    return { stream, isChosenMissing: false };
+  }
   if (name === null) return { stream: first, isChosenMissing: false };
   const devices = await navigator.mediaDevices.enumerateDevices();
   const wanted = findCameraByName(devices, name);
@@ -83,10 +116,7 @@ async function openWebcam(
     return { stream: first, isChosenMissing: false };
   }
   for (const track of first.getTracks()) track.stop();
-  const stream = await navigator.mediaDevices.getUserMedia({
-    video: { deviceId: { exact: wanted.deviceId } },
-    audio: false,
-  });
+  const stream = await openDevice(wanted.deviceId);
   return { stream, isChosenMissing: false };
 }
 

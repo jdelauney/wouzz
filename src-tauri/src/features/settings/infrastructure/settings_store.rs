@@ -4,6 +4,9 @@
 use std::fs;
 use std::io::{self, Write};
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::thread;
+use std::time::Duration;
 
 use crate::features::settings::{LoadedSettings, Settings, SettingsStore};
 
@@ -11,14 +14,32 @@ const SETTINGS_FILE: &str = "settings.json";
 const TEMP_FILE: &str = "settings.json.tmp";
 /// Quelques dizaines d'octets suffisent : un fichier plus gros n'est pas le nôtre, on ne le lit pas.
 const MAX_FILE_BYTES: u64 = 64 * 1024;
+/// Une erreur d'E/S passagère (antivirus, fichier ouvert ailleurs) : on relit après une courte pause.
+const READ_RETRIES: u32 = 3;
+const READ_RETRY_PAUSE: Duration = Duration::from_millis(50);
 
 pub struct FileSettingsStore {
     folder: PathBuf,
+    /// Vrai quand le fichier n'a pas pu être lu au lancement pour une raison d'E/S : il n'est alors
+    /// jamais réécrit, pour ne pas écraser des réglages qu'on n'a pas lus.
+    unread: AtomicBool,
+}
+
+/// Vrai pour une erreur de lecture due au disque ou au système (verrou, fichier ouvert ailleurs), et
+/// non à l'absence du fichier ni à son contenu.
+fn is_io_failure(error: &io::Error) -> bool {
+    !matches!(
+        error.kind(),
+        io::ErrorKind::NotFound | io::ErrorKind::InvalidData
+    )
 }
 
 impl FileSettingsStore {
     pub fn new(folder: PathBuf) -> Self {
-        Self { folder }
+        Self {
+            folder,
+            unread: AtomicBool::new(false),
+        }
     }
 
     /// `%APPDATA%\Wouzz`. Sans `APPDATA` (cas rare), le dossier temporaire sert de repli : Wouzz
@@ -33,21 +54,49 @@ impl FileSettingsStore {
     fn read_text(&self) -> io::Result<String> {
         let path = self.folder.join(SETTINGS_FILE);
         if fs::metadata(&path)?.len() > MAX_FILE_BYTES {
-            return Err(io::Error::other("fichier de réglages trop gros"));
+            // Hors bornes : ce n'est pas un fichier de réglages lisible, pas une erreur d'E/S.
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "fichier de réglages trop gros",
+            ));
         }
         fs::read_to_string(path)
+    }
+
+    /// Relit après une erreur d'E/S, jusqu'à `READ_RETRIES` fois. Un fichier absent ou au contenu
+    /// illisible n'est jamais relu : la réponse ne changerait pas.
+    fn read_with_retries(&self) -> io::Result<String> {
+        let mut retries_left = READ_RETRIES;
+        loop {
+            match self.read_text() {
+                Err(error) if retries_left > 0 && is_io_failure(&error) => {
+                    retries_left -= 1;
+                    thread::sleep(READ_RETRY_PAUSE);
+                }
+                result => return result,
+            }
+        }
     }
 }
 
 impl SettingsStore for FileSettingsStore {
     fn load_checked(&self) -> LoadedSettings {
-        let text = match self.read_text() {
+        let text = match self.read_with_retries() {
             Ok(text) => text,
             // Premier lancement : pas de fichier, rien d'abîmé.
             Err(error) if error.kind() == io::ErrorKind::NotFound => {
                 return LoadedSettings::intact(Settings::default());
             }
-            Err(_) => return LoadedSettings::damaged(),
+            // Contenu illisible ou hors bornes : le fichier est abîmé.
+            Err(error) if error.kind() == io::ErrorKind::InvalidData => {
+                return LoadedSettings::damaged();
+            }
+            // Lecture impossible pour une raison d'E/S : le Tutoriel en mémoire, sans déclarer le
+            // fichier abîmé, et sans jamais le réécrire tant qu'il n'a pas été lu.
+            Err(_) => {
+                self.unread.store(true, Ordering::Release);
+                return LoadedSettings::intact(Settings::default());
+            }
         };
         serde_json::from_str::<Settings>(&text)
             .ok()
@@ -56,6 +105,11 @@ impl SettingsStore for FileSettingsStore {
     }
 
     fn save(&self, settings: &Settings) -> io::Result<()> {
+        if self.unread.load(Ordering::Acquire) {
+            return Err(io::Error::other(
+                "fichier de réglages non lu : écriture gardée",
+            ));
+        }
         fs::create_dir_all(&self.folder)?;
         let text = serde_json::to_string_pretty(settings).map_err(io::Error::other)?;
         // Un arrêt brutal pendant l'écriture laisse l'ancien fichier intact : on remplace d'un coup.

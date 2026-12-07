@@ -132,8 +132,14 @@ fn manage_recording(app: &tauri::App, notifier: &Arc<dyn Notifier>, bubble: Bubb
     // Une copie de voix laissée par un arrêt brutal ne reste pas sur le disque.
     captions.clean_leftover_copies();
     // Et dans le dossier choisi dans les Réglages, s'il y en a un (le dossier habituel est déjà nettoyé).
+    // Sur un fil à part : un lecteur réseau injoignable ne doit pas geler le lancement.
     if let Some(folder) = app.state::<SettingsService>().video_folder() {
-        clean_leftover_parts(&folder);
+        let spawned = std::thread::Builder::new()
+            .name("nettoyage-dossier-videos".to_string())
+            .spawn(move || clean_leftover_parts(&folder));
+        if let Err(error) = spawned {
+            eprintln!("nettoyage du dossier des vidéos impossible : {error}");
+        }
     }
     // La fenêtre de fin génère elle-même les sous-titres d'une vidéo qui n'en a pas (US-013).
     let caption_service = captions.clone();

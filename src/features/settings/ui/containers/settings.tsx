@@ -9,8 +9,12 @@
 // régler les effets » (le cœur ferme aussi les Réglages quand un enregistrement démarre).
 // Fenêtre de contrôle : le cœur la protège de la capture avant de la montrer ; Échap la ferme.
 
-import { useEffect, useState } from "react";
-import { CATEGORIES, type CategoryId } from "@/features/settings/ui/categories";
+import { type ReactNode, useEffect, useState } from "react";
+import {
+  CATEGORIES,
+  type Category,
+  type CategoryId,
+} from "@/features/settings/ui/categories";
 import { SettingsSidebar } from "@/features/settings/ui/composites/settings-sidebar";
 import { SettingsTitleBar } from "@/features/settings/ui/composites/settings-title-bar";
 import { CameraPane } from "@/features/settings/ui/containers/camera-pane";
@@ -24,6 +28,7 @@ import { SpotlightSection } from "@/features/settings/ui/sections/spotlight-sect
 import { ZoomSection } from "@/features/settings/ui/sections/zoom-section";
 import { notifyWindowReady } from "@/shared/lib/recording-api";
 import {
+  type AppearanceView,
   closeSettings,
   fetchSettingsState,
   listenSettingsState,
@@ -86,6 +91,159 @@ function useSettingsWindow(isReady: boolean) {
   }, []);
 }
 
+type AppearanceApi = ReturnType<typeof useAppearance>;
+
+/** Le rendu d'une rubrique : rien tant que les réglages ne sont pas lus (sauf « Enregistrement »). */
+type PaneRender = (
+  view: AppearanceView | null,
+  api: AppearanceApi,
+) => ReactNode;
+
+/** Chaque rubrique et son rendu : une table, plutôt qu'une suite de conditions sur l'identifiant. */
+const PANES: Record<CategoryId, PaneRender> = {
+  ring: (view, api) =>
+    view && (
+      <RingSection
+        ring={view.appearance.ring}
+        palette={view.palette}
+        onChange={api.change}
+        onCommit={api.commit}
+        onReset={() => api.reset("ring")}
+      />
+    ),
+  clicks: (view, api) =>
+    view && (
+      <ClicksSection
+        clicks={view.appearance.clicks}
+        palette={view.palette}
+        onChange={api.change}
+        onCommit={api.commit}
+        onReset={() => api.reset("clicks")}
+      />
+    ),
+  keys: (view, api) =>
+    view && (
+      <KeysSection
+        keys={view.appearance.keys}
+        onChange={api.change}
+        onCommit={api.commit}
+        onReset={() => api.reset("keys")}
+      />
+    ),
+  spotlight: (view, api) =>
+    view && (
+      <SpotlightSection
+        spotlight={view.appearance.spotlight}
+        onChange={api.change}
+        onCommit={api.commit}
+        onReset={() => api.reset("spotlight")}
+      />
+    ),
+  zoom: (view, api) =>
+    view && (
+      <ZoomSection
+        zoom={view.appearance.zoom}
+        onChange={api.change}
+        onCommit={api.commit}
+        onReset={() => api.reset("zoom")}
+      />
+    ),
+  annotations: (view, api) =>
+    view && (
+      <AnnotationsSection
+        annotations={view.appearance.annotations}
+        palette={view.palette}
+        onChange={api.change}
+        onCommit={api.commit}
+        onReset={() => api.reset("annotations")}
+      />
+    ),
+  camera: (view, api) =>
+    view && (
+      <CameraPane
+        camera={view.appearance.camera}
+        onChange={api.change}
+        onCommit={api.commit}
+        onReset={() => api.reset("camera")}
+      />
+    ),
+  recording: (_view, api) => (
+    <RecordingPane onReset={() => api.reset("recording")} />
+  ),
+};
+
+type PaneContentProps = {
+  category: Category;
+  isRecording: boolean;
+  appearance: AppearanceApi;
+};
+
+/** Le titre de la rubrique ouverte et ses réglages, ou le message quand un enregistrement est en cours. */
+function PaneContent({ category, isRecording, appearance }: PaneContentProps) {
+  if (isRecording) {
+    return (
+      <p role="status" className="text-sm text-(--texte-secondaire)">
+        {RECORDING_MESSAGE}
+      </p>
+    );
+  }
+  return (
+    <>
+      <h1 className="mb-6 text-lg font-semibold">{category.title}</h1>
+      {PANES[category.id](appearance.view, appearance)}
+      {appearance.problem && (
+        <p role="alert" className="mt-4 text-sm text-(--erreur)">
+          {appearance.problem}
+        </p>
+      )}
+    </>
+  );
+}
+
+type SettingsBodyProps = {
+  selectedId: CategoryId;
+  isRecording: boolean;
+  appearance: AppearanceApi;
+  onSelect: (id: CategoryId) => void;
+};
+
+/** La barre latérale et la rubrique ouverte à droite. */
+function SettingsBody({
+  selectedId,
+  isRecording,
+  appearance,
+  onSelect,
+}: SettingsBodyProps) {
+  const selected =
+    CATEGORIES.find((category) => category.id === selectedId) ?? CATEGORIES[0];
+  return (
+    <div className="grid min-h-0 grid-cols-[14rem_minmax(0,1fr)]">
+      <SettingsSidebar
+        categories={CATEGORIES}
+        selectedId={selected.id}
+        onSelect={onSelect}
+      />
+      <main className="overflow-y-auto p-6">
+        <PaneContent
+          category={selected}
+          isRecording={isRecording}
+          appearance={appearance}
+        />
+      </main>
+    </div>
+  );
+}
+
+/** La ligne d'état en bas : Wouzz est actif. */
+function SettingsFooter() {
+  return (
+    <footer className="flex h-9 items-center gap-2 border-t border-(--filet) bg-(--surface) px-4 text-xs text-(--texte-secondaire)">
+      <span aria-hidden="true" className="size-2 rounded-full bg-(--succes)" />
+      <span>{STATUS_LINE}</span>
+    </footer>
+  );
+}
+
 export function Settings() {
   const state = useSettingsState();
   const appearance = useAppearance();
@@ -93,8 +251,6 @@ export function Settings() {
   useSettingsWindow(state !== null);
   if (state === null) return null;
 
-  const selected =
-    CATEGORIES.find((category) => category.id === selectedId) ?? CATEGORIES[0];
   return (
     <div
       role="dialog"
@@ -103,98 +259,13 @@ export function Settings() {
       className="grid h-screen w-screen grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden rounded-(--rayon-carte) border border-(--filet) bg-(--fond) text-(--texte)"
     >
       <SettingsTitleBar onClose={close} />
-      <div className="grid min-h-0 grid-cols-[14rem_minmax(0,1fr)]">
-        <SettingsSidebar
-          categories={CATEGORIES}
-          selectedId={selected.id}
-          onSelect={setSelectedId}
-        />
-        <main className="overflow-y-auto p-6">
-          {state.isRecording ? (
-            <p role="status" className="text-sm text-(--texte-secondaire)">
-              {RECORDING_MESSAGE}
-            </p>
-          ) : (
-            <>
-              <h1 className="mb-6 text-lg font-semibold">{selected.title}</h1>
-              {selected.id === "ring" && appearance.view && (
-                <RingSection
-                  ring={appearance.view.appearance.ring}
-                  palette={appearance.view.palette}
-                  onChange={appearance.change}
-                  onCommit={appearance.commit}
-                  onReset={() => appearance.reset("ring")}
-                />
-              )}
-              {selected.id === "clicks" && appearance.view && (
-                <ClicksSection
-                  clicks={appearance.view.appearance.clicks}
-                  palette={appearance.view.palette}
-                  onChange={appearance.change}
-                  onCommit={appearance.commit}
-                  onReset={() => appearance.reset("clicks")}
-                />
-              )}
-              {selected.id === "keys" && appearance.view && (
-                <KeysSection
-                  keys={appearance.view.appearance.keys}
-                  onChange={appearance.change}
-                  onCommit={appearance.commit}
-                  onReset={() => appearance.reset("keys")}
-                />
-              )}
-              {selected.id === "spotlight" && appearance.view && (
-                <SpotlightSection
-                  spotlight={appearance.view.appearance.spotlight}
-                  onChange={appearance.change}
-                  onCommit={appearance.commit}
-                  onReset={() => appearance.reset("spotlight")}
-                />
-              )}
-              {selected.id === "zoom" && appearance.view && (
-                <ZoomSection
-                  zoom={appearance.view.appearance.zoom}
-                  onChange={appearance.change}
-                  onCommit={appearance.commit}
-                  onReset={() => appearance.reset("zoom")}
-                />
-              )}
-              {selected.id === "annotations" && appearance.view && (
-                <AnnotationsSection
-                  annotations={appearance.view.appearance.annotations}
-                  palette={appearance.view.palette}
-                  onChange={appearance.change}
-                  onCommit={appearance.commit}
-                  onReset={() => appearance.reset("annotations")}
-                />
-              )}
-              {selected.id === "camera" && appearance.view && (
-                <CameraPane
-                  camera={appearance.view.appearance.camera}
-                  onChange={appearance.change}
-                  onCommit={appearance.commit}
-                  onReset={() => appearance.reset("camera")}
-                />
-              )}
-              {selected.id === "recording" && (
-                <RecordingPane onReset={() => appearance.reset("recording")} />
-              )}
-              {appearance.problem && (
-                <p role="alert" className="mt-4 text-sm text-(--erreur)">
-                  {appearance.problem}
-                </p>
-              )}
-            </>
-          )}
-        </main>
-      </div>
-      <footer className="flex h-9 items-center gap-2 border-t border-(--filet) bg-(--surface) px-4 text-xs text-(--texte-secondaire)">
-        <span
-          aria-hidden="true"
-          className="size-2 rounded-full bg-(--succes)"
-        />
-        <span>{STATUS_LINE}</span>
-      </footer>
+      <SettingsBody
+        selectedId={selectedId}
+        isRecording={state.isRecording}
+        appearance={appearance}
+        onSelect={setSelectedId}
+      />
+      <SettingsFooter />
     </div>
   );
 }

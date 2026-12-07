@@ -10,6 +10,7 @@ pub mod domain {
     pub mod click_wave;
     pub mod effects_state;
     pub mod keys_banner;
+    pub mod keys_banner_layout;
     pub mod ring;
     pub mod spotlight;
     pub mod typed_line;

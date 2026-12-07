@@ -191,7 +191,7 @@ impl OverlayLoop {
 
     /// Une image effets actifs : projecteur, annotations, ondes, anneau et bandeau des touches.
     fn draw_active_frame(&mut self, feeds: &Feeds) {
-        self.refresh_effects_look(&feeds.appearance);
+        self.refresh_layers_look(&feeds.appearance);
         self.draw_spotlight(feeds.effects.shows(Effect::Spotlight));
         self.draw_annotations();
         self.start_waves(&feeds.clicks, feeds.effects.shows(Effect::ClickEffects));

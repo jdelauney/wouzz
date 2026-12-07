@@ -72,3 +72,69 @@ fn oversized_file_is_ignored() {
         Settings::default()
     );
 }
+
+// US-016 (C4) : un contenu illisible est un fichier abîmé.
+#[test]
+fn unreadable_content_is_declared_damaged() {
+    let folder = TempFolder::new();
+    folder.write_raw(b"n'importe quel texte");
+    assert!(
+        FileSettingsStore::new(folder.0.clone())
+            .load_checked()
+            .was_damaged
+    );
+}
+
+// US-016 (C4) : une erreur d'E/S (fichier verrouillé) n'est pas un fichier abîmé, et le fichier n'est
+// jamais réécrit tant qu'il n'a pas été lu.
+#[cfg(windows)]
+#[test]
+fn locked_file_is_not_declared_damaged_and_is_never_overwritten() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let folder = TempFolder::new();
+    let original = br#"{"version": 1, "onboarding_done": true, "active_preset": "Tutoriel"}"#;
+    folder.write_raw(original);
+    // Verrou : aucun partage autorisé, la lecture échoue pour une raison d'E/S.
+    let lock = std::fs::OpenOptions::new()
+        .read(true)
+        .share_mode(0)
+        .open(folder.file())
+        .expect("verrou de test");
+    let store = FileSettingsStore::new(folder.0.clone());
+    let loaded = store.load_checked();
+    assert!(!loaded.was_damaged);
+    assert_eq!(loaded.settings, Settings::default());
+    assert!(
+        store.save(&Settings::default()).is_err(),
+        "fichier non lu : pas d'écriture"
+    );
+    drop(lock);
+    assert_eq!(std::fs::read(folder.file()).expect("lecture"), original);
+}
+
+// US-016 (C4) : une erreur d'E/S passagère est réessayée, et le fichier est alors lu normalement.
+#[cfg(windows)]
+#[test]
+fn a_lock_released_during_the_retries_is_read_normally() {
+    use std::os::windows::fs::OpenOptionsExt;
+    use std::sync::mpsc;
+    let folder = TempFolder::new();
+    folder.write_raw(br#"{"version": 1, "onboarding_done": true, "active_preset": "Tutoriel"}"#);
+    let path = folder.file();
+    let (locked, is_locked) = mpsc::channel();
+    let releaser = std::thread::spawn(move || {
+        let lock = std::fs::OpenOptions::new()
+            .read(true)
+            .share_mode(0)
+            .open(path)
+            .expect("verrou de test");
+        locked.send(()).expect("signal");
+        std::thread::sleep(std::time::Duration::from_millis(30));
+        drop(lock);
+    });
+    is_locked.recv().expect("verrou pris");
+    let loaded = FileSettingsStore::new(folder.0.clone()).load_checked();
+    releaser.join().expect("fil de test");
+    assert!(!loaded.was_damaged);
+    assert!(loaded.settings.onboarding_done, "relu après la reprise");
+}

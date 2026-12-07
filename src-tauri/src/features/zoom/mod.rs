@@ -2,7 +2,9 @@
 // Windows). Le domaine (grossissement, fondu, décalage) ne dépend pas de Windows ; le fil qui
 // applique la transformation est dans `infrastructure`.
 
-use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU8, AtomicU32, AtomicU64, Ordering};
+use std::sync::atomic::{
+    AtomicBool, AtomicI32, AtomicU8, AtomicU16, AtomicU32, AtomicU64, Ordering,
+};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use domain::live_zoom::{DEFAULT_LEVEL, snap_level};
@@ -61,6 +63,9 @@ pub struct LiveZoomState {
     settings: Option<AppearanceState>,
     /// Version des Réglages dont le grossissement de départ a déjà été repris (aucune au départ).
     adopted_version: Arc<AtomicU64>,
+    /// Grossissement de départ (en dixièmes) repris la dernière fois : il n'est repris de nouveau
+    /// que s'il a changé, pour qu'un autre réglage ne défasse pas le niveau choisi à la molette.
+    adopted_start_tenths: Arc<AtomicU16>,
 }
 
 impl Default for LiveZoomState {
@@ -68,6 +73,8 @@ impl Default for LiveZoomState {
         Self {
             settings: None,
             adopted_version: Arc::new(AtomicU64::new(u64::MAX)),
+            // Valeur impossible (le réglage est borné entre 1,5 et 4) : rien n'est repris encore.
+            adopted_start_tenths: Arc::new(AtomicU16::new(u16::MAX)),
             is_on: Arc::default(),
             is_magnified: Arc::default(),
             held_buttons: Arc::default(),
@@ -104,16 +111,25 @@ impl LiveZoomState {
         is_starting
     }
 
-    /// Prend le grossissement de départ réglé si le numéro de version des Réglages a changé depuis
-    /// la dernière reprise. Lecture sans attente du numéro ; la copie des valeurs, brève, n'a lieu que
-    /// si le numéro a changé.
+    /// Prend le grossissement de départ réglé, si le numéro de version des Réglages a changé depuis la
+    /// dernière reprise et si c'est bien le grossissement de départ qui a changé (une autre couleur ne
+    /// touche pas au niveau choisi à la molette). Le numéro sert de filtre rapide : lecture sans attente,
+    /// copie des valeurs seulement quand il a bougé.
     fn adopt_start_level(&self) {
         let Some(settings) = &self.settings else {
             return;
         };
         let version = settings.version();
-        if self.adopted_version.swap(version, Ordering::Relaxed) != version {
-            self.set_target_level(settings.current().zoom.start_level());
+        if self.adopted_version.swap(version, Ordering::Relaxed) == version {
+            return;
+        }
+        let zoom = settings.current().zoom;
+        if self
+            .adopted_start_tenths
+            .swap(zoom.start_tenths, Ordering::Relaxed)
+            != zoom.start_tenths
+        {
+            self.set_target_level(zoom.start_level());
         }
     }
 
@@ -340,6 +356,29 @@ mod tests {
             state.target_level(),
             3.5,
             "réglage inchangé : la molette garde la main"
+        );
+    }
+
+    #[test]
+    fn a_colour_change_keeps_the_level_set_with_the_wheel() {
+        use crate::features::settings::domain::appearance::{Appearance, Setting, SettingValue};
+        let settings = AppearanceState::new(Appearance::tutorial());
+        let state = LiveZoomState::default().with_settings(settings.clone());
+        state.toggle_if(true);
+        state.apply_wheel(120);
+        assert_eq!(state.target_level(), 2.5);
+        state.stop_if_active();
+
+        let before = settings.version();
+        settings
+            .apply(Setting::RingColor, &SettingValue::Choice("bleu".into()))
+            .unwrap();
+        assert_ne!(settings.version(), before, "la couleur a bien changé");
+        state.toggle_if(true);
+        assert_eq!(
+            state.target_level(),
+            2.5,
+            "couleur changée, départ inchangé : la molette garde la main"
         );
     }
 

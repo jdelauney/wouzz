@@ -23,7 +23,9 @@ pub mod domain {
     pub mod camera_appearance;
     pub mod effects_appearance;
     pub mod onboarding_session;
+    pub mod palette;
     pub mod presets;
+    pub mod setting;
     pub mod tools_appearance;
     pub mod video_folder_choice;
 }
@@ -257,16 +259,23 @@ impl SettingsService {
     /// Garde les réglages d'apparence en cours dans le fichier. Appelé à la fin d'un geste (curseur
     /// relâché, pastille cliquée, « Rétablir »), jamais à chaque valeur du curseur : le disque est lent.
     pub fn save_appearance(&self) -> io::Result<()> {
-        let appearance = self.appearance.current();
-        self.update(|settings| settings.appearance = appearance)
+        self.update(|settings| settings.appearance = self.appearance.current())
+    }
+
+    /// Comme `save_appearance`, mais n'écrit rien si les valeurs d'apparence sont déjà celles du fichier
+    /// (fermeture des Réglages sans geste en cours).
+    pub fn save_appearance_if_changed(&self) -> io::Result<()> {
+        if self.appearance.current() == self.snapshot().appearance {
+            return Ok(());
+        }
+        self.save_appearance()
     }
 
     /// « Rétablir » : écrit les valeurs d'apparence en cours et, pour les rubriques dont une partie est
     /// un texte (la caméra, le dossier des vidéos), remet aussi ce texte à son défaut, en une seule écriture.
     pub fn save_reset(&self, section: Section) -> io::Result<()> {
-        let appearance = self.appearance.current();
         self.update(|settings| {
-            settings.appearance = appearance;
+            settings.appearance = self.appearance.current();
             match section {
                 Section::Camera => settings.camera_device = None,
                 Section::Recording => settings.video_folder = None,

@@ -174,6 +174,20 @@ describe("Settings", () => {
     expect(screen.getByRole("heading", { name: "Anneau" })).toBeDefined();
   });
 
+  it("un refus du cœur montre son message, pas le texte général", async () => {
+    await showSettings(false);
+    vi.mocked(api.applySetting).mockRejectedValue(
+      "Arrêtez l'enregistrement pour régler les effets.",
+    );
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    fireEvent.click(await screen.findByRole("radio", { name: "Bleu" }));
+
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "Arrêtez l'enregistrement pour régler les effets.",
+    );
+  });
+
   it("Échap ferme la fenêtre", async () => {
     await showSettings(false);
 

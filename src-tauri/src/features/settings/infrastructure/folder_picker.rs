@@ -10,19 +10,25 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::thread::JoinHandle;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use windows::Win32::Foundation::HWND;
+use windows::Win32::Foundation::{HWND, LPARAM};
 use windows::Win32::System::Com::{
     CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx,
     CoTaskMemFree, CoUninitialize,
 };
+use windows::Win32::System::Threading::GetCurrentThreadId;
 use windows::Win32::UI::Shell::{
     FOS_FORCEFILESYSTEM, FOS_NOCHANGEDIR, FOS_PATHMUSTEXIST, FOS_PICKFOLDERS, FileOpenDialog,
     IFileOpenDialog, SIGDN_FILESYSPATH,
 };
-use windows::core::{HRESULT, w};
+use windows::Win32::UI::WindowsAndMessaging::{
+    EnumThreadWindows, SetWindowDisplayAffinity, WDA_EXCLUDEFROMCAPTURE,
+};
+use windows::core::{BOOL, HRESULT, w};
 
+use crate::features::recording::infrastructure::capture_protection::capture_protection_enabled;
 use crate::features::settings::domain::video_folder_choice::{
     FolderPicker, FolderRefused, PickFailed, choose_folder,
 };
@@ -54,11 +60,77 @@ impl Drop for OpenDialogGuard {
     }
 }
 
+/// Pause entre deux recherches des fenêtres de la boîte : assez courte pour la protéger avant qu'elle
+/// ne soit dessinée à l'écran de façon utile, assez longue pour ne pas peser sur le processeur.
+const CAPTURE_WATCH_INTERVAL: Duration = Duration::from_millis(15);
+
+/// Garde la boîte hors de la capture pendant qu'elle est ouverte. Un fil de surveillance cherche, sur
+/// le fil de la boîte, ses fenêtres de premier niveau et les protège. À la fin de la garde, le fil de
+/// surveillance est arrêté et attendu : aucune fenêtre n'est protégée après la boîte.
+struct CaptureShield {
+    stop: Arc<AtomicBool>,
+    watcher: Option<JoinHandle<()>>,
+}
+
+impl CaptureShield {
+    /// `Err` si le fil de surveillance ne peut pas démarrer : la boîte ne doit alors pas s'ouvrir non protégée.
+    fn start(dialog_thread: u32) -> std::io::Result<Self> {
+        let stop = Arc::new(AtomicBool::new(false));
+        let watcher_stop = Arc::clone(&stop);
+        let watcher = std::thread::Builder::new()
+            .name("boite-capture".to_string())
+            .spawn(move || watch_dialog_windows(dialog_thread, &watcher_stop))?;
+        Ok(Self {
+            stop,
+            watcher: Some(watcher),
+        })
+    }
+}
+
+impl Drop for CaptureShield {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Release);
+        if let Some(watcher) = self.watcher.take() {
+            let _ = watcher.join();
+        }
+    }
+}
+
+/// Tant que `stop` n'est pas levé, exclut de la capture toutes les fenêtres du fil de la boîte.
+fn watch_dialog_windows(dialog_thread: u32, stop: &AtomicBool) {
+    while !stop.load(Ordering::Acquire) {
+        // SAFETY : le rappel est une fonction statique, sans état passé (`LPARAM(0)`).
+        let _ = unsafe { EnumThreadWindows(dialog_thread, Some(protect_window), LPARAM(0)) };
+        std::thread::sleep(CAPTURE_WATCH_INTERVAL);
+    }
+}
+
+/// Une fenêtre du fil de la boîte : exclue de la capture (même protection que le menu de l'icône).
+unsafe extern "system" fn protect_window(window: HWND, _param: LPARAM) -> BOOL {
+    if capture_protection_enabled() {
+        // SAFETY : fenêtre de notre processus, le fil de la boîte appartient à Wouzz.
+        if let Err(error) = unsafe { SetWindowDisplayAffinity(window, WDA_EXCLUDEFROMCAPTURE) } {
+            // Seule la raison technique est journalisée.
+            eprintln!("boîte « Choisir un dossier » non protégée de la capture : {error}");
+        }
+    }
+    BOOL(1)
+}
+
 /// La boîte de Windows. À appeler sur un fil dont COM est initialisé en STA (voir `choose_on_own_thread`).
 pub struct WindowsFolderPicker;
 
 impl FolderPicker for WindowsFolderPicker {
     fn pick(&self, owner: Option<isize>) -> Result<Option<PathBuf>, PickFailed> {
+        // La boîte ne doit jamais entrer dans une vidéo : protégée dès sa création, ou pas ouverte.
+        // SAFETY : appelée sur le fil de la boîte, qui est le seul à l'afficher.
+        let dialog_thread = unsafe { GetCurrentThreadId() };
+        let _shield = CaptureShield::start(dialog_thread).map_err(|error| {
+            eprintln!(
+                "réglages : boîte « Choisir un dossier » non protégée de la capture : {error}"
+            );
+            PickFailed
+        })?;
         // SAFETY : appelée sur un fil COM en STA, qui reste en vie pendant toute la boîte.
         unsafe { show_dialog(owner) }.map_err(|error| {
             eprintln!("réglages : boîte « Choisir un dossier » : {error}");
@@ -164,6 +236,14 @@ mod tests {
         fs::write(&file, b"x").unwrap();
         assert!(!can_write_in(&file));
         let _ = fs::remove_dir_all(&folder);
+    }
+
+    #[test]
+    fn capture_shield_stops_its_watcher_when_dropped() {
+        // SAFETY : lecture de l'identifiant du fil de test ; la garde se termine avant le retour du test.
+        let thread = unsafe { GetCurrentThreadId() };
+        let shield = CaptureShield::start(thread).expect("fil de surveillance");
+        drop(shield);
     }
 
     #[test]
