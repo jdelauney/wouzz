@@ -5,27 +5,27 @@
 
 ### T23 – Allumer le projecteur par Ctrl + Maj + S, le cercle suit le curseur
 
-Statut : ⬜ à faire · US-008
+Statut : ✅ terminée · US-008
 
 > sur l'écran du curseur, Ctrl + Maj + S assombrit tout sauf un cercle autour du curseur, qui le suit ; une seconde pression rend l'écran normal ; les clics atteignent l'application
 
 - ⚠️ Action de votre part : Tests : aucun (rythme rapide : comportement visible, scénarios `@manuel`)
-- [ ] 🔵 Réaliser
+- [x] 🔵 Réaliser
   ```
   /pulse:implement US-008 T23
   ```
-- [ ] 🔵 Relire, puis tester vous-même
+- [x] 🔵 Relire, puis tester vous-même
   ```
   /pulse:review T23
   ```
-- [ ] 🔵 Enregistrer la version
+- [x] 🔵 Enregistrer la version
   ```
   /pulse:commit
   ```
 - ⚪ Ou les trois d'un coup, avec des points d'arrêt : `/pulse:spirc US-008 T23`
 
 🧪 Ce que vous vérifierez : US-008 critère 1 – Ctrl + Maj + S : l'écran s'assombrit sauf un cercle qui suit la souris ; US-008 critère 2 – nouvel appui : écran normal ; US-008 critère 3 – clic sur l'onglet « Données » d'Excel dans la zone sombre : il s'ouvre ; Ctrl + Maj + R démarre toujours l'enregistrement
-📄 Fichiers concernés : à créer : `src-tauri/src/features/overlay/domain/spotlight.rs`, `src-tauri/src/features/overlay/infrastructure/spotlight_layer.rs` · à modifier : `src-tauri/src/features/overlay/infrastructure/overlay_window.rs`, `src-tauri/src/features/overlay/mod.rs`, `src-tauri/src/features/input/infrastructure/hotkey.rs`, `src-tauri/src/startup.rs`
+📄 Fichiers concernés : à créer : `src-tauri/src/features/overlay/domain/spotlight.rs`, `src-tauri/src/features/overlay/infrastructure/spotlight_layer.rs` · à modifier : `src-tauri/src/features/overlay/infrastructure/overlay_window.rs`, `src-tauri/src/features/overlay/mod.rs`, `src-tauri/src/features/input/infrastructure/hotkey.rs`, `src-tauri/src/startup.rs`, `src-tauri/src/features/overlay/infrastructure/screen.rs` (écart : bornes complètes de l'écran)
 
 ### T24 – Assombrir tous les écrans, en fondu, selon l'état des effets
 
@@ -33,7 +33,6 @@ Statut : ⬜ à faire · US-008
 
 > tous les écrans sont assombris ; le projecteur apparaît et disparaît en fondu (environ 0,2 s) ; couper les effets l'éteint et rend Ctrl + Maj + S sans effet ; éteint au lancement ; une notification si Ctrl + Maj + S est déjà pris
 
-- ⚠️ Avant : terminer et enregistrer T23 – Allumer le projecteur par Ctrl + Maj + S, le cercle suit le curseur.
 - ⚠️ Action de votre part : Tests : aucun (rythme rapide : comportement visible, scénarios `@manuel`)
 - [ ] 🔵 Réaliser
   ```

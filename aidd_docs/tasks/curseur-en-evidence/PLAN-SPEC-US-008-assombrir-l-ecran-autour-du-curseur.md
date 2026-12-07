@@ -116,10 +116,10 @@ Classes et patrons de conception : `Spotlight` (domaine : allumé, fondu, opacit
 
 > US terminée quand : Ctrl + Maj + S assombrit tous les écrans sauf un cercle autour du curseur, qui le suit, avec un fondu bref ; les clics traversent ; un enregistrement continue et montre le projecteur.
 
-- [ ] **T23 – Allumer le projecteur par Ctrl + Maj + S, le cercle suit le curseur** · US-008
+- [x] **T23 – Allumer le projecteur par Ctrl + Maj + S, le cercle suit le curseur** · US-008
   - Objectif : sur l'écran du curseur, Ctrl + Maj + S assombrit tout sauf un cercle autour du curseur, qui le suit ; une seconde pression rend l'écran normal ; les clics atteignent l'application
   - Dépend de : — (T1 à T12 terminées)
-  - Fichiers : à créer : `src-tauri/src/features/overlay/domain/spotlight.rs`, `src-tauri/src/features/overlay/infrastructure/spotlight_layer.rs` · à modifier : `src-tauri/src/features/overlay/infrastructure/overlay_window.rs`, `src-tauri/src/features/overlay/mod.rs`, `src-tauri/src/features/input/infrastructure/hotkey.rs`, `src-tauri/src/startup.rs`
+  - Fichiers : à créer : `src-tauri/src/features/overlay/domain/spotlight.rs`, `src-tauri/src/features/overlay/infrastructure/spotlight_layer.rs` · à modifier : `src-tauri/src/features/overlay/infrastructure/overlay_window.rs`, `src-tauri/src/features/overlay/mod.rs`, `src-tauri/src/features/input/infrastructure/hotkey.rs`, `src-tauri/src/startup.rs`, `src-tauri/src/features/overlay/infrastructure/screen.rs` (écart : bornes complètes de l'écran)
   - Vérification : US-008 critère 1 – Ctrl + Maj + S : l'écran s'assombrit sauf un cercle qui suit la souris ; US-008 critère 2 – nouvel appui : écran normal ; US-008 critère 3 – clic sur l'onglet « Données » d'Excel dans la zone sombre : il s'ouvre ; Ctrl + Maj + R démarre toujours l'enregistrement
   - Tests : aucun (rythme rapide : comportement visible, scénarios `@manuel`)
   - Attention : la fenêtre du projecteur reste sous l'anneau, les ondes et le bandeau des touches ; transparente aux clics comme l'anneau (`WS_EX_TRANSPARENT`, `WS_EX_NOACTIVATE`) ; jamais protégée de la capture
@@ -138,6 +138,11 @@ Classes et patrons de conception : `Spotlight` (domaine : allumé, fondu, opacit
 | Fluidité : une fenêtre de la taille de l'écran, déplacée à chaque image | T23 | opacité uniforme et région percée, sans redessin de pixels ; région recalculée seulement quand le curseur bouge |
 | Ctrl + Maj + S pris par un logiciel (« Enregistrer sous ») : Wouzz le masque tant qu'il tourne | T24 | modifiable avec US-018 ; notification au lancement s'il est déjà pris |
 
+## Choix faits par Pulse
+
+- T23 · projecteur : cercle de 160 px de rayon (à 100 %), reste de l'écran en graphite-950 à 60 % · Autre possibilité : un rayon plus petit (120 px) ou un voile plus léger (40 %) · Raison : ni la spec ni `docs/design.md` § 9 ne fixent ces valeurs ; ce sont deux constantes de `spotlight.rs`, faciles à changer
+- T23 · bord du cercle à pixels francs (région Windows), sans lissage · Autre possibilité : bord lissé par une image redessinée à chaque mouvement · Raison : l'approche retenue par le plan (fluidité en 4K)
+
 ## Journal
 
 > Une ligne par événement (règles de réalisation) : tâche enregistrée, plan validé ou modifié, correction, annulation, test groupé. La remarque est obligatoire pour un mode autonome, un test reporté ou non concluant, une relecture absente ou un constat laissé sans correction.
@@ -145,3 +150,4 @@ Classes et patrons de conception : `Spotlight` (domaine : allumé, fondu, opacit
 | Date | Tâche | Commit | Remarque (écart, limite connue, idée pour plus tard) |
 |---|---|---|---|
 | 2026-12-07 | — | — | plan validé ; avertissements gardés : T23 (6 fichiers) et T24 (4 fichiers), un découpage plus fin laisserait une tâche sans rien de visible |
+| 2026-12-07 | T23 | feat(T23): allume le projecteur par ctrl + maj + s | mode autonome · test reporté · rythme rapide · relecture de l'US à la fin ; écart : `screen.rs` (bornes complètes de l'écran) |

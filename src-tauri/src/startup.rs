@@ -9,9 +9,9 @@ use crate::features::input::infrastructure::hotkey::RecordingHotkey;
 use crate::features::input::infrastructure::keyboard_hook::KeyboardHook;
 use crate::features::input::infrastructure::mouse_hook::MouseHook;
 use crate::features::input::{ClickEvent, KeyEvent};
-use crate::features::overlay::EffectsState;
 use crate::features::overlay::domain::ring::Ring;
 use crate::features::overlay::infrastructure::overlay_window::{Feeds, OverlayWindow};
+use crate::features::overlay::{EffectsState, SpotlightState};
 use crate::features::recording::{Notice, Notifier};
 use crate::features::tray::{MenuCaptureGuard, StartupStatus};
 use std::sync::mpsc::{self, Sender};
@@ -26,14 +26,18 @@ pub(crate) fn start_inputs_and_overlay(app: &tauri::App, effects: &EffectsState)
     let focus = start_focus_watcher(app, field.clone());
     let typing = TypingOption::default();
     let keys = start_keyboard_hook(app, key_sender, field.clone(), typing.clone()) && focus;
+    // Le raccourci (posé plus tard) inverse cet état ; le calque le lit à chaque image.
+    let spotlight = SpotlightState::default();
     let feeds = Feeds {
         effects: effects.clone(),
+        spotlight: spotlight.clone(),
         clicks: click_receiver,
         keys: key_receiver,
         field,
     };
     let overlay = start_overlay(app, feeds);
     app.manage(typing);
+    app.manage(spotlight);
     StartupStatus {
         overlay,
         clicks,
@@ -117,14 +121,20 @@ pub(crate) fn start_menu_protection(app: &tauri::App) {
     }
 }
 
-/// Raccourci Ctrl + Maj + R. S'il est déjà pris, le menu de l'icône reste utilisable ; l'infobulle
-/// le dit (`StartupStatus`) et une notification le dit une fois.
+/// Raccourcis Ctrl + Maj + R (enregistrement) et Ctrl + Maj + S (projecteur). Si Ctrl + Maj + R est
+/// déjà pris, le menu de l'icône reste utilisable ; l'infobulle le dit (`StartupStatus`) et une
+/// notification le dit une fois. Ctrl + Maj + S pris ailleurs n'empêche rien d'autre.
 pub(crate) fn start_hotkey(app: &tauri::App, notifier: &dyn Notifier) -> bool {
-    let handle = app.handle().clone();
-    match RecordingHotkey::start(move || {
-        crate::features::tray::toggle_recording_from_hotkey(&handle)
-    }) {
+    let recording_handle = app.handle().clone();
+    let spotlight_handle = app.handle().clone();
+    match RecordingHotkey::start(
+        move || crate::features::tray::toggle_recording_from_hotkey(&recording_handle),
+        move || toggle_spotlight(&spotlight_handle),
+    ) {
         Ok(hotkey) => {
+            if !hotkey.has_spotlight() {
+                eprintln!("raccourci Ctrl + Maj + S indisponible : déjà pris");
+            }
             app.manage(hotkey);
             true
         }
@@ -133,5 +143,18 @@ pub(crate) fn start_hotkey(app: &tauri::App, notifier: &dyn Notifier) -> bool {
             notifier.notify(Notice::HotkeyTaken);
             false
         }
+    }
+}
+
+/// Allume ou éteint le projecteur. Effets coupés : le raccourci n'allume rien.
+fn toggle_spotlight(app: &tauri::AppHandle) {
+    let (Some(effects), Some(spotlight)) = (
+        app.try_state::<EffectsState>(),
+        app.try_state::<SpotlightState>(),
+    ) else {
+        return;
+    };
+    if effects.is_active() {
+        spotlight.toggle();
     }
 }

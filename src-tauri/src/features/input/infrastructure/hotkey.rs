@@ -1,8 +1,8 @@
-// Raccourci global Ctrl + Maj + R (`RegisterHotKey`) : démarre ou arrête l'enregistrement, quelle que
-// soit l'application au premier plan. Windows poste `WM_HOTKEY` dans la file du fil qui a posé le
+// Raccourcis globaux (`RegisterHotKey`), quelle que soit l'application au premier plan :
+// Ctrl + Maj + R démarre ou arrête l'enregistrement, Ctrl + Maj + S allume ou éteint le projecteur. Windows poste `WM_HOTKEY` dans la file du fil qui a posé le
 // raccourci : ce fil a donc sa propre boucle de messages, qui ne fait rien d'autre que réveiller
 // l'action reçue (elle part aussitôt sur un autre fil : cette boucle n'est jamais bloquée).
-// Contrairement à un hook, le raccourci n'écoute que cette combinaison : aucune autre touche n'est vue.
+// Contrairement à un hook, le raccourci n'écoute que ses combinaisons : aucune autre touche n'est vue.
 
 use std::sync::Mutex;
 use std::sync::mpsc;
@@ -18,28 +18,43 @@ use windows::Win32::UI::WindowsAndMessaging::{
 
 use super::hook_thread::thread_id_with_queue;
 
-/// Identifiant du raccourci, propre à ce fil : seul Ctrl + Maj + R est posé.
-const HOTKEY_ID: i32 = 1;
-/// Code de touche virtuel de la lettre R.
+/// Identifiants des raccourcis, propres à ce fil.
+const RECORDING_ID: i32 = 1;
+const SPOTLIGHT_ID: i32 = 2;
+/// Codes de touche virtuels des lettres R et S.
 const KEY_R: u32 = 0x52;
+const KEY_S: u32 = 0x53;
+
+/// Ce que le fil dit quand il est prêt : son identifiant, et si Ctrl + Maj + S a pu être posé.
+struct Ready {
+    thread_id: u32,
+    has_spotlight: bool,
+}
 
 /// Raccourci en marche, dans son propre fil. `stop` (ou la destruction de l'objet) retire le
 /// raccourci et attend le fil. Tauri quitte par `std::process::exit` : `Drop` ne tourne pas, d'où
 /// l'arrêt explicite sur l'événement de sortie.
 pub struct RecordingHotkey {
     thread_id: u32,
+    has_spotlight: bool,
     thread: Mutex<Option<JoinHandle<()>>>,
 }
 
 impl RecordingHotkey {
-    /// Pose Ctrl + Maj + R et appelle `on_press` à chaque appui (sans répétition si la touche reste
-    /// enfoncée). Renvoie la raison de l'échec si une autre application détient déjà le raccourci.
-    pub fn start(on_press: impl Fn() + Send + 'static) -> std::result::Result<Self, String> {
+    /// Pose Ctrl + Maj + R et Ctrl + Maj + S ; appelle `on_recording` ou `on_spotlight` à chaque appui
+    /// (sans répétition si la touche reste enfoncée). Renvoie la raison de l'échec si une autre
+    /// application détient déjà Ctrl + Maj + R. Ctrl + Maj + S déjà pris n'est pas une erreur :
+    /// `has_spotlight` le dit, et l'enregistrement reste pilotable.
+    pub fn start(
+        on_recording: impl Fn() + Send + 'static,
+        on_spotlight: impl Fn() + Send + 'static,
+    ) -> std::result::Result<Self, String> {
         let (ready_sender, ready_receiver) = mpsc::channel();
-        let thread = thread::spawn(move || run(&ready_sender, &on_press));
+        let thread = thread::spawn(move || run(&ready_sender, &on_recording, &on_spotlight));
         match ready_receiver.recv() {
-            Ok(Ok(thread_id)) => Ok(Self {
-                thread_id,
+            Ok(Ok(ready)) => Ok(Self {
+                thread_id: ready.thread_id,
+                has_spotlight: ready.has_spotlight,
                 thread: Mutex::new(Some(thread)),
             }),
             Ok(Err(reason)) => {
@@ -48,6 +63,11 @@ impl RecordingHotkey {
             }
             Err(_) => Err("le fil du raccourci s'est arrêté avant d'être prêt".to_string()),
         }
+    }
+
+    /// Ctrl + Maj + S a-t-il pu être posé ?
+    pub fn has_spotlight(&self) -> bool {
+        self.has_spotlight
     }
 
     /// Demande au fil de quitter sa boucle (il retire alors le raccourci) et l'attend. Sans effet au
@@ -68,36 +88,51 @@ impl Drop for RecordingHotkey {
     }
 }
 
-/// Corps du fil : pose le raccourci, dit au fil appelant s'il est prêt, puis lit les messages.
-fn run(ready: &mpsc::Sender<std::result::Result<u32, String>>, on_press: &impl Fn()) {
+/// Corps du fil : pose les raccourcis, dit au fil appelant s'ils sont prêts, puis lit les messages.
+fn run(
+    ready: &mpsc::Sender<std::result::Result<Ready, String>>,
+    on_recording: &impl Fn(),
+    on_spotlight: &impl Fn(),
+) {
     // La file de messages doit exister avant la pose : `WM_HOTKEY` y sera posté.
     let thread_id = thread_id_with_queue();
-    // SAFETY : sans fenêtre (`None`), le raccourci est lié à ce fil, qui le retire plus bas.
-    let registered = unsafe {
-        RegisterHotKey(
-            None,
-            HOTKEY_ID,
-            MOD_CONTROL | MOD_SHIFT | MOD_NOREPEAT,
-            KEY_R,
-        )
-    };
-    if let Err(error) = registered {
-        let _ = ready.send(Err(error.to_string()));
+    if let Err(reason) = register(RECORDING_ID, KEY_R) {
+        let _ = ready.send(Err(reason));
         return;
     }
-    let _ = ready.send(Ok(thread_id));
-    listen(on_press);
-    // SAFETY : raccourci posé par ce fil, retiré une seule fois, ici.
-    let _ = unsafe { UnregisterHotKey(None, HOTKEY_ID) };
+    // Le projecteur pris ailleurs ne doit jamais empêcher l'enregistrement.
+    let has_spotlight = register(SPOTLIGHT_ID, KEY_S).is_ok();
+    let _ = ready.send(Ok(Ready {
+        thread_id,
+        has_spotlight,
+    }));
+    listen(on_recording, on_spotlight);
+    // SAFETY : raccourcis posés par ce fil, retirés une seule fois, ici (le 2e peut ne pas exister).
+    unsafe {
+        let _ = UnregisterHotKey(None, RECORDING_ID);
+        let _ = UnregisterHotKey(None, SPOTLIGHT_ID);
+    }
 }
 
-/// Lit les messages jusqu'à `WM_QUIT` ; chaque `WM_HOTKEY` de notre raccourci appelle `on_press`.
-fn listen(on_press: &impl Fn()) {
+/// Pose Ctrl + Maj + `key` sous l'identifiant `id`.
+fn register(id: i32, key: u32) -> std::result::Result<(), String> {
+    // SAFETY : sans fenêtre (`None`), le raccourci est lié à ce fil, qui le retire à la fin.
+    unsafe { RegisterHotKey(None, id, MOD_CONTROL | MOD_SHIFT | MOD_NOREPEAT, key) }
+        .map_err(|error| error.to_string())
+}
+
+/// Lit les messages jusqu'à `WM_QUIT` ; chaque `WM_HOTKEY` d'un de nos raccourcis appelle son action.
+fn listen(on_recording: &impl Fn(), on_spotlight: &impl Fn()) {
     let mut message = MSG::default();
     // SAFETY : `message` vit pendant toute la boucle ; `GetMessageW` renvoie 0 sur `WM_QUIT`.
     while unsafe { GetMessageW(&mut message, None, 0, 0) }.as_bool() {
-        if message.message == WM_HOTKEY && message.wParam.0 == HOTKEY_ID as usize {
-            on_press();
+        if message.message != WM_HOTKEY {
+            continue;
+        }
+        match message.wParam.0 as i32 {
+            RECORDING_ID => on_recording(),
+            SPOTLIGHT_ID => on_spotlight(),
+            _ => {}
         }
     }
 }

@@ -25,10 +25,12 @@ use super::keys_banner_layer::KeysBannerLayer;
 use super::layered_window::LayeredWindow;
 use super::ring_bitmap::RingBitmap;
 use super::screen::{STANDARD_DPI, cursor_position, is_cursor_visible, monitor_dpi};
+use super::spotlight_layer::SpotlightLayer;
 use super::wave_layer::WaveLayer;
 use crate::features::input::{ClickEvent, KeyEvent, SharedFieldState};
-use crate::features::overlay::EffectsState;
 use crate::features::overlay::domain::ring::Ring;
+use crate::features::overlay::domain::spotlight::Spotlight;
+use crate::features::overlay::{EffectsState, SpotlightState};
 
 /// Attente quand le compositeur de Windows ne donne pas le rythme (DwmFlush en échec).
 const FALLBACK_FRAME_DELAY: Duration = Duration::from_millis(16);
@@ -37,10 +39,11 @@ const HIDDEN_POLL_DELAY: Duration = Duration::from_millis(50);
 /// Délai entre deux remises du calque au premier plan.
 const RAISE_INTERVAL: Duration = Duration::from_millis(100);
 
-/// Ce que le calque lit à chaque image : l'état des effets, les clics à marquer, les touches à
-/// montrer, et l'état du champ qui confirme le texte tapé.
+/// Ce que le calque lit à chaque image : l'état des effets, celui du projecteur, les clics à
+/// marquer, les touches à montrer, et l'état du champ qui confirme le texte tapé.
 pub struct Feeds {
     pub effects: EffectsState,
+    pub spotlight: SpotlightState,
     pub clicks: Receiver<ClickEvent>,
     pub keys: Receiver<KeyEvent>,
     pub field: SharedFieldState,
@@ -138,12 +141,15 @@ struct OverlayLoop {
     base_ring: Ring,
     // Les ondes et le bandeau sont déclarés avant la fenêtre de l'anneau : celle-ci retire la
     // classe de fenêtre en dernier.
+    spotlight: SpotlightLayer,
     waves: WaveLayer,
     keys: KeysBannerLayer,
     window: LayeredWindow,
     rendering: ScaledRing,
     is_shown: bool,
     last_raise: Instant,
+    /// Remise au premier plan à faire tout de suite (le projecteur vient d'apparaître).
+    raise_now: bool,
 }
 
 impl OverlayLoop {
@@ -152,12 +158,14 @@ impl OverlayLoop {
         let window = LayeredWindow::create(base_ring.canvas_size())?;
         Ok(Self {
             base_ring: *base_ring,
+            spotlight: SpotlightLayer::create(Spotlight::default())?,
             waves: WaveLayer::default(),
             keys: KeysBannerLayer::create(field)?,
             window,
             rendering: ScaledRing::render(base_ring, STANDARD_DPI)?,
             is_shown: false,
             last_raise: Instant::now(),
+            raise_now: false,
         })
     }
 
@@ -165,6 +173,7 @@ impl OverlayLoop {
         while !stop_requested.load(Ordering::Relaxed) {
             pump_messages();
             if feeds.effects.is_active() {
+                self.draw_spotlight(feeds.spotlight.is_on());
                 self.start_waves(&feeds.clicks);
                 self.run_frame();
                 self.waves.draw_frame(Instant::now());
@@ -175,11 +184,27 @@ impl OverlayLoop {
                 // bandeau en cours disparaissent.
                 while feeds.clicks.try_recv().is_ok() {}
                 while feeds.keys.try_recv().is_ok() {}
+                // Couper les effets éteint aussi le projecteur.
+                feeds.spotlight.turn_off();
+                self.spotlight.hide();
                 self.waves.clear();
                 self.keys.clear();
                 self.hide();
                 thread::sleep(HIDDEN_POLL_DELAY);
             }
+        }
+    }
+
+    /// Assombrit l'écran du curseur sauf le cercle autour de lui, ou retire le projecteur.
+    /// Le cercle reste au dernier endroit connu quand Windows masque le curseur.
+    fn draw_spotlight(&mut self, is_on: bool) {
+        if !is_on {
+            self.spotlight.hide();
+            return;
+        }
+        // Sans position de curseur (bureau verrouillé) : image sautée, la suivante réessaie.
+        if let Some(cursor) = cursor_position() {
+            self.raise_now |= self.spotlight.show_around(cursor);
         }
     }
 
@@ -244,11 +269,14 @@ impl OverlayLoop {
     }
 
     fn raise_if_due(&mut self) {
-        if self.last_raise.elapsed() >= RAISE_INTERVAL {
+        if self.raise_now || self.last_raise.elapsed() >= RAISE_INTERVAL {
+            // Le projecteur d'abord : il reste sous l'anneau, les ondes et le bandeau.
+            self.spotlight.raise();
             self.window.raise();
             self.waves.raise();
             self.keys.raise();
             self.last_raise = Instant::now();
+            self.raise_now = false;
         }
     }
 

@@ -9,6 +9,7 @@ pub mod domain {
     pub mod click_wave;
     pub mod keys_banner;
     pub mod ring;
+    pub mod spotlight;
     pub mod typed_line;
 }
 
@@ -20,6 +21,7 @@ pub mod infrastructure {
     pub mod pixel_surface;
     pub mod ring_bitmap;
     pub mod screen;
+    pub mod spotlight_layer;
     pub mod wave_canvas;
     pub mod wave_layer;
 }
@@ -61,5 +63,27 @@ impl EffectsState {
 impl Default for EffectsState {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+/// État du projecteur : allumé ou éteint, partagé entre le fil du raccourci (qui l'inverse) et le
+/// calque (qui le lit à chaque image). En mémoire seulement : éteint à chaque lancement.
+#[derive(Clone, Debug, Default)]
+pub struct SpotlightState {
+    is_on: Arc<AtomicBool>,
+}
+
+impl SpotlightState {
+    pub fn is_on(&self) -> bool {
+        self.is_on.load(Ordering::Relaxed)
+    }
+
+    pub fn turn_off(&self) {
+        self.is_on.store(false, Ordering::Relaxed);
+    }
+
+    /// Inverse l'état d'un seul geste et renvoie le nouvel état.
+    pub fn toggle(&self) -> bool {
+        !self.is_on.fetch_xor(true, Ordering::Relaxed)
     }
 }

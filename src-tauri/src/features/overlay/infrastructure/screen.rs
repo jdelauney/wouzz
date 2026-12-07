@@ -60,3 +60,18 @@ pub fn work_area(point: POINT) -> Option<RECT> {
         .as_bool()
         .then_some(info.rcWork)
 }
+
+/// Écran entier (barre des tâches comprise) qui contient le point, en pixels du bureau ; `None`
+/// si Windows ne le donne pas.
+pub fn monitor_bounds(point: POINT) -> Option<RECT> {
+    // SAFETY : appel Win32 sans pointeur à garder.
+    let monitor = unsafe { MonitorFromPoint(point, MONITOR_DEFAULTTONEAREST) };
+    let mut info = MONITORINFO {
+        cbSize: size_of::<MONITORINFO>() as u32,
+        ..Default::default()
+    };
+    // SAFETY : `info` vit jusqu'au retour de l'appel, `cbSize` est renseigné.
+    unsafe { GetMonitorInfoW(monitor, &mut info) }
+        .as_bool()
+        .then_some(info.rcMonitor)
+}
