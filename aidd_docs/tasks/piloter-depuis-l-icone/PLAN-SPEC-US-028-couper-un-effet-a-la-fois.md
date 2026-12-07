@@ -112,7 +112,7 @@ Classes et patrons de conception : `Effect` (énumération : anneau, effets de c
 
 > US terminée quand : dans le panneau, chacun des cinq effets se coupe et se rétablit seul, aussitôt, vidéo en cours comprise ; le général garde ces choix ; à la relance, le préréglage actif décide.
 
-- [ ] **T48 – Couper l'anneau, les effets de clic ou l'affichage des touches un à un dans le panneau** · US-028
+- [x] **T48 – Couper l'anneau, les effets de clic ou l'affichage des touches un à un dans le panneau** · US-028
   - Objectif : sous l'interrupteur général, « Anneau », « Effets de clic », « Affichage des touches » ; chacun coupe ou rétablit son effet aussitôt, vidéo comprise ; le général coupé les grise sans changer leur position, et rétabli rend les mêmes effets ; à la relance, le préréglage actif décide
   - Dépend de : T47
   - Fichiers : à modifier : `src-tauri/src/features/overlay/mod.rs`, `src-tauri/src/features/overlay/infrastructure/overlay_window.rs`, `src-tauri/src/startup.rs`, `src-tauri/src/features/tray/panel_state.rs`, `src/features/panel/ui/containers/panel.tsx`
@@ -140,3 +140,4 @@ Classes et patrons de conception : `Effect` (énumération : anneau, effets de c
 | Date | Tâche | Commit | Remarque (écart, limite connue, idée pour plus tard) |
 |---|---|---|---|
 | 2026-12-07 | — | — | plan validé ; avertissements gardés : T48 (5 fichiers, 4 critères), T49 (5 fichiers) |
+| 2026-12-07 | T48 | feat(T48): coupe l'anneau, les clics et les touches un à un dans le panneau | mode autonome · test reporté · rythme rapide · relecture de l'US à la fin ; écarts : `startup.rs` et `panel.tsx` inchangés (départ réglé dans `lib.rs`, lignes dans `sections/panel-toggles.tsx`), modifiés en plus `panel_toggles.rs`, `panel_tests.rs`, `panel-api.ts`, `lib.rs` (réorganisation de l'US-027) ; `overlay/mod.rs` importe `Preset` ; choix à confirmer : « Affichage des touches » (bandeau) cohabite avec « Afficher la frappe » (texte tapé, visible seulement si les deux sont actifs), pendant l'accueil les trois interrupteurs partent selon le préréglage, seul le général reste coupé ; limite : calque jamais essayé à l'écran ; Rust +5 tests, vitest +2, suites vertes (lib 207, vitest 79) |

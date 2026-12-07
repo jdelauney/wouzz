@@ -19,6 +19,9 @@ vi.mock("@/shared/lib/recording-api", () => ({
 
 const IDLE: PanelSnapshot = {
   effectsActive: true,
+  ringEnabled: true,
+  clickEffectsEnabled: true,
+  keyDisplayEnabled: true,
   isRecording: false,
   isPaused: false,
   typingEnabled: false,
@@ -102,6 +105,42 @@ describe("Panel", () => {
     expect(api.sendPanelAction).toHaveBeenCalledWith("toggle_recording");
   });
 
+  it("les trois effets montrent leur interrupteur et le demandent au cœur", async () => {
+    await showPanel({ ...IDLE, clickEffectsEnabled: false });
+
+    const ring = screen.getByRole("switch", { name: "Anneau" });
+    const clicks = screen.getByRole("switch", { name: "Effets de clic" });
+    const keys = screen.getByRole("switch", { name: "Affichage des touches" });
+    expect(ring.getAttribute("aria-checked")).toBe("true");
+    expect(clicks.getAttribute("aria-checked")).toBe("false");
+    expect(keys.getAttribute("aria-checked")).toBe("true");
+
+    act(() => ring.click());
+    act(() => clicks.click());
+    act(() => keys.click());
+    expect(api.sendPanelAction).toHaveBeenCalledWith("toggle_ring");
+    expect(api.sendPanelAction).toHaveBeenCalledWith("toggle_click_effects");
+    expect(api.sendPanelAction).toHaveBeenCalledWith("toggle_key_display");
+  });
+
+  it("général coupé : les lignes d'effet sont grisées mais gardent leur position", async () => {
+    await showPanel({ ...IDLE, clickEffectsEnabled: false });
+    const clicks = screen.getByRole("switch", { name: "Effets de clic" });
+    expect(clicks.closest("fieldset")?.disabled).toBe(false);
+
+    act(() =>
+      pushState({ ...IDLE, effectsActive: false, clickEffectsEnabled: false }),
+    );
+
+    expect(clicks.closest("fieldset")?.disabled).toBe(true);
+    expect(clicks.getAttribute("aria-checked")).toBe("false");
+    expect(
+      screen
+        .getByRole("switch", { name: "Anneau" })
+        .getAttribute("aria-checked"),
+    ).toBe("true");
+  });
+
   it("l'avertissement de la frappe est dit avec son interrupteur", async () => {
     await showPanel(IDLE);
     expect(screen.getByText(/mot de passe hors navigateur/)).toBeDefined();
@@ -163,6 +202,9 @@ describe("Panel", () => {
 
     expect(names).toEqual([
       "Effets",
+      "Anneau",
+      "Effets de clic",
+      "Affichage des touches",
       "Arrêter",
       "Afficher la frappe",
       "Son du PC (au prochain enregistrement)",

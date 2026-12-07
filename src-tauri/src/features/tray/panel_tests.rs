@@ -8,12 +8,16 @@ use std::sync::{Arc, Mutex};
 use super::panel_state::{PanelAction, PanelController, PanelSink, PanelSnapshot, PanelView};
 use super::panel_toggles::{PanelDeps, Publish};
 use super::recording_actions::RecordingOp;
+use crate::features::overlay::Effect;
 use crate::features::recording::{ScreenTarget, StopAction, ToggleOutcome};
 
 /// Ce que les fausses dépendances tiennent : ce que le panneau montre, et ce qu'on leur a demandé.
 #[derive(Default)]
 struct FakeState {
     effects: bool,
+    ring: bool,
+    click_effects: bool,
+    key_display: bool,
     typing: bool,
     system_sound: bool,
     captions: bool,
@@ -46,6 +50,9 @@ impl PanelDeps for FakeDeps {
         PanelView {
             snapshot: PanelSnapshot {
                 effects_active: s.effects,
+                ring_enabled: s.ring,
+                click_effects_enabled: s.click_effects,
+                key_display_enabled: s.key_display,
                 is_recording: s.recording,
                 is_paused: s.paused,
                 typing_enabled: s.typing,
@@ -63,6 +70,15 @@ impl PanelDeps for FakeDeps {
 
     fn toggle_effects(&self, _publish: Publish) {
         flip(&mut self.state().effects);
+    }
+
+    fn toggle_effect(&self, effect: Effect) {
+        let mut s = self.state();
+        match effect {
+            Effect::Ring => flip(&mut s.ring),
+            Effect::ClickEffects => flip(&mut s.click_effects),
+            Effect::KeyDisplay => flip(&mut s.key_display),
+        }
     }
 
     fn toggle_typing(&self) {
@@ -170,6 +186,24 @@ fn each_checkbox_publishes_its_new_state() {
     assert!(last_sent(&sink).snapshot.captions_enabled);
     controller.dispatch(PanelAction::CameraBubble);
     assert!(last_sent(&sink).snapshot.camera_checked);
+}
+
+/// Chaque interrupteur d'effet publie son état, sans toucher au général ni aux autres.
+#[test]
+fn each_effect_switch_publishes_and_leaves_the_others_alone() {
+    let (deps, sink, controller) = setup();
+    deps.state().effects = true;
+    controller.dispatch(PanelAction::ClickEffects);
+    let sent = last_sent(&sink).snapshot;
+    assert!(sent.click_effects_enabled);
+    assert!(!sent.ring_enabled && !sent.key_display_enabled);
+    assert!(sent.effects_active);
+    controller.dispatch(PanelAction::Ring);
+    controller.dispatch(PanelAction::KeyDisplay);
+    controller.dispatch(PanelAction::ClickEffects);
+    let sent = last_sent(&sink).snapshot;
+    assert!(sent.ring_enabled && sent.key_display_enabled && !sent.click_effects_enabled);
+    assert_eq!(sent_count(&sink), 4);
 }
 
 #[test]

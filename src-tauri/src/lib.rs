@@ -140,7 +140,8 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     // Les réglages d'abord : le préréglage actif (« Tutoriel » si le fichier manque ou est abîmé)
     // décide des effets montrés dès le lancement ; pendant l'accueil ils restent éteints.
     let settings = SettingsService::load_from_app_data();
-    let effects = EffectsState::with_active(settings.has_effects_at_launch());
+    let effects =
+        EffectsState::at_launch(settings.has_effects_at_launch(), &settings.active_preset());
     app.manage(settings);
     let started = start_inputs_and_overlay(app, &effects);
     app.manage(effects);

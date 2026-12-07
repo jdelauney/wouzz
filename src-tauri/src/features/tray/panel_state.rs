@@ -16,6 +16,7 @@ use tauri::{AppHandle, Emitter, Manager, Runtime};
 use super::panel_toggles::{PanelDeps, Publish};
 use super::panel_window::PANEL_LABEL;
 use super::recording_actions::RecordingOp;
+use crate::features::overlay::Effect;
 
 /// Événement reçu par la fenêtre `panel` : la charge est un `PanelView`.
 const EVENT_PANEL_STATE: &str = "panel-state";
@@ -25,6 +26,9 @@ const EVENT_PANEL_STATE: &str = "panel-state";
 #[serde(rename_all = "camelCase")]
 pub struct PanelSnapshot {
     pub effects_active: bool,
+    pub ring_enabled: bool,
+    pub click_effects_enabled: bool,
+    pub key_display_enabled: bool,
     pub is_recording: bool,
     pub is_paused: bool,
     pub typing_enabled: bool,
@@ -47,6 +51,9 @@ pub struct PanelView {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PanelAction {
     Effects,
+    Ring,
+    ClickEffects,
+    KeyDisplay,
     Recording,
     Pause,
     Typing,
@@ -59,6 +66,9 @@ impl PanelAction {
     pub fn parse(name: &str) -> Option<Self> {
         match name {
             "toggle_effects" => Some(Self::Effects),
+            "toggle_ring" => Some(Self::Ring),
+            "toggle_click_effects" => Some(Self::ClickEffects),
+            "toggle_key_display" => Some(Self::KeyDisplay),
             "toggle_recording" => Some(Self::Recording),
             "toggle_pause" => Some(Self::Pause),
             "toggle_typing" => Some(Self::Typing),
@@ -131,6 +141,9 @@ impl PanelController {
     pub(super) fn dispatch(&self, action: PanelAction) {
         match action {
             PanelAction::Effects => self.toggle_effects(),
+            PanelAction::Ring => self.toggle_effect(Effect::Ring),
+            PanelAction::ClickEffects => self.toggle_effect(Effect::ClickEffects),
+            PanelAction::KeyDisplay => self.toggle_effect(Effect::KeyDisplay),
             PanelAction::Typing => self.toggle_typing(),
             PanelAction::SystemSound => self.toggle_system_sound(),
             PanelAction::Captions => self.toggle_captions(),
@@ -190,6 +203,15 @@ mod tests {
             PanelAction::parse("toggle_recording"),
             Some(PanelAction::Recording)
         );
+        assert_eq!(PanelAction::parse("toggle_ring"), Some(PanelAction::Ring));
+        assert_eq!(
+            PanelAction::parse("toggle_click_effects"),
+            Some(PanelAction::ClickEffects)
+        );
+        assert_eq!(
+            PanelAction::parse("toggle_key_display"),
+            Some(PanelAction::KeyDisplay)
+        );
         assert_eq!(
             PanelAction::parse("toggle_captions"),
             Some(PanelAction::Captions)
@@ -208,6 +230,9 @@ mod tests {
     fn snapshot_is_sent_to_the_page_in_camel_case() {
         let json = serde_json::to_string(&PanelSnapshot {
             effects_active: true,
+            ring_enabled: true,
+            click_effects_enabled: false,
+            key_display_enabled: true,
             is_recording: false,
             is_paused: false,
             typing_enabled: true,
@@ -218,7 +243,7 @@ mod tests {
         .unwrap();
         assert_eq!(
             json,
-            r#"{"effectsActive":true,"isRecording":false,"isPaused":false,"typingEnabled":true,"systemSoundEnabled":true,"captionsEnabled":false,"cameraChecked":true}"#
+            r#"{"effectsActive":true,"ringEnabled":true,"clickEffectsEnabled":false,"keyDisplayEnabled":true,"isRecording":false,"isPaused":false,"typingEnabled":true,"systemSoundEnabled":true,"captionsEnabled":false,"cameraChecked":true}"#
         );
     }
 
@@ -228,6 +253,9 @@ mod tests {
         let json = serde_json::to_string(&PanelView {
             snapshot: PanelSnapshot {
                 effects_active: true,
+                ring_enabled: true,
+                click_effects_enabled: true,
+                key_display_enabled: true,
                 is_recording: false,
                 is_paused: false,
                 typing_enabled: false,
@@ -240,7 +268,7 @@ mod tests {
         .unwrap();
         assert_eq!(
             json,
-            r#"{"effectsActive":true,"isRecording":false,"isPaused":false,"typingEnabled":false,"systemSoundEnabled":false,"captionsEnabled":false,"cameraChecked":true,"cameraBusy":true}"#
+            r#"{"effectsActive":true,"ringEnabled":true,"clickEffectsEnabled":true,"keyDisplayEnabled":true,"isRecording":false,"isPaused":false,"typingEnabled":false,"systemSoundEnabled":false,"captionsEnabled":false,"cameraChecked":true,"cameraBusy":true}"#
         );
     }
 }

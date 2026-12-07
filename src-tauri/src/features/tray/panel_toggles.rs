@@ -16,6 +16,7 @@ use super::recording_actions::{RecordingOp, quit_wouzz, run_op, update_tray};
 use crate::features::camera::CameraBubble;
 use crate::features::captions::CaptionOption;
 use crate::features::captions::infrastructure::model_window::{CaptionModelWindow, ModelOrigin};
+use crate::features::overlay::Effect;
 use crate::features::recording::{ScreenTarget, StopAction, ToggleOutcome};
 use crate::features::settings::SettingsService;
 
@@ -30,6 +31,8 @@ pub(super) trait PanelDeps: Send + Sync {
     fn camera_busy(&self) -> bool;
     /// Coupe ou remet les effets ; la bulle caméra suit. `publish` sert à la fin de son travail.
     fn toggle_effects(&self, publish: Publish);
+    /// Coupe ou rétablit un effet, sans toucher au général ni aux autres effets.
+    fn toggle_effect(&self, effect: Effect);
     fn toggle_typing(&self);
     fn toggle_system_sound(&self);
     /// `publish` sert à la fin de la demande de modèle, si elle est nécessaire.
@@ -51,6 +54,9 @@ impl PanelDeps for MenuControls<Wry> {
         PanelView {
             snapshot: PanelSnapshot {
                 effects_active: self.effects.is_active(),
+                ring_enabled: self.effects.is_switch_on(Effect::Ring),
+                click_effects_enabled: self.effects.is_switch_on(Effect::ClickEffects),
+                key_display_enabled: self.effects.is_switch_on(Effect::KeyDisplay),
                 is_recording: recording.is_recording,
                 is_paused: recording.is_paused,
                 typing_enabled: self.typing.is_enabled(),
@@ -69,6 +75,10 @@ impl PanelDeps for MenuControls<Wry> {
     fn toggle_effects(&self, publish: Publish) {
         self.effects.toggle();
         run_camera_action(&self.camera, publish, CameraBubble::sync_with_effects);
+    }
+
+    fn toggle_effect(&self, effect: Effect) {
+        self.effects.toggle_switch(effect);
     }
 
     fn toggle_typing(&self) {
@@ -133,6 +143,12 @@ impl PanelController {
     /// Coupe ou remet les effets ; la bulle caméra suit.
     pub(super) fn toggle_effects(&self) {
         self.deps.toggle_effects(self.publisher());
+        self.publish();
+    }
+
+    /// Coupe ou rétablit un effet : le calque le lit à la prochaine image, vidéo en cours comprise.
+    pub(super) fn toggle_effect(&self, effect: Effect) {
+        self.deps.toggle_effect(effect);
         self.publish();
     }
 

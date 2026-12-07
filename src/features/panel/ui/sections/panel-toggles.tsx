@@ -24,11 +24,14 @@ type TogglesProps = {
 export function PanelToggles({ snapshot, onAction }: TogglesProps) {
   return (
     <div className="flex flex-col gap-3">
-      <PanelRow
-        label="Effets"
-        isChecked={snapshot.effectsActive}
-        onToggle={() => onAction("toggle_effects")}
-      />
+      <div className="flex flex-col gap-1">
+        <PanelRow
+          label="Effets"
+          isChecked={snapshot.effectsActive}
+          onToggle={() => onAction("toggle_effects")}
+        />
+        <EffectToggles snapshot={snapshot} onAction={onAction} />
+      </div>
       <RecordButton
         isRecording={snapshot.isRecording}
         onToggleRecording={() => onAction("toggle_recording")}
@@ -41,6 +44,33 @@ export function PanelToggles({ snapshot, onAction }: TogglesProps) {
         />
       ) : null}
     </div>
+  );
+}
+
+/** Un interrupteur par effet, sous le général : grisés (désactivés) quand le général est coupé, sur leur position. */
+function EffectToggles({ snapshot, onAction }: TogglesProps) {
+  // (PanelRow n'a pas de propriété « disabled » : le fieldset désactive ses interrupteurs.)
+  return (
+    <fieldset
+      disabled={!snapshot.effectsActive}
+      className="flex min-w-0 flex-col gap-1 disabled:opacity-50"
+    >
+      <PanelRow
+        label="Anneau"
+        isChecked={snapshot.ringEnabled}
+        onToggle={() => onAction("toggle_ring")}
+      />
+      <PanelRow
+        label="Effets de clic"
+        isChecked={snapshot.clickEffectsEnabled}
+        onToggle={() => onAction("toggle_click_effects")}
+      />
+      <PanelRow
+        label="Affichage des touches"
+        isChecked={snapshot.keyDisplayEnabled}
+        onToggle={() => onAction("toggle_key_display")}
+      />
+    </fieldset>
   );
 }
 

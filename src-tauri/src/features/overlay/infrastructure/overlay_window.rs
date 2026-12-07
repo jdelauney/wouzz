@@ -28,7 +28,7 @@ use super::wave_layer::WaveLayer;
 use crate::features::input::{ClickEvent, KeyEvent, SharedFieldState};
 use crate::features::overlay::domain::ring::Ring;
 use crate::features::overlay::domain::spotlight::Spotlight;
-use crate::features::overlay::{AnnotationsState, EffectsState, SpotlightState};
+use crate::features::overlay::{AnnotationsState, Effect, EffectsState, SpotlightState};
 
 /// Pause entre deux vérifications quand les effets sont coupés.
 const HIDDEN_POLL_DELAY: Duration = Duration::from_millis(50);
@@ -163,10 +163,16 @@ impl OverlayLoop {
             if feeds.effects.is_active() {
                 self.draw_spotlight(feeds.spotlight.is_on());
                 self.draw_annotations();
-                self.start_waves(&feeds.clicks);
-                self.run_frame();
+                self.start_waves(&feeds.clicks, feeds.effects.shows(Effect::ClickEffects));
+                if feeds.effects.shows(Effect::Ring) {
+                    self.run_frame();
+                } else {
+                    // Anneau coupé : il disparaît, le reste du calque garde son rang au premier plan.
+                    self.hide();
+                    self.raise_if_due();
+                }
                 self.waves.draw_frame(Instant::now());
-                self.draw_keys(&feeds.keys);
+                self.draw_keys(&feeds.keys, feeds.effects.shows(Effect::KeyDisplay));
                 wait_for_next_frame();
             } else {
                 // Effets coupés : les clics et raccourcis en attente sont jetés, les ondes et le
@@ -206,8 +212,14 @@ impl OverlayLoop {
         self.raise_now |= self.annotations.update(Instant::now());
     }
 
-    /// Une onde par appui reçu, à l'endroit du clic, à l'échelle de l'écran qui le porte.
-    fn start_waves(&mut self, clicks: &Receiver<ClickEvent>) {
+    /// Une onde par appui reçu, à l'endroit du clic, à l'échelle de l'écran qui le porte. Effets de
+    /// clic coupés : les appuis reçus sont jetés et les ondes en cours disparaissent aussitôt.
+    fn start_waves(&mut self, clicks: &Receiver<ClickEvent>, is_shown: bool) {
+        if !is_shown {
+            while clicks.try_recv().is_ok() {}
+            self.waves.clear();
+            return;
+        }
         while let Ok(click) = clicks.try_recv() {
             let dpi = monitor_dpi(POINT {
                 x: click.x,
@@ -218,7 +230,13 @@ impl OverlayLoop {
     }
 
     /// Fait passer au bandeau les raccourcis et le texte tapé reçus, puis le dessine sur l'écran du curseur.
-    fn draw_keys(&mut self, keys: &Receiver<KeyEvent>) {
+    /// Affichage des touches coupé : les touches reçues sont jetées et le bandeau en cours disparaît.
+    fn draw_keys(&mut self, keys: &Receiver<KeyEvent>, is_shown: bool) {
+        if !is_shown {
+            while keys.try_recv().is_ok() {}
+            self.keys.clear();
+            return;
+        }
         while let Ok(event) = keys.try_recv() {
             self.keys.show(event);
         }

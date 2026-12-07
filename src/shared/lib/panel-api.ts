@@ -12,6 +12,10 @@ export function fetchPanelPreset(): Promise<string | null> {
 /** L'état que montre le panneau, construit par le cœur (la page n'a aucun état métier). */
 export type PanelSnapshot = {
   effectsActive: boolean;
+  /** Interrupteurs par effet : gardés tels quels quand le général est coupé. */
+  ringEnabled: boolean;
+  clickEffectsEnabled: boolean;
+  keyDisplayEnabled: boolean;
   isRecording: boolean;
   isPaused: boolean;
   typingEnabled: boolean;
@@ -25,6 +29,9 @@ export type PanelSnapshot = {
 /** Les seules actions que le cœur accepte du panneau ; toute autre est refusée. */
 export type PanelAction =
   | "toggle_effects"
+  | "toggle_ring"
+  | "toggle_click_effects"
+  | "toggle_key_display"
   | "toggle_recording"
   | "toggle_pause"
   | "toggle_typing"
