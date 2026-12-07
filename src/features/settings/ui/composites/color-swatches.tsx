@@ -3,6 +3,7 @@
 
 import { Check } from "lucide-react";
 import { RadioGroup } from "radix-ui";
+import { useId } from "react";
 import type { PaletteEntry } from "@/shared/lib/settings-api";
 
 type ColorSwatchesProps = {
@@ -18,13 +19,15 @@ export function ColorSwatches({
   selectedId,
   onSelect,
 }: ColorSwatchesProps) {
+  // Un identifiant par palette : une rubrique peut en montrer deux (clic gauche, clic droit).
+  const labelId = useId();
   return (
     <div className="grid grid-cols-[8rem_minmax(0,1fr)] items-center gap-4">
-      <span id="swatches-label" className="text-sm text-(--texte)">
+      <span id={labelId} className="text-sm text-(--texte)">
         {label}
       </span>
       <RadioGroup.Root
-        aria-labelledby="swatches-label"
+        aria-labelledby={labelId}
         value={selectedId}
         onValueChange={onSelect}
         orientation="horizontal"

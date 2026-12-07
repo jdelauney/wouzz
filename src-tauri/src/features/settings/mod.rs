@@ -2,6 +2,7 @@
 // terminé et quel préréglage est actif. Ils ne contiennent rien de la personne.
 
 use std::io;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use serde::{Deserialize, Serialize};
@@ -17,6 +18,7 @@ use infrastructure::settings_store::FileSettingsStore;
 pub mod domain {
     pub mod appearance;
     pub mod appearance_state;
+    pub mod effects_appearance;
     pub mod onboarding_session;
     pub mod presets;
 }
@@ -77,23 +79,25 @@ impl Default for Settings {
 }
 
 impl Settings {
-    /// Version ou préréglage inconnus : le fichier vient d'ailleurs ou a été modifié, on repart du
-    /// défaut (accueil compris) plutôt que de deviner. Seule la taille de la bulle, modifiable à la
-    /// main sans rien casser d'autre, est simplement ramenée entre 120 et 400 px ; un micro aux
-    /// identifiant ou nom démesurés est ignoré (micro par défaut) ; chaque réglage d'apparence est
-    /// ramené dans ses bornes.
+    /// Version ou préréglage inconnus, ou une valeur d'apparence hors de ses bornes : le fichier vient
+    /// d'ailleurs ou a été modifié à la main, on repart du défaut en entier (accueil compris) plutôt
+    /// que de deviner. Seule la taille de la bulle, modifiable à la main sans rien casser d'autre, est
+    /// simplement ramenée entre 120 et 400 px ; un micro aux identifiant ou nom démesurés est ignoré
+    /// (micro par défaut).
     pub fn or_default_if_invalid(self) -> Self {
-        let is_known =
-            self.version == SETTINGS_VERSION && Preset::named(&self.active_preset).is_some();
-        if !is_known {
-            return Self::default();
-        }
-        Self {
+        self.into_valid().unwrap_or_default()
+    }
+
+    /// Les réglages lus, ou `None` si le fichier est à refuser en entier (voir `or_default_if_invalid`).
+    pub fn into_valid(self) -> Option<Self> {
+        let is_known = self.version == SETTINGS_VERSION
+            && Preset::named(&self.active_preset).is_some()
+            && self.appearance.is_within_bounds();
+        is_known.then(|| Self {
             camera_bubble: self.camera_bubble.map(BubblePlace::clamped),
             microphone: self.microphone.filter(MicrophoneEntry::is_within_limits),
-            appearance: self.appearance.clamped(),
             ..self
-        }
+        })
     }
 
     /// Le préréglage actif ; « Tutoriel » si le nom n'existe plus.
@@ -104,9 +108,38 @@ impl Settings {
 
 /// Où les réglages sont gardés (fichier en production, dossier temporaire dans les tests).
 pub trait SettingsStore: Send + Sync {
-    /// Ne plante jamais : fichier absent, illisible ou abîmé ⇒ réglages par défaut.
-    fn load(&self) -> Settings;
+    /// Ne plante jamais : fichier absent, illisible ou abîmé ⇒ réglages par défaut. `was_damaged` dit
+    /// qu'un fichier existait mais n'était pas utilisable (un fichier absent, lui, n'est pas un dégât).
+    fn load_checked(&self) -> LoadedSettings;
+
+    fn load(&self) -> Settings {
+        self.load_checked().settings
+    }
     fn save(&self, settings: &Settings) -> io::Result<()>;
+}
+
+/// Ce que la lecture du fichier a donné.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LoadedSettings {
+    pub settings: Settings,
+    pub was_damaged: bool,
+}
+
+impl LoadedSettings {
+    pub fn intact(settings: Settings) -> Self {
+        Self {
+            settings,
+            was_damaged: false,
+        }
+    }
+
+    /// Fichier présent mais inutilisable : les réglages du « Tutoriel », et le dégât à signaler.
+    pub fn damaged() -> Self {
+        Self {
+            settings: Settings::default(),
+            was_damaged: true,
+        }
+    }
 }
 
 /// Les réglages en cours de Wouzz, lus une fois au lancement. Géré par Tauri : l'accueil
@@ -120,18 +153,27 @@ pub struct SettingsService {
     /// Les réglages d'apparence en cours : le calque les relit, les Réglages les changent. Ils
     /// peuvent être en avance sur `current.appearance` entre deux fins de geste.
     appearance: AppearanceState,
+    /// Le fichier lu au lancement était abîmé et n'a pas encore été signalé à la personne.
+    damage_to_report: AtomicBool,
 }
 
 impl SettingsService {
     pub fn load(store: Arc<dyn SettingsStore>) -> Self {
-        let settings = store.load();
-        let appearance = AppearanceState::new(settings.appearance);
+        let loaded = store.load_checked();
+        let appearance = AppearanceState::new(loaded.settings.appearance);
         Self {
             store,
-            current: Mutex::new(settings),
+            current: Mutex::new(loaded.settings),
             writing: Mutex::new(()),
             appearance,
+            damage_to_report: AtomicBool::new(loaded.was_damaged),
         }
+    }
+
+    /// Vrai une seule fois si le fichier lu au lancement était abîmé : l'appelant envoie alors la
+    /// notification, après le démarrage. Les valeurs du « Tutoriel » sont déjà en place.
+    pub fn take_damage_to_report(&self) -> bool {
+        self.damage_to_report.swap(false, Ordering::AcqRel)
     }
 
     /// Les réglages du fichier `%APPDATA%\Wouzz\settings.json`.

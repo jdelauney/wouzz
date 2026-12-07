@@ -32,6 +32,13 @@ const PALETTE = [
 ];
 const TUTORIAL_APPEARANCE: api.Appearance = {
   ring: { color: "violet", size: 56, thickness: 4, opacity: 100 },
+  clicks: {
+    left_color: "violet",
+    right_color: "ambre",
+    size: 76,
+    duration_ms: 600,
+  },
+  keys: { position: "bottom_center", text_size: 26, duration_ms: 2000 },
 };
 
 // Radix mesure la poignée du curseur avec ResizeObserver, absent de jsdom.

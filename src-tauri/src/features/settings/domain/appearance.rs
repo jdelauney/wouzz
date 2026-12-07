@@ -7,6 +7,11 @@ use std::ops::RangeInclusive;
 
 use serde::{Deserialize, Serialize};
 
+use super::effects_appearance::{
+    CLICK_DURATION_RANGE, CLICK_SIZE_RANGE, KEYS_DURATION_RANGE, KEYS_TEXT_SIZE_RANGE,
+};
+pub use super::effects_appearance::{ClicksAppearance, KeysAppearance, KeysPosition};
+
 /// Taille de l'anneau (diamètre au milieu du trait), en pixels.
 pub const RING_SIZE_RANGE: RangeInclusive<u16> = 24..=96;
 /// Épaisseur du trait de l'anneau, en pixels.
@@ -25,6 +30,7 @@ pub enum PaletteColor {
     Cyan,
     Vert,
     Jaune,
+    Ambre,
     Orange,
     Rouge,
     Rose,
@@ -33,13 +39,14 @@ pub enum PaletteColor {
 
 impl PaletteColor {
     /// Les pastilles, dans l'ordre où la page les montre.
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 11] = [
         Self::Violet,
         Self::Indigo,
         Self::Bleu,
         Self::Cyan,
         Self::Vert,
         Self::Jaune,
+        Self::Ambre,
         Self::Orange,
         Self::Rouge,
         Self::Rose,
@@ -55,6 +62,7 @@ impl PaletteColor {
             Self::Cyan => "cyan",
             Self::Vert => "vert",
             Self::Jaune => "jaune",
+            Self::Ambre => "ambre",
             Self::Orange => "orange",
             Self::Rouge => "rouge",
             Self::Rose => "rose",
@@ -71,6 +79,7 @@ impl PaletteColor {
             Self::Cyan => "Cyan",
             Self::Vert => "Vert",
             Self::Jaune => "Jaune",
+            Self::Ambre => "Ambre",
             Self::Orange => "Orange",
             Self::Rouge => "Rouge",
             Self::Rose => "Rose",
@@ -87,6 +96,8 @@ impl PaletteColor {
             Self::Cyan => [0x22, 0xd3, 0xee],
             Self::Vert => [0x3e, 0xab, 0x5e],
             Self::Jaune => [0xfa, 0xcc, 0x15],
+            // `--ambre-500` de `docs/design.md` : la couleur d'origine de l'onde du clic droit.
+            Self::Ambre => [0xe8, 0xa1, 0x27],
             Self::Orange => [0xf9, 0x73, 0x16],
             Self::Rouge => [0xe9, 0x50, 0x4d],
             Self::Rose => [0xec, 0x48, 0x99],
@@ -168,6 +179,8 @@ impl Default for RingAppearance {
 #[serde(default)]
 pub struct Appearance {
     pub ring: RingAppearance,
+    pub clicks: ClicksAppearance,
+    pub keys: KeysAppearance,
 }
 
 impl Appearance {
@@ -175,21 +188,32 @@ impl Appearance {
     pub const fn tutorial() -> Self {
         Self {
             ring: RingAppearance::tutorial(),
+            clicks: ClicksAppearance::tutorial(),
+            keys: KeysAppearance::tutorial(),
         }
     }
 
-    /// Ramène chaque valeur dans ses bornes : un fichier modifié à la main ne fait jamais dessiner
-    /// un anneau démesuré.
+    /// Ramène chaque valeur dans ses bornes (utilisé pour reconnaître un fichier hors bornes).
     pub fn clamped(self) -> Self {
         Self {
             ring: self.ring.clamped(),
+            clicks: self.clicks.clamped(),
+            keys: self.keys.clamped(),
         }
+    }
+
+    /// Chaque valeur est dans ses bornes. Faux : le fichier a été modifié à la main, il est refusé
+    /// en entier (voir `Settings::into_valid`).
+    pub fn is_within_bounds(&self) -> bool {
+        self.clamped() == *self
     }
 
     /// Ramène une rubrique, et elle seule, aux valeurs du « Tutoriel ».
     pub fn reset(&mut self, section: Section) {
         match section {
             Section::Ring => self.ring = RingAppearance::tutorial(),
+            Section::Clicks => self.clicks = ClicksAppearance::tutorial(),
+            Section::Keys => self.keys = KeysAppearance::tutorial(),
         }
     }
 }
@@ -199,6 +223,8 @@ impl Appearance {
 #[serde(rename_all = "snake_case")]
 pub enum Section {
     Ring,
+    Clicks,
+    Keys,
 }
 
 /// Les réglages que la page peut changer : une liste fermée, rien d'autre ne s'écrit.
@@ -209,6 +235,13 @@ pub enum Setting {
     RingSize,
     RingThickness,
     RingOpacity,
+    ClicksLeftColor,
+    ClicksRightColor,
+    ClicksSize,
+    ClicksDuration,
+    KeysPosition,
+    KeysTextSize,
+    KeysDuration,
 }
 
 /// La valeur reçue de la page : un nombre (curseur) ou le nom d'une pastille.
@@ -236,12 +269,23 @@ impl Setting {
         appearance: &mut Appearance,
         value: &SettingValue,
     ) -> Result<(), SettingRefused> {
-        let ring = &mut appearance.ring;
+        let (ring, clicks, keys) = (
+            &mut appearance.ring,
+            &mut appearance.clicks,
+            &mut appearance.keys,
+        );
         match self {
             Self::RingColor => ring.color = color_from(value)?,
             Self::RingSize => ring.size = number_in(value, &RING_SIZE_RANGE)?,
             Self::RingThickness => ring.thickness = number_in(value, &RING_THICKNESS_RANGE)?,
             Self::RingOpacity => ring.opacity = number_in(value, &RING_OPACITY_RANGE)?,
+            Self::ClicksLeftColor => clicks.left_color = color_from(value)?,
+            Self::ClicksRightColor => clicks.right_color = color_from(value)?,
+            Self::ClicksSize => clicks.size = number_in(value, &CLICK_SIZE_RANGE)?,
+            Self::ClicksDuration => clicks.duration_ms = number_in(value, &CLICK_DURATION_RANGE)?,
+            Self::KeysPosition => keys.position = position_from(value)?,
+            Self::KeysTextSize => keys.text_size = number_in(value, &KEYS_TEXT_SIZE_RANGE)?,
+            Self::KeysDuration => keys.duration_ms = number_in(value, &KEYS_DURATION_RANGE)?,
         }
         Ok(())
     }
@@ -250,6 +294,13 @@ impl Setting {
 fn color_from(value: &SettingValue) -> Result<PaletteColor, SettingRefused> {
     match value {
         SettingValue::Choice(id) => PaletteColor::from_id(id).ok_or(SettingRefused),
+        SettingValue::Number(_) => Err(SettingRefused),
+    }
+}
+
+fn position_from(value: &SettingValue) -> Result<KeysPosition, SettingRefused> {
+    match value {
+        SettingValue::Choice(id) => KeysPosition::from_id(id).ok_or(SettingRefused),
         SettingValue::Number(_) => Err(SettingRefused),
     }
 }
@@ -313,10 +364,38 @@ mod tests {
     }
 
     #[test]
-    fn file_values_out_of_bounds_are_brought_back() {
+    fn file_values_out_of_bounds_are_recognised() {
         let wild: Appearance =
             serde_json::from_str(r#"{"ring":{"size":999,"thickness":0,"opacity":5}}"#).unwrap();
+        assert!(!wild.is_within_bounds());
         let ring = wild.clamped().ring;
         assert_eq!((ring.size, ring.thickness, ring.opacity), (96, 2, 30));
+        assert!(Appearance::tutorial().is_within_bounds());
+    }
+
+    #[test]
+    fn clicks_and_keys_numbers_are_bounded_when_received() {
+        let mut appearance = Appearance::tutorial();
+        let numbers = [
+            (Setting::ClicksSize, 5),
+            (Setting::ClicksDuration, 9000),
+            (Setting::KeysTextSize, 99),
+            (Setting::KeysDuration, 0),
+        ];
+        for (setting, value) in numbers {
+            setting.apply(&mut appearance, &number(value)).unwrap();
+        }
+        assert_eq!(
+            (appearance.clicks.size, appearance.clicks.duration_ms),
+            (40, 800)
+        );
+        assert_eq!(
+            (appearance.keys.text_size, appearance.keys.duration_ms),
+            (48, 1000)
+        );
+    }
+
+    fn number(value: i64) -> SettingValue {
+        SettingValue::Number(value)
     }
 }

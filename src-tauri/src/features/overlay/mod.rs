@@ -22,6 +22,7 @@ pub mod infrastructure {
     pub mod annotation_window;
     pub mod banner_canvas;
     pub mod dark_window;
+    pub mod effects_look;
     pub mod frame_pacing;
     pub mod keys_banner_layer;
     pub mod layered_window;

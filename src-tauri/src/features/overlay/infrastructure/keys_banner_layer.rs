@@ -12,12 +12,17 @@ use super::banner_canvas::BannerCanvas;
 use super::layered_window::LayeredWindow;
 use super::screen::{STANDARD_DPI, monitor_dpi, work_area};
 use crate::features::input::{KeyEvent, SharedFieldState};
-use crate::features::overlay::domain::keys_banner::{BannerMetrics, KeysBanner};
+use crate::features::overlay::domain::keys_banner::{
+    Align, BannerMetrics, KeysBanner, ScreenArea, surface_corner,
+};
+use crate::features::settings::domain::appearance::KeysAppearance;
 
 pub struct KeysBannerLayer {
     banner: KeysBanner,
     /// Confirme que le champ est ordinaire avant de montrer un caractère tapé.
     focus: SharedFieldState,
+    /// Les réglages « Affichage des touches » (position, taille du texte) ; la durée est dans `banner`.
+    appearance: KeysAppearance,
     /// Dessin pour l'échelle de l'écran du curseur ; refait quand elle change.
     canvas: Option<BannerCanvas>,
     dpi: u32,
@@ -36,6 +41,7 @@ impl KeysBannerLayer {
         Ok(Self {
             banner: KeysBanner::default(),
             focus,
+            appearance: KeysAppearance::tutorial(),
             canvas: None,
             dpi: STANDARD_DPI,
             drawn_text: None,
@@ -51,6 +57,20 @@ impl KeysBannerLayer {
         match event {
             KeyEvent::Shortcut { text, at } => self.banner.show(text, at),
             KeyEvent::Typing { edit, stamp, at } => self.banner.show_typing(edit, stamp, at),
+        }
+    }
+
+    /// Applique les réglages. Une autre position ou taille de texte refait la surface et le dessin à
+    /// l'image suivante ; une autre durée vaut pour les prochains raccourcis.
+    pub fn apply(&mut self, appearance: KeysAppearance) {
+        self.banner.apply(&appearance);
+        let is_layout_changed = appearance.position != self.appearance.position
+            || appearance.text_size != self.appearance.text_size;
+        self.appearance = appearance;
+        if is_layout_changed {
+            self.canvas = None;
+            self.drawn_text = None;
+            self.placed_at = None;
         }
     }
 
@@ -88,8 +108,10 @@ impl KeysBannerLayer {
         if self.canvas.is_some() && self.dpi == dpi {
             return true;
         }
-        let metrics = BannerMetrics::STANDARD.scaled(dpi as f32 / STANDARD_DPI as f32);
-        let Ok(canvas) = BannerCanvas::create(metrics) else {
+        let metrics = BannerMetrics::for_text_size(self.appearance.text_size)
+            .scaled(dpi as f32 / STANDARD_DPI as f32);
+        let align = Align::of(self.appearance.position);
+        let Ok(canvas) = BannerCanvas::create(metrics, align) else {
             return false;
         };
         self.canvas = Some(canvas);
@@ -120,8 +142,15 @@ impl KeysBannerLayer {
             return;
         };
         let size = canvas.size();
-        let left = area.left + (area.right - area.left - size.cx) / 2;
-        let top = area.bottom - canvas.metrics().bottom_margin as i32 - size.cy;
+        let area = ScreenArea {
+            left: area.left,
+            top: area.top,
+            right: area.right,
+            bottom: area.bottom,
+        };
+        let margin = canvas.metrics().bottom_margin as i32;
+        let (left, top) =
+            surface_corner(self.appearance.position, area, (size.cx, size.cy), margin);
         if !redrawn && self.is_shown && self.placed_at == Some((left, top)) {
             return;
         }

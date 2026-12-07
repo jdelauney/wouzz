@@ -9,6 +9,7 @@ use super::layered_window::LayeredWindow;
 use super::wave_canvas::WaveCanvas;
 use crate::features::input::{ClickButton, ClickEvent};
 use crate::features::overlay::domain::click_wave::{ClickKind, ClickWave};
+use crate::features::settings::domain::appearance::ClicksAppearance;
 
 /// Ondes simultanées au plus ; au-delà, la plus ancienne est remplacée (jamais atteint à la main :
 /// une onde dure moins d'une seconde).
@@ -29,13 +30,20 @@ pub struct WaveLayer {
 }
 
 impl WaveLayer {
-    /// Démarre l'onde d'un clic reçu (violette à gauche, ambre à droite) sur un écran de `dpi` ppp.
-    pub fn spawn_click(&mut self, click: &ClickEvent, dpi: u32) {
+    /// Démarre l'onde d'un clic reçu (couleur, taille et durée de `appearance`) sur un écran de `dpi` ppp.
+    pub fn spawn_click(&mut self, click: &ClickEvent, dpi: u32, appearance: &ClicksAppearance) {
         let kind = match click.button {
             ClickButton::Left => ClickKind::Left,
             ClickButton::Right => ClickKind::Right,
         };
-        self.spawn(ClickWave::new(kind, click.x, click.y, click.at, dpi));
+        self.spawn(ClickWave::new(
+            kind,
+            *appearance,
+            click.x,
+            click.y,
+            click.at,
+            dpi,
+        ));
     }
 
     /// Démarre une onde. Si la réserve est pleine, la plus ancienne cède sa fenêtre : un clic

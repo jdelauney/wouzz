@@ -13,9 +13,10 @@ use std::time::{Duration, Instant};
 use super::ring::Color;
 use super::typed_line::TypedLine;
 use crate::features::input::{FocusConfirmation, FocusStamp, TypingEdit};
+use crate::features::settings::domain::appearance::{KeysAppearance, KeysPosition};
 
-/// Durée d'affichage d'un raccourci (« environ deux secondes »).
-const DISPLAY_DURATION: Duration = Duration::from_secs(2);
+/// Taille du texte pour laquelle `BannerMetrics::STANDARD` est écrit (celle du « Tutoriel »).
+const STANDARD_TEXT_SIZE: f32 = 26.0;
 
 /// Espace entre deux raccourcis enchaînés sur la même pilule.
 const SEPARATOR: &str = "   ";
@@ -80,6 +81,12 @@ impl BannerMetrics {
         canvas_height: 80.0,
     };
 
+    /// Le bandeau pour un texte de `text_size` pixels : toutes les dimensions suivent la taille du
+    /// texte, pour qu'un grand texte tienne encore dans la surface sans être rogné.
+    pub fn for_text_size(text_size: u16) -> Self {
+        Self::STANDARD.scaled(f32::from(text_size) / STANDARD_TEXT_SIZE)
+    }
+
     /// Mêmes proportions sur un écran d'une autre échelle (150 % : `scaled(1.5)`).
     pub fn scaled(&self, factor: f32) -> Self {
         Self {
@@ -93,6 +100,62 @@ impl BannerMetrics {
             canvas_height: self.canvas_height * factor,
         }
     }
+}
+
+/// La zone utile d'un écran, en pixels de l'écran virtuel.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ScreenArea {
+    pub left: i32,
+    pub top: i32,
+    pub right: i32,
+    pub bottom: i32,
+}
+
+/// Où le bandeau se range dans sa surface, selon la position choisie : à gauche, à droite ou au centre.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Align {
+    Left,
+    Center,
+    Right,
+}
+
+impl Align {
+    pub fn of(position: KeysPosition) -> Self {
+        match position {
+            KeysPosition::BottomLeft => Self::Left,
+            KeysPosition::BottomRight => Self::Right,
+            KeysPosition::BottomCenter | KeysPosition::TopCenter => Self::Center,
+        }
+    }
+
+    /// Abscisse du bord gauche d'un bandeau de `width` dans une surface de `canvas_width`.
+    pub fn left_in(self, canvas_width: f32, width: f32) -> f32 {
+        match self {
+            Self::Left => 0.0,
+            Self::Center => (canvas_width - width) / 2.0,
+            Self::Right => canvas_width - width,
+        }
+    }
+}
+
+/// Coin haut gauche où poser la surface (largeur `size.0`, hauteur `size.1`) dans la zone utile `area`,
+/// à `margin` pixels du bord le plus proche. Le bandeau est rangé dans sa surface selon `Align::of`.
+pub fn surface_corner(
+    position: KeysPosition,
+    area: ScreenArea,
+    size: (i32, i32),
+    margin: i32,
+) -> (i32, i32) {
+    let left = match Align::of(position) {
+        Align::Left => area.left + margin,
+        Align::Center => area.left + (area.right - area.left - size.0) / 2,
+        Align::Right => area.right - margin - size.0,
+    };
+    let top = match position {
+        KeysPosition::TopCenter => area.top + margin,
+        _ => area.bottom - margin - size.1,
+    };
+    (left, top)
 }
 
 /// Un raccourci à l'écran : son texte, combien de fois il a été pressé d'affilée, et son échéance.
@@ -115,17 +178,36 @@ impl ShownShortcut {
 
 /// Les raccourcis à montrer, du plus ancien au plus récent : l'ordre d'arrivée est toujours respecté.
 /// Ils tiennent sur une seule pilule, côte à côte, donc sans jamais se chevaucher.
-#[derive(Default)]
 pub struct KeysBanner {
     shown: VecDeque<ShownShortcut>,
     typed: TypedLine,
+    /// Durée d'affichage d'un raccourci (réglage « Affichage des touches »).
+    display_duration: Duration,
+}
+
+impl Default for KeysBanner {
+    fn default() -> Self {
+        Self {
+            shown: VecDeque::new(),
+            typed: TypedLine::default(),
+            display_duration: Duration::from_millis(u64::from(
+                KeysAppearance::tutorial().duration_ms,
+            )),
+        }
+    }
 }
 
 impl KeysBanner {
+    /// Applique les réglages : la durée vaut pour les raccourcis montrés à partir de maintenant
+    /// (ceux déjà à l'écran gardent leur échéance).
+    pub fn apply(&mut self, appearance: &KeysAppearance) {
+        self.display_duration = Duration::from_millis(u64::from(appearance.duration_ms));
+    }
+
     /// Ajoute `text` pressé à `pressed_at`. Le même raccourci que le plus récent, encore visible,
     /// n'ajoute pas de pilule : son compteur monte et sa durée repart (Ctrl + Z maintenu).
     pub fn show(&mut self, text: String, pressed_at: Instant) {
-        let until = pressed_at + DISPLAY_DURATION;
+        let until = pressed_at + self.display_duration;
         self.drop_expired(pressed_at);
         match self.shown.back_mut() {
             Some(last) if last.text == text => {
@@ -191,5 +273,85 @@ impl KeysBanner {
             .map(|shortcut| shortcut.label().chars().count())
             .sum();
         labels + SEPARATOR.chars().count() * self.shown.len().saturating_sub(1)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const AREA: ScreenArea = ScreenArea {
+        left: 0,
+        top: 0,
+        right: 1920,
+        bottom: 1040,
+    };
+
+    #[test]
+    fn bottom_center_is_the_original_place() {
+        let corner = surface_corner(KeysPosition::BottomCenter, AREA, (760, 80), 40);
+        assert_eq!(corner, ((1920 - 760) / 2, 1040 - 40 - 80));
+    }
+
+    #[test]
+    fn each_position_sticks_to_its_edge() {
+        let size = (760, 80);
+        assert_eq!(
+            surface_corner(KeysPosition::BottomLeft, AREA, size, 40),
+            (40, 920)
+        );
+        assert_eq!(
+            surface_corner(KeysPosition::BottomRight, AREA, size, 40),
+            (1920 - 40 - 760, 920)
+        );
+        assert_eq!(
+            surface_corner(KeysPosition::TopCenter, AREA, size, 40),
+            (580, 40)
+        );
+    }
+
+    #[test]
+    fn the_pill_is_placed_in_its_surface_toward_the_chosen_side() {
+        assert_eq!(
+            Align::of(KeysPosition::BottomLeft).left_in(760.0, 200.0),
+            0.0
+        );
+        assert_eq!(
+            Align::of(KeysPosition::BottomRight).left_in(760.0, 200.0),
+            560.0
+        );
+        assert_eq!(
+            Align::of(KeysPosition::TopCenter).left_in(760.0, 200.0),
+            280.0
+        );
+    }
+
+    #[test]
+    fn text_size_scales_the_banner_and_the_tutorial_size_is_the_standard() {
+        assert_eq!(BannerMetrics::for_text_size(26), BannerMetrics::STANDARD);
+        assert!(
+            BannerMetrics::for_text_size(48).canvas_width > BannerMetrics::STANDARD.canvas_width
+        );
+    }
+
+    #[test]
+    fn a_shortcut_stays_for_the_set_duration() {
+        let mut banner = KeysBanner::default();
+        banner.apply(&KeysAppearance {
+            duration_ms: 4000,
+            ..KeysAppearance::tutorial()
+        });
+        let pressed = Instant::now();
+        banner.show("Ctrl + C".to_string(), pressed);
+        assert!(
+            banner
+                .text_at(pressed + Duration::from_millis(3999))
+                .is_some()
+        );
+        assert!(
+            banner
+                .text_at(pressed + Duration::from_millis(4000))
+                .is_none()
+        );
     }
 }

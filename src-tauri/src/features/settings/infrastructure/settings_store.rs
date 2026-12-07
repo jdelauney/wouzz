@@ -5,7 +5,7 @@ use std::fs;
 use std::io::{self, Write};
 use std::path::PathBuf;
 
-use crate::features::settings::{Settings, SettingsStore};
+use crate::features::settings::{LoadedSettings, Settings, SettingsStore};
 
 const SETTINGS_FILE: &str = "settings.json";
 const TEMP_FILE: &str = "settings.json.tmp";
@@ -40,14 +40,19 @@ impl FileSettingsStore {
 }
 
 impl SettingsStore for FileSettingsStore {
-    fn load(&self) -> Settings {
-        let Ok(text) = self.read_text() else {
-            return Settings::default();
+    fn load_checked(&self) -> LoadedSettings {
+        let text = match self.read_text() {
+            Ok(text) => text,
+            // Premier lancement : pas de fichier, rien d'abîmé.
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                return LoadedSettings::intact(Settings::default());
+            }
+            Err(_) => return LoadedSettings::damaged(),
         };
-        match serde_json::from_str::<Settings>(&text) {
-            Ok(settings) => settings.or_default_if_invalid(),
-            Err(_) => Settings::default(),
-        }
+        serde_json::from_str::<Settings>(&text)
+            .ok()
+            .and_then(Settings::into_valid)
+            .map_or_else(LoadedSettings::damaged, LoadedSettings::intact)
     }
 
     fn save(&self, settings: &Settings) -> io::Result<()> {

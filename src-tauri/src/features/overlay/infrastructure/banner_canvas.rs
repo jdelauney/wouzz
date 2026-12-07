@@ -22,7 +22,7 @@ use windows::core::{PCWSTR, Result, w};
 use super::pixel_surface::PixelSurface;
 use super::ring_bitmap::{TRANSPARENT, to_d2d_color};
 use crate::features::overlay::domain::keys_banner::{
-    BORDER_COLOR, BannerMetrics, FILL_COLOR, FONT_FAMILIES, OUTLINE_COLOR, TEXT_COLOR,
+    Align, BORDER_COLOR, BannerMetrics, FILL_COLOR, FONT_FAMILIES, OUTLINE_COLOR, TEXT_COLOR,
 };
 use crate::features::overlay::domain::ring::Color;
 
@@ -41,11 +41,13 @@ pub struct BannerCanvas {
     dwrite: IDWriteFactory,
     format: IDWriteTextFormat,
     metrics: BannerMetrics,
+    /// De quel côté de la surface le bandeau se range (position choisie dans les Réglages).
+    align: Align,
 }
 
 impl BannerCanvas {
-    /// Surface et police prêtes pour un écran dont l'échelle a produit `metrics`.
-    pub fn create(metrics: BannerMetrics) -> Result<Self> {
+    /// Surface et police prêtes pour un écran dont l'échelle et la taille du texte ont produit `metrics`.
+    pub fn create(metrics: BannerMetrics, align: Align) -> Result<Self> {
         let surface = PixelSurface::create_rect(
             metrics.canvas_width.ceil() as i32,
             metrics.canvas_height.ceil() as i32,
@@ -62,6 +64,7 @@ impl BannerCanvas {
             dwrite,
             format,
             metrics,
+            align,
         })
     }
 
@@ -132,7 +135,7 @@ impl BannerCanvas {
         let width =
             (text_width + 2.0 * (metrics.padding_x + self.edge_width())).min(metrics.canvas_width);
         let height = text_height + 2.0 * (metrics.padding_y + self.edge_width());
-        let left = (metrics.canvas_width - width) / 2.0;
+        let left = self.align.left_in(metrics.canvas_width, width);
         let top = (metrics.canvas_height - height) / 2.0;
         D2D_RECT_F {
             left,

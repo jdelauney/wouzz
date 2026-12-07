@@ -31,6 +31,8 @@ pub enum Notice {
     /// Le micro choisi dans le panneau est introuvable (débranché, identifiant changé) : la voix est
     /// enregistrée avec le micro par défaut de Windows. `name` est le nom que le créateur avait choisi.
     ChosenMicrophoneMissing { name: String },
+    /// Le fichier des réglages était illisible ou hors bornes : Wouzz a repris ceux du « Tutoriel ».
+    SettingsDamaged,
 }
 
 impl Notice {
@@ -47,6 +49,7 @@ impl Notice {
             Self::SystemSoundUnavailable => "Son du PC indisponible",
             Self::ZoomUnavailable => "Zoom indisponible",
             Self::ChosenMicrophoneMissing { .. } => "Micro introuvable",
+            Self::SettingsDamaged => "Réglages réinitialisés",
         }
     }
 
@@ -87,6 +90,9 @@ impl Notice {
             Self::SystemSoundUnavailable => {
                 "Le son du PC n'a pas pu être capté : aucune sortie son n'est disponible. L'enregistrement continue, sans le son du PC."
             }
+            Self::SettingsDamaged => {
+                "Vos réglages étaient illisibles : Wouzz a repris ceux du préréglage Tutoriel."
+            }
             Self::ZoomUnavailable => {
                 "Windows ne permet pas de grossir l'écran pour le moment. Le zoom ne s'est pas allumé ; le reste de Wouzz continue."
             }
@@ -99,7 +105,7 @@ impl Notice {
 mod tests {
     use super::*;
 
-    fn all() -> [Notice; 12] {
+    fn all() -> [Notice; 13] {
         [
             Notice::DiskFullAtStart,
             Notice::DiskFullStopped,
@@ -112,6 +118,7 @@ mod tests {
             Notice::VoiceUnavailable,
             Notice::SystemSoundUnavailable,
             Notice::ZoomUnavailable,
+            Notice::SettingsDamaged,
             missing_microphone("Rode NT-USB"),
         ]
     }
@@ -144,6 +151,12 @@ mod tests {
         let body = Notice::SystemSoundUnavailable.body();
         assert!(body.contains("n'a pas pu être capté"));
         assert!(body.contains("L'enregistrement continue"));
+    }
+
+    #[test]
+    fn damaged_settings_say_the_tutorial_values_were_taken() {
+        let body = Notice::SettingsDamaged.body();
+        assert!(body.contains("illisibles") && body.contains("Tutoriel"));
     }
 
     #[test]

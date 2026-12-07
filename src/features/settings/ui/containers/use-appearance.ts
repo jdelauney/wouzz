@@ -9,6 +9,7 @@ import {
   applySetting,
   commitAppearance,
   fetchAppearance,
+  type KeysPosition,
   resetSection,
   type SectionId,
   type SettingId,
@@ -28,11 +29,21 @@ function withSetting(
   value: SettingValue,
 ): Appearance {
   const ring = { ...appearance.ring };
+  const clicks = { ...appearance.clicks };
+  const keys = { ...appearance.keys };
   if (setting === "ring_color") ring.color = String(value);
   if (setting === "ring_size") ring.size = Number(value);
   if (setting === "ring_thickness") ring.thickness = Number(value);
   if (setting === "ring_opacity") ring.opacity = Number(value);
-  return { ...appearance, ring };
+  if (setting === "clicks_left_color") clicks.left_color = String(value);
+  if (setting === "clicks_right_color") clicks.right_color = String(value);
+  if (setting === "clicks_size") clicks.size = Number(value);
+  if (setting === "clicks_duration") clicks.duration_ms = Number(value);
+  if (setting === "keys_position")
+    keys.position = String(value) as KeysPosition;
+  if (setting === "keys_text_size") keys.text_size = Number(value);
+  if (setting === "keys_duration") keys.duration_ms = Number(value);
+  return { ...appearance, ring, clicks, keys };
 }
 
 export function useAppearance() {

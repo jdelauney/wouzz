@@ -18,6 +18,7 @@ use windows::Win32::UI::HiDpi::{
 use windows::core::Result;
 
 use super::annotation_layer::AnnotationLayer;
+use super::effects_look::EffectsLook;
 use super::frame_pacing::{pump_messages, wait_for_next_frame};
 use super::keys_banner_layer::KeysBannerLayer;
 use super::layered_window::LayeredWindow;
@@ -126,6 +127,8 @@ pub(super) struct OverlayLoop {
     pub(super) base_ring: Ring,
     /// Version des réglages d'apparence dont `base_ring` est tiré.
     pub(super) ring_version: u64,
+    /// Les réglages des ondes de clic, relus quand les Réglages changent.
+    pub(super) look: EffectsLook,
     // Les autres couches sont déclarées avant la fenêtre de l'anneau : celle-ci retire la
     // classe de fenêtre en dernier.
     pub(super) spotlight: SpotlightLayer,
@@ -143,17 +146,21 @@ pub(super) struct OverlayLoop {
 impl OverlayLoop {
     fn new(feeds: &Feeds) -> Result<Self> {
         // Le numéro d'abord, les valeurs ensuite : un changement entre les deux est relu à la 1re image.
-        let ring_version = feeds.appearance.version();
-        let base_ring = Ring::from_appearance(&feeds.appearance.current().ring);
+        let version = feeds.appearance.version();
+        let appearance = feeds.appearance.current();
+        let base_ring = Ring::from_appearance(&appearance.ring);
         // La fenêtre de l'anneau d'abord : elle enregistre la classe que les autres réutilisent.
         let window = LayeredWindow::create(base_ring.canvas_size())?;
+        let mut keys = KeysBannerLayer::create(feeds.field.clone())?;
+        keys.apply(appearance.keys);
         Ok(Self {
             base_ring,
-            ring_version,
+            ring_version: version,
+            look: EffectsLook::new(version, appearance.clicks),
             spotlight: SpotlightLayer::create(Spotlight::default())?,
             annotations: AnnotationLayer::create(feeds.annotations.clone())?,
             waves: WaveLayer::default(),
-            keys: KeysBannerLayer::create(feeds.field.clone())?,
+            keys,
             window,
             rendering: ScaledRing::render(&base_ring, STANDARD_DPI)?,
             is_shown: false,
@@ -181,6 +188,7 @@ impl OverlayLoop {
 
     /// Une image effets actifs : projecteur, annotations, ondes, anneau et bandeau des touches.
     fn draw_active_frame(&mut self, feeds: &Feeds) {
+        self.refresh_effects_look(&feeds.appearance);
         self.draw_spotlight(feeds.effects.shows(Effect::Spotlight));
         self.draw_annotations();
         self.start_waves(&feeds.clicks, feeds.effects.shows(Effect::ClickEffects));
@@ -240,7 +248,7 @@ impl OverlayLoop {
                 x: click.x,
                 y: click.y,
             });
-            self.waves.spawn_click(&click, dpi);
+            self.waves.spawn_click(&click, dpi, &self.look.clicks);
         }
     }
 

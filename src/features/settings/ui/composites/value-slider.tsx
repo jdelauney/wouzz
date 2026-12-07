@@ -10,6 +10,10 @@ type ValueSliderProps = {
   min: number;
   max: number;
   unit: string;
+  /** Pas du curseur ; 1 par défaut. */
+  step?: number;
+  /** Écriture de la valeur (« 2,5 s ») ; sinon « valeur unité ». */
+  format?: (value: number) => string;
   onChange: (value: number) => void;
   onCommit: () => void;
 };
@@ -20,10 +24,12 @@ export function ValueSlider({
   min,
   max,
   unit,
+  step = 1,
+  format,
   onChange,
   onCommit,
 }: ValueSliderProps) {
-  const valueText = `${value} ${unit}`;
+  const valueText = format ? format(value) : `${value} ${unit}`;
   return (
     <div className="grid grid-cols-[8rem_minmax(0,1fr)_4.5rem] items-center gap-4">
       <span className="text-sm text-(--texte)" aria-hidden="true">
@@ -34,7 +40,7 @@ export function ValueSlider({
         valueText={valueText}
         min={min}
         max={max}
-        step={1}
+        step={step}
         value={[value]}
         onValueChange={([next]) => onChange(next)}
         onValueCommit={onCommit}

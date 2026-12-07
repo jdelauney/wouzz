@@ -40,8 +40,34 @@ export type RingAppearance = {
   opacity: number;
 };
 
+/** Les réglages de la rubrique « Effets de clic ». */
+export type ClicksAppearance = {
+  left_color: string;
+  right_color: string;
+  size: number;
+  duration_ms: number;
+};
+
+/** Où le bandeau des touches se pose : quatre valeurs, comme `KeysPosition` côté Rust. */
+export type KeysPosition =
+  | "bottom_center"
+  | "bottom_left"
+  | "bottom_right"
+  | "top_center";
+
+/** Les réglages de la rubrique « Affichage des touches ». */
+export type KeysAppearance = {
+  position: KeysPosition;
+  text_size: number;
+  duration_ms: number;
+};
+
 /** Tous les réglages d'apparence ; une rubrique de plus s'ajoute ici avec sa sous-structure. */
-export type Appearance = { ring: RingAppearance };
+export type Appearance = {
+  ring: RingAppearance;
+  clicks: ClicksAppearance;
+  keys: KeysAppearance;
+};
 
 export type AppearanceView = {
   appearance: Appearance;
@@ -53,10 +79,17 @@ export type SettingId =
   | "ring_color"
   | "ring_size"
   | "ring_thickness"
-  | "ring_opacity";
+  | "ring_opacity"
+  | "clicks_left_color"
+  | "clicks_right_color"
+  | "clicks_size"
+  | "clicks_duration"
+  | "keys_position"
+  | "keys_text_size"
+  | "keys_duration";
 
 /** Les rubriques que « Rétablir » sait ramener (`Section` côté Rust). */
-export type SectionId = "ring";
+export type SectionId = "ring" | "clicks" | "keys";
 
 export type SettingValue = number | string;
 

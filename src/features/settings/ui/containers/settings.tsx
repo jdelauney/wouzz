@@ -1,6 +1,7 @@
 // La fenêtre Réglages : une barre latérale à huit rubriques, la rubrique ouverte à droite, une ligne
 // d'état « Wouzz est actif » en bas. Les réglages de chaque rubrique arrivent avec les tâches
-// suivantes (T53 à T56) ; pour l'instant, « Anneau » est réglable, les autres rubriques montrent leur titre.
+// suivantes (T53 à T56) ; pour l'instant, « Anneau », « Effets de clic » et « Affichage des touches »
+// sont réglables, les autres rubriques montrent leur titre.
 // Chaque valeur du curseur est envoyée au cœur (l'effet suit en direct) ; le fichier n'est écrit qu'à la
 // fin du geste (relâchement, clic sur une pastille, « Rétablir »).
 // Pendant un enregistrement, la page ne propose aucun réglage : « Arrêtez l'enregistrement pour
@@ -12,6 +13,8 @@ import { CATEGORIES, type CategoryId } from "@/features/settings/ui/categories";
 import { SettingsSidebar } from "@/features/settings/ui/composites/settings-sidebar";
 import { SettingsTitleBar } from "@/features/settings/ui/composites/settings-title-bar";
 import { useAppearance } from "@/features/settings/ui/containers/use-appearance";
+import { ClicksSection } from "@/features/settings/ui/sections/clicks-section";
+import { KeysSection } from "@/features/settings/ui/sections/keys-section";
 import { RingSection } from "@/features/settings/ui/sections/ring-section";
 import { notifyWindowReady } from "@/shared/lib/recording-api";
 import {
@@ -115,6 +118,23 @@ export function Settings() {
                   onChange={appearance.change}
                   onCommit={appearance.commit}
                   onReset={() => appearance.reset("ring")}
+                />
+              )}
+              {selected.id === "clicks" && appearance.view && (
+                <ClicksSection
+                  clicks={appearance.view.appearance.clicks}
+                  palette={appearance.view.palette}
+                  onChange={appearance.change}
+                  onCommit={appearance.commit}
+                  onReset={() => appearance.reset("clicks")}
+                />
+              )}
+              {selected.id === "keys" && appearance.view && (
+                <KeysSection
+                  keys={appearance.view.appearance.keys}
+                  onChange={appearance.change}
+                  onCommit={appearance.commit}
+                  onReset={() => appearance.reset("keys")}
                 />
               )}
               {appearance.problem && (

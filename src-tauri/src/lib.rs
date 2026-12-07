@@ -53,8 +53,8 @@ use features::recording::infrastructure::microphone_probe::WasapiProbe;
 use features::recording::infrastructure::screen_watch::ScreenWatch;
 use features::recording::infrastructure::toast_notifier::ToastNotifier;
 use features::recording::{
-    DiskGuard, MicrophoneChoice, MicrophoneGate, MicrophoneOption, Notifier, RecordingService,
-    SharedRecording, SystemSoundOption,
+    DiskGuard, MicrophoneChoice, MicrophoneGate, MicrophoneOption, Notice, Notifier,
+    RecordingService, SharedRecording, SystemSoundOption,
 };
 use features::settings::SettingsService;
 use features::settings::infrastructure::appearance_commands::{
@@ -165,10 +165,15 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let settings = SettingsService::load_from_app_data();
     let effects =
         EffectsState::at_launch(settings.has_effects_at_launch(), &settings.active_preset());
+    let damaged_settings = settings.take_damage_to_report();
     app.manage(settings);
     let started = start_inputs_and_overlay(app, &effects);
     app.manage(effects);
     let notifier: Arc<dyn Notifier> = Arc::new(ToastNotifier::new(app.handle().clone()));
+    // Une seule fois, après le démarrage : le fichier abîmé a déjà été remplacé par les valeurs du « Tutoriel ».
+    if damaged_settings {
+        notifier.notify(Notice::SettingsDamaged);
+    }
     // La place de la bulle et les traces de ses déplacements : la bulle les écrit, l'enregistreur et
     // la fenêtre de fin les lisent.
     let bubble = BubbleTracking::default();
