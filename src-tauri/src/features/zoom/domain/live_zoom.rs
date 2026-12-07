@@ -134,15 +134,14 @@ impl LiveZoom {
 }
 
 /// Décalages à donner à `MagSetFullscreenTransform` pour une vue dont le coin haut-gauche est en
-/// pixels du bureau. La doc Microsoft (Remarks) : « to position the upper-left corner of the magnified
-/// view to the left of the primary monitor, the offsets must be adjusted by the upper-left corner of
-/// the virtual screen and the magnification factor being applied » ; son exemple retire
-/// `(int)(virtualscreen.left / magVal)` (idem pour le haut). Troncature vers zéro, comme le `(int)` du C.
-pub fn api_offsets(frame: ZoomFrame, virtual_origin: (i32, i32)) -> (i32, i32) {
+/// pixels du bureau, sur l'écran du curseur (coin `screen_origin`). La doc Microsoft (Remarks) veut
+/// les décalages ajustés par le coin de l'écran et le grossissement ; son exemple retire
+/// `(int)(virtualscreen.left / magVal)`, valable pour l'écran le plus à gauche. Troncature vers zéro.
+pub fn api_offsets(frame: ZoomFrame, screen_origin: (i32, i32)) -> (i32, i32) {
     let adjust = |offset: i32, origin: i32| offset - (origin as f32 / frame.level) as i32;
     (
-        adjust(frame.offset_x, virtual_origin.0),
-        adjust(frame.offset_y, virtual_origin.1),
+        adjust(frame.offset_x, screen_origin.0),
+        adjust(frame.offset_y, screen_origin.1),
     )
 }
 
@@ -217,19 +216,30 @@ mod tests {
         assert_eq!((frame.offset_x, frame.offset_y), (1920, 0));
     }
 
+    fn frame_at(level: f32, offset_x: i32, offset_y: i32) -> ZoomFrame {
+        ZoomFrame {
+            level,
+            offset_x,
+            offset_y,
+        }
+    }
+
     #[test]
-    fn api_offsets_follow_the_microsoft_multi_monitor_example() {
-        let frame = ZoomFrame {
-            level: 2.0,
-            offset_x: -1500,
-            offset_y: -100,
-        };
-        // Écran principal à droite d'un écran de 1920 px, et 200 px au-dessus : origine (-1920, -200).
-        assert_eq!(api_offsets(frame, (-1920, -200)), (-540, 0));
-        // Division tronquée vers zéro, comme `(int)` en C : -1921 / 2 = -960,5 -> -960.
-        assert_eq!(api_offsets(frame, (-1921, 0)).0, -540);
-        // Un seul écran (ou écran principal en haut à gauche) : rien ne change.
-        assert_eq!(api_offsets(frame, (0, 0)), (-1500, -100));
+    fn api_offsets_subtract_the_origin_of_the_cursor_screen() {
+        // Écran principal (0, 0) : décalages inchangés, à tous les niveaux.
+        assert_eq!(api_offsets(frame_at(2.0, 480, 270), (0, 0)), (480, 270));
+        assert_eq!(api_offsets(frame_at(3.0, 640, 360), (0, 0)), (640, 360));
+        // Écran de 1920 px à gauche (-1920, 0) : -1440 - (-1920 / 2) = -480 ; ×4 : -1800 + 480 = -1320.
+        assert_eq!(
+            api_offsets(frame_at(2.0, -1440, 270), (-1920, 0)),
+            (-480, 270)
+        );
+        assert_eq!(api_offsets(frame_at(4.0, -1800, 270), (-1920, 0)).0, -1320);
+        // Écran de 1920 px à droite (1920, 0) : 2400 - 1920 / 2 = 1440 ; ×3 : 2880 - 640 = 2240.
+        assert_eq!(api_offsets(frame_at(2.0, 2400, 0), (1920, 0)).0, 1440);
+        assert_eq!(api_offsets(frame_at(3.0, 2880, 0), (1920, 0)).0, 2240);
+        // Division tronquée vers zéro, comme `(int)` en C : -1921 / 2 = -960,5 -> -960, donc 0 + 960.
+        assert_eq!(api_offsets(frame_at(2.0, 0, 0), (-1921, 0)).0, 960);
     }
 
     #[test]

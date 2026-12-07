@@ -16,9 +16,6 @@ use windows::Win32::UI::HiDpi::{
 use windows::Win32::UI::Magnification::{
     MagInitialize, MagSetFullscreenTransform, MagUninitialize,
 };
-use windows::Win32::UI::WindowsAndMessaging::{
-    GetSystemMetrics, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN,
-};
 
 use crate::features::overlay::EffectsState;
 use crate::features::overlay::infrastructure::screen::{cursor_position, monitor_bounds};
@@ -170,7 +167,7 @@ impl Driver<'_> {
         };
         let frame = self.zoom.frame(screen.0, screen.1);
         // La vue publiée reste en pixels du bureau ; seule l'API reçoit les décalages convertis.
-        let (offset_x, offset_y) = api_offsets(frame, virtual_screen_origin());
+        let (offset_x, offset_y) = api_offsets(frame, (screen.1.left, screen.1.top));
         let applied = self
             .session
             .as_ref()
@@ -220,17 +217,6 @@ fn run(
         let elapsed = last.elapsed();
         last = Instant::now();
         driver.step(elapsed);
-    }
-}
-
-/// Coin haut-gauche du bureau virtuel (tous les écrans), en pixels : l'origine dont l'API a besoin.
-fn virtual_screen_origin() -> (i32, i32) {
-    // SAFETY : appel Win32 sans pointeur, sans état.
-    unsafe {
-        (
-            GetSystemMetrics(SM_XVIRTUALSCREEN),
-            GetSystemMetrics(SM_YVIRTUALSCREEN),
-        )
     }
 }
 
