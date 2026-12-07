@@ -102,4 +102,11 @@ impl LaunchSwitches {
         }
         content
     }
+
+    /// La bulle caméra s'est arrêtée à `is_on` sans que le créateur la touche (webcam absente, débranchée,
+    /// refusée ou occupée) : elle redevient « non touchée » à sa position réelle. Le son du PC n'est pas
+    /// concerné, et le préréglage n'est pas déplacé.
+    pub fn settle_camera(&mut self, is_on: bool) {
+        self.camera = Some(is_on);
+    }
 }

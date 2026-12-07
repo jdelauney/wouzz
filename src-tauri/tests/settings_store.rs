@@ -10,7 +10,7 @@ use wouzz_lib::features::settings::{Settings, SettingsService, SettingsStore};
 
 fn assert_first_launch_with_tutorial(service: &SettingsService) {
     assert!(service.is_onboarding_needed());
-    assert_eq!(service.active_preset(), Preset::tutorial());
+    assert_eq!(service.builtin_preset(), Preset::tutorial());
 }
 
 // US-007-2 – Relance après l'accueil : pas d'accueil, « Tutoriel » toujours actif
@@ -22,7 +22,7 @@ fn relaunch_after_onboarding_shows_no_onboarding_and_keeps_tutorial() {
     let relaunched = folder.service();
 
     assert!(!relaunched.is_onboarding_needed());
-    assert_eq!(relaunched.active_preset(), Preset::tutorial());
+    assert_eq!(relaunched.builtin_preset(), Preset::tutorial());
     assert!(!folder.0.join("settings.json.tmp").exists());
 }
 
@@ -76,7 +76,7 @@ fn possible_preset_name_is_kept_and_tutorial_stays_the_active_preset_meanwhile()
 
     assert!(!service.is_onboarding_needed());
     assert_eq!(service.active_preset_name(), "Formation");
-    assert_eq!(service.active_preset(), Preset::tutorial());
+    assert_eq!(service.builtin_preset(), Preset::tutorial());
 }
 
 #[test]

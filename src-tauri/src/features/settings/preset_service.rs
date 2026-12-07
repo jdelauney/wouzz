@@ -234,17 +234,14 @@ impl PresetService {
         })
     }
 
-    /// La bulle caméra a fini de suivre le préréglage choisi : sa position réelle devient la référence du
-    /// « (modifié) ». Une bulle occupée ou une webcam absente ne fait ainsi pas apparaître « (modifié) ».
+    /// La bulle caméra a fini de suivre le préréglage choisi, ou s'est fermée d'elle-même : elle redevient
+    /// « non touchée » à sa position réelle. La référence du préréglage ne bouge pas : « (modifié) » ne
+    /// compte pas la bulle, et « Mettre à jour » garde la caméra enregistrée.
     pub fn settle_camera_switch(&self, is_on: bool) {
-        if let Some(reference) = self
-            .baseline
+        self.launch
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
-            .as_mut()
-        {
-            reference.effects.camera = is_on;
-        }
+            .settle_camera(is_on);
     }
 
     fn keep_active_name(settings: &SettingsService, name: &str) -> std::io::Result<()> {

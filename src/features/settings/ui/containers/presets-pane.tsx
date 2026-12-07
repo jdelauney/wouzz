@@ -20,7 +20,7 @@ const READ_FAILED = "Les préréglages n'ont pas pu être lus.";
 const SAVE_FAILED = "Le préréglage n'a pas pu être enregistré.";
 
 type SetView = (view: PresetsView) => void;
-type SetProblem = (message: string) => void;
+type SetProblem = (message: string | null) => void;
 /** Une action du cœur : rend le message de refus, `null` si elle a réussi. */
 type Run = (action: () => Promise<PresetsView>) => Promise<string | null>;
 
@@ -52,7 +52,10 @@ function watchPresets(onView: SetView, onProblem: SetProblem): () => void {
   const read = () =>
     fetchPresets()
       .then((fresh) => {
-        if (!isCancelled) onView(fresh);
+        if (isCancelled) return;
+        // Une lecture réussie efface l'échec précédent, même quand la liste était déjà affichée.
+        onProblem(null);
+        onView(fresh);
       })
       .catch((error: unknown) => {
         console.error("réglages : préréglages illisibles", error);
@@ -88,13 +91,14 @@ function usePresetActions(setView: SetView) {
   const [isSaving, setIsSaving] = useState(false);
   const [listProblem, setListProblem] = useState<string | null>(null);
 
+  /** Une nouvelle action efface le refus précédent de la liste. */
   const run: Run = (action) => {
+    setListProblem(null);
     setIsSaving(true);
     return settle(action, setView).finally(() => setIsSaving(false));
   };
   /** Choisir ou mettre à jour : un refus revient sous la liste. */
   const runInList = (action: () => Promise<PresetsView>) => {
-    setListProblem(null);
     run(action).then(setListProblem);
   };
   const choose = (preset: string) => runInList(() => choosePreset(preset));
@@ -140,21 +144,24 @@ export function PresetsPane() {
   const form = usePresetForm(actions.run);
   if (view === null) return <PresetsReadState problem={readProblem} />;
   return (
-    <PresetsSection
-      names={view.names}
-      active={view.active}
-      isModified={view.modified}
-      max={view.max}
-      name={form.name}
-      problem={form.problem}
-      listProblem={actions.listProblem}
-      isSaving={actions.isSaving}
-      onNameChange={form.changeName}
-      onSave={form.save}
-      onChoose={actions.choose}
-      onUpdate={actions.update}
-      onRename={actions.rename}
-      onDelete={actions.remove}
-    />
+    <>
+      <PresetsReadState problem={readProblem} />
+      <PresetsSection
+        names={view.names}
+        active={view.active}
+        isModified={view.modified}
+        max={view.max}
+        name={form.name}
+        problem={form.problem}
+        listProblem={actions.listProblem}
+        isSaving={actions.isSaving}
+        onNameChange={form.changeName}
+        onSave={form.save}
+        onChoose={actions.choose}
+        onUpdate={actions.update}
+        onRename={actions.rename}
+        onDelete={actions.remove}
+      />
+    </>
   );
 }

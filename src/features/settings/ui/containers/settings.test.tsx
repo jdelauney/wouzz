@@ -648,5 +648,99 @@ describe("Settings", () => {
 
       expect(await screen.findByText("<b>gras</b>")).toBeDefined();
     });
+
+    it("une relecture refusée montre son message sous la liste déjà affichée, et une relecture réussie l'efface", async () => {
+      // Deux écouteurs s'inscrivent : celui des préréglages et celui de l'aspect (use-appearance).
+      // Déclencher les deux ne change que la relecture de l'aspect, réussie ici.
+      const listeners: Array<() => void> = [];
+      vi.mocked(api.listenPresetsChanged).mockImplementation((onChange) => {
+        listeners.push(onChange);
+        return Promise.resolve(() => {});
+      });
+      vi.mocked(api.fetchPresets).mockResolvedValueOnce(WITH_ONE);
+      await showSettings(false);
+      await screen.findByRole("list", { name: "Préréglages" });
+      vi.mocked(api.fetchPresets).mockRejectedValueOnce("panne");
+      vi.spyOn(console, "error").mockImplementation(() => {});
+
+      act(() => {
+        for (const listen of listeners) listen();
+      });
+
+      expect((await screen.findByRole("alert")).textContent).toBe(
+        "Les préréglages n'ont pas pu être lus.",
+      );
+      expect(screen.getByRole("list", { name: "Préréglages" })).toBeDefined();
+
+      vi.mocked(api.fetchPresets).mockResolvedValueOnce(WITH_ONE);
+      act(() => {
+        for (const listen of listeners) listen();
+      });
+
+      await vi.waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+    });
+
+    it("« Renommer » et « Supprimer » effacent le refus de « Choisir » affiché sous la liste", async () => {
+      vi.mocked(api.fetchPresets).mockResolvedValueOnce(WITH_ONE);
+      vi.mocked(api.choosePreset).mockRejectedValueOnce(
+        "Ce préréglage n'existe plus.",
+      );
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      await showSettings(false);
+      fireEvent.click(
+        await screen.findByRole("button", {
+          name: "Choisir le préréglage Formation en salle",
+        }),
+      );
+      expect(await screen.findByRole("alert")).toBeDefined();
+
+      fireEvent.click(
+        screen.getByRole("button", {
+          name: "Renommer le préréglage Formation en salle",
+        }),
+      );
+      vi.mocked(api.renamePreset).mockResolvedValueOnce({
+        ...WITH_ONE,
+        names: ["Tutoriel", "Formation"],
+      });
+      fireEvent.change(
+        screen.getByRole("textbox", {
+          name: "Nouveau nom du préréglage Formation en salle",
+        }),
+        { target: { value: "Formation" } },
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Renommer" }));
+      await vi.waitFor(() =>
+        expect(
+          screen.queryByRole("textbox", { name: /Nouveau nom/ }),
+        ).toBeNull(),
+      );
+      expect(screen.queryByRole("alert")).toBeNull();
+
+      vi.mocked(api.choosePreset).mockRejectedValueOnce(
+        "Ce préréglage n'existe plus.",
+      );
+      fireEvent.click(
+        screen.getByRole("button", { name: "Choisir le préréglage Formation" }),
+      );
+      expect(await screen.findByRole("alert")).toBeDefined();
+
+      vi.mocked(api.deletePreset).mockResolvedValueOnce({
+        ...WITH_ONE,
+        names: ["Tutoriel"],
+      });
+      fireEvent.click(
+        screen.getByRole("button", {
+          name: "Supprimer le préréglage Formation",
+        }),
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Supprimer" }));
+      await vi.waitFor(() =>
+        expect(
+          screen.getByRole("list", { name: "Préréglages" }).textContent,
+        ).toBe("TutorielActif"),
+      );
+      expect(screen.queryByRole("alert")).toBeNull();
+    });
   });
 });

@@ -84,18 +84,20 @@ pub(super) fn tell_settings_presets_changed<R: Runtime>(app: &AppHandle<R>) {
 }
 
 /// La bulle s'est fermée d'elle-même (webcam absente ou refusée) : son interrupteur, déjà remis sur coupé,
-/// devient la référence du « (modifié) ». Le créateur n'a rien changé, donc rien n'est signalé.
+/// redevient « non touché » à sa position réelle, sans déplacer le préréglage. Le créateur n'a rien changé,
+/// donc rien n'est signalé.
 pub(super) fn settle_camera_after_problem<R: Runtime>(app: &AppHandle<R>) {
     if let Some(camera) = app.try_state::<CameraBubble>() {
         app.state::<PresetService>()
             .settle_camera_switch(camera.is_switch_on());
     }
+    tell_settings_presets_changed(app);
 }
 
 /// La bulle caméra suit le préréglage : l'interrupteur change aussitôt, la fenêtre et la webcam suivent
 /// sur un fil à part. Une ouverture ou fermeture déjà en cours n'est pas doublée. La référence du
-/// « (modifié) » prend la position réelle de la bulle : tout de suite si elle ne bouge pas, et à la fin
-/// de son action sinon.
+/// « (modifié) » ne la compte plus tant qu'elle n'est pas touchée : elle prend sa position réelle, tout de
+/// suite si elle ne bouge pas, et à la fin de son action sinon.
 fn follow_camera(app: &AppHandle<Wry>, camera: &CameraBubble, wanted: bool, publish: Publish) {
     if !camera.is_busy() && camera.is_switch_on() != wanted {
         camera.toggle_switch();

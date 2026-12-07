@@ -125,7 +125,8 @@ impl SettingsService {
         !self.snapshot().onboarding_done
     }
 
-    pub fn active_preset(&self) -> Preset {
+    /// Le préréglage intégré du nom actif, ou « Tutoriel » si le nom actif n'est pas intégré (préréglage du créateur).
+    pub fn builtin_preset(&self) -> Preset {
         self.snapshot().builtin_preset()
     }
 
@@ -142,10 +143,6 @@ impl SettingsService {
     /// Effets montrés dès le lancement, sauf pendant l'accueil (« Terminer » les allume).
     pub fn effects_at_launch(&self, active: &PresetContent) -> bool {
         !self.is_onboarding_needed() && active.has_effects()
-    }
-
-    pub fn has_effects_at_launch(&self) -> bool {
-        self.effects_at_launch(&self.active_preset().content())
     }
 
     /// Mémorise la fin de l'accueil : écrit d'abord, retient ensuite, pour que l'état en mémoire

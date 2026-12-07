@@ -195,7 +195,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let active = presets.settle_active(&settings);
     let effects = EffectsState::at_launch(
         settings.effects_at_launch(&active),
-        &settings.active_preset(),
+        &settings.builtin_preset(),
     );
     LiveSettings::apply_effect_switches(&effects, &active.effects);
     let damaged_settings = settings.take_damage_to_report();
