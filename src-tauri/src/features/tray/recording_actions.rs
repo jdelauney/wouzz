@@ -8,7 +8,7 @@ use tauri::{AppHandle, Manager, Runtime};
 
 use super::menu_items::recording_label;
 use super::{MenuControls, TOOLTIP_RECORDING, TRAY_ID};
-use crate::features::input::infrastructure::hotkey::RecordingHotkey;
+use crate::features::input::infrastructure::hotkey::GlobalHotkeys;
 use crate::features::recording::{RecorderError, RecordingService, SessionError, ToggleOutcome};
 
 const TOOLTIP_START_FAILED: &str =
@@ -105,7 +105,7 @@ pub(super) fn quit_wouzz<R: Runtime>(app: &AppHandle<R>, service: &RecordingServ
     let app = app.clone();
     let service = service.clone();
     thread::spawn(move || {
-        if let Some(hotkey) = app.try_state::<RecordingHotkey>() {
+        if let Some(hotkey) = app.try_state::<GlobalHotkeys>() {
             hotkey.stop();
         }
         service.close_windows();

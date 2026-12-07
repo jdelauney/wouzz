@@ -12,7 +12,7 @@ pub mod features {
 mod startup;
 
 use features::input::infrastructure::focus_watcher::UiaFocusWatcher;
-use features::input::infrastructure::hotkey::RecordingHotkey;
+use features::input::infrastructure::hotkey::GlobalHotkeys;
 use features::input::infrastructure::keyboard_hook::KeyboardHook;
 use features::input::infrastructure::mouse_hook::MouseHook;
 use features::overlay::EffectsState;
@@ -127,7 +127,7 @@ fn finish_recording_on_exit(app: &tauri::AppHandle) {
 /// Tauri quitte par `std::process::exit` : `Drop` ne tourne pas, on arrête les hooks puis le calque ici.
 fn stop_features(app: &tauri::AppHandle) {
     // Le raccourci d'abord : plus aucune prise ne peut démarrer pendant la finalisation.
-    if let Some(hotkey) = app.try_state::<RecordingHotkey>() {
+    if let Some(hotkey) = app.try_state::<GlobalHotkeys>() {
         hotkey.stop();
     }
     finish_recording_on_exit(app);

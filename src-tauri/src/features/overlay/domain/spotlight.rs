@@ -3,6 +3,8 @@
 // Le fondu (environ 0,2 s) est un calcul pur : la progression part de sa valeur courante vers 1
 // (allumé) ou 0 (éteint), donc deux pressions très rapprochées ne font pas clignoter l'écran.
 
+use std::time::Instant;
+
 /// Rayon du cercle clair, en pixels à 100 % d'échelle.
 const DEFAULT_RADIUS: f32 = 160.0;
 /// Durée d'un fondu complet, de l'écran normal à l'écran assombri (ou l'inverse).
@@ -36,14 +38,42 @@ impl Default for Spotlight {
     }
 }
 
-/// Progression du fondu après `elapsed_secs` secondes, vers 1 si le projecteur est allumé, vers 0
-/// sinon. Part toujours de la progression courante.
-pub fn advance_fade(progress: f32, is_on: bool, elapsed_secs: f32) -> f32 {
-    let step = elapsed_secs / FADE_DURATION_SECS;
-    if is_on {
-        (progress + step).min(1.0)
-    } else {
-        (progress - step).max(0.0)
+/// Fondu du projecteur : la progression (0 = écran normal, 1 = assombri) part de sa valeur
+/// courante vers 1 si le projecteur est allumé, vers 0 sinon, au rythme de `FADE_DURATION_SECS`.
+/// Il retient le dernier instant reçu pour mesurer le temps écoulé entre deux images.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct SpotlightFade {
+    progress: f32,
+    last_tick: Option<Instant>,
+}
+
+impl SpotlightFade {
+    /// Avance le fondu jusqu'à l'instant `now` (la première image n'avance de rien).
+    pub fn advance(&mut self, is_on: bool, now: Instant) {
+        let elapsed = self
+            .last_tick
+            .replace(now)
+            .map_or(0.0, |previous| now.duration_since(previous).as_secs_f32());
+        self.advance_by(is_on, elapsed);
+    }
+
+    /// Avance le fondu de `elapsed_secs` secondes.
+    pub fn advance_by(&mut self, is_on: bool, elapsed_secs: f32) {
+        let step = elapsed_secs / FADE_DURATION_SECS;
+        self.progress = if is_on {
+            (self.progress + step).min(1.0)
+        } else {
+            (self.progress - step).max(0.0)
+        };
+    }
+
+    pub fn progress(&self) -> f32 {
+        self.progress
+    }
+
+    /// L'écran est revenu à la normale : plus rien à assombrir.
+    pub fn is_clear(&self) -> bool {
+        self.progress <= 0.0
     }
 }
 
@@ -70,19 +100,40 @@ impl Spotlight {
 mod tests {
     use super::*;
 
+    fn fade_after(is_on: bool, progress: f32, elapsed_secs: f32) -> SpotlightFade {
+        let mut fade = SpotlightFade {
+            progress,
+            last_tick: None,
+        };
+        fade.advance_by(is_on, elapsed_secs);
+        fade
+    }
+
     #[test]
     fn fade_in_takes_about_a_fifth_of_a_second() {
-        let halfway = advance_fade(0.0, true, 0.1);
-        assert!((halfway - 0.5).abs() < 1e-6);
-        assert_eq!(advance_fade(halfway, true, 0.5), 1.0);
+        let halfway = fade_after(true, 0.0, 0.1);
+        assert!((halfway.progress() - 0.5).abs() < 1e-6);
+        assert_eq!(fade_after(true, halfway.progress(), 0.5).progress(), 1.0);
     }
 
     #[test]
     fn fade_turns_around_from_the_current_value() {
-        let rising = advance_fade(0.0, true, 0.1);
-        let falling = advance_fade(rising, false, 0.05);
-        assert!((falling - 0.25).abs() < 1e-6);
-        assert_eq!(advance_fade(falling, false, 1.0), 0.0);
+        let rising = fade_after(true, 0.0, 0.1);
+        let falling = fade_after(false, rising.progress(), 0.05);
+        assert!((falling.progress() - 0.25).abs() < 1e-6);
+        let cleared = fade_after(false, falling.progress(), 1.0);
+        assert_eq!(cleared.progress(), 0.0);
+        assert!(cleared.is_clear());
+    }
+
+    #[test]
+    fn fade_measures_time_between_two_instants() {
+        let start = Instant::now();
+        let mut fade = SpotlightFade::default();
+        fade.advance(true, start);
+        assert_eq!(fade.progress(), 0.0);
+        fade.advance(true, start + std::time::Duration::from_millis(100));
+        assert!((fade.progress() - 0.5).abs() < 1e-3);
     }
 
     #[test]

@@ -8,6 +8,7 @@ use windows::Win32::Graphics::Gdi::HDC;
 use windows::core::Result;
 
 use super::pixel_surface::PixelSurface;
+use super::screen::STANDARD_DPI;
 use crate::features::overlay::domain::ring::{Color, Ring};
 
 pub(super) const TRANSPARENT: D2D1_COLOR_F = D2D1_COLOR_F {
@@ -74,5 +75,20 @@ pub(super) fn to_d2d_color(color: Color) -> D2D1_COLOR_F {
         g: f32::from(color.green) / 255.0,
         b: f32::from(color.blue) / 255.0,
         a: 1.0,
+    }
+}
+
+/// Anneau et son image, pour l'échelle d'un écran donné.
+pub struct ScaledRing {
+    pub dpi: u32,
+    pub ring: Ring,
+    pub bitmap: RingBitmap,
+}
+
+impl ScaledRing {
+    pub fn render(base: &Ring, dpi: u32) -> Result<Self> {
+        let ring = base.scaled(dpi as f32 / STANDARD_DPI as f32);
+        let bitmap = RingBitmap::render(&ring)?;
+        Ok(Self { dpi, ring, bitmap })
     }
 }

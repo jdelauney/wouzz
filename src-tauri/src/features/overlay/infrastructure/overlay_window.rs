@@ -23,7 +23,7 @@ use windows::core::Result;
 
 use super::keys_banner_layer::KeysBannerLayer;
 use super::layered_window::LayeredWindow;
-use super::ring_bitmap::RingBitmap;
+use super::ring_bitmap::ScaledRing;
 use super::screen::{STANDARD_DPI, cursor_position, is_cursor_visible, monitor_dpi};
 use super::spotlight_layer::SpotlightLayer;
 use super::wave_layer::WaveLayer;
@@ -117,21 +117,6 @@ fn run(
         Err(error) => {
             let _ = ready.send(Err(error.to_string()));
         }
-    }
-}
-
-/// Anneau et son image, pour l'échelle d'un écran donné.
-struct ScaledRing {
-    dpi: u32,
-    ring: Ring,
-    bitmap: RingBitmap,
-}
-
-impl ScaledRing {
-    fn render(base: &Ring, dpi: u32) -> Result<Self> {
-        let ring = base.scaled(dpi as f32 / STANDARD_DPI as f32);
-        let bitmap = RingBitmap::render(&ring)?;
-        Ok(Self { dpi, ring, bitmap })
     }
 }
 
@@ -240,6 +225,8 @@ impl OverlayLoop {
         };
         if !is_cursor_visible() {
             self.hide();
+            // Le projecteur, lui, reste affiché : il doit continuer à être remis sous les autres.
+            self.raise_if_due();
             return;
         }
         self.rescale_for(monitor_dpi(cursor));

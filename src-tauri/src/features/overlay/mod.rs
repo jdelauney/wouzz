@@ -15,6 +15,7 @@ pub mod domain {
 
 pub mod infrastructure {
     pub mod banner_canvas;
+    pub mod dark_window;
     pub mod keys_banner_layer;
     pub mod layered_window;
     pub mod overlay_window;
@@ -85,5 +86,33 @@ impl SpotlightState {
     /// Inverse l'état d'un seul geste et renvoie le nouvel état.
     pub fn toggle(&self) -> bool {
         !self.is_on.fetch_xor(true, Ordering::Relaxed)
+    }
+
+    /// Règle du raccourci : effets coupés, il n'allume rien. Renvoie le nouvel état du projecteur.
+    pub fn toggle_if(&self, effects_active: bool) -> bool {
+        if effects_active {
+            self.toggle()
+        } else {
+            self.is_on()
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn shortcut_toggles_the_spotlight_when_effects_are_active() {
+        let state = SpotlightState::default();
+        assert!(state.toggle_if(true));
+        assert!(!state.toggle_if(true));
+    }
+
+    #[test]
+    fn shortcut_lights_nothing_when_effects_are_off() {
+        let state = SpotlightState::default();
+        assert!(!state.toggle_if(false));
+        assert!(!state.is_on());
     }
 }

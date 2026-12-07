@@ -5,7 +5,7 @@
 use crate::features::input::domain::field_state::SharedFieldState;
 use crate::features::input::domain::typing_option::TypingOption;
 use crate::features::input::infrastructure::focus_watcher::UiaFocusWatcher;
-use crate::features::input::infrastructure::hotkey::RecordingHotkey;
+use crate::features::input::infrastructure::hotkey::GlobalHotkeys;
 use crate::features::input::infrastructure::keyboard_hook::KeyboardHook;
 use crate::features::input::infrastructure::mouse_hook::MouseHook;
 use crate::features::input::{ClickEvent, KeyEvent};
@@ -121,33 +121,33 @@ pub(crate) fn start_menu_protection(app: &tauri::App) {
     }
 }
 
-/// Raccourcis Ctrl + Maj + R (enregistrement) et Ctrl + Maj + S (projecteur). Si Ctrl + Maj + R est
-/// déjà pris, le menu de l'icône reste utilisable ; l'infobulle le dit (`StartupStatus`) et une
-/// notification le dit une fois. Ctrl + Maj + S pris ailleurs n'empêche rien d'autre.
+/// Raccourcis Ctrl + Maj + R (enregistrement) et Ctrl + Maj + S (projecteur), posés indépendamment :
+/// chacun déjà pris ailleurs est dit par sa propre notification, sans gêner l'autre. Renvoie `true`
+/// si Ctrl + Maj + R est posé ; sinon le menu de l'icône reste utilisable et l'infobulle le dit
+/// (`StartupStatus`).
 pub(crate) fn start_hotkey(app: &tauri::App, notifier: &dyn Notifier) -> bool {
     let recording_handle = app.handle().clone();
     let spotlight_handle = app.handle().clone();
-    match RecordingHotkey::start(
+    let (hotkeys, status) = GlobalHotkeys::start(
         move || crate::features::tray::toggle_recording_from_hotkey(&recording_handle),
         move || toggle_spotlight(&spotlight_handle),
-    ) {
-        Ok(hotkey) => {
-            if !hotkey.has_spotlight() {
-                eprintln!("raccourci Ctrl + Maj + S indisponible : déjà pris");
-                notifier.notify(Notice::SpotlightHotkeyTaken);
-            }
-            app.manage(hotkey);
-            true
-        }
-        Err(reason) => {
-            eprintln!("raccourci Ctrl + Maj + R indisponible : {reason}");
-            notifier.notify(Notice::HotkeyTaken);
-            false
-        }
+    );
+    if let Err(reason) = &status.recording {
+        eprintln!("raccourci Ctrl + Maj + R indisponible : {reason}");
+        notifier.notify(Notice::HotkeyTaken);
     }
+    if let Err(reason) = &status.spotlight {
+        eprintln!("raccourci Ctrl + Maj + S indisponible : {reason}");
+        notifier.notify(Notice::SpotlightHotkeyTaken);
+    }
+    if let Some(hotkeys) = hotkeys {
+        app.manage(hotkeys);
+    }
+    status.recording.is_ok()
 }
 
-/// Allume ou éteint le projecteur. Effets coupés : le raccourci n'allume rien.
+/// Allume ou éteint le projecteur ; la règle « effets coupés : rien ne s'allume » est celle de
+/// `SpotlightState::toggle_if`.
 fn toggle_spotlight(app: &tauri::AppHandle) {
     let (Some(effects), Some(spotlight)) = (
         app.try_state::<EffectsState>(),
@@ -155,7 +155,5 @@ fn toggle_spotlight(app: &tauri::AppHandle) {
     ) else {
         return;
     };
-    if effects.is_active() {
-        spotlight.toggle();
-    }
+    spotlight.toggle_if(effects.is_active());
 }
