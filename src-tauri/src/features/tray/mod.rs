@@ -1,25 +1,15 @@
-// Icône de Wouzz près de l'horloge : le clic gauche ouvre le panneau (`panel_window`), le clic droit
-// ouvre le menu de secours : démarrer ou arrêter l'enregistrement, quitter.
-// Provisoire jusqu'à T47 : les cases du menu (effets, bulle caméra, frappe, son du PC, sous-titres)
-// y restent, le temps qu'elles passent au panneau.
-// Le menu ne connaît pas le calque : il ne touche qu'à l'état partagé des effets et à l'option
-// « Afficher aussi la frappe » (en mémoire seulement : décochée à chaque lancement).
-
-use std::sync::atomic::AtomicBool;
+// Icône de Wouzz près de l'horloge : le clic gauche ouvre le panneau (`panel_window`), qui pilote
+// tout ; le clic droit ouvre le menu de secours : démarrer ou arrêter l'enregistrement, quitter.
+// Les contrôles ne connaissent pas le calque : ils ne touchent qu'à l'état partagé des effets et à
+// l'option « Afficher la frappe » (en mémoire seulement : décochée à chaque lancement).
 
 use crate::features::camera::CameraBubble;
 use crate::features::captions::CaptionOption;
-use crate::features::captions::infrastructure::model_window::{CaptionModelWindow, ModelOrigin};
 use crate::features::input::TypingOption;
 use crate::features::overlay::EffectsState;
 use crate::features::recording::infrastructure::screen_watch::ScreenWatch;
 use crate::features::recording::{RecordingService, SystemSoundOption};
-use crate::features::settings::SettingsService;
-use menu_items::{
-    ID_QUIT, ID_TOGGLE_CAMERA_BUBBLE, ID_TOGGLE_CAPTIONS, ID_TOGGLE_EFFECTS, ID_TOGGLE_PAUSE,
-    ID_TOGGLE_RECORDING, ID_TOGGLE_SYSTEM_SOUND, ID_TOGGLE_TYPING, InitialState, MenuItems,
-    system_sound_label, toggle_label,
-};
+use menu_items::{ID_QUIT, ID_TOGGLE_RECORDING, MenuItems};
 use recording_actions::{quit_wouzz, run_recording_action};
 use tauri::menu::{Menu, MenuEvent};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
@@ -27,12 +17,14 @@ use tauri::{AppHandle, Manager, Runtime};
 
 pub use menu_protection::MenuCaptureGuard;
 pub use panel_state::{panel_action, panel_snapshot};
+pub use panel_toggles::refresh_camera_check;
 pub use panel_window::{PanelWindow, close_panel, panel_preset, quit_from_panel};
 
 mod menu_items;
 mod menu_protection;
 mod panel_placement;
 mod panel_state;
+mod panel_toggles;
 mod panel_window;
 mod recording_actions;
 
@@ -70,7 +62,8 @@ fn tooltip(status: StartupStatus) -> &'static str {
     }
 }
 
-/// Ce que le menu change : les effets, l'option de frappe, le son du PC, l'enregistrement, et leurs entrées.
+/// Ce que le panneau et le menu changent : les effets, la frappe, le son du PC, les sous-titres,
+/// la bulle caméra, l'enregistrement, et les entrées du menu de secours.
 struct MenuControls<R: Runtime> {
     effects: EffectsState,
     typing: TypingOption,
@@ -91,15 +84,7 @@ pub fn start<R: Runtime>(app: &AppHandle<R>, status: StartupStatus) -> tauri::Re
     let captions = app.state::<CaptionOption>().inner().clone();
     let service = app.state::<RecordingService>().inner().clone();
     let camera = app.state::<CameraBubble>().inner().clone();
-    let items = MenuItems::new(
-        app,
-        &InitialState {
-            effects_active: effects.is_active(),
-            typing_enabled: typing.is_enabled(),
-            system_sound_enabled: system_sound.is_enabled(),
-            captions_enabled: captions.is_enabled(),
-        },
-    )?;
+    let items = MenuItems::new(app)?;
     let menu = items.menu(app)?;
     // Les contrôles restent dans l'état de l'app : la barre d'enregistrement passe par eux aussi.
     app.manage(MenuControls {
@@ -158,19 +143,14 @@ fn open_panel_on_left_click<R: Runtime>(app: &AppHandle<R>, event: &TrayIconEven
     }
 }
 
-/// Les événements du menu arrivent l'un après l'autre sur le fil principal : deux choix rapides
-/// donnent donc un seul état final, et les entrées sont toujours relues depuis cet état.
+/// Les événements du menu de secours arrivent l'un après l'autre sur le fil principal : deux choix
+/// rapides donnent donc un seul état final, et l'entrée est toujours relue depuis cet état.
 fn handle_menu_event<R: Runtime>(
     app: &AppHandle<R>,
     event: &MenuEvent,
     controls: &MenuControls<R>,
 ) {
     match event.id().as_ref() {
-        ID_TOGGLE_EFFECTS => toggle_effects(app, controls),
-        ID_TOGGLE_CAMERA_BUBBLE => toggle_camera_bubble(app, controls),
-        ID_TOGGLE_TYPING => toggle_typing(app, controls),
-        ID_TOGGLE_SYSTEM_SOUND => toggle_system_sound(controls),
-        ID_TOGGLE_CAPTIONS => toggle_captions(app, controls),
         ID_TOGGLE_RECORDING => {
             // Le curseur est sur l'icône : l'écran enregistré est celui où le créateur travaillait.
             let screen = app
@@ -178,126 +158,8 @@ fn handle_menu_event<R: Runtime>(
                 .and_then(|watch| watch.working_screen());
             run_recording_action(app, move |service| service.toggle_on(screen));
         }
-        ID_TOGGLE_PAUSE => run_recording_action(app, RecordingService::toggle_pause),
         ID_QUIT => quit_wouzz(app, &controls.service),
         _ => {}
-    }
-}
-
-/// Coupe ou réactive les effets ; le libellé du menu suit l'état. La bulle caméra suit aussi :
-/// effets coupés, elle disparaît (la webcam s'éteint) ; rétablis, elle revient si la case est cochée.
-fn toggle_effects<R: Runtime>(app: &AppHandle<R>, controls: &MenuControls<R>) {
-    let is_active = controls.effects.toggle();
-    if let Err(error) = controls.items.effects.set_text(toggle_label(is_active)) {
-        eprintln!("Mise à jour du menu impossible : {error}");
-    }
-    run_camera_action(app, controls, CameraBubble::sync_with_effects);
-    panel_state::publish(app);
-}
-
-/// Active ou coupe « Afficher aussi la frappe ». La case du menu se recale sur l'état en mémoire,
-/// qui fait foi (elle se coche d'elle-même au clic) ; le panneau reçoit le nouvel état.
-fn toggle_typing<R: Runtime>(app: &AppHandle<R>, controls: &MenuControls<R>) {
-    let is_enabled = controls.typing.toggle();
-    if let Err(error) = controls.items.typing.set_checked(is_enabled) {
-        eprintln!("Mise à jour du menu impossible : {error}");
-    }
-    panel_state::publish(app);
-}
-
-/// Allume ou éteint la bulle caméra (case du menu).
-fn toggle_camera_bubble<R: Runtime>(app: &AppHandle<R>, controls: &MenuControls<R>) {
-    run_camera_action(app, controls, |camera| {
-        camera.toggle();
-    });
-}
-
-/// Créer la WebView2 de la bulle bloque le fil qui la crée (et se bloque elle-même sur le fil
-/// principal, où tourne ce menu) : le travail part sur un fil à part, puis la case se recale sur
-/// l'état réel (elle se décoche si la bulle n'a pas pu s'ouvrir).
-fn run_camera_action<R: Runtime>(
-    app: &AppHandle<R>,
-    controls: &MenuControls<R>,
-    action: impl FnOnce(&CameraBubble) + Send + 'static,
-) {
-    let camera = controls.camera.clone();
-    let app = app.clone();
-    std::thread::spawn(move || {
-        action(&camera);
-        set_camera_check(&app, &camera);
-    });
-}
-
-fn set_camera_check<R: Runtime>(app: &AppHandle<R>, camera: &CameraBubble) {
-    let Some(controls) = app.try_state::<MenuControls<R>>() else {
-        return;
-    };
-    if let Err(error) = controls
-        .items
-        .camera_bubble
-        .set_checked(camera.is_checked())
-    {
-        eprintln!("Mise à jour du menu impossible : {error}");
-    }
-}
-
-/// La bulle s'est fermée d'elle-même (webcam absente, occupée ou refusée) : la case se décoche.
-pub fn refresh_camera_check<R: Runtime>(app: &AppHandle<R>) {
-    let camera = app.state::<CameraBubble>().inner().clone();
-    set_camera_check(app, &camera);
-}
-
-/// Coche ou décoche le son du PC, comme l'entrée du menu.
-fn toggle_system_sound<R: Runtime>(controls: &MenuControls<R>) {
-    // Lue au démarrage de l'enregistrement suivant ; la case se recale sur l'état en mémoire.
-    // Pendant un enregistrement, le libellé le dit : la vidéo en cours n'est pas touchée.
-    let is_enabled = controls.system_sound.toggle();
-    let label = system_sound_label(controls.service.is_recording());
-    let items = &controls.items;
-    if items.system_sound.set_checked(is_enabled).is_err()
-        || items.system_sound.set_text(label).is_err()
-    {
-        eprintln!("Mise à jour du menu impossible");
-    }
-}
-
-/// Coche ou décoche « Sous-titres » : lue au démarrage de l'enregistrement suivant, et gardée dans
-/// les réglages pour le prochain lancement. La case se recale sur l'état en mémoire, qui fait foi.
-/// Première coche, modèle absent : la case reste décochée et une fenêtre annonce le téléchargement ;
-/// elle ne se coche qu'une fois le modèle posé.
-fn toggle_captions<R: Runtime>(app: &AppHandle<R>, controls: &MenuControls<R>) {
-    let model = app.state::<CaptionModelWindow>().inner().clone();
-    if controls.captions.is_enabled() || model.is_model_present() {
-        let is_enabled = controls.captions.toggle();
-        apply_captions(app, controls, is_enabled);
-        return;
-    }
-    apply_captions(app, controls, false);
-    // La fenêtre bloque le fil qui l'ouvre (WebView2) : elle s'ouvre sur un fil à part.
-    let app = app.clone();
-    std::thread::spawn(move || {
-        // Le menu n'a pas de fin à abandonner : le drapeau reste baissé, rien ne l'abandonne.
-        if !model.ask(ModelOrigin::Checkbox, &AtomicBool::new(false)) {
-            return;
-        }
-        if let Some(controls) = app.try_state::<MenuControls<R>>() {
-            controls.captions.set(true);
-            apply_captions(&app, &controls, true);
-        }
-    });
-}
-
-/// Montre l'état de la case dans le menu et le garde dans les réglages.
-fn apply_captions<R: Runtime>(app: &AppHandle<R>, controls: &MenuControls<R>, is_enabled: bool) {
-    if controls.items.captions.set_checked(is_enabled).is_err() {
-        eprintln!("Mise à jour du menu impossible");
-    }
-    if app
-        .state::<SettingsService>()
-        .save_captions_enabled(is_enabled)
-        .is_err()
-    {
-        eprintln!("Réglages : la case « Sous-titres » n'a pas pu être gardée");
     }
 }
 

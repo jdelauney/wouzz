@@ -21,6 +21,9 @@ const IDLE: PanelSnapshot = {
   isRecording: false,
   isPaused: false,
   typingEnabled: false,
+  systemSoundEnabled: false,
+  captionsEnabled: false,
+  cameraChecked: false,
 };
 
 let pushState: (snapshot: PanelSnapshot) => void;
@@ -78,5 +81,63 @@ describe("Panel", () => {
   it("l'avertissement de la frappe est dit avec son interrupteur", async () => {
     await showPanel(IDLE);
     expect(screen.getByText(/mot de passe hors navigateur/)).toBeDefined();
+  });
+
+  it("les cases du son du PC, des sous-titres et de la bulle montrent l'instantané et le demandent au cœur", async () => {
+    await showPanel({
+      ...IDLE,
+      systemSoundEnabled: true,
+      captionsEnabled: false,
+      cameraChecked: true,
+    });
+
+    const sound = screen.getByRole("switch", { name: "Son du PC" });
+    const captions = screen.getByRole("switch", { name: "Sous-titres" });
+    const camera = screen.getByRole("switch", { name: "Bulle caméra" });
+    expect(sound.getAttribute("aria-checked")).toBe("true");
+    expect(captions.getAttribute("aria-checked")).toBe("false");
+    expect(camera.getAttribute("aria-checked")).toBe("true");
+
+    act(() => sound.click());
+    act(() => captions.click());
+    act(() => camera.click());
+    expect(api.sendPanelAction).toHaveBeenCalledWith("toggle_system_sound");
+    expect(api.sendPanelAction).toHaveBeenCalledWith("toggle_captions");
+    expect(api.sendPanelAction).toHaveBeenCalledWith("toggle_camera_bubble");
+  });
+
+  it("pendant un enregistrement, le son du PC dit que le changement vaut pour le suivant", async () => {
+    await showPanel({ ...IDLE, isRecording: true });
+    expect(
+      screen.getByRole("switch", {
+        name: "Son du PC (au prochain enregistrement)",
+      }),
+    ).toBeDefined();
+  });
+
+  it("l'ordre du focus au clavier suit l'ordre de lecture, jusqu'à « Quitter Wouzz »", async () => {
+    await showPanel({ ...IDLE, isRecording: true });
+
+    const focusables = Array.from(
+      document.querySelectorAll<HTMLElement>("button, [role='switch']"),
+    ).filter((element) => !element.hasAttribute("disabled"));
+    const names = focusables.map(
+      (element) =>
+        element.textContent?.trim() ||
+        document.getElementById(element.getAttribute("aria-labelledby") ?? "")
+          ?.textContent,
+    );
+
+    expect(names).toEqual([
+      "Effets",
+      "Afficher la frappe",
+      "Son du PC (au prochain enregistrement)",
+      "Sous-titres",
+      "Bulle caméra",
+      "Arrêter",
+      "Pause",
+      "Quitter Wouzz",
+    ]);
+    expect(focusables.every((element) => element.tabIndex >= 0)).toBe(true);
   });
 });

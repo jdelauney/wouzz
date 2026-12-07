@@ -1,5 +1,7 @@
 // Le panneau de l'icône : le préréglage actif en tête, l'interrupteur des effets, « Enregistrer » ou
-// « Arrêter », « Pause » pendant un enregistrement, « Afficher la frappe », « Quitter Wouzz » en bas.
+// « Arrêter », « Pause » pendant un enregistrement, « Afficher la frappe », « Son du PC »,
+// « Sous-titres », « Bulle caméra », « Quitter Wouzz » en bas. Tout se pilote au clavier : Tab suit
+// l'ordre de lecture, Espace ou Entrée active (boutons et interrupteurs natifs).
 // Aucun état métier ici : le cœur envoie un instantané à chaque changement (raccourci, barre,
 // menu ou panneau) et la page l'affiche ; chaque geste est une demande au cœur.
 // Fenêtre de contrôle : le cœur la protège de la capture avant de la montrer, et la ferme lui-même
@@ -139,6 +141,25 @@ export function Panel() {
             help={TYPING_WARNING}
             isChecked={snapshot.typingEnabled}
             onToggle={() => request("toggle_typing")}
+          />
+          <PanelRow
+            label={
+              snapshot.isRecording
+                ? "Son du PC (au prochain enregistrement)"
+                : "Son du PC"
+            }
+            isChecked={snapshot.systemSoundEnabled}
+            onToggle={() => request("toggle_system_sound")}
+          />
+          <PanelRow
+            label="Sous-titres"
+            isChecked={snapshot.captionsEnabled}
+            onToggle={() => request("toggle_captions")}
+          />
+          <PanelRow
+            label="Bulle caméra"
+            isChecked={snapshot.cameraChecked}
+            onToggle={() => request("toggle_camera_bubble")}
           />
         </div>
         <RecordingButtons snapshot={snapshot} />

@@ -29,7 +29,7 @@ pub const PANEL_LABEL: &str = "panel";
 
 /// Taille du panneau en points (taille logique), agrandie selon l'échelle de l'écran à l'ouverture.
 const PANEL_WIDTH: f64 = 320.0;
-const PANEL_HEIGHT: f64 = 380.0;
+const PANEL_HEIGHT: f64 = 520.0;
 
 const PANEL_WINDOW: WindowSpec = WindowSpec {
     label: Cow::Borrowed(PANEL_LABEL),

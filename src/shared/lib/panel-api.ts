@@ -15,6 +15,9 @@ export type PanelSnapshot = {
   isRecording: boolean;
   isPaused: boolean;
   typingEnabled: boolean;
+  systemSoundEnabled: boolean;
+  captionsEnabled: boolean;
+  cameraChecked: boolean;
 };
 
 /** Les seules actions que le cœur accepte du panneau ; toute autre est refusée. */
@@ -22,7 +25,10 @@ export type PanelAction =
   | "toggle_effects"
   | "toggle_recording"
   | "toggle_pause"
-  | "toggle_typing";
+  | "toggle_typing"
+  | "toggle_system_sound"
+  | "toggle_captions"
+  | "toggle_camera_bubble";
 
 // Nom de l'événement envoyé par le cœur à chaque changement d'état (voir `panel_state.rs`).
 const PANEL_STATE_EVENT = "panel-state";

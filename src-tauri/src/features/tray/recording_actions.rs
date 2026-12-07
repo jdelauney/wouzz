@@ -1,12 +1,12 @@
 // Ce que le menu, le raccourci, la barre et les surveillances font de l'enregistrement : l'action
-// se lance sur un fil à part, puis l'entrée du menu et l'infobulle sont remises à jour.
+// se lance sur un fil à part, puis l'entrée du menu de secours, l'infobulle et le panneau sont remis à jour.
 
 use std::sync::Arc;
 use std::thread;
 
 use tauri::{AppHandle, Manager, Runtime};
 
-use super::menu_items::{pause_label, recording_label, system_sound_label};
+use super::menu_items::recording_label;
 use super::{MenuControls, TOOLTIP_RECORDING, TRAY_ID, panel_state};
 use crate::features::input::infrastructure::hotkey::GlobalHotkeys;
 use crate::features::recording::{RecorderError, RecordingService, SessionError, ToggleOutcome};
@@ -45,7 +45,7 @@ pub(super) fn run_recording_action<R: Runtime>(
     });
 }
 
-/// Fait l'action puis remet à jour l'entrée du menu et l'infobulle ; rend la main quand c'est
+/// Fait l'action puis remet à jour l'entrée du menu, l'infobulle et le panneau ; rend la main quand c'est
 /// fini (la vidéo est alors finalisée). Sans effet (`Busy`) si l'icône n'est pas encore là.
 fn perform_recording_action<R: Runtime>(
     app: &AppHandle<R>,
@@ -78,23 +78,6 @@ fn refresh_menu_and_tooltip<R: Runtime>(
         .set_text(recording_label(is_recording))
     {
         eprintln!("Mise à jour du menu impossible : {error}");
-    }
-    // « Mettre en pause » / « Reprendre » suit l'état, quel que soit le chemin (menu, barre, raccourci,
-    // surveillance) ; grisée, et remise à « Mettre en pause », dès que la prise est finie.
-    let pause = &controls.items.pause;
-    if pause
-        .set_text(pause_label(controls.service.is_paused()))
-        .is_err()
-        || pause.set_enabled(is_recording).is_err()
-    {
-        eprintln!("Mise à jour du menu impossible");
-    }
-    // La vidéo est finie : le prochain enregistrement est celui de la case, le libellé redevient simple.
-    if !is_recording {
-        let _ = controls
-            .items
-            .system_sound
-            .set_text(system_sound_label(false));
     }
     let tooltip = match outcome {
         ToggleOutcome::Failed(error) => failure_tooltip(error).unwrap_or(controls.base_tooltip),

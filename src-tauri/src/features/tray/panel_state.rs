@@ -1,6 +1,7 @@
 // L'état que montre le panneau de l'icône, et ce que le panneau peut demander.
 //
-// Le cœur construit UN instantané (effets, enregistrement, pause, frappe) et l'envoie à la fenêtre
+// Le cœur construit UN instantané (effets, enregistrement, pause, frappe, son du PC, sous-titres,
+// bulle caméra) et l'envoie à la fenêtre
 // `panel` à chaque changement, d'où qu'il vienne (raccourci, barre, menu, panneau) : le panneau
 // n'a aucun état métier, il affiche ce reçu. Les actions de la page forment une liste fermée ;
 // toute autre est refusée.
@@ -8,9 +9,12 @@
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, Runtime, State};
 
+use super::MenuControls;
+use super::panel_toggles::{
+    toggle_camera_bubble, toggle_captions, toggle_effects, toggle_system_sound, toggle_typing,
+};
 use super::panel_window::{PANEL_LABEL, PanelWindow};
 use super::recording_actions::run_recording_action;
-use super::{MenuControls, toggle_effects, toggle_typing};
 use crate::features::recording::RecordingService;
 
 /// Événement reçu par la fenêtre `panel` : la charge est un `PanelSnapshot`.
@@ -24,6 +28,9 @@ pub struct PanelSnapshot {
     pub is_recording: bool,
     pub is_paused: bool,
     pub typing_enabled: bool,
+    pub system_sound_enabled: bool,
+    pub captions_enabled: bool,
+    pub camera_checked: bool,
 }
 
 /// Les seules actions que la page peut demander ; son nom vient de la page, donc inconnu par défaut.
@@ -33,6 +40,9 @@ pub enum PanelAction {
     Recording,
     Pause,
     Typing,
+    SystemSound,
+    Captions,
+    CameraBubble,
 }
 
 impl PanelAction {
@@ -42,6 +52,9 @@ impl PanelAction {
             "toggle_recording" => Some(Self::Recording),
             "toggle_pause" => Some(Self::Pause),
             "toggle_typing" => Some(Self::Typing),
+            "toggle_system_sound" => Some(Self::SystemSound),
+            "toggle_captions" => Some(Self::Captions),
+            "toggle_camera_bubble" => Some(Self::CameraBubble),
             _ => None,
         }
     }
@@ -58,6 +71,9 @@ fn snapshot_of<R: Runtime>(controls: &MenuControls<R>) -> PanelSnapshot {
         is_recording: controls.service.is_recording(),
         is_paused: controls.service.is_paused(),
         typing_enabled: controls.typing.is_enabled(),
+        system_sound_enabled: controls.system_sound.is_enabled(),
+        captions_enabled: controls.captions.is_enabled(),
+        camera_checked: controls.camera.is_checked(),
     }
 }
 
@@ -104,6 +120,9 @@ pub fn panel_action(
     match action {
         PanelAction::Effects => toggle_effects(&app, &controls),
         PanelAction::Typing => toggle_typing(&app, &controls),
+        PanelAction::SystemSound => toggle_system_sound(&app, &controls),
+        PanelAction::Captions => toggle_captions(&app, &controls),
+        PanelAction::CameraBubble => toggle_camera_bubble(&app, &controls),
         PanelAction::Pause => run_recording_action(&app, RecordingService::toggle_pause),
         PanelAction::Recording => toggle_recording(&app, &panel),
     }
@@ -140,6 +159,18 @@ mod tests {
             PanelAction::parse("toggle_recording"),
             Some(PanelAction::Recording)
         );
+        assert_eq!(
+            PanelAction::parse("toggle_captions"),
+            Some(PanelAction::Captions)
+        );
+        assert_eq!(
+            PanelAction::parse("toggle_system_sound"),
+            Some(PanelAction::SystemSound)
+        );
+        assert_eq!(
+            PanelAction::parse("toggle_camera_bubble"),
+            Some(PanelAction::CameraBubble)
+        );
     }
 
     /// Un changement venu du raccourci, de la barre ou du panneau n'a qu'un chemin : il envoie
@@ -153,6 +184,9 @@ mod tests {
             is_recording: is_recording.load(Ordering::Relaxed),
             is_paused: false,
             typing_enabled: false,
+            system_sound_enabled: false,
+            captions_enabled: false,
+            camera_checked: false,
         };
         for origin_starts in [true, false] {
             is_recording.store(origin_starts, Ordering::Relaxed);
@@ -169,11 +203,14 @@ mod tests {
             is_recording: false,
             is_paused: false,
             typing_enabled: true,
+            system_sound_enabled: true,
+            captions_enabled: false,
+            camera_checked: true,
         })
         .unwrap();
         assert_eq!(
             json,
-            r#"{"effectsActive":true,"isRecording":false,"isPaused":false,"typingEnabled":true}"#
+            r#"{"effectsActive":true,"isRecording":false,"isPaused":false,"typingEnabled":true,"systemSoundEnabled":true,"captionsEnabled":false,"cameraChecked":true}"#
         );
     }
 }
