@@ -1,7 +1,7 @@
 // La session d'enregistrement partagée entre le menu de l'icône, le raccourci, la barre et les
 // surveillances : une seule session, derrière un verrou.
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, TryLockError};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -54,17 +54,18 @@ impl LastKnown {
 pub struct SharedRecording {
     session: Arc<Mutex<RecordingSession>>,
     last_known: Arc<LastKnown>,
-    /// Vrai de l'appui sur « Enregistrer » à la fin du démarrage. Le verrou de la session est tenu
-    /// pendant le compte à rebours : seul ce drapeau dit alors que le micro va être pris.
-    is_starting: Arc<AtomicBool>,
+    /// Nombre de démarrages en cours, un par marque rendue. Le verrou de la session est tenu pendant
+    /// le compte à rebours : seul ce compteur dit alors que le micro va être pris. Un second démarrage
+    /// qui se termine ne doit pas faire croire que le premier a fini.
+    starts_in_progress: Arc<AtomicUsize>,
 }
 
-/// Baisse « démarrage en cours » en tombant, y compris si le démarrage s'interrompt.
-pub struct StartingMark(Arc<AtomicBool>);
+/// Retire un démarrage du compte en tombant, y compris si le démarrage s'interrompt.
+pub struct StartingMark(Arc<AtomicUsize>);
 
 impl Drop for StartingMark {
     fn drop(&mut self) {
-        self.0.store(false, Ordering::Release);
+        self.0.fetch_sub(1, Ordering::AcqRel);
     }
 }
 
@@ -92,21 +93,22 @@ impl SharedRecording {
         Self {
             session: Arc::new(Mutex::new(session)),
             last_known: Arc::default(),
-            is_starting: Arc::default(),
+            starts_in_progress: Arc::default(),
         }
     }
 
-    /// Marque « un démarrage est en cours » jusqu'à la chute de la marque rendue.
+    /// Compte un démarrage en cours jusqu'à la chute de la marque rendue ; deux démarrages peuvent se
+    /// chevaucher, chacun tient son compte.
     pub(super) fn mark_starting(&self) -> StartingMark {
-        self.is_starting.store(true, Ordering::Release);
-        StartingMark(Arc::clone(&self.is_starting))
+        self.starts_in_progress.fetch_add(1, Ordering::AcqRel);
+        StartingMark(Arc::clone(&self.starts_in_progress))
     }
 
     /// Le micro est-il pris, ou sur le point de l'être (démarrage, enregistrement, pause) ? Sans
     /// attendre : sert la jauge du panneau, qui ne doit jamais garder le micro ouvert alors.
     pub fn is_using_microphone(&self) -> bool {
         let flags = self.recording_flags_now();
-        self.is_starting.load(Ordering::Acquire) || flags.is_recording || flags.is_paused
+        self.starts_in_progress.load(Ordering::Acquire) > 0 || flags.is_recording || flags.is_paused
     }
 
     /// Un enregistrement est-il en cours ? Attend la session : pendant un démarrage ou un arrêt, la
@@ -284,5 +286,18 @@ mod tests {
         assert_eq!(flags, known);
         let _ = release.send(());
         operation.join().expect("opération terminée");
+    }
+
+    /// Deux démarrages qui se chevauchent (second appui pendant la sonde) : la fin du second ne lâche
+    /// pas le micro tant que le premier tient sa marque.
+    #[test]
+    fn the_end_of_a_second_start_keeps_the_microphone_taken_by_the_first() {
+        let shared = SharedRecording::with_recorder(Box::new(Idle));
+        let first = shared.mark_starting();
+        let second = shared.mark_starting();
+        drop(second);
+        assert!(shared.is_using_microphone());
+        drop(first);
+        assert!(!shared.is_using_microphone());
     }
 }

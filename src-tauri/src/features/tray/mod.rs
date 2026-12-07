@@ -35,6 +35,7 @@ pub use panel_window::{PanelWindow, close_panel, panel_preset, panel_resize, qui
 mod menu_items;
 mod menu_protection;
 mod panel_mic_watch;
+mod panel_microphone;
 mod panel_placement;
 mod panel_state;
 #[cfg(test)]

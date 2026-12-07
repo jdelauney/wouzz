@@ -3,6 +3,7 @@
 // Les effets (« Anneau » à « Bulle caméra », « Afficher la frappe » sous « Affichage des touches ») suivent
 // « Effets ». Présentation seule : chaque geste remonte par `onAction`, et le container l'envoie au cœur.
 
+import type { ReactNode } from "react";
 import { MicSelect } from "@/features/panel/ui/composites/mic-select";
 import { PanelRow } from "@/features/panel/ui/composites/panel-row";
 import {
@@ -27,6 +28,8 @@ type TogglesProps = {
 
 type PanelTogglesProps = TogglesProps & {
   onChooseMicrophone: (microphoneId: string | null) => void;
+  /** La jauge du micro, branchée par le container. */
+  micGauge: ReactNode;
 };
 
 /** Le groupe sous le préréglage : l'effet, l'enregistrement, les autres interrupteurs, puis la pause. */
@@ -34,6 +37,7 @@ export function PanelToggles({
   snapshot,
   onAction,
   onChooseMicrophone,
+  micGauge,
 }: PanelTogglesProps) {
   return (
     <div className="flex flex-col gap-3">
@@ -58,6 +62,7 @@ export function PanelToggles({
         isMissing={snapshot.microphoneMissing}
         isRecording={snapshot.isRecording}
         onChoose={onChooseMicrophone}
+        gauge={micGauge}
       />
       {snapshot.isRecording ? (
         <PauseButton

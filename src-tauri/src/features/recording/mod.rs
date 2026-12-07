@@ -71,6 +71,7 @@ pub mod infrastructure {
     pub mod video_encoding;
     pub mod video_folder;
     pub mod video_move;
+    pub mod voice_thread;
     pub mod window_placement;
 }
 

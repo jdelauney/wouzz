@@ -1,5 +1,5 @@
+import { MicGauge } from "@/shared/ui/mic-gauge";
 import { Glyph } from "../elements/glyph";
-import { MicGauge } from "./mic-gauge";
 
 interface MicReadyProps {
   /** Le nom du micro par défaut de Windows ; vide si Windows ne le donne pas. */

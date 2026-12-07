@@ -1,4 +1,4 @@
-import { MicGauge } from "./mic-gauge";
+import { MicGauge } from "@/shared/ui/mic-gauge";
 
 // Vérification en cours : une roue à vitesse constante, la jauge vide qui pulse doucement ;
 // « Terminer » est inactif quelques instants (le texte dit pourquoi).

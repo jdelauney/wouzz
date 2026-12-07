@@ -6,8 +6,8 @@
 // Sans micro branché, la ligne dit « Aucun micro trouvé » ; un micro choisi puis débranché garde son
 // nom, marqué « absent », et la voix ira au micro par défaut.
 
-import { useEffect, useId, useState } from "react";
-import { listenMicLevel, type MicrophoneEntry } from "@/shared/lib/panel-api";
+import { type ReactNode, useId } from "react";
+import type { MicrophoneEntry } from "@/shared/lib/panel-api";
 import {
   Select,
   SelectContent,
@@ -23,8 +23,12 @@ const NEXT_RECORDING_NOTE = "au prochain enregistrement";
 const NO_MICROPHONE = "Aucun micro trouvé";
 const MISSING_NOTE =
   "Introuvable : le micro par défaut de Windows sera utilisé.";
+/** Le libellé « Micro » : la jauge (passée en emplacement par le container) le nomme par cet identifiant. */
+export const MIC_LABEL_ID = "panel-mic-label";
 
 type MicSelectProps = {
+  /** La jauge du niveau, fournie par le container ; affichée seulement hors enregistrement. */
+  gauge: ReactNode;
   microphones: MicrophoneEntry[];
   /** La liste a été lue : avant, une liste vide n'est pas « aucun micro ». */
   isLoaded: boolean;
@@ -38,123 +42,108 @@ type MicSelectProps = {
   onChoose: (microphoneId: string | null) => void;
 };
 
-/** Le niveau du micro (0 à 1), reçu par un événement léger du cœur tant que le panneau est ouvert. */
-function useMicLevel(): number {
-  const [level, setLevel] = useState(0);
-  useEffect(() => {
-    let isCancelled = false;
-    let stopListening: (() => void) | undefined;
-    listenMicLevel((next) => {
-      if (!isCancelled) setLevel(next);
-    })
-      .then((stop) => {
-        if (isCancelled) return stop();
-        stopListening = stop;
-      })
-      .catch((error) =>
-        console.error("panneau de l'icône : niveau du micro illisible", error),
-      );
-    return () => {
-      isCancelled = true;
-      stopListening?.();
-    };
-  }, []);
-  return level;
-}
+type MicOptionsProps = Pick<
+  MicSelectProps,
+  "microphones" | "isMissing" | "selectedId" | "selectedName"
+>;
 
-/** La jauge : seule cette partie se redessine 20 fois par seconde. */
-function MicLevelGauge({ labelId }: { labelId: string }) {
-  const level = useMicLevel();
-  const percent = Math.round(level * 100);
+/** Sans micro branché : la ligne le dit, sans liste ni jauge. */
+function NoMicrophoneField() {
   return (
-    // biome-ignore lint/a11y/useSemanticElements: jauge stylée de la charte, que `<meter>` natif ne permet pas
-    <div
-      role="meter"
-      aria-labelledby={labelId}
-      aria-valuemin={0}
-      aria-valuemax={100}
-      aria-valuenow={percent}
-      aria-valuetext={
-        percent > 5
-          ? "Le micro capte votre voix"
-          : "Le micro n'entend rien pour l'instant"
-      }
-      className="relative h-1.5 overflow-hidden rounded-full bg-(--surface-relevee)"
-    >
-      <span
-        className="absolute inset-0 origin-left bg-(--accent) transition-transform duration-75 ease-linear"
-        style={{ transform: `scaleX(${level})` }}
-      />
+    <div className="flex flex-col gap-1 px-3">
+      <span className="text-sm">Micro</span>
+      <p className="text-sm text-(--texte-secondaire)">{NO_MICROPHONE}</p>
     </div>
   );
 }
 
-export function MicSelect({
+/** Les choix de la liste : le défaut de Windows, le micro choisi s'il est absent, puis les micros branchés. */
+function MicOptions({
   microphones,
-  isLoaded,
+  isMissing,
   selectedId,
   selectedName,
-  isMissing,
-  isRecording,
+}: MicOptionsProps) {
+  return (
+    <>
+      <SelectItem value={DEFAULT_VALUE}>{DEFAULT_LABEL}</SelectItem>
+      {isMissing && selectedId !== null ? (
+        // Absent de la liste : sans cette ligne, la valeur choisie s'afficherait vide.
+        <SelectItem value={selectedId}>
+          {selectedName ?? selectedId} (absent)
+        </SelectItem>
+      ) : null}
+      {microphones.map((microphone) => (
+        <SelectItem key={microphone.id} value={microphone.id}>
+          {microphone.name}
+        </SelectItem>
+      ))}
+    </>
+  );
+}
+
+type MicDropdownProps = {
+  labelId: string;
+  /** La note « au prochain enregistrement », reliée à la liste pendant un enregistrement. */
+  describedBy: string | undefined;
+  options: MicOptionsProps;
+  onChoose: (microphoneId: string | null) => void;
+};
+
+/** La liste déroulante du micro, nommée par son libellé visible. */
+function MicDropdown({
+  labelId,
+  describedBy,
+  options,
   onChoose,
-}: MicSelectProps) {
-  const labelId = useId();
+}: MicDropdownProps) {
+  return (
+    <Select
+      value={options.selectedId ?? DEFAULT_VALUE}
+      onValueChange={(value) =>
+        onChoose(value === DEFAULT_VALUE ? null : value)
+      }
+    >
+      <SelectTrigger aria-labelledby={labelId} aria-describedby={describedBy}>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <MicOptions {...options} />
+      </SelectContent>
+    </Select>
+  );
+}
+
+/** Une note sous la liste, en texte secondaire. */
+function MicNote({ id, children }: { id?: string; children: string }) {
+  return (
+    <p id={id} className="text-xs leading-snug text-(--texte-secondaire)">
+      {children}
+    </p>
+  );
+}
+
+export function MicSelect(props: MicSelectProps) {
+  const labelId = MIC_LABEL_ID;
   const noteId = useId();
-  const hasNoMicrophone = isLoaded && microphones.length === 0;
-  if (hasNoMicrophone) {
-    return (
-      <div className="flex flex-col gap-1 px-3">
-        <span className="text-sm">Micro</span>
-        <p className="text-sm text-(--texte-secondaire)">{NO_MICROPHONE}</p>
-      </div>
-    );
-  }
+  const hasNoMicrophone = props.isLoaded && props.microphones.length === 0;
+  if (hasNoMicrophone) return <NoMicrophoneField />;
   return (
     <div className="flex flex-col gap-1 px-3">
       <span id={labelId} className="text-sm">
         Micro
       </span>
-      <Select
-        value={selectedId ?? DEFAULT_VALUE}
-        onValueChange={(value) =>
-          onChoose(value === DEFAULT_VALUE ? null : value)
-        }
-      >
-        <SelectTrigger
-          aria-labelledby={labelId}
-          aria-describedby={isRecording ? noteId : undefined}
-        >
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value={DEFAULT_VALUE}>{DEFAULT_LABEL}</SelectItem>
-          {isMissing && selectedId !== null ? (
-            // Absent de la liste : sans cette ligne, la valeur choisie s'afficherait vide.
-            <SelectItem value={selectedId}>
-              {selectedName ?? selectedId} (absent)
-            </SelectItem>
-          ) : null}
-          {microphones.map((microphone) => (
-            <SelectItem key={microphone.id} value={microphone.id}>
-              {microphone.name}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-      {isMissing ? (
-        <p className="text-xs leading-snug text-(--texte-secondaire)">
-          {MISSING_NOTE}
-        </p>
-      ) : null}
-      {isRecording ? (
-        <p
-          id={noteId}
-          className="text-xs leading-snug text-(--texte-secondaire)"
-        >
-          {NEXT_RECORDING_NOTE}
-        </p>
+      <MicDropdown
+        labelId={labelId}
+        describedBy={props.isRecording ? noteId : undefined}
+        options={props}
+        onChoose={props.onChoose}
+      />
+      {props.isMissing ? <MicNote>{MISSING_NOTE}</MicNote> : null}
+      {props.isRecording ? (
+        <MicNote id={noteId}>{NEXT_RECORDING_NOTE}</MicNote>
       ) : (
-        <MicLevelGauge labelId={labelId} />
+        props.gauge
       )}
     </div>
   );

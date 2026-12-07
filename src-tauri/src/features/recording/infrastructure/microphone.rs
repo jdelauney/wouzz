@@ -3,30 +3,23 @@
 // piste AAC de la vidéo. Un micro mono est dupliqué sur les deux canaux par Windows ; un micro
 // stéréo garde ses deux canaux. Chaque paquet garde l'instant QPC de sa capture, donné par WASAPI, que
 // l'horloge commune (`AvClock`) utilise pour le placer au bon endroit.
-// Les objets COM de WASAPI restent sur le fil qui les crée : `VoiceThread` ouvre et lit le micro.
-
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{self, Receiver, Sender};
-use std::thread::{self, JoinHandle};
-use std::time::Duration;
+// Le fil qui lit le micro pendant l'enregistrement (`VoiceThread`) est dans `voice_thread.rs` ; ce fichier-ci
+// ouvre le micro et lit ses paquets. Son type et le port de l'encodeur gardent leur chemin ici (ré-export).
 
 use wasapi::{
     AudioCaptureClient, AudioClient, Device, DeviceEnumerator, Direction, Handle, Role, SampleType,
-    StreamMode, WasapiError, WaveFormat, initialize_mta,
+    StreamMode, WasapiError, WaveFormat,
 };
 
 use super::microphone_open_error::classify_open_error;
+pub use super::voice_thread::{SinkPort, VoiceThread};
 use crate::features::recording::domain::av_clock::{VOICE_CHANNELS, VOICE_SAMPLE_RATE};
 use crate::features::recording::{
-    AudioPacket, AudioSink, Microphone, MicrophoneChoice, MicrophoneError, MicrophoneRead,
-    SharedClock, VoiceFeed, VoiceLoss, wait_for_sink,
+    AudioPacket, Microphone, MicrophoneChoice, MicrophoneError, MicrophoneRead,
 };
 
 /// Attente maximale d'un paquet avant de rendre la main pour vérifier l'arrêt.
 const READ_TIMEOUT_MS: u32 = 100;
-/// Combien de temps attendre l'ouverture du micro avant d'enregistrer sans voix.
-const OPEN_TIMEOUT: Duration = Duration::from_secs(5);
 /// Octets d'un échantillon 16 bits.
 const BYTES_PER_SAMPLE: usize = 2;
 /// Octets d'une trame stéréo 16 bits (un échantillon par canal).
@@ -183,171 +176,7 @@ impl Drop for WasapiMicrophone {
     }
 }
 
-/// Port par lequel l'enregistreur donne l'encodeur au fil de la voix, une fois créé.
-pub type SinkPort = Sender<Box<dyn AudioSink>>;
-
-/// Le fil de la voix : ouvre le micro, attend l'encodeur, puis lit jusqu'à l'arrêt.
-pub struct VoiceThread {
-    stop: Arc<AtomicBool>,
-    /// « La voix ne va plus à la vidéo » ; la capture le lève si l'encodeur refuse la piste.
-    pub loss: VoiceLoss,
-    sink_port: Option<SinkPort>,
-    handle: Option<JoinHandle<()>>,
-    /// Le micro choisi manquait à l'ouverture : la voix vient du micro par défaut.
-    is_chosen_missing: bool,
-}
-
-impl VoiceThread {
-    /// Ouvre le micro sur un nouveau fil ; `Err` si aucun micro n'est exploitable (la vidéo
-    /// partira alors sans voix). Le son ne commence qu'à l'arrivée de l'encodeur.
-    pub fn open(clock: SharedClock, choice: MicrophoneChoice) -> Result<Self, MicrophoneError> {
-        Self::open_source(clock, VoiceSource::Microphone(choice))
-    }
-
-    /// Voix muette (« Enregistrer sans voix » avec le son du PC) : rien à ouvrir, l'horloge la fait avancer.
-    pub fn open_silent(clock: SharedClock) -> Result<Self, MicrophoneError> {
-        Self::open_source(clock, VoiceSource::Silent)
-    }
-
-    fn open_source(clock: SharedClock, source: VoiceSource) -> Result<Self, MicrophoneError> {
-        let stop = Arc::new(AtomicBool::new(false));
-        let (opened_tx, opened_rx) = mpsc::sync_channel(1);
-        let (sink_port, sink_rx) = mpsc::channel();
-        let loss = VoiceLoss::default();
-        let job = VoiceJob {
-            source,
-            clock,
-            loss: loss.clone(),
-            stop: Arc::clone(&stop),
-        };
-        let handle = thread::spawn(move || voice_main(job, &opened_tx, &sink_rx));
-        let mut thread = Self {
-            stop,
-            loss,
-            sink_port: Some(sink_port),
-            handle: Some(handle),
-            is_chosen_missing: false,
-        };
-        match opened_rx.recv_timeout(OPEN_TIMEOUT) {
-            Ok(Ok(is_chosen_missing)) => {
-                thread.is_chosen_missing = is_chosen_missing;
-                Ok(thread)
-            }
-            Ok(Err(error)) => Err(error),
-            Err(_) => {
-                // Le fil reste bloqué à l'ouverture : on le détache sans l'attendre. Il s'arrêtera
-                // seul (arrêt demandé, port fermé) et n'écrira jamais dans un encodeur.
-                thread.stop.store(true, Ordering::Release);
-                thread.handle = None;
-                Err(MicrophoneError::Open)
-            }
-        }
-    }
-
-    /// Le micro choisi n'a pas pu s'ouvrir : le micro par défaut de Windows enregistre à sa place.
-    pub fn is_chosen_missing(&self) -> bool {
-        self.is_chosen_missing
-    }
-
-    /// Le port à donner à la capture : elle y dépose l'encodeur dès qu'il existe.
-    pub fn sink_port(&self) -> Option<SinkPort> {
-        self.sink_port.clone()
-    }
-
-    /// Le micro a-t-il disparu en cours de route ? La voix est alors remplacée par du silence.
-    pub fn is_lost(&self) -> bool {
-        self.loss.is_lost()
-    }
-
-    /// Arrête la lecture et attend la fin du fil (le micro est alors fermé).
-    pub fn stop(self) {
-        drop(self);
-    }
-}
-
-impl Drop for VoiceThread {
-    fn drop(&mut self) {
-        self.stop.store(true, Ordering::Release);
-        // Fermer le port réveille un fil qui attendrait encore l'encodeur.
-        self.sink_port = None;
-        if let Some(handle) = self.handle.take() {
-            let _ = handle.join();
-        }
-    }
-}
-
-/// Ce que le fil de la voix partage avec l'enregistreur.
-struct VoiceJob {
-    source: VoiceSource,
-    clock: SharedClock,
-    loss: VoiceLoss,
-    stop: Arc<AtomicBool>,
-}
-
-/// D'où vient le son de la piste « voix ».
-#[derive(Clone)]
-enum VoiceSource {
-    Microphone(MicrophoneChoice),
-    Silent,
-}
-
-/// Le micro ouvert (ou la voix muette), et si le micro par défaut a remplacé le micro choisi.
-struct OpenedSource {
-    microphone: Option<Box<dyn Microphone>>,
-    is_chosen_missing: bool,
-}
-
-fn open_source(job: &VoiceJob) -> Result<OpenedSource, MicrophoneError> {
-    match &job.source {
-        VoiceSource::Microphone(choice) => {
-            let microphone = WasapiMicrophone::open_choice(choice)?;
-            Ok(OpenedSource {
-                is_chosen_missing: microphone.is_replacement(),
-                microphone: Some(Box::new(microphone)),
-            })
-        }
-        VoiceSource::Silent => Ok(OpenedSource {
-            microphone: None,
-            is_chosen_missing: false,
-        }),
-    }
-}
-
-fn voice_main(
-    job: VoiceJob,
-    opened: &mpsc::SyncSender<Result<bool, MicrophoneError>>,
-    sinks: &Receiver<Box<dyn AudioSink>>,
-) {
-    if initialize_mta().is_err() {
-        let _ = opened.send(Err(MicrophoneError::Open));
-        return;
-    }
-    let OpenedSource {
-        mut microphone,
-        is_chosen_missing,
-    } = match open_source(&job) {
-        Ok(source) => source,
-        Err(error) => {
-            let _ = opened.send(Err(error));
-            return;
-        }
-    };
-    let _ = opened.send(Ok(is_chosen_missing));
-    // Sans encodeur (démarrage échoué, voix refusée, arrêt), le fil s'arrête ici.
-    let Some(sink) = wait_for_sink(sinks, &job.stop, &job.loss) else {
-        return;
-    };
-    let mut feed = VoiceFeed::new(job.clock, sink).with_loss(job.loss);
-    let result = match microphone.as_deref_mut() {
-        Some(microphone) => feed.run(microphone, &job.stop),
-        None => feed.run_silent(&job.stop),
-    };
-    if let Err(error) = result {
-        log_failure(&format!("la voix s'arrête ({error:?})"));
-    }
-}
-
 /// Seule la raison technique va au journal, sans nom de périphérique.
-fn log_failure(reason: &str) {
+pub(super) fn log_failure(reason: &str) {
     eprintln!("micro : {reason}");
 }

@@ -9,6 +9,8 @@
 // quand elle perd le focus ou au second clic sur l'icône ; Échap la ferme d'ici.
 
 import { type RefObject, useEffect, useRef, useState } from "react";
+import { MIC_LABEL_ID } from "@/features/panel/ui/composites/mic-select";
+import { MicLevel } from "@/features/panel/ui/containers/mic-level";
 import { PanelToggles } from "@/features/panel/ui/sections/panel-toggles";
 import {
   chooseMicrophone,
@@ -146,6 +148,7 @@ export function Panel() {
           snapshot={snapshot}
           onAction={request}
           onChooseMicrophone={requestMicrophone}
+          micGauge={<MicLevel labelId={MIC_LABEL_ID} />}
         />
         <Button
           type="button"
