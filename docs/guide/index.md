@@ -45,6 +45,7 @@ Tâche à reprendre : **T22 – Mettre en ligne la première version** (⬜ à f
 | enregistrer-une-video | US-014 – Ajouter le son du PC | Essentiel | 2 | 0/2 | [enregistrer-une-video/US-014-ajouter-le-son-du-pc.md](enregistrer-une-video/US-014-ajouter-le-son-du-pc.md) |
 | enregistrer-une-video | US-015 – Mettre l'enregistrement en pause | Essentiel | 2 | 0/2 | [enregistrer-une-video/US-015-mettre-l-enregistrement-en-pause.md](enregistrer-une-video/US-015-mettre-l-enregistrement-en-pause.md) |
 | camera-et-sous-titres | US-011 – Montrer sa caméra dans une bulle | Essentiel | 3 | 0/3 | [camera-et-sous-titres/US-011-montrer-sa-camera-dans-une-bulle.md](camera-et-sous-titres/US-011-montrer-sa-camera-dans-une-bulle.md) |
+| camera-et-sous-titres | US-012 – Générer les sous-titres en français | Essentiel | 4 | 0/4 | [camera-et-sous-titres/US-012-generer-les-sous-titres.md](camera-et-sous-titres/US-012-generer-les-sous-titres.md) |
 
 ## Conventions
 
