@@ -47,6 +47,7 @@ Tâche à reprendre : **T22 – Mettre en ligne la première version** (⬜ à f
 | camera-et-sous-titres | US-011 – Montrer sa caméra dans une bulle | Essentiel | 3 | 0/3 | [camera-et-sous-titres/US-011-montrer-sa-camera-dans-une-bulle.md](camera-et-sous-titres/US-011-montrer-sa-camera-dans-une-bulle.md) |
 | camera-et-sous-titres | US-012 – Générer les sous-titres en français | Essentiel | 4 | 0/4 | [camera-et-sous-titres/US-012-generer-les-sous-titres.md](camera-et-sous-titres/US-012-generer-les-sous-titres.md) |
 | camera-et-sous-titres | US-013 – Incruster les sous-titres dans la vidéo | Essentiel | 4 | 0/4 | [camera-et-sous-titres/US-013-incruster-les-sous-titres.md](camera-et-sous-titres/US-013-incruster-les-sous-titres.md) |
+| piloter-depuis-l-icone | US-027 – Ouvrir le panneau de l'icône | Essentiel | 3 | 0/3 | [piloter-depuis-l-icone/US-027-ouvrir-le-panneau-de-l-icone.md](piloter-depuis-l-icone/US-027-ouvrir-le-panneau-de-l-icone.md) |
 
 ## Conventions
 
