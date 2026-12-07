@@ -64,7 +64,7 @@ flowchart LR
 - Le zoom suit le curseur et s'enregistre dans la vidéo tel que le créateur le voit. — US-009
 - Le grossissement va de 1,5 à 4 fois, réglé à la molette avec le raccourci. — US-009
 - Le zoom s'active et s'arrête en douceur. — US-009 (exemple)
-- Pendant le zoom, un clic atteint ce qui est sous le curseur à l'écran grossi. — décidé par vous
+- ~~Pendant le zoom, un clic atteint ce qui est sous le curseur à l'écran grossi.~~ Remplacée le 2026-12-07 (Q1 du plan, décidé par vous) : pendant le zoom, un clic ramène d'abord l'écran à la normale, en douceur ; il n'atteint pas l'application. Raison : Windows n'envoie un clic à l'élément grossi qu'à une application signée `uiAccess`.
 - Le raccourci par défaut est Ctrl + Maj + G. — décidé par vous
 - Couper les effets arrête aussi le zoom ; le raccourci n'active rien tant qu'ils sont coupés. — décidé par vous
 - Seul l'écran du curseur est grossi ; le zoom suit le curseur d'un écran à l'autre. — ajout Pulse accepté
@@ -123,14 +123,15 @@ Fonctionnalité: Zoomer en direct
         | avant | sens          | après |
         | 4     | vers l'avant  | 4     |
         | 1,5   | vers l'arrière| 1,5   |
-  Règle: Pendant le zoom, un clic atteint ce qui est sous le curseur à l'écran grossi
+  # Règle remplacée le 2026-12-07 (Q1 du plan) : le clic ramène d'abord l'écran à la normale
+  Règle: Pendant le zoom, un clic ramène d'abord l'écran à la normale
 
     @US-009-1 @manuel
-    Exemple: Clic sur la case grossie : la case est cochée
+    Exemple: Clic pendant le zoom : l'écran revient à la normale, rien n'est coché
       Étant donné le zoom actif à 2 fois sur les options de Word
       Quand Karim clique sur la case « Afficher les marques de mise en forme » grossie
-      Alors la case est cochée
-      Et le zoom reste actif
+      Alors l'écran revient à la normale, en douceur
+      Et la case n'est pas cochée
 
   Règle: Le zoom suit l'écran du curseur et l'état des effets
 

@@ -21,7 +21,7 @@
 
 ```mermaid
 flowchart LR
-    T25[T25 – Zoom par Ctrl + Maj + G, clics justes] --> T26[T26 – Molette 1,5 à 4 fois]
+    T25[T25 – Zoom par Ctrl + Maj + G, clic = retour] --> T26[T26 – Molette 1,5 à 4 fois]
     T26 --> T27[T27 – Zoom dans la vidéo, écrans, effets]
 ```
 
@@ -71,7 +71,7 @@ Maquette : aucune · Design : `docs/design.md` (§ 10 : durées d'animation)
 |---|---|
 | Grossissement entre 1,5 et 4, par pas de 0,5 | cœur Rust (domaine `LiveZoom`) |
 | Zone grossie dans l'écran, sans bande noire | cœur Rust (domaine `LiveZoom`, centre ramené dans les limites de l'écran) |
-| Clic sur l'écran grossi | Windows (transformation des entrées de l'API Magnification) — à prouver en T25 |
+| Clic pendant le zoom : retour à la normale, clic non transmis (Q1) | cœur Rust (hook souris : l'appui et son relâchement sont retenus, zoom actif seulement) |
 | Molette avec Ctrl + Maj non transmise, seulement zoom actif | cœur Rust (hook souris : l'événement est retenu) |
 | Effets coupés : zoom arrêté, raccourci sans effet | cœur Rust (lit `EffectsState`) |
 | Vidéo identique à l'écran | cœur Rust (recadrage des images capturées) |
@@ -109,7 +109,7 @@ Classes et patrons de conception : `LiveZoom` (domaine, valeurs pures : niveau, 
 
 | Cas | Ce que vit la personne | Tâche | Preuve |
 |---|---|---|---|
-| Clic sur un élément grossi | l'élément visé reçoit le clic | T25 | @manuel |
+| Clic pendant le zoom | l'écran revient à la normale ; l'application ne reçoit rien | T25 | @manuel |
 | Curseur dans un coin, zoom à 3 fois | pas de bande noire | T25 | @manuel |
 | Ctrl + Maj + G pressé deux fois très vite | le zoom repart dans l'autre sens, sans à-coup | T25 | @manuel |
 | Molette à 4 fois vers l'avant, à 1,5 vers l'arrière | rien ne change | T26 | @manuel |
@@ -123,21 +123,19 @@ Classes et patrons de conception : `LiveZoom` (domaine, valeurs pures : niveau, 
 
 ## Tâches
 
-> US terminée quand : Ctrl + Maj + G grossit l'écran du curseur en douceur, la zone grossie suit la souris et reste cliquable, la molette règle le grossissement de 1,5 à 4 fois, et la vidéo montre le zoom comme à l'écran.
+> US terminée quand : Ctrl + Maj + G grossit l'écran du curseur en douceur, la zone grossie suit la souris, un clic ramène à la normale, la molette règle le grossissement de 1,5 à 4 fois, et la vidéo montre le zoom comme à l'écran.
 
-- [~] **T25 – Zoomer par Ctrl + Maj + G autour du curseur, et cliquer dans l'écran grossi** · US-009
-  - Objectif : Ctrl + Maj + G grossit l'écran 2 fois autour du curseur, en douceur ; la zone suit la souris sans bande noire aux bords ; un clic atteint l'élément grossi visé ; un second appui revient à la normale
+- [~] **T25 – Zoomer par Ctrl + Maj + G autour du curseur ; un clic ramène à la normale** · US-009
+  - Objectif : Ctrl + Maj + G grossit l'écran 2 fois autour du curseur, en douceur ; la zone suit la souris sans bande noire aux bords ; pendant le zoom, un clic ramène l'écran à la normale sans atteindre l'application (Q1) ; un second appui revient aussi à la normale
   - Dépend de : T23
-  - Fichiers : à créer : `src-tauri/src/features/zoom/domain/live_zoom.rs`, `src-tauri/src/features/zoom/infrastructure/magnifier.rs`, `src-tauri/src/features/zoom/mod.rs` · à modifier : `src-tauri/src/lib.rs`, `src-tauri/src/startup.rs`
-  - Vérification : US-009 critère 1 – Ctrl + Maj + G dans les options de Word : l'écran grossit 2 fois autour du curseur, suit la souris ; un clic sur une case grossie la coche ; coin de l'écran : pas de bande noire ; nouvel appui : retour en douceur ; Wouzz quitté pendant le zoom : écran normal
+  - Fichiers : à créer : `src-tauri/src/features/zoom/domain/live_zoom.rs`, `src-tauri/src/features/zoom/infrastructure/magnifier.rs`, `src-tauri/src/features/zoom/mod.rs` · à modifier : `src-tauri/src/lib.rs`, `src-tauri/src/startup.rs`, `src-tauri/src/features/input/infrastructure/mouse_hook.rs`
+  - Vérification : US-009 critère 1 – Ctrl + Maj + G dans les options de Word : l'écran grossit 2 fois autour du curseur, suit la souris ; un clic sur une case grossie : l'écran revient à la normale, la case n'est pas cochée ; coin de l'écran : pas de bande noire ; nouvel appui : retour en douceur ; Wouzz quitté pendant le zoom : écran normal
   - Tests : aucun (rythme rapide : comportement visible, scénarios `@manuel`)
-  - En pause : Q1 (votre décision)
-  - Attention : **à prouver d'abord** : un clic sur l'écran grossi doit atteindre l'élément visé (`MagSetInputTransform`, qui peut exiger une application signée avec `uiAccess`). Si ce n'est pas possible sans signature, s'arrêter et rendre la main : c'est une décision de la personne (Q possible : « un clic arrête d'abord le zoom »). Toujours remettre la transformation à 1 à l'arrêt et à la sortie
+  - Attention : pas de `MagSetInputTransform` (exige `uiAccess`, Q1) ; le hook souris retient l'appui et le relâchement du clic qui arrête le zoom, seulement zoom actif, sans délai ni verrou ; toujours remettre la transformation à 1 à l'arrêt, à la sortie et au lancement suivant
 
 - [ ] **T26 – Régler le grossissement à la molette, Ctrl + Maj maintenus** · US-009
   - Objectif : zoom actif, la molette avec Ctrl + Maj fait passer de 1,5 à 4 fois par pas de 0,5, sans faire défiler l'application ; le dernier grossissement est repris au zoom suivant
   - Dépend de : T25
-  - En pause : Q1 (votre décision)
   - Fichiers : à modifier : `src-tauri/src/features/input/infrastructure/mouse_hook.rs`, `src-tauri/src/features/zoom/domain/live_zoom.rs`, `src-tauri/src/features/zoom/mod.rs`
   - Vérification : US-009 critère 2 – un cran vers l'avant à 2 fois : 2,5 fois ; à 4 fois : reste 4 ; à 1,5 vers l'arrière : reste 1,5 ; page web : ne défile pas ; molette seule : la page défile ; zoom relancé : même grossissement
   - Tests : aucun (rythme rapide : comportement visible, scénarios `@manuel`)
@@ -146,7 +144,6 @@ Classes et patrons de conception : `LiveZoom` (domaine, valeurs pures : niveau, 
 - [ ] **T27 – Voir le zoom dans la vidéo, sur l'écran du curseur, selon l'état des effets** · US-009
   - Objectif : pendant un enregistrement, la vidéo montre le zoom comme à l'écran ; le zoom suit le curseur d'un écran à l'autre ; effets coupés, il s'arrête et Ctrl + Maj + G n'a pas d'effet ; notification si le raccourci est pris
   - Dépend de : T26
-  - En pause : Q1 (votre décision)
   - Fichiers : à modifier : `src-tauri/src/features/recording/infrastructure/screen_recorder.rs`, `src-tauri/src/features/recording/infrastructure/frame_scaler.rs`, `src-tauri/src/features/recording/domain/notice.rs`, `src-tauri/src/features/zoom/infrastructure/magnifier.rs`
   - Vérification : US-009 critère 3 – enregistrer en zoomant sur une case, arrêter le zoom : la vidéo montre la case grossie puis l'écran normal, sans double grossissement ; deux écrans : le zoom suit le curseur ; effets coupés : retour à la normale, raccourci sans effet
   - Tests : aucun (rythme rapide : comportement visible, scénarios `@manuel`)
@@ -156,13 +153,21 @@ Classes et patrons de conception : `LiveZoom` (domaine, valeurs pures : niveau, 
 
 | Risque | Tâche | Ce qu'on prévoit |
 |---|---|---|
-| Clics sur l'écran grossi impossibles sans signature (`uiAccess`) | T25 | prouvé d'abord ; sinon arrêt et décision de la personne (question en attente) |
+| Clics sur l'écran grossi impossibles sans signature (`uiAccess`) | T25 | tranché (Q1) : un clic ramène d'abord l'écran à la normale |
 | Écran laissé grossi après un arrêt brutal de Wouzz | T25 | remise à 1 à l'arrêt, à la sortie et au lancement suivant |
 | Double grossissement dans la vidéo | T27 | vérifié sur une vidéo, recadrage seulement si la capture ne voit pas le zoom |
 
 ## Questions en attente
 
-- [ ] Q1 · T25 · Windows ne laisse un clic atteindre l'élément grossi que si Wouzz est signé avec un certificat de code et installé dans Program Files (privilège `uiAccess`, doc Microsoft de `MagSetInputTransform`) ; sans cela, le clic part à l'endroit non grossi. Que faire du clic pendant le zoom ? · Options : un clic ramène d'abord l'écran à la normale (spec et plan modifiés, sans signature) / signer Wouzz avec uiAccess (certificat payant, installeur modifié, ne marche pas en `tauri dev`) / essayer d'abord un prototype où Wouzz replace le pointeur réel sous l'élément visé (non prouvé, le pointeur peut sauter) · Recommandé : un clic ramène d'abord l'écran à la normale · Rien mis de côté (aucun code écrit)
+- [x] Q1 · T25 · Windows ne laisse un clic atteindre l'élément grossi que si Wouzz est signé avec un certificat de code et installé dans Program Files (privilège `uiAccess`, doc Microsoft de `MagSetInputTransform`) ; sans cela, le clic part à l'endroit non grossi. Que faire du clic pendant le zoom ? · Options : un clic ramène d'abord l'écran à la normale (spec et plan modifiés, sans signature) / signer Wouzz avec uiAccess (certificat payant, installeur modifié, ne marche pas en `tauri dev`) / essayer d'abord un prototype où Wouzz replace le pointeur réel sous l'élément visé (non prouvé, le pointeur peut sauter) · Recommandé : un clic ramène d'abord l'écran à la normale · Rien mis de côté (aucun code écrit) · Réponse : un clic ramène d'abord l'écran à la normale (2026-12-07)
+
+## Ajouts proposés par Pulse
+
+- Q1 (2026-12-07, décidé par vous) : pendant le zoom, un clic ramène d'abord l'écran à la normale ; T25 réécrite (objectif, vérification, `mouse_hook.rs` ajouté) ; règle de la spec et de l'US mise à jour.
+
+## Choix faits par Pulse
+
+- T25 · le clic qui arrête le zoom est retenu (ni gauche, ni droit, ni milieu n'atteignent l'application), seulement l'appui qui arrête le zoom et son relâchement · Autre possibilité : transmettre le clic après le retour à la normale · Raison : après le retour, le pointeur réel n'est pas forcément sur ce que le créateur visait à l'écran grossi ; un clic à côté serait pire qu'un clic retenu
 
 ## Journal
 
@@ -171,3 +176,4 @@ Classes et patrons de conception : `LiveZoom` (domaine, valeurs pures : niveau, 
 | Date | Tâche | Commit | Remarque (écart, limite connue, idée pour plus tard) |
 |---|---|---|---|
 | 2026-12-07 | — | — | plan validé ; avertissements gardés : T25 (5 fichiers) et T27 (4 fichiers) |
+| 2026-12-07 | T25 | — | plan modifié : Q1 tranchée par vous, un clic pendant le zoom ramène l'écran à la normale (pas de `uiAccess`) ; `mouse_hook.rs` ajouté à T25 |

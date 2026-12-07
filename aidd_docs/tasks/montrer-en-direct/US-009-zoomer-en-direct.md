@@ -11,6 +11,7 @@
 ## Règle(s) métier
 
 - Le zoom suit le curseur et s'enregistre dans la vidéo tel que le créateur le voit. — *proposé par Pulse*
+- Pendant le zoom, un clic ramène d'abord l'écran à la normale ; il n'atteint pas l'application. — *décidé par vous le 2026-12-07 (Q1 : Windows n'envoie un clic à l'élément grossi qu'à une application signée `uiAccess`)*
 
 ## Exemple concret
 
