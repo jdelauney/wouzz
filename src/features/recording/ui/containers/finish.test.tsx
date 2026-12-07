@@ -102,6 +102,14 @@ describe("Finish", () => {
     expect(fitOrder).toBeLessThan(readyOrder);
   });
 
+  it("la mise à la hauteur échoue : la fenêtre est quand même annoncée prête", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    vi.mocked(api.fitFinishWindow).mockRejectedValueOnce("échec");
+    await showVideo(READY);
+
+    await waitFor(() => expect(notifyWindowReady).toHaveBeenCalledOnce());
+  });
+
   it("« Ouvrir » cliqué pendant un renommage attend son résultat et ne se perd pas", async () => {
     await showVideo(READY);
     let finishRename: (video: FinishedVideo) => void = () => {};

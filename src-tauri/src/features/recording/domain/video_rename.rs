@@ -9,7 +9,9 @@ const EXTENSION: &str = ".mp4";
 const FORBIDDEN: [char; 9] = ['\\', '/', ':', '*', '?', '"', '<', '>', '|'];
 const FORBIDDEN_LIST: &str = "\\ / : * ? \" < > |";
 /// Noms de périphériques de Windows, réservés avec ou sans extension.
-const RESERVED: [&str; 6] = ["CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"];
+const RESERVED: [&str; 8] = [
+    "CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$", "COM0", "LPT0",
+];
 /// Chiffres qui suivent « COM » ou « LPT » : 1 à 9, et les exposants ¹ ² ³ que Windows réserve aussi.
 const DEVICE_NUMBERS: [char; 12] = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '¹', '²', '³'];
 /// Nombre de noms voisins essayés pour proposer un nom libre.
@@ -122,7 +124,7 @@ fn strip_extension(name: &str) -> &str {
     }
 }
 
-/// `CON`, `PRN`, `AUX`, `NUL`, `CONIN$`, `CONOUT$`, `COM1`–`COM9`, `LPT1`–`LPT9` (et leurs exposants
+/// `CON`, `PRN`, `AUX`, `NUL`, `CONIN$`, `CONOUT$`, `COM0`, `LPT0`, `COM1`–`COM9`, `LPT1`–`LPT9` (et leurs exposants
 /// ¹ ² ³) : seuls ou suivis d'une extension, quelle que soit la casse (Windows lit « con.txt »
 /// comme le périphérique).
 fn is_reserved(stem: &str) -> bool {
@@ -208,6 +210,8 @@ mod tests {
             "COM3.log",
             "CONIN$",
             "conout$.txt",
+            "COM0",
+            "lpt0.txt",
             "COM¹",
             "lpt²",
             "COM³.log",

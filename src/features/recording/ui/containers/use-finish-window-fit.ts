@@ -19,9 +19,13 @@ export function useFinishWindowFit(
       const shouldNotify = isFirstFit;
       isFirstFit = false;
       fitFinishWindow(Math.ceil(card.getBoundingClientRect().height))
-        .then(() => (shouldNotify ? notifyWindowReady() : undefined))
         .catch((error) => {
           console.error("fenêtre de fin : taille de la fenêtre", error);
+        })
+        // Même si l'ajustement échoue, la fenêtre se montre : sinon le cœur la détruit après 3 s.
+        .then(() => (shouldNotify ? notifyWindowReady() : undefined))
+        .catch((error) => {
+          console.error("fenêtre de fin : fenêtre prête", error);
         });
     });
     observer.observe(card);

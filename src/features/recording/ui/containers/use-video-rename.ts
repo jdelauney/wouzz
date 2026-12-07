@@ -25,6 +25,31 @@ export interface VideoRename {
   whenSettled: () => Promise<void>;
 }
 
+// Demande le renommage au cœur. Un refus laisse la vidéo comme elle est (le cœur le garantit) et ne
+// montre que sa raison.
+async function requestRename(
+  name: string,
+  {
+    onRenamed,
+    onRefused,
+    onFeedback,
+  }: Pick<VideoRenameOptions, "onRenamed" | "onRefused"> & {
+    onFeedback: (feedback: NameFeedback) => void;
+  },
+): Promise<boolean> {
+  try {
+    const renamed = await renameFinishedVideo(name);
+    onRenamed(renamed);
+    onFeedback({ kind: "renamed", fileName: renamed.fileName });
+    return true;
+  } catch (error) {
+    const text = typeof error === "string" ? error : RENAME_FAILED;
+    onFeedback({ kind: "error", text });
+    await onRefused();
+    return false;
+  }
+}
+
 // Le renommage du nom tapé. La promesse du renommage en cours est gardée : « Ouvrir » (cliqué juste
 // après avoir tapé le nom, la perte du focus lance le renommage) l'attend, et ouvre ainsi la vidéo
 // sous son nouveau nom si le renommage a réussi, sous l'ancien s'il a été refusé.
@@ -37,30 +62,17 @@ export function useVideoRename({
   const [isRenaming, setIsRenaming] = useState(false);
   const pending = useRef<Promise<unknown>>(Promise.resolve());
 
-  // Un refus laisse la vidéo comme elle est (le cœur le garantit) et ne montre que sa raison.
-  const attempt = async (name: string): Promise<boolean> => {
-    try {
-      const renamed = await renameFinishedVideo(name);
-      onRenamed(renamed);
-      setNameFeedback({ kind: "renamed", fileName: renamed.fileName });
-      return true;
-    } catch (error) {
-      const text = typeof error === "string" ? error : RENAME_FAILED;
-      setNameFeedback({ kind: "error", text });
-      await onRefused();
-      return false;
-    } finally {
-      setIsRenaming(false);
-    }
-  };
-
   const rename = (name: string): Promise<boolean> => {
     // Un nom inchangé ne fait rien.
     if (video === null || name.trim() === video.name) {
       return Promise.resolve(false);
     }
     setIsRenaming(true);
-    const started = attempt(name);
+    const started = requestRename(name, {
+      onRenamed,
+      onRefused,
+      onFeedback: setNameFeedback,
+    }).finally(() => setIsRenaming(false));
     pending.current = started;
     return started;
   };
