@@ -162,7 +162,8 @@ fn is_key_down(message: u32) -> bool {
 }
 
 /// Échap seul (ni Ctrl, ni Alt, ni Maj, ni Win : Ctrl + Échap ouvre le menu Démarrer) avec des traits
-/// à l'écran : il demande leur effacement et n'est pas transmis. Sans trait, il passe à l'application.
+/// à l'écran : il demande leur effacement et n'est pas transmis, ni ses répétitions tant qu'il est
+/// maintenu. Sans trait, il passe à l'application.
 fn is_escape_kept_for_annotations(virtual_key: u32, message: u32) -> bool {
     if virtual_key != VK_ESCAPE || message != WM_KEYDOWN {
         return false;

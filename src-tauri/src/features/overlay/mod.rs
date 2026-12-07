@@ -148,8 +148,12 @@ impl AnnotationsState {
 
     /// Règle d'Échap, lue par le hook clavier (sans verrou) : s'il y a des traits, la demande
     /// d'effacement est posée et `true` dit que la touche est retenue ; sinon l'application la reçoit.
-    /// Une touche retenue est mémorisée : son relâchement sera retenu aussi.
+    /// Une touche retenue est mémorisée : son relâchement sera retenu aussi, et ses répétitions
+    /// automatiques (appui maintenu, traits déjà effacés) le sont aussi, sans nouvelle demande.
     pub fn request_clear_if_strokes(&self) -> bool {
+        if self.escape_held.load(Ordering::Relaxed) {
+            return true;
+        }
         let has_strokes = self.has_strokes();
         if has_strokes {
             self.clear_requested.store(true, Ordering::Relaxed);
@@ -227,6 +231,25 @@ mod tests {
         state.set_has_strokes(true);
         assert!(state.request_clear_if_strokes());
         assert!(state.take_escape_release());
+        assert!(!state.take_escape_release());
+    }
+
+    #[test]
+    fn held_escape_keeps_its_repeats_and_its_release_then_a_new_press_passes() {
+        let state = AnnotationsState::default();
+        state.set_has_strokes(true);
+        assert!(state.request_clear_if_strokes());
+        assert!(state.take_clear_request());
+        // Le calque a effacé les traits : les répétitions de l'appui restent retenues, sans nouvelle demande.
+        state.set_has_strokes(false);
+        assert!(state.request_clear_if_strokes());
+        assert!(state.request_clear_if_strokes());
+        assert!(!state.take_clear_request());
+        // Le relâchement de cet appui est retenu aussi, une seule fois.
+        assert!(state.take_escape_release());
+        assert!(!state.take_escape_release());
+        // Un nouvel Échap sans trait passe à l'application.
+        assert!(!state.request_clear_if_strokes());
         assert!(!state.take_escape_release());
     }
 
