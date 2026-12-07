@@ -6,21 +6,30 @@
 // capture (`set_content_protected` n'est pas appelé), puisque la vidéo doit la montrer. Elle ne prend
 // pas le focus : le créateur continue de taper dans son application.
 //
+// Place et taille : le créateur la glisse (attribut `data-tauri-drag-region` de la page) et la
+// redimensionne à la molette (commande `resize_camera_bubble`) ; la place est gardée dans
+// `settings.json` une seule fois, quand plus rien ne bouge depuis un court instant.
+//
 // Webcam sans demande : WebView2 afficherait sa propre demande « utiliser la caméra » dans une bulle
 // de 200 px, donc dans la vidéo. La bulle a son propre dossier de données WebView2 (obligatoire dès
 // que les arguments du navigateur diffèrent de ceux des autres fenêtres) et deux arguments qui
 // acceptent d'office la demande ; l'accès réel reste soumis aux paramètres de confidentialité de Windows.
 
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Duration;
+
 use tauri::{
     AppHandle, Manager, Monitor, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindow,
-    WebviewWindowBuilder,
+    WebviewWindowBuilder, WindowEvent,
 };
 use windows::Win32::Foundation::HWND;
 use windows::Win32::Graphics::Gdi::{CreateEllipticRgn, DeleteObject, HGDIOBJ, SetWindowRgn};
 
 use crate::features::camera::domain::bubble_placement::{
-    DEFAULT_DIAMETER, WorkArea, default_position,
+    BubblePlace, DEFAULT_DIAMETER, WorkArea, initial_place, resized_around_center, wheel_diameter,
 };
+use crate::features::camera::infrastructure::debounced_save::DebouncedSave;
+use crate::features::settings::SettingsService;
 
 pub const CAMERA_BUBBLE_LABEL: &str = "camera-bubble";
 
@@ -33,47 +42,100 @@ const DATA_FOLDER: &str = "camera-bubble-webview";
 const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection \
      --use-fake-ui-for-media-stream --auto-accept-camera-and-microphone-capture";
 
-/// Adaptateur Tauri de la bulle : ouvre et ferme sa fenêtre.
+/// Silence qui marque la fin d'un glisser ou d'une série de crans de molette.
+const SAVE_DELAY: Duration = Duration::from_millis(600);
+
+/// Adaptateur Tauri de la bulle : ouvre, redimensionne et ferme sa fenêtre, et garde sa place.
 #[derive(Clone)]
 pub struct BubbleWindow {
     app: AppHandle,
+    /// La dernière place connue des réglages (ou posée à l'ouverture) : une écriture n'a lieu que
+    /// si la bulle en est partie.
+    last_saved: Arc<Mutex<Option<BubblePlace>>>,
+    saver: DebouncedSave,
 }
 
 impl BubbleWindow {
     pub fn new(app: AppHandle) -> Self {
-        Self { app }
+        let last_saved = Arc::new(Mutex::new(None));
+        let saver = {
+            let (app, last_saved) = (app.clone(), Arc::clone(&last_saved));
+            DebouncedSave::new(SAVE_DELAY, move || save_if_moved(&app, &last_saved))
+        };
+        Self {
+            app,
+            last_saved,
+            saver,
+        }
     }
 
-    /// Crée la fenêtre cachée, l'arrondit, la pose en bas à droite de l'écran du curseur, puis la
-    /// montre. À appeler hors du fil principal (créer une WebView2 y bloque).
+    /// Crée la fenêtre cachée, l'arrondit, la pose là où le créateur l'avait laissée (sinon en bas
+    /// à droite de l'écran du curseur), puis la montre. À appeler hors du fil principal (créer une
+    /// WebView2 y bloque).
     pub fn open(&self) -> Result<(), String> {
-        let monitor = self.monitor_under_cursor()?;
-        let area = monitor.work_area();
-        let (x, y) = default_position(
-            WorkArea {
-                left: area.position.x,
-                top: area.position.y,
-                width: area.size.width,
-                height: area.size.height,
-            },
-            DEFAULT_DIAMETER,
-        );
+        let place = self.starting_place()?;
         let window = self.build_hidden()?;
-        if let Err(reason) = shape_and_place(&window, PhysicalPosition::new(x, y)) {
+        if let Err(reason) = shape_and_place(&window, place) {
             let _ = window.destroy();
             return Err(reason);
         }
+        *self
+            .last_saved
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = Some(place);
+        // Après la pose : les déplacements qu'elle provoque ne sont pas un geste du créateur.
+        let saver = self.saver.clone();
+        window.on_window_event(move |event| {
+            if matches!(event, WindowEvent::Moved(_)) {
+                saver.touch();
+            }
+        });
         // Montrée tout de suite : la page charge sur un fond sombre, puis l'image arrive.
         window
             .show()
             .map_err(|error| format!("affichage de la bulle caméra : {error}"))
     }
 
-    /// Détruit la fenêtre : WebView2 relâche la webcam, le voyant s'éteint.
+    /// Un cran de molette : la bulle grandit ou rétrécit autour de son centre, entre 120 et
+    /// 400 px. Sans bulle ouverte, ne fait rien.
+    pub fn resize(&self, grow: bool) -> Result<(), String> {
+        let Some(window) = self.app.get_webview_window(CAMERA_BUBBLE_LABEL) else {
+            return Ok(());
+        };
+        let current = read_place(&window).ok_or("place de la bulle caméra illisible")?;
+        let next = resized_around_center(current, wheel_diameter(current.diameter, grow));
+        if next == current {
+            return Ok(());
+        }
+        shape_and_place(&window, next)?;
+        self.saver.touch();
+        Ok(())
+    }
+
+    /// Garde la place d'un geste encore en attente, puis détruit la fenêtre : WebView2 relâche la
+    /// webcam, le voyant s'éteint.
     pub fn close(&self) {
+        save_if_moved(&self.app, &self.last_saved);
         if let Some(window) = self.app.get_webview_window(CAMERA_BUBBLE_LABEL) {
             let _ = window.destroy();
         }
+    }
+
+    /// La place gardée si son centre tombe sur un écran branché, sinon la place par défaut.
+    fn starting_place(&self) -> Result<BubblePlace, String> {
+        let default_area = work_area_of(&self.monitor_under_cursor()?);
+        let screens: Vec<WorkArea> = self
+            .app
+            .available_monitors()
+            .map_err(|error| format!("liste des écrans : {error}"))?
+            .iter()
+            .map(screen_area_of)
+            .collect();
+        let saved = self
+            .app
+            .try_state::<SettingsService>()
+            .and_then(|settings| settings.camera_bubble());
+        Ok(initial_place(saved, &screens, default_area))
     }
 
     fn build_hidden(&self) -> Result<WebviewWindow, String> {
@@ -121,14 +183,67 @@ impl BubbleWindow {
 
 /// Taille en pixels physiques, place, puis découpe ronde. Position avant et après la taille : un
 /// écran d'une autre échelle peut la changer.
-fn shape_and_place(window: &WebviewWindow, position: PhysicalPosition<i32>) -> Result<(), String> {
-    let side = DEFAULT_DIAMETER;
+fn shape_and_place(window: &WebviewWindow, place: BubblePlace) -> Result<(), String> {
+    let position = PhysicalPosition::new(place.x, place.y);
+    let side = place.diameter;
     window
         .set_position(position)
         .and_then(|()| window.set_size(PhysicalSize::new(side, side)))
         .and_then(|()| window.set_position(position))
         .map_err(|error| format!("placement de la bulle caméra : {error}"))?;
     make_round(window, side as i32)
+}
+
+/// Où est la bulle maintenant (la fenêtre n'a pas de bordure : dehors = dedans).
+fn read_place(window: &WebviewWindow) -> Option<BubblePlace> {
+    let position = window.outer_position().ok()?;
+    let size = window.outer_size().ok()?;
+    Some(BubblePlace {
+        x: position.x,
+        y: position.y,
+        diameter: size.width,
+    })
+}
+
+/// Écrit la place dans les réglages si la bulle a bougé depuis la dernière fois. Sans fenêtre
+/// (déjà fermée), ne fait rien.
+fn save_if_moved(app: &AppHandle, last_saved: &Mutex<Option<BubblePlace>>) {
+    let Some(place) = app
+        .get_webview_window(CAMERA_BUBBLE_LABEL)
+        .and_then(|window| read_place(&window))
+    else {
+        return;
+    };
+    let mut last_saved = last_saved.lock().unwrap_or_else(PoisonError::into_inner);
+    if *last_saved == Some(place) {
+        return;
+    }
+    let Some(settings) = app.try_state::<SettingsService>() else {
+        return;
+    };
+    match settings.save_camera_bubble(place) {
+        Ok(()) => *last_saved = Some(place),
+        Err(error) => eprintln!("place de la bulle caméra non gardée : {error}"),
+    }
+}
+
+fn work_area_of(monitor: &Monitor) -> WorkArea {
+    let area = monitor.work_area();
+    WorkArea {
+        left: area.position.x,
+        top: area.position.y,
+        width: area.size.width,
+        height: area.size.height,
+    }
+}
+
+fn screen_area_of(monitor: &Monitor) -> WorkArea {
+    WorkArea {
+        left: monitor.position().x,
+        top: monitor.position().y,
+        width: monitor.size().width,
+        height: monitor.size().height,
+    }
 }
 
 /// Découpe la fenêtre en disque (`SetWindowRgn`), comme le projecteur : tout ce qui est hors du

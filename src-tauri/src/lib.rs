@@ -14,6 +14,7 @@ pub mod features {
 mod startup;
 
 use features::camera::CameraBubble;
+use features::camera::infrastructure::bubble_commands::resize_camera_bubble;
 use features::camera::infrastructure::bubble_window::BubbleWindow;
 use features::input::infrastructure::focus_watcher::UiaFocusWatcher;
 use features::input::infrastructure::hotkey::GlobalHotkeys;
@@ -216,7 +217,8 @@ pub fn run() {
             quit_onboarding,
             mic::start_mic_check,
             mic::stop_mic_check,
-            mic::open_mic_settings
+            mic::open_mic_settings,
+            resize_camera_bubble
         ])
         .setup(setup)
         .build(tauri::generate_context!())

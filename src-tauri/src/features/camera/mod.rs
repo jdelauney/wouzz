@@ -11,7 +11,9 @@ pub mod domain {
 }
 
 pub mod infrastructure {
+    pub mod bubble_commands;
     pub mod bubble_window;
+    pub mod debounced_save;
 }
 
 /// L'état de la bulle caméra. Géré par Tauri ; le menu de l'icône la coche et la décoche.
@@ -56,5 +58,10 @@ impl CameraBubble {
             }
         }
         *is_active
+    }
+
+    /// Un cran de molette sur la bulle. Sans bulle active, ne fait rien.
+    pub fn resize(&self, grow: bool) -> Result<(), String> {
+        self.window.resize(grow)
     }
 }

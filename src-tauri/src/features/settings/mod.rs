@@ -6,6 +6,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use serde::{Deserialize, Serialize};
 
+use crate::features::camera::domain::bubble_placement::BubblePlace;
 use domain::presets::{Preset, TUTORIAL_PRESET_NAME};
 use infrastructure::settings_store::FileSettingsStore;
 
@@ -30,6 +31,11 @@ pub struct Settings {
     /// Vrai seulement après « Terminer » à l'accueil : faux, l'accueil s'affiche au lancement.
     pub onboarding_done: bool,
     pub active_preset: String,
+    /// Où le créateur a laissé la bulle caméra. Facultatif : absent d'un fichier d'avant US-011,
+    /// et tant que la bulle n'a pas été déplacée. Le format n'a pas changé de version : un
+    /// ancien fichier reste lu tel quel.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub camera_bubble: Option<BubblePlace>,
 }
 
 impl Default for Settings {
@@ -38,17 +44,25 @@ impl Default for Settings {
             version: SETTINGS_VERSION,
             onboarding_done: false,
             active_preset: TUTORIAL_PRESET_NAME.to_string(),
+            camera_bubble: None,
         }
     }
 }
 
 impl Settings {
     /// Version ou préréglage inconnus : le fichier vient d'ailleurs ou a été modifié, on repart du
-    /// défaut (accueil compris) plutôt que de deviner.
+    /// défaut (accueil compris) plutôt que de deviner. Seule la taille de la bulle, modifiable à la
+    /// main sans rien casser d'autre, est simplement ramenée entre 120 et 400 px.
     pub fn or_default_if_invalid(self) -> Self {
         let is_known =
             self.version == SETTINGS_VERSION && Preset::named(&self.active_preset).is_some();
-        if is_known { self } else { Self::default() }
+        if !is_known {
+            return Self::default();
+        }
+        Self {
+            camera_bubble: self.camera_bubble.map(BubblePlace::clamped),
+            ..self
+        }
     }
 
     /// Le préréglage actif ; « Tutoriel » si le nom n'existe plus.
@@ -101,6 +115,20 @@ impl SettingsService {
     pub fn mark_onboarding_done(&self) -> io::Result<()> {
         let mut updated = self.snapshot();
         updated.onboarding_done = true;
+        self.store.save(&updated)?;
+        *self.current.lock().unwrap_or_else(PoisonError::into_inner) = updated;
+        Ok(())
+    }
+
+    pub fn camera_bubble(&self) -> Option<BubblePlace> {
+        self.snapshot().camera_bubble
+    }
+
+    /// Garde la place de la bulle. Appelé une seule fois à la fin d'un déplacement ou d'une série
+    /// de crans de molette, jamais à chaque pixel : le disque est lent.
+    pub fn save_camera_bubble(&self, place: BubblePlace) -> io::Result<()> {
+        let mut updated = self.snapshot();
+        updated.camera_bubble = Some(place.clamped());
         self.store.save(&updated)?;
         *self.current.lock().unwrap_or_else(PoisonError::into_inner) = updated;
         Ok(())
