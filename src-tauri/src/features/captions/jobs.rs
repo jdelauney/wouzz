@@ -63,11 +63,16 @@ impl CaptionJobs {
     /// Une transcription est mise en file pour cette vidéo : « 0 % » jusqu'à son tour. Rend le
     /// drapeau d'arrêt que le transcripteur surveille.
     pub fn begin(&self, video: &Path) -> Arc<AtomicBool> {
+        self.begin_as(video, video)
+    }
+
+    /// Comme `begin`, pour une vidéo enregistrée sous `video` et déjà renommée en `current`.
+    pub fn begin_as(&self, video: &Path, current: &Path) -> Arc<AtomicBool> {
         let cancel = Arc::new(AtomicBool::new(false));
         let status = CaptionStatus::Transcribing { percent: 0 };
         let job = Job {
             status,
-            current_video: video.to_path_buf(),
+            current_video: current.to_path_buf(),
             cancel: Arc::clone(&cancel),
             is_released: false,
         };

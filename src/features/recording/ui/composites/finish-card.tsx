@@ -100,7 +100,10 @@ export function FinishCard({
           onCreateSubtitled={onCreateSubtitled}
           onOpenSubtitled={onOpenSubtitled}
         />
-        <SubtitledNotice version={subtitled} onCancel={onCancelSubtitled} />
+        {/* Pendant la transcription, sa propre barre dit l'avancement : une seule à la fois. */}
+        {captions?.kind !== "transcribing" && (
+          <SubtitledNotice version={subtitled} onCancel={onCancelSubtitled} />
+        )}
         {message !== null && !isMissing && <ActionError message={message} />}
         <CloseAction onClose={onClose} />
       </div>

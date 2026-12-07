@@ -61,6 +61,8 @@ pub struct VideoReader {
     /// Octets d'une ligne d'image dans la mémoire de Media Foundation (valeur absolue du pas).
     pitch: usize,
     is_bottom_up: bool,
+    /// Les images sont lues (sinon seul le son l'est, sans décoder l'image).
+    with_images: bool,
     ended_streams: usize,
     // Dernier champ : Media Foundation s'arrête après la fermeture du lecteur.
     _session: MediaSession,
@@ -68,20 +70,42 @@ pub struct VideoReader {
 
 impl VideoReader {
     pub fn open(path: &Path) -> Result<Self, ReadError> {
+        Self::open_streams(path, true)
+    }
+
+    /// Ouvre la vidéo pour son son seul : aucune image n'est décodée (`size` reste nulle).
+    pub fn open_sound_only(path: &Path) -> Result<Self, ReadError> {
+        Self::open_streams(path, false)
+    }
+
+    fn open_streams(path: &Path, with_images: bool) -> Result<Self, ReadError> {
         let session = MediaSession::start()?;
         let reader = create_reader(path)?;
         let streams = find_streams(&reader)?;
         // SAFETY : appels COM sur un lecteur valide ; les indices viennent de `find_streams`.
         unsafe {
             reader.SetStreamSelection(MF_SOURCE_READER_ANY_STREAM.0 as u32, false)?;
-            reader.SetStreamSelection(streams.video, true)?;
-            reader.SetCurrentMediaType(streams.video, None, &rgb32_type()?)?;
+            if with_images {
+                reader.SetStreamSelection(streams.video, true)?;
+                reader.SetCurrentMediaType(streams.video, None, &rgb32_type()?)?;
+            }
             if let Some(audio) = streams.audio {
                 reader.SetStreamSelection(audio, true)?;
                 reader.SetCurrentMediaType(audio, None, &pcm_type()?)?;
             }
         }
-        let (size, pitch, is_bottom_up) = video_geometry(&reader, streams.video)?;
+        let (size, pitch, is_bottom_up) = if with_images {
+            video_geometry(&reader, streams.video)?
+        } else {
+            (
+                VideoSize {
+                    width: 0,
+                    height: 0,
+                },
+                0,
+                false,
+            )
+        };
         let duration = duration_of(&reader);
         Ok(Self {
             reader,
@@ -90,6 +114,7 @@ impl VideoReader {
             duration,
             pitch,
             is_bottom_up,
+            with_images,
             ended_streams: 0,
             _session: session,
         })
@@ -101,7 +126,7 @@ impl VideoReader {
 
     /// Le prochain élément, ou `None` quand toutes les pistes sont finies.
     pub fn read_next(&mut self) -> Result<Option<Decoded>, ReadError> {
-        let wanted = 1 + usize::from(self.has_sound());
+        let wanted = usize::from(self.with_images) + usize::from(self.has_sound());
         while self.ended_streams < wanted {
             let (index, flags, timestamp, sample) = self.read_sample()?;
             if flags & MF_SOURCE_READERF_ENDOFSTREAM.0 as u32 != 0 {

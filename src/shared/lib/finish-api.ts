@@ -75,10 +75,12 @@ export function cancelCaptions(): Promise<void> {
 
 /**
  * « Créer une version sous-titrée » : le cœur écrit `<nom> (sous-titres).mp4` à côté de la vidéo. La
- * promesse se termine quand le fichier existe ; elle échoue avec un message lisible par le créateur.
+ * promesse se termine quand le fichier existe (`true`) ; elle rend `false` quand rien n'est créé parce
+ * que le créateur a refusé de générer les sous-titres d'abord, ou que la transcription n'a rien donné
+ * (l'état des sous-titres dit déjà pourquoi) ; elle échoue avec un message lisible par le créateur.
  */
-export function createSubtitledVideo(): Promise<void> {
-  return invoke<void>("create_subtitled_video");
+export function createSubtitledVideo(): Promise<boolean> {
+  return invoke<boolean>("create_subtitled_video");
 }
 
 /** Écoute l'avancement de la création de la version sous-titrée (0 à 100), sur cette fenêtre seulement. */

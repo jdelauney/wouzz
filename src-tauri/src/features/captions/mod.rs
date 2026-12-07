@@ -17,6 +17,7 @@ use infrastructure::voice_copy::{VoiceCopy, VoiceCopyWriter};
 use infrastructure::whisper_transcriber::WhisperTranscriber;
 use jobs::{CaptionJobs, CaptionStatus, move_srt};
 
+mod generate;
 pub mod jobs;
 pub mod subtitled_versions;
 
@@ -29,6 +30,7 @@ pub mod domain {
 
 pub mod infrastructure {
     pub mod caption_painter;
+    pub mod captions_prompt_window;
     pub mod file_flags;
     pub mod media_session;
     pub mod memory_budget;
@@ -38,6 +40,7 @@ pub mod infrastructure {
     pub mod sha256;
     pub mod subtitled_video;
     pub mod video_reader;
+    pub mod video_sound;
     pub mod voice_copy;
     pub mod whisper_transcriber;
     pub mod winhttp_source;

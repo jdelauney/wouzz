@@ -42,6 +42,12 @@
       "permissions": ["core:event:allow-listen", "core:event:allow-unlisten"]
     },
     {
+      "identifier": "captions-prompt",
+      "description": "Fenêtre « Générer d'abord les sous-titres ? » : elle n'écoute aucun événement et ne se déplace pas ; ses commandes (état, réponse) sont celles de l'app, sans permission Tauri",
+      "windows": ["captions-prompt"],
+      "permissions": []
+    },
+    {
       "identifier": "onboarding",
       "description": "Fenêtre d'accueil du premier lancement : écouter la vérification du micro, déplacer la fenêtre, rien d'autre ; ses commandes sont celles de l'app, sans permission Tauri",
       "windows": ["onboarding"],

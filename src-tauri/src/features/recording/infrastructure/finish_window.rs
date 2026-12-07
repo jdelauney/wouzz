@@ -21,7 +21,9 @@ use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, WebviewWindow, Window
 use tauri_plugin_opener::OpenerExt;
 
 use super::control_windows::{Anchor, ControlWindows, WindowSpec};
+use super::pc_sound_notes::PcSoundNotes;
 use super::video_move::move_without_replacing;
+use crate::features::captions::CaptionService;
 use crate::features::captions::jobs::{CaptionJobs, CaptionStatus};
 use crate::features::captions::subtitled_versions::SubtitledVersions;
 use crate::features::recording::finish::{FinishDesk, MoveRefused, OpenRefused, VideoFolder};
@@ -84,23 +86,30 @@ pub struct FinishWindows {
     pub(super) folder: Arc<SystemVideoFolder>,
     /// Les transcriptions : la fenêtre en lit l'état et peut les annuler.
     pub(super) captions: CaptionJobs,
+    /// Le service de transcription : génère les sous-titres d'une vidéo qui n'en a pas.
+    pub(super) caption_service: CaptionService,
     /// Les versions sous-titrées créées depuis ces fenêtres.
     pub(super) subtitled: SubtitledVersions,
+    /// Les vidéos qui portent le son du PC.
+    pub(super) pc_sound: PcSoundNotes,
 }
 
 impl FinishWindows {
-    pub fn new(controls: ControlWindows, captions: CaptionJobs) -> Self {
+    pub fn new(controls: ControlWindows, caption_service: CaptionService) -> Self {
         let folder = SystemVideoFolder {
             app: controls.app.clone(),
         };
         let desk = Arc::new(FinishDesk::default());
+        let captions = caption_service.jobs().clone();
         captions.set_listener(captions_listener(controls.app.clone(), Arc::clone(&desk)));
         Self {
             controls,
             desk,
             folder: Arc::new(folder),
             captions,
+            caption_service,
             subtitled: SubtitledVersions::default(),
+            pc_sound: PcSoundNotes::default(),
         }
     }
 
@@ -126,9 +135,11 @@ impl FinishWindows {
         let desk = Arc::clone(&self.desk);
         let captions = self.captions.clone();
         let subtitled = self.subtitled.clone();
+        let pc_sound = self.pc_sound.clone();
         window.on_window_event(move |event| {
             if matches!(event, WindowEvent::Destroyed) {
                 subtitled.forget(id);
+                pc_sound.forget(id);
                 // Fermer la fenêtre n'arrête pas la transcription : seul son suivi s'efface.
                 if let Some(recorded) = desk.recorded_path(id) {
                     captions.release(&recorded);
@@ -198,6 +209,7 @@ impl RecordingControls for FinishWindows {
     }
 
     fn set_system_sound(&self, is_recorded: bool) {
+        self.pc_sound.announce(is_recorded);
         self.controls.set_system_sound(is_recorded);
     }
 
@@ -212,6 +224,7 @@ impl RecordingControls for FinishWindows {
     /// L'ouverture d'une fenêtre se fait sur un fil à part : l'arrêt n'attend pas son affichage.
     fn show_finish(&self, video: FinishedVideo, screen: ScreenTarget) -> Option<u32> {
         let id = self.desk.register(video);
+        self.pc_sound.note_video(id);
         let this = self.clone();
         thread::spawn(move || {
             if let Err(reason) = this.open_window(id, screen) {

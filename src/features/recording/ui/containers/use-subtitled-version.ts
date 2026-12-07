@@ -43,7 +43,16 @@ export function useSubtitledVersion(): SubtitledVersionController {
       })
       .then((stopListening) =>
         createSubtitledVideo()
-          .then(() => setVersion({ kind: "created", openError: null }))
+          .then((isCreated) =>
+            // `false` : rien n'est créé (proposition refusée, aucune parole, transcription annulée).
+            setVersion(
+              isCreated === false
+                ? isCancelling.current
+                  ? { kind: "cancelled" }
+                  : { kind: "idle" }
+                : { kind: "created", openError: null },
+            ),
+          )
           .catch((error) =>
             // Annulée par le créateur : le refus du cœur n'est pas un échec à montrer en rouge.
             setVersion(

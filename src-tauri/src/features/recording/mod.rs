@@ -43,6 +43,7 @@ pub mod infrastructure {
     pub mod control_windows;
     pub mod countdown_window;
     pub mod disk_space;
+    pub mod finish_captions_first;
     pub mod finish_commands;
     pub mod finish_window;
     pub mod frame_scaler;
@@ -52,6 +53,7 @@ pub mod infrastructure {
     pub mod microphone;
     pub mod microphone_open_error;
     pub mod microphone_probe;
+    pub mod pc_sound_notes;
     pub mod qpc;
     pub mod screen_recorder;
     pub mod screen_watch;

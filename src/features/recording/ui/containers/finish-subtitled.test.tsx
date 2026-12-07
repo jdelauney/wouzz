@@ -51,6 +51,8 @@ const READY: FinishedVideo = {
 interface Creation {
   announce: (percent: number) => void;
   succeed: () => void;
+  /** Rien n'est créé, sans erreur : proposition refusée, aucune parole. */
+  createNothing: () => void;
   refuse: (reason: unknown) => void;
 }
 
@@ -58,7 +60,7 @@ interface Creation {
 // que le test la termine.
 async function startCreation(): Promise<Creation> {
   let announce: (percent: number) => void = () => {};
-  let succeed: () => void = () => {};
+  let finish: (isCreated: boolean) => void = () => {};
   let refuse: (reason: unknown) => void = () => {};
   vi.mocked(api.fetchFinishedVideo).mockResolvedValue(READY);
   vi.mocked(api.listenSubtitledProgress).mockImplementation((onChange) => {
@@ -66,8 +68,8 @@ async function startCreation(): Promise<Creation> {
     return Promise.resolve(() => {});
   });
   vi.mocked(api.createSubtitledVideo).mockReturnValue(
-    new Promise<void>((resolve, reject) => {
-      succeed = resolve;
+    new Promise<boolean>((resolve, reject) => {
+      finish = resolve;
       refuse = reject;
     }),
   );
@@ -80,7 +82,8 @@ async function startCreation(): Promise<Creation> {
   await screen.findByText("Version sous-titrée… 0 %");
   return {
     announce: (percent) => act(() => announce(percent)),
-    succeed: () => act(async () => succeed()),
+    succeed: () => act(async () => finish(true)),
+    createNothing: () => act(async () => finish(false)),
     refuse: (reason) => act(async () => refuse(reason)),
   };
 }
@@ -118,6 +121,21 @@ describe("Finish – version sous-titrée", () => {
     );
     expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.queryByRole("progressbar")).toBeNull();
+  });
+
+  it("proposition refusée ou aucune parole : rien n'est créé, ni alerte ni résultat, le bouton revient", async () => {
+    const creation = await startCreation();
+
+    await creation.createNothing();
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "Créer une version sous-titrée" }),
+      ).toBeDefined(),
+    );
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByRole("progressbar")).toBeNull();
+    expect(screen.queryByText("Version sous-titrée créée")).toBeNull();
   });
 
   it("échec (disque plein, .srt illisible) : le message du cœur, sans code ni chemin, en alerte", async () => {
