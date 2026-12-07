@@ -141,7 +141,7 @@ Classes et patrons de conception : `LiveZoom` (domaine, valeurs pures : niveau, 
   - Tests : aucun (rythme rapide : comportement visible, scénarios `@manuel`)
   - Attention : le hook retient seulement la molette avec Ctrl + Maj enfoncés **et** zoom actif ; tout le reste passe par `CallNextHookEx`, sans délai (le hook bas niveau a un délai maximal imposé par Windows)
 
-- [ ] **T27 – Voir le zoom dans la vidéo, sur l'écran du curseur, selon l'état des effets** · US-009
+- [x] **T27 – Voir le zoom dans la vidéo, sur l'écran du curseur, selon l'état des effets** · US-009
   - Objectif : pendant un enregistrement, la vidéo montre le zoom comme à l'écran ; le zoom suit le curseur d'un écran à l'autre ; effets coupés, il s'arrête et Ctrl + Maj + G n'a pas d'effet ; notification si le raccourci est pris
   - Dépend de : T26
   - Fichiers : à modifier : `src-tauri/src/features/recording/infrastructure/screen_recorder.rs`, `src-tauri/src/features/recording/infrastructure/frame_scaler.rs`, `src-tauri/src/features/recording/domain/notice.rs`, `src-tauri/src/features/zoom/infrastructure/magnifier.rs`
@@ -168,6 +168,7 @@ Classes et patrons de conception : `LiveZoom` (domaine, valeurs pures : niveau, 
 ## Choix faits par Pulse
 
 - T25 · le clic qui arrête le zoom est retenu (ni gauche, ni droit, ni milieu n'atteignent l'application), seulement l'appui qui arrête le zoom et son relâchement · Autre possibilité : transmettre le clic après le retour à la normale · Raison : après le retour, le pointeur réel n'est pas forcément sur ce que le créateur visait à l'écran grossi ; un clic à côté serait pire qu'un clic retenu
+- T27 · Wouzz recadre lui-même chaque image de la vidéo selon le zoom affiché (`CAPTURE_SEES_MAGNIFIER = false`) · Autre possibilité : laisser la capture voir le grossissement de Windows · Raison : aucune source fiable pour Windows Graphics Capture ; les témoignages (OBS) disent que la capture ne voit pas le grossisseur ; une vidéo au test groupé tranche
 
 ## Journal
 
@@ -179,3 +180,4 @@ Classes et patrons de conception : `LiveZoom` (domaine, valeurs pures : niveau, 
 | 2026-12-07 | T25 | — | plan modifié : Q1 tranchée par vous, un clic pendant le zoom ramène l'écran à la normale (pas de `uiAccess`) ; `mouse_hook.rs` ajouté à T25 |
 | 2026-12-07 | T25 | feat(T25): grossit l'écran par ctrl + maj + g, un clic le ramène | mode autonome · test reporté · rythme rapide · relecture de l'US à la fin ; écarts : `hotkey.rs`, `Cargo.toml` (feature du crate `windows`) ; 14 tests unitaires, suite lib verte (114) |
 | 2026-12-07 | T26 | feat(T26): règle le zoom à la molette avec ctrl + maj | mode autonome · test reporté · rythme rapide · relecture de l'US à la fin ; 9 tests unitaires, suite lib verte (123) ; `live_zoom.rs` à 307 lignes, à revoir à l'examen |
+| 2026-12-07 | T27 | feat(T27): montre le zoom dans la vidéo et suit l'état des effets | mode autonome · test reporté · rythme rapide · relecture de l'US à la fin ; écarts : `wheel.rs` et `visible_area.rs` créés, `zoom/mod.rs`, `startup.rs`, `lib.rs`, `shared_recording.rs` ; limite connue : la capture voit-elle le grossissement de Windows ? pari « non » (`CAPTURE_SEES_MAGNIFIER = false`), à trancher sur une vidéo au test groupé ; suite lib verte (135) |

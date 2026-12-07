@@ -14,6 +14,8 @@ pub enum Notice {
     SpotlightHotkeyTaken,
     /// Ctrl + Maj + D (annotations) est déjà pris par une autre application.
     AnnotationHotkeyTaken,
+    /// Ctrl + Maj + G (zoom) est déjà pris par une autre application.
+    ZoomHotkeyTaken,
     /// La capture s'est arrêtée seule (écran débranché, écriture refusée) : la vidéo est gardée.
     CaptureStopped,
     /// Le micro a disparu (débranché) : l'image continue, la suite de la vidéo est sans voix.
@@ -26,9 +28,10 @@ impl Notice {
     pub fn title(self) -> &'static str {
         match self {
             Self::DiskFullAtStart | Self::DiskFullStopped => "Disque plein",
-            Self::HotkeyTaken | Self::SpotlightHotkeyTaken | Self::AnnotationHotkeyTaken => {
-                "Raccourci indisponible"
-            }
+            Self::HotkeyTaken
+            | Self::SpotlightHotkeyTaken
+            | Self::AnnotationHotkeyTaken
+            | Self::ZoomHotkeyTaken => "Raccourci indisponible",
             Self::CaptureStopped => "Enregistrement arrêté",
             Self::MicrophoneLost => "Micro débranché",
             Self::VoiceUnavailable => "Enregistrement sans voix",
@@ -52,6 +55,9 @@ impl Notice {
             Self::AnnotationHotkeyTaken => {
                 "Ctrl + Maj + D est déjà pris par une autre application. Vous ne pourrez pas dessiner à l'écran au clavier."
             }
+            Self::ZoomHotkeyTaken => {
+                "Ctrl + Maj + G est déjà pris par une autre application. Vous ne pourrez pas zoomer au clavier."
+            }
             Self::CaptureStopped => {
                 "L'enregistrement s'est arrêté : l'écran n'est plus disponible. Votre vidéo a été gardée dans Vidéos\\Wouzz."
             }
@@ -69,12 +75,13 @@ impl Notice {
 mod tests {
     use super::*;
 
-    const ALL: [Notice; 8] = [
+    const ALL: [Notice; 9] = [
         Notice::DiskFullAtStart,
         Notice::DiskFullStopped,
         Notice::HotkeyTaken,
         Notice::SpotlightHotkeyTaken,
         Notice::AnnotationHotkeyTaken,
+        Notice::ZoomHotkeyTaken,
         Notice::CaptureStopped,
         Notice::MicrophoneLost,
         Notice::VoiceUnavailable,

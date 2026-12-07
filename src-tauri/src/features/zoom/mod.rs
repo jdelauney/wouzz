@@ -2,13 +2,17 @@
 // Windows). Le domaine (grossissement, fondu, décalage) ne dépend pas de Windows ; le fil qui
 // applique la transformation est dans `infrastructure`.
 
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU8, AtomicU32, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
 
-use domain::live_zoom::{DEFAULT_LEVEL, level_after_notches, snap_level, wheel_notches};
+use domain::live_zoom::{DEFAULT_LEVEL, snap_level};
+use domain::visible_area::ZoomView;
+use domain::wheel::{level_after_notches, wheel_notches};
 
 pub mod domain {
     pub mod live_zoom;
+    pub mod visible_area;
+    pub mod wheel;
 }
 
 pub mod infrastructure {
@@ -45,6 +49,9 @@ pub struct LiveZoomState {
     target_bits: Arc<AtomicU32>,
     /// Mouvement de molette pas encore complet (moins d'un cran), cumulé pour les molettes de précision.
     wheel_remainder: Arc<AtomicI32>,
+    /// Ce que le fil du grossissement affiche à cet instant (`None` : écran normal), pour que
+    /// l'enregistrement montre la même zone. Un petit verrou, tenu le temps d'une copie.
+    shown: Arc<Mutex<Option<ZoomView>>>,
 }
 
 impl Default for LiveZoomState {
@@ -54,6 +61,7 @@ impl Default for LiveZoomState {
             held_buttons: Arc::default(),
             target_bits: Arc::new(AtomicU32::new(DEFAULT_LEVEL.to_bits())),
             wheel_remainder: Arc::default(),
+            shown: Arc::default(),
         }
     }
 }
@@ -86,6 +94,16 @@ impl LiveZoomState {
     pub fn set_target_level(&self, level: f32) {
         self.target_bits
             .store(snap_level(level).to_bits(), Ordering::Relaxed);
+    }
+
+    /// Publié par le fil du grossissement à chaque image affichée ; `None` quand l'écran est normal.
+    pub fn publish_shown(&self, view: Option<ZoomView>) {
+        *self.shown.lock().unwrap_or_else(PoisonError::into_inner) = view;
+    }
+
+    /// Ce que le zoom montre à cet instant, lu par l'enregistrement à chaque image capturée.
+    pub fn shown_view(&self) -> Option<ZoomView> {
+        *self.shown.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// Règle du hook souris, à un mouvement de molette (Ctrl + Maj maintenus, zoom actif) : règle le
@@ -182,6 +200,30 @@ mod tests {
         assert_eq!(state.target_level(), 2.0);
         state.apply_wheel(60);
         assert_eq!(state.target_level(), 2.5);
+    }
+
+    #[test]
+    fn the_shown_view_is_shared_between_clones_and_cleared() {
+        use domain::live_zoom::{ScreenRect, ZoomFrame};
+        let state = LiveZoomState::default();
+        assert_eq!(state.shown_view(), None);
+        let view = ZoomView {
+            frame: ZoomFrame {
+                level: 2.0,
+                offset_x: 10,
+                offset_y: 20,
+            },
+            screen: ScreenRect {
+                left: 0,
+                top: 0,
+                right: 100,
+                bottom: 100,
+            },
+        };
+        state.clone().publish_shown(Some(view));
+        assert_eq!(state.shown_view(), Some(view));
+        state.publish_shown(None);
+        assert_eq!(state.shown_view(), None);
     }
 
     #[test]

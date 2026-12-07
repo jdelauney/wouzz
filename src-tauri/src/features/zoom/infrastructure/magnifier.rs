@@ -17,9 +17,11 @@ use windows::Win32::UI::Magnification::{
     MagInitialize, MagSetFullscreenTransform, MagUninitialize,
 };
 
+use crate::features::overlay::EffectsState;
 use crate::features::overlay::infrastructure::screen::{cursor_position, monitor_bounds};
 use crate::features::zoom::LiveZoomState;
 use crate::features::zoom::domain::live_zoom::{LiveZoom, ScreenRect};
+use crate::features::zoom::domain::visible_area::ZoomView;
 
 /// Cadence d'une image du zoom (environ 60 i/s), et guet du raccourci quand le zoom est au repos.
 const FRAME_INTERVAL: Duration = Duration::from_millis(16);
@@ -35,11 +37,12 @@ pub struct Magnifier {
 
 impl Magnifier {
     /// Démarre le fil ; il remet d'abord l'écran à 1 (au cas d'un arrêt brutal précédent).
-    pub fn start(state: LiveZoomState) -> std::result::Result<Self, String> {
+    /// `effects` : effets coupés, le zoom s'arrête (retour en douceur) et le raccourci n'allume rien.
+    pub fn start(state: LiveZoomState, effects: EffectsState) -> std::result::Result<Self, String> {
         let (stop, stopped) = mpsc::channel();
         let thread = thread::Builder::new()
             .name("magnifier".to_string())
-            .spawn(move || run(&state, &stopped))
+            .spawn(move || run(&state, &effects, &stopped))
             .map_err(|error| error.to_string())?;
         Ok(Self {
             stop,
@@ -70,6 +73,7 @@ struct StopOnExit<'a>(&'a LiveZoomState);
 impl Drop for StopOnExit<'_> {
     fn drop(&mut self) {
         self.0.stop_if_active();
+        self.0.publish_shown(None);
     }
 }
 
@@ -101,7 +105,7 @@ impl Drop for MagSession {
 }
 
 /// Corps du fil : suit l'état du zoom, fait avancer le fondu et applique la transformation.
-fn run(state: &LiveZoomState, stopped: &Receiver<()>) {
+fn run(state: &LiveZoomState, effects: &EffectsState, stopped: &Receiver<()>) {
     let _guard = StopOnExit(state);
     // Les positions du curseur sont en pixels réels de chaque écran seulement si le fil connaît l'échelle.
     // SAFETY : réglage du fil courant, sans pointeur.
@@ -122,6 +126,10 @@ fn run(state: &LiveZoomState, stopped: &Receiver<()>) {
         }
         let elapsed = last.elapsed();
         last = Instant::now();
+        if !effects.is_active() {
+            // Effets coupés : le zoom s'arrête, le fondu ramène l'écran à la normale.
+            state.stop_if_active();
+        }
         zoom.set_target(state.target_level());
         zoom.set_zooming(state.is_on());
         if !zoom.is_at_rest() {
@@ -129,19 +137,24 @@ fn run(state: &LiveZoomState, stopped: &Receiver<()>) {
         }
         if zoom.is_at_rest() {
             session = None;
+            state.publish_shown(None);
             continue;
         }
-        if !show_frame(&zoom, &mut session) {
+        if !show_frame(&zoom, &mut session, state) {
             // L'écran ne peut pas être grossi : le zoom s'arrête, le clic ne sera plus retenu.
             state.stop_if_active();
+            state.publish_shown(None);
             session = None;
             zoom = LiveZoom::new(state.target_level());
         }
     }
 }
 
-/// Applique l'image courante du zoom (ouvre l'API au besoin). `false` si Windows la refuse.
-fn show_frame(zoom: &LiveZoom, session: &mut Option<MagSession>) -> bool {
+/// Applique l'image courante du zoom (ouvre l'API au besoin) et la publie pour l'enregistrement.
+/// `false` si Windows la refuse. L'écran est celui du curseur, recalculé à chaque image : le zoom
+/// le suit d'un écran à l'autre. Les décalages sont en pixels du bureau (négatifs à gauche de
+/// l'écran principal, que l'API accepte) : à vérifier sur deux écrans au test groupé.
+fn show_frame(zoom: &LiveZoom, session: &mut Option<MagSession>, state: &LiveZoomState) -> bool {
     if session.is_none() {
         match MagSession::open() {
             Ok(opened) => *session = Some(opened),
@@ -159,7 +172,12 @@ fn show_frame(zoom: &LiveZoom, session: &mut Option<MagSession>) -> bool {
     let applied = session
         .as_ref()
         .is_some_and(|open| open.apply(frame.level, frame.offset_x, frame.offset_y));
-    if !applied {
+    if applied {
+        state.publish_shown(Some(ZoomView {
+            frame,
+            screen: screen.1,
+        }));
+    } else {
         eprintln!("zoom en direct : Windows a refusé la transformation");
     }
     applied

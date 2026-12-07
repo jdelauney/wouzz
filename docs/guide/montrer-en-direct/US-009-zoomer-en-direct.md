@@ -53,20 +53,20 @@ Statut : ✅ terminée · US-009
 
 ### T27 – Voir le zoom dans la vidéo, sur l'écran du curseur, selon l'état des effets
 
-Statut : ⬜ à faire · US-009
+Statut : ✅ terminée · US-009
 
 > pendant un enregistrement, la vidéo montre le zoom comme à l'écran ; le zoom suit le curseur d'un écran à l'autre ; effets coupés, il s'arrête et Ctrl + Maj + G n'a pas d'effet ; notification si le raccourci est pris
 
 - ⚠️ Action de votre part : Tests : aucun (rythme rapide : comportement visible, scénarios `@manuel`)
-- [ ] 🔵 Réaliser
+- [x] 🔵 Réaliser
   ```
   /pulse:implement US-009 T27
   ```
-- [ ] 🔵 Relire, puis tester vous-même
+- [x] 🔵 Relire, puis tester vous-même
   ```
   /pulse:review T27
   ```
-- [ ] 🔵 Enregistrer la version
+- [x] 🔵 Enregistrer la version
   ```
   /pulse:commit
   ```

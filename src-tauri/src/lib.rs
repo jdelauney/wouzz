@@ -39,6 +39,7 @@ use features::settings::infrastructure::onboarding_window::{
     finish_onboarding, onboarding_ready, quit_onboarding,
 };
 use features::tray::{MenuCaptureGuard, StartupStatus};
+use features::zoom::LiveZoomState;
 use features::zoom::infrastructure::magnifier::Magnifier;
 use startup::{start_hotkey, start_inputs_and_overlay, start_menu_protection};
 use std::sync::Arc;
@@ -71,7 +72,9 @@ fn manage_recording(app: &tauri::App, notifier: &Arc<dyn Notifier>) {
         configured_limits(),
     );
     let windows = ControlWindows::new(app.handle().clone());
-    let shared = SharedRecording::for_screen(guard);
+    // L'état du zoom est posé par `start_inputs_and_overlay`, avant ceci.
+    let zoom = app.state::<LiveZoomState>().inner().clone();
+    let shared = SharedRecording::for_screen(guard, zoom);
     // Avant le compte à rebours, un micro absent ou refusé par Windows s'annonce dans la fenêtre « mic-warning ».
     let warning = MicWarningWindow::new(windows.clone());
     let gate = MicrophoneGate::new(Arc::new(WasapiProbe), Arc::new(warning.clone()));

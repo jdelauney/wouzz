@@ -8,14 +8,16 @@ use super::VoiceLossKind;
 use super::disk_guard::DiskGuard;
 use super::infrastructure::screen_recorder::ScreenRecorder;
 use super::session::RecordingSession;
+use crate::features::zoom::LiveZoomState;
 
 #[derive(Clone)]
 pub struct SharedRecording(Arc<Mutex<RecordingSession>>);
 
 impl SharedRecording {
-    /// Session branchée sur l'écran de Windows, avec la surveillance de l'espace disque.
-    pub fn for_screen(disk_guard: DiskGuard) -> Self {
-        let session = RecordingSession::new(Box::new(ScreenRecorder::new()));
+    /// Session branchée sur l'écran de Windows, avec la surveillance de l'espace disque ; la vidéo
+    /// reprend la zone du zoom en direct.
+    pub fn for_screen(disk_guard: DiskGuard, zoom: LiveZoomState) -> Self {
+        let session = RecordingSession::new(Box::new(ScreenRecorder::new(zoom)));
         Self::from_session(session.with_disk_guard(disk_guard))
     }
 

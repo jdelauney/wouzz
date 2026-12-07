@@ -26,7 +26,7 @@ pub(crate) fn start_inputs_and_overlay(app: &tauri::App, effects: &EffectsState)
     let annotations = AnnotationsState::default();
     let zoom = LiveZoomState::default();
     let clicks = start_mouse_hook(app, click_sender, annotations.clone(), zoom.clone());
-    start_magnifier(app, zoom.clone());
+    start_magnifier(app, zoom.clone(), effects.clone());
     let field = SharedFieldState::new();
     let focus = start_focus_watcher(app, field.clone());
     let typing = TypingOption::default();
@@ -82,8 +82,8 @@ fn start_mouse_hook(
 
 /// Fil du zoom en direct. Sans lui, Ctrl + Maj + G n'a aucun effet (voir `toggle_zoom`) mais le reste
 /// continue : seule la raison technique est écrite dans le journal.
-fn start_magnifier(app: &tauri::App, zoom: LiveZoomState) {
-    match Magnifier::start(zoom) {
+fn start_magnifier(app: &tauri::App, zoom: LiveZoomState, effects: EffectsState) {
+    match Magnifier::start(zoom, effects) {
         Ok(magnifier) => {
             app.manage(magnifier);
         }
@@ -179,9 +179,9 @@ pub(crate) fn start_hotkey(app: &tauri::App, notifier: &dyn Notifier) -> bool {
         eprintln!("raccourci Ctrl + Maj + D indisponible : {reason}");
         notifier.notify(Notice::AnnotationHotkeyTaken);
     }
-    // La notification « raccourci du zoom déjà pris » viendra avec la tâche T27 : journal seulement.
     if let Err(reason) = &status.zoom {
         eprintln!("raccourci Ctrl + Maj + G indisponible : {reason}");
+        notifier.notify(Notice::ZoomHotkeyTaken);
     }
     if let Some(hotkeys) = hotkeys {
         app.manage(hotkeys);

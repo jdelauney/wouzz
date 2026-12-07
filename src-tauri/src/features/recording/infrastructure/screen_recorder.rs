@@ -22,7 +22,7 @@ use windows_capture::settings::{
     MinimumUpdateIntervalSettings, SecondaryWindowSettings, Settings,
 };
 
-use super::frame_scaler::{SourceImage, scale_flipped};
+use super::frame_scaler::{SourceImage, scale_region_flipped};
 use super::microphone::{SinkPort, VoiceThread};
 use super::video_encoding::{EncoderSink, SharedEncoder, create_encoder, lock_encoder};
 use crate::features::recording::domain::av_clock::{AvClock, VOICE_SAMPLE_RATE};
@@ -30,6 +30,9 @@ use crate::features::recording::domain::video_format::{FRAME_RATE, VideoFormat, 
 use crate::features::recording::{
     Recorder, RecorderError, ScreenTarget, SharedClock, VoiceLoss, VoiceLossKind,
 };
+use crate::features::zoom::LiveZoomState;
+use crate::features::zoom::domain::live_zoom::ScreenRect;
+use crate::features::zoom::domain::visible_area::{PixelRect, visible_region};
 
 type BoxError = Box<dyn Error + Send + Sync>;
 
@@ -44,11 +47,22 @@ struct VoiceLink {
     loss: VoiceLoss,
 }
 
+/// La capture (Windows Graphics Capture) voit-elle déjà le grossissement plein écran de l'API
+/// Magnification ? Non selon les sources trouvées (une capture d'écran de l'affichage ne montre pas
+/// le zoom du grossisseur de Windows, forum OBS « Why doesn't OBS capture windows magnifier? » ; la doc
+/// Microsoft de l'API ne dit rien d'une capture), donc Wouzz recadre lui-même chaque image. Si la
+/// vidéo montre un double grossissement, passer à `true` : le recadrage est alors sauté.
+/// À trancher sur une vidéo au test groupé de US-009.
+const CAPTURE_SEES_MAGNIFIER: bool = false;
+
 /// Ce que le fil de capture reçoit au démarrage.
 struct CaptureJob {
     file: PathBuf,
     size: VideoSize,
     voice: Option<VoiceLink>,
+    /// L'écran enregistré (pixels du bureau) et le zoom en direct dont la vidéo reprend la zone.
+    screen: ScreenRect,
+    zoom: LiveZoomState,
 }
 
 /// Reçoit chaque image de l'écran et la donne à l'encodeur.
@@ -57,6 +71,8 @@ struct FrameWriter {
     size: VideoSize,
     /// Image réduite, réutilisée d'une image à l'autre.
     scaled: Vec<u8>,
+    screen: ScreenRect,
+    zoom: LiveZoomState,
     /// Horloge commune avec la voix, si la vidéo en a une ; son origine est la première image.
     clock: Option<SharedClock>,
     origin_sent: bool,
@@ -88,8 +104,17 @@ impl FrameWriter {
         Ok(())
     }
 
-    /// Image d'une autre taille que la vidéo : réduite sur le processeur avant l'encodage.
-    fn send_scaled(&mut self, frame: &mut Frame) -> Result<(), BoxError> {
+    /// Zone de l'image que le zoom en direct laisse voir à cet instant (l'image entière sans zoom).
+    fn zoomed_region(&self, width: u32, height: u32) -> PixelRect {
+        if CAPTURE_SEES_MAGNIFIER {
+            return PixelRect::full(width, height);
+        }
+        visible_region(self.zoom.shown_view(), self.screen, (width, height))
+    }
+
+    /// Image d'une autre taille que la vidéo, ou zoomée : recadrée puis réduite sur le processeur
+    /// avant l'encodage.
+    fn send_scaled(&mut self, frame: &mut Frame, region: PixelRect) -> Result<(), BoxError> {
         let timestamp = frame.timestamp()?.Duration;
         let (width, height) = (frame.width(), frame.height());
         let mut buffer = frame.buffer()?;
@@ -100,7 +125,7 @@ impl FrameWriter {
             height,
             pitch,
         };
-        if !scale_flipped(&source, self.size, &mut self.scaled) {
+        if !scale_region_flipped(&source, region, self.size, &mut self.scaled) {
             return Err("image d'écran inexploitable".into());
         }
         let mut guard = lock_encoder(&self.encoder);
@@ -129,6 +154,8 @@ impl GraphicsCaptureApiHandler for FrameWriter {
             encoder,
             size: job.size,
             scaled: Vec::new(),
+            screen: job.screen,
+            zoom: job.zoom,
             clock,
             origin_sent: false,
         })
@@ -140,12 +167,14 @@ impl GraphicsCaptureApiHandler for FrameWriter {
         _control: InternalCaptureControl,
     ) -> Result<(), Self::Error> {
         self.mark_origin(frame)?;
-        if frame.width() == self.size.width && frame.height() == self.size.height {
+        let region = self.zoomed_region(frame.width(), frame.height());
+        let is_whole = region == PixelRect::full(frame.width(), frame.height());
+        if is_whole && frame.width() == self.size.width && frame.height() == self.size.height {
             let mut guard = lock_encoder(&self.encoder);
             let encoder = guard.as_mut().ok_or("encodeur déjà fermé")?;
             return Ok(encoder.send_frame(frame)?);
         }
-        self.send_scaled(frame)
+        self.send_scaled(frame, region)
     }
 }
 
@@ -158,21 +187,18 @@ pub struct ScreenRecorder {
     voice: Option<VoiceThread>,
     /// Faux après « Enregistrer sans voix » : le micro n'est alors pas ouvert.
     is_voice_enabled: bool,
+    /// Le zoom en direct, dont la vidéo reprend la zone affichée.
+    zoom: LiveZoomState,
 }
 
 impl ScreenRecorder {
-    pub fn new() -> Self {
+    pub fn new(zoom: LiveZoomState) -> Self {
         Self {
             capture: None,
             voice: None,
             is_voice_enabled: true,
+            zoom,
         }
-    }
-}
-
-impl Default for ScreenRecorder {
-    fn default() -> Self {
-        Self::new()
     }
 }
 
@@ -211,6 +237,16 @@ fn create_encoder_or_silent(
     }
 }
 
+/// L'écran enregistré, en pixels du bureau (même repère que le zoom en direct).
+fn screen_rect(screen: ScreenTarget) -> ScreenRect {
+    ScreenRect {
+        left: screen.left,
+        top: screen.top,
+        right: screen.left.saturating_add_unsigned(screen.width),
+        bottom: screen.top.saturating_add_unsigned(screen.height),
+    }
+}
+
 /// Réglages de la capture : curseur visible, sans liseré, au plus une image par 1/30 de seconde.
 fn capture_settings(monitor: Monitor, job: CaptureJob) -> Settings<CaptureJob, Monitor> {
     Settings::new(
@@ -241,6 +277,8 @@ impl Recorder for ScreenRecorder {
             file,
             size: VideoFormat::output_size(screen.width, screen.height),
             voice: link,
+            screen: screen_rect(screen),
+            zoom: self.zoom.clone(),
         };
         let settings = capture_settings(monitor, job);
         let capture = FrameWriter::start_free_threaded(settings).map_err(|error| {
