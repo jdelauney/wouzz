@@ -4,6 +4,7 @@ import ReactDOM from "react-dom/client";
 import { App } from "@/app/app";
 import { CameraBubbleWindow } from "@/app/camera-bubble/camera-bubble";
 import { CameraWarningWindow } from "@/app/camera-warning/camera-warning";
+import { CaptionModelWindow } from "@/app/caption-model/caption-model";
 import { FinishWindow } from "@/app/finish/finish";
 import { MicWarningWindow } from "@/app/mic-warning/mic-warning";
 import { OnboardingWindow } from "@/app/onboarding/onboarding";
@@ -21,6 +22,7 @@ const CONTROL_SCREENS: Record<string, React.ComponentType> = {
   "mic-warning": MicWarningWindow,
   "camera-bubble": CameraBubbleWindow,
   "camera-warning": CameraWarningWindow,
+  "caption-model": CaptionModelWindow,
   onboarding: OnboardingWindow,
 };
 

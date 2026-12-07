@@ -22,6 +22,10 @@ use features::camera::infrastructure::bubble_window::BubbleWindow;
 use features::camera::infrastructure::camera_warning_window::{
     CameraWarningWindow, camera_warning_problem, close_camera_warning, open_camera_settings,
 };
+use features::captions::infrastructure::model_download::ModelDownloader;
+use features::captions::infrastructure::model_window::{
+    CaptionModelWindow, cancel_caption_model, caption_model_state, start_caption_model_download,
+};
 use features::captions::{CaptionOption, CaptionService};
 use features::input::infrastructure::focus_watcher::UiaFocusWatcher;
 use features::input::infrastructure::hotkey::GlobalHotkeys;
@@ -90,8 +94,13 @@ fn manage_recording(app: &tauri::App, notifier: &Arc<dyn Notifier>) {
     // Décochée à chaque lancement ; le menu de l'icône la change, l'enregistreur la lit au démarrage.
     let system_sound = SystemSoundOption::default();
     app.manage(system_sound.clone());
-    // La case « Sous-titres » garde son état d'un lancement à l'autre (réglages, lus avant ceci).
-    let captions_option = CaptionOption::new(app.state::<SettingsService>().captions_enabled());
+    // La case « Sous-titres » garde son état d'un lancement à l'autre (réglages, lus avant ceci) ;
+    // elle ne reste cochée que si le modèle est encore là (effacé : la première coche le redemande).
+    let model_window =
+        CaptionModelWindow::new(windows.clone(), Arc::new(ModelDownloader::for_app()));
+    let was_enabled = app.state::<SettingsService>().captions_enabled();
+    let captions_option = CaptionOption::new(was_enabled && model_window.is_model_present());
+    app.manage(model_window);
     app.manage(captions_option.clone());
     let captions = CaptionService::for_app(captions_option);
     // Une copie de voix laissée par un arrêt brutal ne reste pas sur le disque.
@@ -241,6 +250,9 @@ pub fn run() {
             mic_warning_kind,
             answer_mic_warning,
             open_microphone_settings,
+            caption_model_state,
+            start_caption_model_download,
+            cancel_caption_model,
             onboarding_ready,
             finish_onboarding,
             quit_onboarding,

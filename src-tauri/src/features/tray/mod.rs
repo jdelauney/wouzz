@@ -5,6 +5,7 @@
 
 use crate::features::camera::CameraBubble;
 use crate::features::captions::CaptionOption;
+use crate::features::captions::infrastructure::model_window::CaptionModelWindow;
 use crate::features::input::TypingOption;
 use crate::features::overlay::EffectsState;
 use crate::features::recording::infrastructure::screen_watch::ScreenWatch;
@@ -224,8 +225,31 @@ fn toggle_system_sound<R: Runtime>(controls: &MenuControls<R>) {
 
 /// Coche ou décoche « Sous-titres » : lue au démarrage de l'enregistrement suivant, et gardée dans
 /// les réglages pour le prochain lancement. La case se recale sur l'état en mémoire, qui fait foi.
+/// Première coche, modèle absent : la case reste décochée et une fenêtre annonce le téléchargement ;
+/// elle ne se coche qu'une fois le modèle posé.
 fn toggle_captions<R: Runtime>(app: &AppHandle<R>, controls: &MenuControls<R>) {
-    let is_enabled = controls.captions.toggle();
+    let model = app.state::<CaptionModelWindow>().inner().clone();
+    if controls.captions.is_enabled() || model.is_model_present() {
+        let is_enabled = controls.captions.toggle();
+        apply_captions(app, controls, is_enabled);
+        return;
+    }
+    apply_captions(app, controls, false);
+    // La fenêtre bloque le fil qui l'ouvre (WebView2) : elle s'ouvre sur un fil à part.
+    let app = app.clone();
+    std::thread::spawn(move || {
+        if !model.ask() {
+            return;
+        }
+        if let Some(controls) = app.try_state::<MenuControls<R>>() {
+            controls.captions.set(true);
+            apply_captions(&app, &controls, true);
+        }
+    });
+}
+
+/// Montre l'état de la case dans le menu et le garde dans les réglages.
+fn apply_captions<R: Runtime>(app: &AppHandle<R>, controls: &MenuControls<R>, is_enabled: bool) {
     if controls.items.captions.set_checked(is_enabled).is_err() {
         eprintln!("Mise à jour du menu impossible");
     }

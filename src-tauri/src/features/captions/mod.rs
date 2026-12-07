@@ -23,12 +23,16 @@ pub mod domain {
 }
 
 pub mod infrastructure {
+    pub mod model_download;
+    pub mod model_window;
+    pub mod sha256;
     pub mod voice_copy;
     pub mod whisper_transcriber;
+    pub mod winhttp_source;
 }
 
 /// Le modèle de transcription (famille « small », quantifié) : un seul, posé dans
-/// `%LOCALAPPDATA%\Wouzz\models\` (son téléchargement par Wouzz vient avec T39).
+/// `%LOCALAPPDATA%\Wouzz\models\` (téléchargé par Wouzz à la première coche).
 pub const MODEL_FILE_NAME: &str = "ggml-small-q5_1.bin";
 
 /// Ce qui peut empêcher une transcription d'aboutir. Le détail va au journal, jamais au créateur.
@@ -88,6 +92,11 @@ impl CaptionOption {
 
     pub fn is_enabled(&self) -> bool {
         self.is_enabled.load(Ordering::Relaxed)
+    }
+
+    /// Pose la case à cette valeur (le téléchargement du modèle l'allume une fois réussi).
+    pub fn set(&self, is_enabled: bool) {
+        self.is_enabled.store(is_enabled, Ordering::Relaxed);
     }
 
     /// Inverse la case d'un seul geste et rend le nouvel état.
@@ -249,7 +258,7 @@ fn write_srt(target: &Path, text: &str) -> io::Result<()> {
 }
 
 /// `%LOCALAPPDATA%\Wouzz\models` ; sans cette variable (cas rare), le dossier temporaire.
-fn models_folder() -> PathBuf {
+pub fn models_folder() -> PathBuf {
     let base = std::env::var_os("LOCALAPPDATA")
         .map(PathBuf::from)
         .unwrap_or_else(std::env::temp_dir);

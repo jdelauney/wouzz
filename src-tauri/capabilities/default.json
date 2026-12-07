@@ -36,6 +36,12 @@
       "permissions": ["core:event:allow-listen", "core:event:allow-unlisten"]
     },
     {
+      "identifier": "caption-model",
+      "description": "Fenêtre du téléchargement du modèle de sous-titres : écouter l'avancement, rien d'autre ; ses commandes (état, télécharger, annuler) sont celles de l'app, sans permission Tauri",
+      "windows": ["caption-model"],
+      "permissions": ["core:event:allow-listen", "core:event:allow-unlisten"]
+    },
+    {
       "identifier": "onboarding",
       "description": "Fenêtre d'accueil du premier lancement : écouter la vérification du micro, déplacer la fenêtre, rien d'autre ; ses commandes sont celles de l'app, sans permission Tauri",
       "windows": ["onboarding"],
