@@ -7,7 +7,7 @@ use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 
 use wouzz_lib::features::recording::domain::av_clock::{
-    AvClock, TICKS_PER_SECOND, VOICE_SAMPLE_RATE,
+    AvClock, TICKS_PER_SECOND, VOICE_CHANNELS, VOICE_SAMPLE_RATE,
 };
 use wouzz_lib::features::recording::{
     AudioPacket, AudioSink, Microphone, MicrophoneError, MicrophoneRead, SharedClock, VoiceFeed,
@@ -71,10 +71,10 @@ impl Microphone for FakeMicrophone {
             }
             let mut top_done = false;
             let samples = (0..PACKET_FRAMES as u64)
-                .map(|offset| {
+                .flat_map(|offset| {
                     let is_top = !top_done && self.real_time_of(first + offset) >= self.top_at;
                     top_done |= is_top;
-                    if is_top { TOP } else { NORMAL }
+                    [if is_top { TOP } else { NORMAL }; VOICE_CHANNELS]
                 })
                 .collect();
             let qpc_start = FIRST_FRAME_QPC + MIC_START_OFFSET + start;
@@ -98,7 +98,10 @@ struct CountingSink(Arc<Mutex<Received>>);
 impl AudioSink for CountingSink {
     fn write(&mut self, samples: &[i16]) -> Result<(), MicrophoneError> {
         let mut received = self.0.lock().unwrap();
-        for &sample in samples {
+        // Une trame = un échantillon par canal : on compte et on teste la trame entière.
+        for frame in samples.as_chunks::<VOICE_CHANNELS>().0.iter() {
+            assert!(frame.iter().all(|&sample| sample == frame[0]));
+            let sample = frame[0];
             if sample == TOP && received.top_index.is_none() {
                 received.top_index = Some(received.frames);
             }

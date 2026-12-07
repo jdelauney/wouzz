@@ -10,7 +10,9 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use super::domain::av_clock::{AvClock, TICKS_PER_SECOND, VOICE_SAMPLE_RATE, duration_ticks};
+use super::domain::av_clock::{
+    AvClock, TICKS_PER_SECOND, VOICE_CHANNELS, VOICE_SAMPLE_RATE, duration_ticks,
+};
 use super::{AudioPacket, AudioSink, Microphone, MicrophoneError, MicrophoneRead, VoiceLossKind};
 
 /// L'horloge partagée entre le fil de la voix et le fil des images (qui fixe l'origine).
@@ -20,6 +22,8 @@ pub type SharedClock = Arc<Mutex<AvClock>>;
 const SILENCE_STEP: Duration = Duration::from_millis(20);
 /// Silence écrit d'un coup : 20 ms, pour ne jamais allouer un grand tableau.
 const SILENCE_CHUNK_FRAMES: usize = VOICE_SAMPLE_RATE as usize / 50;
+/// Le même silence, en échantillons entrelacés.
+const SILENCE_CHUNK_SAMPLES: usize = SILENCE_CHUNK_FRAMES * VOICE_CHANNELS;
 /// Silence inséré au plus pour un paquet (2 s) : au-delà, le son rattrape son retard peu à peu.
 const MAX_SILENCE_PER_PACKET: i64 = 2 * TICKS_PER_SECOND;
 /// Attente de l'encodeur par tranches, pour voir l'arrêt ou la perte de la voix.
@@ -110,10 +114,10 @@ impl VoiceFeed {
         let alignment = {
             let mut clock = self.lock_clock();
             let qpc = placement_qpc(&clock, packet.qpc_start, stamp_known);
-            clock.align_packet(qpc, packet.samples.len())
+            clock.align_packet(qpc, packet.samples.len() / VOICE_CHANNELS)
         };
         self.write_silence(alignment.silence_frames)?;
-        let kept = &packet.samples[alignment.skip_frames..];
+        let kept = &packet.samples[alignment.skip_frames * VOICE_CHANNELS..];
         if kept.is_empty() {
             return Ok(());
         }
@@ -135,12 +139,12 @@ impl VoiceFeed {
         Ok(())
     }
 
-    /// Écrit `frames` échantillons de silence, par tranches de 20 ms.
+    /// Écrit `frames` trames de silence (sur tous les canaux), par tranches de 20 ms.
     fn write_silence(&mut self, mut frames: u64) -> Result<(), MicrophoneError> {
-        let silence = [0i16; SILENCE_CHUNK_FRAMES];
+        let silence = [0i16; SILENCE_CHUNK_SAMPLES];
         while frames > 0 {
             let chunk = frames.min(SILENCE_CHUNK_FRAMES as u64) as usize;
-            self.sink.write(&silence[..chunk])?;
+            self.sink.write(&silence[..chunk * VOICE_CHANNELS])?;
             frames -= chunk as u64;
         }
         Ok(())
@@ -203,7 +207,7 @@ mod tests {
     fn packet(qpc_start: i64, frames: usize) -> AudioPacket {
         AudioPacket {
             qpc_start,
-            samples: vec![1; frames],
+            samples: vec![1; frames * VOICE_CHANNELS],
         }
     }
 
@@ -215,7 +219,7 @@ mod tests {
         feed.feed(&packet(i64::MAX / 2, 480), false)
             .expect("paquet à l'heure douteuse");
         let spy = spy.lock().expect("espion");
-        assert_eq!(spy.samples.len(), 960);
+        assert_eq!(spy.samples.len(), 960 * VOICE_CHANNELS);
         assert!(spy.samples.iter().all(|&sample| sample == 1));
     }
 
@@ -236,8 +240,11 @@ mod tests {
             .expect("paquet après un long trou");
         let spy = spy.lock().expect("espion");
         let silence = spy.samples.iter().filter(|&&sample| sample == 0).count();
-        assert_eq!(silence, 2 * VOICE_SAMPLE_RATE as usize);
-        assert_eq!(spy.samples.len(), 480 + silence + 480);
-        assert!(spy.largest_write <= SILENCE_CHUNK_FRAMES);
+        assert_eq!(silence, 2 * VOICE_SAMPLE_RATE as usize * VOICE_CHANNELS);
+        assert_eq!(
+            spy.samples.len(),
+            480 * VOICE_CHANNELS + silence + 480 * VOICE_CHANNELS
+        );
+        assert!(spy.largest_write <= SILENCE_CHUNK_SAMPLES);
     }
 }

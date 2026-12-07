@@ -157,7 +157,7 @@ pub trait Notifier: Send + Sync {
     fn notify(&self, notice: Notice);
 }
 
-/// Un paquet de voix : mono, 16 bits, 48 kHz, avec l'instant QPC (100 ns) de son premier
+/// Un paquet de voix : stéréo entrelacée (gauche, droite, gauche…), 16 bits, 48 kHz, avec l'instant QPC (100 ns) de son premier
 /// échantillon, donné par Windows à la capture.
 pub struct AudioPacket {
     pub qpc_start: i64,
@@ -199,7 +199,7 @@ pub trait Microphone {
 }
 
 /// Où va la voix : l'encodeur MP4 (adaptateur de `screen_recorder`), ou une doublure de test.
-/// Le son reçu est daté par son nombre d'échantillons : `VoiceFeed` garantit qu'il colle à
+/// Le son reçu (stéréo entrelacée) est daté par son nombre de trames : `VoiceFeed` garantit qu'il colle à
 /// l'horloge commune en insérant du silence ou en écartant des échantillons.
 pub trait AudioSink: Send {
     fn write(&mut self, samples: &[i16]) -> Result<(), MicrophoneError>;

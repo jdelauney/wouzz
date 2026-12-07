@@ -65,7 +65,7 @@ Motifs (`ui/motifs.md`) : boîte de dialogue (titre, texte, bouton principal à 
 
 | Champ | Type | Obligatoire | Contrainte |
 |---|---|---|---|
-| son | AAC, 48 kHz, mono | non (absent si « Enregistrer sans voix ») | micro par défaut de Windows au démarrage |
+| son | AAC, 48 kHz, stéréo (micro mono : même voix sur les deux canaux) | non (absent si « Enregistrer sans voix ») | micro par défaut de Windows au démarrage |
 | horodatage | durée depuis le début | oui | même origine que les images ; silence inséré pour un trou (micro débranché) |
 
 #### État du micro
@@ -164,7 +164,7 @@ Classes et patrons de conception : `AvClock` (domaine : horodatage → position 
 
 ## Choix faits par Pulse
 
-- T14 · son en AAC 48 kHz mono · Autre possibilité : stéréo · Raison : une voix est mono ; fichier plus léger.
+- T14 · son en AAC 48 kHz mono · Autre possibilité : stéréo · Raison : une voix est mono ; fichier plus léger. · **Changé au test groupé (2026-12-07)** : stéréo, demandé par la personne (micro mono : même voix sur les deux canaux).
 - T14 · micro par défaut, rôle « communications » d'abord, puis « console » · Autre possibilité : « console » seulement · Raison : un micro-casque est souvent réglé comme périphérique de communication.
 
 ## Points d'attention
@@ -186,3 +186,4 @@ Classes et patrons de conception : `AvClock` (domaine : horodatage → position 
 | 2026-12-06 | T15 | (ce commit) | mode autonome · test reporté au test groupé · rythme rapide · relecture de l'US à la fin ; 5 tests `mic_choice`, 3 unitaires et 4 vitest verts ; écarts de fichiers : porte du micro (`microphone_gate.rs`), fenêtre `mic-warning` (`mic_warning_window.rs`), rangement front de US-004 ; verrou de session libre pendant l'avertissement ; commandes réservées à la fenêtre `mic-warning` ; petits choix notés : « Ouvrir les paramètres du micro » ferme l'explication sans démarrer (le créateur relance « Démarrer ») ; un autre échec d'ouverture (micro occupé) affiche « Aucun micro trouvé » ; fenêtre d'avertissement impossible à ouvrir ou à protéger = démarrage annulé ; limite : micro sondé puis rouvert après le compte à rebours (disparition entre les deux traitée par T16) |
 | 2026-12-06 | T16 | (ce commit) | mode autonome · test reporté au test groupé · rythme rapide · relecture de l'US à la fin ; test `microphone_lost` et 4 vitest verts ; écarts de fichiers : branchement session/service/barre (événement `voice-state`), sonde déplacée dans `microphone_probe.rs` ; silence écrit au rythme de l'horloge jusqu'à l'arrêt ; petits choix notés : libellé « Sans voix » pour l'icône barrée ; micro sondé puis impossible à rouvrir après le compte à rebours = icône barrée et même notification « Micro débranché » ; limite : si l'encodeur refuse la piste voix (repli de T14), l'icône peut rester « Micro actif » sur une vidéo muette |
 | 2026-12-06 | — | (ce commit) | examen de l'US : constats 1 à 5 corrigés (voix refusée par l'encodeur = icône barrée et micro fermé ; heure douteuse de WASAPI placée au compte courant ; silence plafonné à 2 s par paquet, écrit par tranches de 20 ms ; fil du micro détaché après le délai d'ouverture ; capability à part sans permission pour `mic-warning`) ; notification distincte « Enregistrement sans voix » quand la voix est indisponible dès le départ, « Micro débranché » réservé à une disparition en cours ; tests verts |
+| 2026-12-07 | T14 | (ce commit) | choix changé au test groupé par la personne : voix en AAC 48 kHz stéréo (WASAPI ouvert en 2 canaux, Windows duplique un micro mono) ; horloge et recalage comptés en trames ; test `voice_track_is_stereo_aac` (lit 2 canaux dans le MP4 produit) et suite complète verts ; débit gardé à 96 kbit/s |

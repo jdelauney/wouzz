@@ -13,7 +13,7 @@ use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
 use wouzz_lib::features::recording::domain::av_clock::{
-    AvClock, TICKS_PER_SECOND, VOICE_SAMPLE_RATE,
+    AvClock, TICKS_PER_SECOND, VOICE_CHANNELS, VOICE_SAMPLE_RATE,
 };
 use wouzz_lib::features::recording::{
     AudioPacket, AudioSink, LocalMoment, Microphone, MicrophoneError, MicrophoneRead, Notice,
@@ -60,7 +60,7 @@ impl Microphone for UnpluggedMicrophone {
         self.next_packet += 1;
         Ok(MicrophoneRead::Packet(AudioPacket {
             qpc_start,
-            samples: vec![VOICE; PACKET_FRAMES],
+            samples: vec![VOICE; PACKET_FRAMES * VOICE_CHANNELS],
         }))
     }
 }
@@ -77,8 +77,8 @@ struct TrackSink(Arc<Mutex<Track>>);
 impl AudioSink for TrackSink {
     fn write(&mut self, samples: &[i16]) -> Result<(), MicrophoneError> {
         let mut track = self.0.lock().expect("piste");
-        for &sample in samples {
-            if sample == 0 {
+        for frame in samples.as_chunks::<VOICE_CHANNELS>().0.iter() {
+            if frame[0] == 0 {
                 track.silence_frames += 1;
             } else {
                 track.voice_frames += 1;

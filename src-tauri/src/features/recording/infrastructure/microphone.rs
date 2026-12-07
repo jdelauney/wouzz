@@ -1,6 +1,7 @@
 // Le micro par défaut de Windows, lu par WASAPI (`wasapi` 0.28) en mode partagé, événementiel.
-// Windows convertit lui-même vers 48 kHz, mono, 16 bits (`autoconvert`) : c'est le format de la
-// piste AAC de la vidéo. Chaque paquet garde l'instant QPC de sa capture, donné par WASAPI, que
+// Windows convertit lui-même vers 48 kHz, stéréo, 16 bits (`autoconvert`) : c'est le format de la
+// piste AAC de la vidéo. Un micro mono est dupliqué sur les deux canaux par Windows ; un micro
+// stéréo garde ses deux canaux. Chaque paquet garde l'instant QPC de sa capture, donné par WASAPI, que
 // l'horloge commune (`AvClock`) utilise pour le placer au bon endroit.
 // Les objets COM de WASAPI restent sur le fil qui les a créés : `VoiceThread` ouvre, lit et ferme
 // le micro sur son propre fil, l'image n'attend jamais le son.
@@ -17,7 +18,7 @@ use wasapi::{
 };
 
 use super::microphone_open_error::classify_open_error;
-use crate::features::recording::domain::av_clock::VOICE_SAMPLE_RATE;
+use crate::features::recording::domain::av_clock::{VOICE_CHANNELS, VOICE_SAMPLE_RATE};
 use crate::features::recording::{
     AudioPacket, AudioSink, Microphone, MicrophoneError, MicrophoneRead, SharedClock, VoiceFeed,
     VoiceLoss, wait_for_sink,
@@ -27,8 +28,10 @@ use crate::features::recording::{
 const READ_TIMEOUT_MS: u32 = 100;
 /// Combien de temps attendre l'ouverture du micro avant d'enregistrer sans voix.
 const OPEN_TIMEOUT: Duration = Duration::from_secs(5);
-/// Octets d'un échantillon mono 16 bits.
-const BYTES_PER_FRAME: usize = 2;
+/// Octets d'un échantillon 16 bits.
+const BYTES_PER_SAMPLE: usize = 2;
+/// Octets d'une trame stéréo 16 bits (un échantillon par canal).
+const BYTES_PER_FRAME: usize = BYTES_PER_SAMPLE * VOICE_CHANNELS;
 
 /// Le micro ouvert, prêt à lire ; le flux ne démarre qu'à la première lecture.
 pub struct WasapiMicrophone {
@@ -62,7 +65,14 @@ impl WasapiMicrophone {
             })?;
         let device_name = device.get_friendlyname().unwrap_or_default();
         let mut client = device.get_iaudioclient()?;
-        let format = WaveFormat::new(16, 16, SampleType::Int, VOICE_SAMPLE_RATE as usize, 1, None);
+        let format = WaveFormat::new(
+            16,
+            16,
+            SampleType::Int,
+            VOICE_SAMPLE_RATE as usize,
+            VOICE_CHANNELS,
+            None,
+        );
         let (period, _) = client.get_device_period()?;
         let mode = StreamMode::EventsShared {
             autoconvert: true,
@@ -93,7 +103,7 @@ impl WasapiMicrophone {
         let mut bytes = vec![0u8; frames * BYTES_PER_FRAME];
         let (read, info) = self.capture.read_from_device(&mut bytes)?;
         let samples = bytes[..read as usize * BYTES_PER_FRAME]
-            .as_chunks::<BYTES_PER_FRAME>()
+            .as_chunks::<BYTES_PER_SAMPLE>()
             .0
             .iter()
             .map(|&pair| i16::from_le_bytes(pair))

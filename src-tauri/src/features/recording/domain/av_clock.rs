@@ -14,6 +14,9 @@ use std::time::Duration;
 pub const TICKS_PER_SECOND: i64 = 10_000_000;
 /// Échantillons par seconde de la voix enregistrée.
 pub const VOICE_SAMPLE_RATE: u32 = 48_000;
+/// Canaux de la voix : stéréo. Les échantillons circulent entrelacés (gauche, droite, gauche…) ;
+/// l'horloge, elle, compte en trames (une trame = un échantillon par canal).
+pub const VOICE_CHANNELS: usize = 2;
 /// Écart toléré entre la position réelle d'un paquet et le compte d'échantillons : 20 ms, soit
 /// la limite imperceptible fixée par la spec. Au-delà, on recale.
 const MAX_DRIFT_TICKS: i64 = TICKS_PER_SECOND / 50;
