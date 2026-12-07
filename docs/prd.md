@@ -31,14 +31,30 @@ Sous Windows, enregistrer un tutoriel soigné demande aujourd'hui d'assembler OB
 |---|---|---|---|
 | **Indispensable** (Must) | Sans ça, l'outil ne sert à rien. Constitue la **première version**. | Anneau autour du curseur (US-001) · effets de clic (US-002) · affichage des touches (US-003) · enregistrement de l'écran en MP4 avec effets incrustés (US-004) · voix du micro (US-005) · fin d'enregistrement (US-006) · premier lancement avec préréglage « Tutoriel » (US-007) | Pulse, accepté |
 | **Essentiel** (Should) | Vraie valeur ajoutée, juste après la première version. | Projecteur (US-008) · zoom en direct (US-009) · annotations (US-010) · bulle caméra (US-011) · sous-titres FR + export .srt (US-012) · sous-titres incrustés (US-013) · son du PC (US-014) · pause (US-015) · réglages de chaque effet (US-016) · préréglages perso (US-017) · raccourcis perso (US-018) | Pulse, accepté |
+| **Essentiel** (Should) | Idée du 2026-12-07, à découper en US. | Panneau de l'icône à la place du menu natif : préréglage actif en tête, interrupteur général, un interrupteur par effet, bouton d'enregistrement, choix du micro (voir « Notes de conception ») | vous |
 | **Optionnel** (Could) | La cerise sur le gâteau, si le temps le permet. | Loupe (US-019) · mode Focus (US-020) · traînée du curseur (US-021) · sons de clic (US-022) · secouer pour localiser (US-023) · qualité 720p/4K et 60 i/s (US-024) · zoom auto au clic (US-025) · sous-titres en direct (US-026) | Pulse, accepté |
-| **En attente** (Won't, cette fois) | Bonne idée, mais pas maintenant. | Site web de présentation · licence et vente · Windows 10 · app en anglais · sous-titres multilingues · transcription par un service en ligne · ouverture du code (open source) · alertes pendant l'enregistrement (micro débranché) dans la barre d'enregistrement plutôt qu'en notification Windows, visible dans la vidéo | vous |
+| **En attente** (Won't, cette fois) | Bonne idée, mais pas maintenant. | Site web de présentation · licence et vente · Windows 10 · app en anglais · sous-titres multilingues · transcription par un service en ligne · ouverture du code (open source) · couper l'affichage de la frappe quand un terminal, un bureau à distance ou une machine virtuelle est au premier plan (leurs invites de mot de passe ne sont pas reconnues) · alertes pendant l'enregistrement (micro débranché) dans la barre d'enregistrement plutôt qu'en notification Windows, visible dans la vidéo | vous |
 
 ### Définition de la première version
 
 La première version est la plus petite **réellement utilisable** par de vrais utilisateurs. Elle contient toutes les fonctionnalités **Indispensables**, et elles seules.
 
 > La première version est prête quand : sur un PC Windows 11 neuf, vous installez l'outil, choisissez « Tutoriel », lancez un enregistrement d'un clic, et obtenez un MP4 où l'on voit l'anneau du curseur, les clics, les touches pressées, et où l'on entend votre voix.
+
+### Notes de conception (brainstorming du 2026-12-07, d'après l'interface de Mouzz)
+
+À reprendre dans la spec de chaque US concernée.
+
+- **Panneau de l'icône** (idée nouvelle, à découper en US) : fenêtre WebView préchargée et cachée, ancrée au-dessus de l'icône comme les panneaux volume et Wi-Fi de Windows 11, fermée quand elle perd le focus, exclue de la capture. Elle remplace le menu natif d'US-001 à US-004. Coût : une bibliothèque de positionnement probable (`tauri-plugin-positioner`, à accepter). Le menu natif reste fiable, accessible au clavier et gratuit. Bonus : retenir l'écran où se trouvait le curseur à l'ouverture du panneau règle la question Q1 d'US-004.
+- **US-016 – réglages de chaque effet** :
+  - une barre latérale avec une rubrique par effet, plutôt qu'une longue page qui défile ;
+  - un aperçu en direct sur le curseur du créateur pendant le réglage (le calque applique les valeurs à mesure) ;
+  - une palette fixe de pastilles de couleur (environ 10 × 2) plutôt qu'un sélecteur libre, chaque pastille gardant un contraste suffisant (liseré sombre de l'anneau) ;
+  - la valeur affichée à droite de chaque curseur de réglage (« 42 px », « 60 % »), en IBM Plex Mono ;
+  - une ligne d'état discrète en bas de la fenêtre (« Wouzz est actif ») ;
+  - des textes d'aide lisibles (texte secondaire de l'identité, 6,9:1), des réglages aux unités claires, aucune fonction grisée ni « bientôt ».
+- **US-017 – préréglages perso** : le préréglage actif est visible en premier, dans le panneau de l'icône comme dans les réglages. C'est ce qui distingue Wouzz de Mouzz.
+- **US-018 – raccourcis perso** : une page Raccourcis faite de capsules « Enregistrer un raccourci », chacune avec un bouton pour l'effacer, et une alerte quand le raccourci est déjà pris (Windows ou un autre raccourci de Wouzz).
 
 ## 6. Contraintes
 
