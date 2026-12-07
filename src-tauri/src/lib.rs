@@ -62,7 +62,7 @@ use features::settings::infrastructure::onboarding_window::{
 };
 use features::tray::{
     MenuCaptureGuard, PanelWindow, StartupStatus, close_panel, panel_action, panel_preset,
-    panel_snapshot, quit_from_panel,
+    panel_resize, panel_snapshot, quit_from_panel,
 };
 use features::zoom::LiveZoomState;
 use features::zoom::infrastructure::magnifier::Magnifier;
@@ -289,7 +289,8 @@ pub fn run() {
             quit_from_panel,
             panel_preset,
             panel_snapshot,
-            panel_action
+            panel_action,
+            panel_resize
         ])
         .setup(setup)
         .build(tauri::generate_context!())

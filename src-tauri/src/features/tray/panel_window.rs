@@ -13,11 +13,10 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use tauri::{
-    AppHandle, Manager, PhysicalPosition, PhysicalSize, State, WebviewWindow, WindowEvent,
-};
+use tauri::{AppHandle, Manager, State, WebviewWindow, WindowEvent};
 
-use super::panel_placement::{PixelRect, panel_position};
+use super::panel_placement::PixelRect;
+use super::place_above;
 use crate::features::recording::ScreenTarget;
 use crate::features::recording::infrastructure::control_windows::{
     Anchor, ControlWindows, WindowSpec,
@@ -28,8 +27,12 @@ use crate::features::settings::SettingsService;
 pub const PANEL_LABEL: &str = "panel";
 
 /// Taille du panneau en points (taille logique), agrandie selon l'échelle de l'écran à l'ouverture.
-const PANEL_WIDTH: f64 = 320.0;
+/// La hauteur de départ : ensuite, la page donne la hauteur de son contenu.
+pub(super) const PANEL_WIDTH: f64 = 320.0;
 const PANEL_HEIGHT: f64 = 520.0;
+/// Bornes de la hauteur demandée par la page, en points.
+const MIN_HEIGHT: f64 = 200.0;
+const MAX_HEIGHT: f64 = 900.0;
 
 const PANEL_WINDOW: WindowSpec = WindowSpec {
     label: Cow::Borrowed(PANEL_LABEL),
@@ -42,6 +45,13 @@ const PANEL_WINDOW: WindowSpec = WindowSpec {
 /// Un clic sur l'icône fait d'abord perdre le focus au panneau, qui se cache : le clic qui suit de
 /// moins de ce délai est celui qui l'a fermé, il ne doit pas le rouvrir aussitôt.
 const REOPEN_DELAY: Duration = Duration::from_millis(300);
+
+/// Où le panneau est posé (la dernière icône) et sur quelle hauteur, en points.
+#[derive(Clone, Copy)]
+struct Placement {
+    icon: Option<PixelRect>,
+    height: f64,
+}
 
 /// Adaptateur Tauri du panneau. Une copie est gérée par Tauri : le clic sur l'icône et les
 /// commandes de la fenêtre la retrouvent.
@@ -57,6 +67,8 @@ pub struct PanelWindow {
     /// L'écran de travail au moment de l'ouverture : le curseur est ensuite sur le panneau ou la
     /// barre des tâches, qui ne disent rien de l'écran à enregistrer.
     opened_screen: Arc<Mutex<Option<ScreenTarget>>>,
+    /// L'icône et la hauteur du contenu : le panneau s'y replace quand la page change de taille.
+    placement: Arc<Mutex<Placement>>,
 }
 
 impl PanelWindow {
@@ -67,6 +79,10 @@ impl PanelWindow {
             creating: Arc::new(Mutex::new(())),
             is_opening: Arc::new(AtomicBool::new(false)),
             opened_screen: Arc::new(Mutex::new(None)),
+            placement: Arc::new(Mutex::new(Placement {
+                icon: None,
+                height: PANEL_HEIGHT,
+            })),
         }
     }
 
@@ -88,6 +104,21 @@ impl PanelWindow {
             .opened_screen
             .lock()
             .unwrap_or_else(PoisonError::into_inner) = screen;
+    }
+
+    fn placement(&self) -> Placement {
+        *self
+            .placement
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn update_placement(&self, change: impl FnOnce(&mut Placement)) {
+        let mut placement = self
+            .placement
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        change(&mut placement);
     }
 
     /// Crée le panneau caché, sur un fil à part : créer une WebView2 bloque le fil qui la crée.
@@ -175,42 +206,28 @@ impl PanelWindow {
         Ok(window)
     }
 
-    /// Pose le panneau au-dessus de l'icône, dans la zone de travail de l'écran de l'icône, puis le montre.
+    /// Pose le panneau au-dessus de l'icône, à la hauteur retenue, puis le montre.
     fn show_above(&self, window: &WebviewWindow, icon: PixelRect) -> Result<(), String> {
-        let app = &self.controls.app;
-        let monitor = app
-            .monitor_from_point(
-                f64::from((icon.left + icon.right) / 2),
-                f64::from((icon.top + icon.bottom) / 2),
-            )
-            .ok()
-            .flatten()
-            .or_else(|| app.primary_monitor().ok().flatten())
-            .ok_or("aucun écran trouvé pour le panneau")?;
-        let scale = monitor.scale_factor();
-        let size = PhysicalSize::new(
-            (PANEL_WIDTH * scale).round() as u32,
-            (PANEL_HEIGHT * scale).round() as u32,
-        );
-        let work = monitor.work_area();
-        let (x, y) = panel_position(
-            icon,
-            size.width as i32,
-            size.height as i32,
-            PixelRect {
-                left: work.position.x,
-                top: work.position.y,
-                right: work.position.x + work.size.width as i32,
-                bottom: work.position.y + work.size.height as i32,
-            },
-        );
-        let position = PhysicalPosition::new(x, y);
-        // Position avant et après la taille : un écran d'une autre échelle peut la changer.
-        window.set_position(position).map_err(|e| e.to_string())?;
-        window.set_size(size).map_err(|e| e.to_string())?;
-        window.set_position(position).map_err(|e| e.to_string())?;
+        self.update_placement(|placement| placement.icon = Some(icon));
+        place_above(&self.controls.app, window, icon, self.placement().height)?;
         window.show().map_err(|e| e.to_string())?;
         window.set_focus().map_err(|e| e.to_string())
+    }
+
+    /// La hauteur du contenu (points) est retenue ; le panneau posé s'y cale, le bas restant collé à l'icône.
+    fn fit(&self, height: f64) -> Result<(), String> {
+        if !height.is_finite() {
+            return Err("hauteur du panneau invalide".to_string());
+        }
+        let height = height.clamp(MIN_HEIGHT, MAX_HEIGHT);
+        self.update_placement(|placement| placement.height = height);
+        let (Some(icon), Some(window)) = (
+            self.placement().icon,
+            self.controls.app.get_webview_window(PANEL_LABEL),
+        ) else {
+            return Ok(());
+        };
+        place_above(&self.controls.app, &window, icon, height)
     }
 }
 
@@ -261,6 +278,19 @@ pub fn panel_preset(
     settings: State<'_, SettingsService>,
 ) -> Option<&'static str> {
     is_panel(&window).then(|| settings.active_preset().name)
+}
+
+/// La page du panneau dit la hauteur de son contenu (points) : le cœur s'y cale.
+#[tauri::command]
+pub fn panel_resize(
+    window: tauri::Window,
+    panel: State<'_, PanelWindow>,
+    height: f64,
+) -> Result<(), String> {
+    if !is_panel(&window) {
+        return Err("commande réservée au panneau".to_string());
+    }
+    panel.fit(height)
 }
 
 /// Seule la raison technique va au journal ; le créateur garde le menu de secours (clic droit).

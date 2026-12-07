@@ -1,91 +1,197 @@
-// Les cases du panneau de l'icône : effets, frappe, bulle caméra, son du PC, sous-titres.
-// Chacune change l'état partagé de sa fonction, puis publie l'instantané : le panneau montre
-// toujours l'état réel du cœur (une case qui n'a pas pu changer se recale d'elle-même).
+// Les cases du panneau de l'icône, et le port qui les réalise. Chaque case change l'état de sa
+// fonction, puis le contrôleur publie l'instantané : le panneau montre toujours l'état réel du cœur
+// (une case qui n'a pas pu changer se recale d'elle-même). Le travail qui dure (bulle caméra, demande
+// du modèle des sous-titres) part sur un fil à part, et publie à sa fin par le `Publish` reçu.
 
+use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
+use std::thread;
 
-use tauri::{AppHandle, Manager, Runtime};
+use tauri::{AppHandle, Manager, Runtime, Wry};
 
-use super::{MenuControls, panel_state};
+use super::MenuControls;
+use super::panel_state::{self, PanelController, PanelSnapshot, PanelView};
+use super::panel_window::PANEL_LABEL;
+use super::recording_actions::{RecordingOp, quit_wouzz, run_op, update_tray};
 use crate::features::camera::CameraBubble;
+use crate::features::captions::CaptionOption;
 use crate::features::captions::infrastructure::model_window::{CaptionModelWindow, ModelOrigin};
+use crate::features::recording::{ScreenTarget, StopAction, ToggleOutcome};
 use crate::features::settings::SettingsService;
 
-/// Coupe ou réactive les effets. La bulle caméra suit aussi : effets coupés, elle disparaît
-/// (la webcam s'éteint) ; rétablis, elle revient si la case est cochée.
-pub(super) fn toggle_effects<R: Runtime>(app: &AppHandle<R>, controls: &MenuControls<R>) {
-    controls.effects.toggle();
-    run_camera_action(app, controls, CameraBubble::sync_with_effects);
-    panel_state::publish(app);
+/// Ce qu'un travail en cours publie à sa fin ; il vit sur un autre fil, d'où l'`Arc`.
+pub(super) type Publish = Arc<dyn Fn() + Send + Sync>;
+
+/// Ce que le panneau lit et ce qu'il change. Le réel est `MenuControls` ; les tests le remplacent
+/// par de fausses dépendances (voir `panel_tests`).
+pub(super) trait PanelDeps: Send + Sync {
+    /// L'état lu à l'instant de l'appel.
+    fn view(&self) -> PanelView;
+    fn camera_busy(&self) -> bool;
+    /// Coupe ou remet les effets ; la bulle caméra suit. `publish` sert à la fin de son travail.
+    fn toggle_effects(&self, publish: Publish);
+    fn toggle_typing(&self);
+    fn toggle_system_sound(&self);
+    /// `publish` sert à la fin de la demande de modèle, si elle est nécessaire.
+    fn toggle_captions(&self, publish: Publish);
+    fn toggle_camera(&self, publish: Publish);
+    /// Si le panneau est ouvert, il se ferme et rend l'écran retenu à l'ouverture ; sinon `None`.
+    fn close_panel_for_recording(&self) -> Option<Option<ScreenTarget>>;
+    fn run_recording(&self, op: RecordingOp) -> ToggleOutcome;
+    fn refresh_tray(&self, outcome: &ToggleOutcome);
+    fn watch_recording(&self, stop: StopAction);
+    fn quit(&self);
 }
 
-/// Active ou coupe « Afficher la frappe » (en mémoire seulement : décochée à chaque lancement).
-pub(super) fn toggle_typing<R: Runtime>(app: &AppHandle<R>, controls: &MenuControls<R>) {
-    controls.typing.toggle();
-    panel_state::publish(app);
-}
-
-/// Allume ou éteint la bulle caméra.
-pub(super) fn toggle_camera_bubble<R: Runtime>(app: &AppHandle<R>, controls: &MenuControls<R>) {
-    run_camera_action(app, controls, |camera| {
-        camera.toggle();
-    });
-}
-
-/// Créer la WebView2 de la bulle bloque le fil qui la crée : le travail part sur un fil à part,
-/// puis le panneau reçoit l'état réel (la case se décoche si la bulle n'a pas pu s'ouvrir).
-fn run_camera_action<R: Runtime>(
-    app: &AppHandle<R>,
-    controls: &MenuControls<R>,
-    action: impl FnOnce(&CameraBubble) + Send + 'static,
-) {
-    let camera = controls.camera.clone();
-    let app = app.clone();
-    std::thread::spawn(move || {
-        action(&camera);
-        panel_state::publish(&app);
-    });
-}
-
-/// La bulle s'est fermée d'elle-même (webcam absente, occupée ou refusée) : la case se décoche.
-pub fn refresh_camera_check<R: Runtime>(app: &AppHandle<R>) {
-    panel_state::publish(app);
-}
-
-/// Coche ou décoche le son du PC : lu au démarrage de l'enregistrement suivant. Pendant un
-/// enregistrement, la page le dit (« au prochain enregistrement ») : la vidéo en cours n'est pas touchée.
-pub(super) fn toggle_system_sound<R: Runtime>(app: &AppHandle<R>, controls: &MenuControls<R>) {
-    controls.system_sound.toggle();
-    panel_state::publish(app);
-}
-
-/// Coche ou décoche « Sous-titres » : lue au démarrage de l'enregistrement suivant, et gardée dans
-/// les réglages pour le prochain lancement. Première coche, modèle absent : la case reste décochée
-/// et une fenêtre annonce le téléchargement ; elle ne se coche qu'une fois le modèle posé.
-pub(super) fn toggle_captions<R: Runtime>(app: &AppHandle<R>, controls: &MenuControls<R>) {
-    let model = app.state::<CaptionModelWindow>().inner().clone();
-    if controls.captions.is_enabled() || model.is_model_present() {
-        let is_enabled = controls.captions.toggle();
-        apply_captions(app, is_enabled);
-        return;
+// Concret (`Wry`) : la fenêtre du panneau (`PanelWindow`) est typée pour l'exécution Wry.
+impl PanelDeps for MenuControls<Wry> {
+    fn view(&self) -> PanelView {
+        PanelView {
+            snapshot: PanelSnapshot {
+                effects_active: self.effects.is_active(),
+                is_recording: self.service.is_recording(),
+                is_paused: self.service.is_paused(),
+                typing_enabled: self.typing.is_enabled(),
+                system_sound_enabled: self.system_sound.is_enabled(),
+                captions_enabled: self.captions.is_enabled(),
+                camera_checked: self.camera.is_checked(),
+            },
+            camera_busy: self.camera.is_busy(),
+        }
     }
-    apply_captions(app, false);
-    // La fenêtre bloque le fil qui l'ouvre (WebView2) : elle s'ouvre sur un fil à part.
-    let app = app.clone();
-    std::thread::spawn(move || {
-        // Pas de fin à abandonner ici : le drapeau reste baissé, rien ne l'abandonne.
-        if !model.ask(ModelOrigin::Checkbox, &AtomicBool::new(false)) {
+
+    fn camera_busy(&self) -> bool {
+        self.camera.is_busy()
+    }
+
+    fn toggle_effects(&self, publish: Publish) {
+        self.effects.toggle();
+        run_camera_action(&self.camera, publish, CameraBubble::sync_with_effects);
+    }
+
+    fn toggle_typing(&self) {
+        self.typing.toggle();
+    }
+
+    fn toggle_system_sound(&self) {
+        self.system_sound.toggle();
+    }
+
+    fn toggle_captions(&self, publish: Publish) {
+        if self.captions.is_enabled() || self.captions_model.is_model_present() {
+            let is_enabled = self.captions.toggle();
+            save_captions(&self.app, is_enabled, &publish);
             return;
         }
-        if let Some(controls) = app.try_state::<MenuControls<R>>() {
-            controls.captions.set(true);
-            apply_captions(&app, true);
+        // Première coche, modèle absent : la case reste décochée, la fenêtre annonce le téléchargement.
+        save_captions(&self.app, false, &publish);
+        ask_captions_model(
+            self.app.clone(),
+            self.captions_model.clone(),
+            self.captions.clone(),
+            publish,
+        );
+    }
+
+    fn toggle_camera(&self, publish: Publish) {
+        run_camera_action(&self.camera, publish, |camera| {
+            camera.toggle();
+        });
+    }
+
+    fn close_panel_for_recording(&self) -> Option<Option<ScreenTarget>> {
+        let webview = self.app.get_webview_window(PANEL_LABEL)?;
+        if !webview.is_visible().unwrap_or(false) {
+            return None;
         }
+        // L'écran est celui retenu à l'ouverture : le curseur était alors sur l'écran de travail.
+        let screen = self.panel.opened_screen();
+        self.panel.hide(&webview);
+        Some(screen)
+    }
+
+    fn run_recording(&self, op: RecordingOp) -> ToggleOutcome {
+        run_op(&self.service, op)
+    }
+
+    fn refresh_tray(&self, outcome: &ToggleOutcome) {
+        update_tray(self, outcome);
+    }
+
+    fn watch_recording(&self, stop: StopAction) {
+        self.service.watch(stop);
+    }
+
+    fn quit(&self) {
+        quit_wouzz(&self.app, &self.service);
+    }
+}
+
+impl PanelController {
+    /// Coupe ou remet les effets ; la bulle caméra suit.
+    pub(super) fn toggle_effects(&self) {
+        self.deps.toggle_effects(self.publisher());
+        self.publish();
+    }
+
+    /// Active ou coupe « Afficher la frappe » (en mémoire seulement : décochée à chaque lancement).
+    pub(super) fn toggle_typing(&self) {
+        self.deps.toggle_typing();
+        self.publish();
+    }
+
+    /// Coche ou décoche le son du PC : lu au démarrage de l'enregistrement suivant.
+    pub(super) fn toggle_system_sound(&self) {
+        self.deps.toggle_system_sound();
+        self.publish();
+    }
+
+    /// Coche ou décoche « Sous-titres », gardée dans les réglages pour le prochain lancement.
+    pub(super) fn toggle_captions(&self) {
+        self.deps.toggle_captions(self.publisher());
+        self.publish();
+    }
+
+    /// Allume ou éteint la bulle caméra. Ignorée pendant qu'une ouverture ou fermeture est en cours
+    /// (la case est alors désactivée dans la page).
+    pub(super) fn toggle_camera_bubble(&self) {
+        if self.deps.camera_busy() {
+            return;
+        }
+        self.deps.toggle_camera(self.publisher());
+        self.publish();
+    }
+
+    /// « Enregistrer » ou « Arrêter » : le panneau se ferme aussitôt. Un second clic parti avant la
+    /// fermeture trouve le panneau caché et est ignoré : un seul enregistrement, jamais un arrêt par erreur.
+    pub(super) fn toggle_recording(&self) {
+        let Some(screen) = self.deps.close_panel_for_recording() else {
+            return;
+        };
+        self.recording_later(RecordingOp::ToggleOn(screen));
+    }
+}
+
+/// Créer la WebView2 de la bulle bloque le fil qui la crée : le travail part sur un fil à part. La
+/// marque « occupée » est posée ici, sur le fil principal, avant ce fil ; elle tombe avant la
+/// publication de fin.
+fn run_camera_action(
+    camera: &CameraBubble,
+    publish: Publish,
+    action: impl FnOnce(&CameraBubble) + Send + 'static,
+) {
+    let worker = camera.clone();
+    let busy = worker.begin_action();
+    publish();
+    thread::spawn(move || {
+        action(&worker);
+        drop(busy);
+        publish();
     });
 }
 
-/// Garde l'état de la case dans les réglages, puis le montre au panneau.
-fn apply_captions<R: Runtime>(app: &AppHandle<R>, is_enabled: bool) {
+/// Garde l'état de la case « Sous-titres » dans les réglages, puis le montre au panneau.
+fn save_captions<R: Runtime>(app: &AppHandle<R>, is_enabled: bool, publish: &Publish) {
     if app
         .state::<SettingsService>()
         .save_captions_enabled(is_enabled)
@@ -93,5 +199,28 @@ fn apply_captions<R: Runtime>(app: &AppHandle<R>, is_enabled: bool) {
     {
         eprintln!("Réglages : la case « Sous-titres » n'a pas pu être gardée");
     }
+    publish();
+}
+
+/// Demande le téléchargement du modèle ; la case ne se coche qu'une fois le modèle posé. La fenêtre
+/// bloque le fil qui l'ouvre (WebView2) : elle s'ouvre donc sur un fil à part.
+fn ask_captions_model<R: Runtime>(
+    app: AppHandle<R>,
+    model: CaptionModelWindow,
+    captions: CaptionOption,
+    publish: Publish,
+) {
+    thread::spawn(move || {
+        // Pas de fin à abandonner ici : le drapeau reste baissé, rien ne l'abandonne.
+        if !model.ask(ModelOrigin::Checkbox, &AtomicBool::new(false)) {
+            return;
+        }
+        captions.set(true);
+        save_captions(&app, true, &publish);
+    });
+}
+
+/// La bulle s'est fermée d'elle-même (webcam absente, occupée ou refusée) : la case se décoche.
+pub fn refresh_camera_check<R: Runtime>(app: &AppHandle<R>) {
     panel_state::publish(app);
 }

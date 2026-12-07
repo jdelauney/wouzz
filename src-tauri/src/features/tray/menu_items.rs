@@ -6,9 +6,9 @@ use tauri::{AppHandle, Runtime};
 
 pub(super) const ID_TOGGLE_RECORDING: &str = "toggle_recording";
 pub(super) const ID_QUIT: &str = "quit";
-const LABEL_START_RECORDING: &str = "Démarrer l'enregistrement";
-const LABEL_STOP_RECORDING: &str = "Arrêter l'enregistrement";
-const LABEL_QUIT: &str = "Quitter Wouzz";
+const LABEL_START_RECORDING: &str = "Enregistrer";
+const LABEL_STOP_RECORDING: &str = "Arrêter";
+const LABEL_QUIT: &str = "Quitter";
 
 /// Libellé de l'entrée qui démarre ou arrête l'enregistrement.
 pub(super) fn recording_label(is_recording: bool) -> &'static str {
@@ -46,12 +46,18 @@ impl<R: Runtime> MenuItems<R> {
 
 #[cfg(test)]
 mod tests {
-    use super::recording_label;
+    use super::{LABEL_QUIT, recording_label};
 
-    /// Le menu de secours ne garde que « démarrer ou arrêter » : le libellé suit l'état.
+    /// Le menu de secours ne garde que « Enregistrer ou Arrêter » : le libellé suit l'état.
     #[test]
     fn recording_entry_flips_between_start_and_stop() {
-        assert_eq!(recording_label(false), "Démarrer l'enregistrement");
-        assert_eq!(recording_label(true), "Arrêter l'enregistrement");
+        assert_eq!(recording_label(false), "Enregistrer");
+        assert_eq!(recording_label(true), "Arrêter");
+    }
+
+    /// Le menu de secours propose « Quitter », comme la spec de US-027 (§ 5).
+    #[test]
+    fn quit_entry_uses_the_spec_label() {
+        assert_eq!(LABEL_QUIT, "Quitter");
     }
 }

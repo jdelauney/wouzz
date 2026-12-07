@@ -1,0 +1,231 @@
+// Tests des chemins du panneau : chaque case, et chaque changement venu du raccourci ou de la barre,
+// publie l'instantané. Les dépendances sont fausses (pas de fenêtre, pas de caméra, pas d'enregistrement
+// réel) et l'envoi garde les instantanés. Les actions qui lancent un fil (case « Enregistrer » du
+// panneau, barre) s'arrêtent à ce fil ; leur corps, le même appel que le fil fait, est testé.
+
+use std::sync::{Arc, Mutex};
+
+use super::panel_state::{PanelAction, PanelController, PanelSink, PanelSnapshot, PanelView};
+use super::panel_toggles::{PanelDeps, Publish};
+use super::recording_actions::RecordingOp;
+use crate::features::recording::{ScreenTarget, StopAction, ToggleOutcome};
+
+/// Ce que les fausses dépendances tiennent : ce que le panneau montre, et ce qu'on leur a demandé.
+#[derive(Default)]
+struct FakeState {
+    effects: bool,
+    typing: bool,
+    system_sound: bool,
+    captions: bool,
+    camera_checked: bool,
+    camera_busy: bool,
+    panel_open: bool,
+    recording: bool,
+    paused: bool,
+    ops: Vec<RecordingOp>,
+    tray_refreshes: usize,
+    watches: usize,
+}
+
+#[derive(Default)]
+struct FakeDeps(Mutex<FakeState>);
+
+impl FakeDeps {
+    fn state(&self) -> std::sync::MutexGuard<'_, FakeState> {
+        self.0.lock().unwrap()
+    }
+}
+
+fn flip(flag: &mut bool) {
+    *flag = !*flag;
+}
+
+impl PanelDeps for FakeDeps {
+    fn view(&self) -> PanelView {
+        let s = self.state();
+        PanelView {
+            snapshot: PanelSnapshot {
+                effects_active: s.effects,
+                is_recording: s.recording,
+                is_paused: s.paused,
+                typing_enabled: s.typing,
+                system_sound_enabled: s.system_sound,
+                captions_enabled: s.captions,
+                camera_checked: s.camera_checked,
+            },
+            camera_busy: s.camera_busy,
+        }
+    }
+
+    fn camera_busy(&self) -> bool {
+        self.state().camera_busy
+    }
+
+    fn toggle_effects(&self, _publish: Publish) {
+        flip(&mut self.state().effects);
+    }
+
+    fn toggle_typing(&self) {
+        flip(&mut self.state().typing);
+    }
+
+    fn toggle_system_sound(&self) {
+        flip(&mut self.state().system_sound);
+    }
+
+    fn toggle_captions(&self, _publish: Publish) {
+        flip(&mut self.state().captions);
+    }
+
+    fn toggle_camera(&self, _publish: Publish) {
+        flip(&mut self.state().camera_checked);
+    }
+
+    fn close_panel_for_recording(&self) -> Option<Option<ScreenTarget>> {
+        let mut s = self.state();
+        if !s.panel_open {
+            return None;
+        }
+        s.panel_open = false;
+        Some(None)
+    }
+
+    /// Un appui qui n'a pas lieu d'être (arrêter sans enregistrement, démarrer pendant un enregistrement) rend `Busy`.
+    fn run_recording(&self, op: RecordingOp) -> ToggleOutcome {
+        let mut s = self.state();
+        s.ops.push(op);
+        let is_recording = s.recording;
+        match op {
+            RecordingOp::Toggle | RecordingOp::ToggleOn(_) if !is_recording => {
+                s.recording = true;
+                ToggleOutcome::Started
+            }
+            RecordingOp::Stop | RecordingOp::StopWhenFree if is_recording => {
+                s.recording = false;
+                ToggleOutcome::Stopped
+            }
+            RecordingOp::TogglePause | RecordingOp::Pause if is_recording => {
+                flip(&mut s.paused);
+                ToggleOutcome::Paused
+            }
+            RecordingOp::Resume => {
+                s.paused = false;
+                ToggleOutcome::Resumed
+            }
+            _ => ToggleOutcome::Busy,
+        }
+    }
+
+    fn refresh_tray(&self, _outcome: &ToggleOutcome) {
+        self.state().tray_refreshes += 1;
+    }
+
+    fn watch_recording(&self, _stop: StopAction) {
+        self.state().watches += 1;
+    }
+
+    fn quit(&self) {}
+}
+
+/// L'envoi faux : garde chaque instantané envoyé, dans l'ordre.
+#[derive(Default)]
+struct RecordingSink(Mutex<Vec<PanelView>>);
+
+impl PanelSink for RecordingSink {
+    fn send(&self, view: PanelView) {
+        self.0.lock().unwrap().push(view);
+    }
+}
+
+/// Un contrôleur de test : le panneau est ouvert au départ, rien n'a été envoyé.
+fn setup() -> (Arc<FakeDeps>, Arc<RecordingSink>, PanelController) {
+    let deps = Arc::new(FakeDeps::default());
+    deps.state().panel_open = true;
+    let sink = Arc::new(RecordingSink::default());
+    let controller = PanelController::new(deps.clone(), sink.clone());
+    (deps, sink, controller)
+}
+
+/// Le dernier instantané envoyé ; le test échoue si rien n'a été envoyé.
+fn last_sent(sink: &RecordingSink) -> PanelView {
+    *sink.0.lock().unwrap().last().expect("un instantané envoyé")
+}
+
+fn sent_count(sink: &RecordingSink) -> usize {
+    sink.0.lock().unwrap().len()
+}
+
+#[test]
+fn each_checkbox_publishes_its_new_state() {
+    let (_deps, sink, controller) = setup();
+    controller.dispatch(PanelAction::Effects);
+    assert!(last_sent(&sink).snapshot.effects_active);
+    controller.dispatch(PanelAction::Typing);
+    assert!(last_sent(&sink).snapshot.typing_enabled);
+    controller.dispatch(PanelAction::Typing);
+    assert!(!last_sent(&sink).snapshot.typing_enabled);
+    controller.dispatch(PanelAction::SystemSound);
+    assert!(last_sent(&sink).snapshot.system_sound_enabled);
+    controller.dispatch(PanelAction::Captions);
+    assert!(last_sent(&sink).snapshot.captions_enabled);
+    controller.dispatch(PanelAction::CameraBubble);
+    assert!(last_sent(&sink).snapshot.camera_checked);
+}
+
+#[test]
+fn busy_camera_ignores_the_click_and_publishes_nothing() {
+    let (deps, sink, controller) = setup();
+    deps.state().camera_busy = true;
+    controller.dispatch(PanelAction::CameraBubble);
+    assert_eq!(sent_count(&sink), 0);
+    assert!(!deps.state().camera_checked);
+}
+
+/// Ctrl + Maj + R : le chemin commun met à jour le menu, puis publie, et surveille l'arrêt automatique.
+#[test]
+fn shortcut_start_refreshes_the_menu_then_publishes() {
+    let (deps, sink, controller) = setup();
+    controller.recording(RecordingOp::Toggle);
+    assert!(last_sent(&sink).snapshot.is_recording);
+    assert_eq!(deps.state().tray_refreshes, 1);
+    assert_eq!(deps.state().watches, 1);
+}
+
+/// La barre : pause, puis arrêt, chacun publié.
+#[test]
+fn bar_pause_then_stop_publish_their_state() {
+    let (_deps, sink, controller) = setup();
+    controller.recording(RecordingOp::Toggle);
+    controller.recording(RecordingOp::Pause);
+    assert!(last_sent(&sink).snapshot.is_paused);
+    controller.recording(RecordingOp::Stop);
+    assert!(!last_sent(&sink).snapshot.is_recording);
+}
+
+/// Un appui ignoré (rien à arrêter) ne publie rien et ne touche pas au menu.
+#[test]
+fn ignored_press_publishes_nothing() {
+    let (deps, sink, controller) = setup();
+    controller.recording(RecordingOp::Stop);
+    assert_eq!(sent_count(&sink), 0);
+    assert_eq!(deps.state().tray_refreshes, 0);
+}
+
+/// Panneau déjà caché : la case « Enregistrer » n'agit pas (second clic arrivé après la fermeture).
+#[test]
+fn panel_recording_with_closed_panel_does_nothing() {
+    let (deps, sink, controller) = setup();
+    deps.state().panel_open = false;
+    controller.dispatch(PanelAction::Recording);
+    assert_eq!(sent_count(&sink), 0);
+    assert!(deps.state().ops.is_empty());
+}
+
+/// L'ouverture du panneau envoie l'état lu à cet instant, pas un état plus ancien.
+#[test]
+fn publish_sends_the_state_read_at_send_time() {
+    let (deps, sink, controller) = setup();
+    deps.state().recording = true;
+    controller.publish();
+    assert!(last_sent(&sink).snapshot.is_recording);
+}

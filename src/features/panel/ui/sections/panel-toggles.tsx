@@ -1,0 +1,81 @@
+// Les interrupteurs et boutons du panneau, sous le préréglage, dans l'ordre de lecture : « Effets »,
+// « Enregistrer » ou « Arrêter » (« Pause » pendant un enregistrement), « Afficher la frappe »,
+// « Son du PC », « Sous-titres », puis « Bulle caméra ». Présentation seule : chaque geste remonte par
+// `onAction`, et le container l'envoie au cœur.
+
+import { PanelRow } from "@/features/panel/ui/composites/panel-row";
+import { RecordingButtons } from "@/features/panel/ui/composites/recording-buttons";
+import type { PanelAction, PanelSnapshot } from "@/shared/lib/panel-api";
+
+// Wouzz masque les champs de mot de passe qu'il reconnaît, pas ceux d'un terminal ou d'un bureau
+// à distance : le créateur doit le savoir avant d'afficher la frappe.
+const TYPING_WARNING =
+  "Décochez avant un mot de passe hors navigateur (terminal, bureau à distance, VM)";
+
+type TogglesProps = {
+  snapshot: PanelSnapshot;
+  onAction: (action: PanelAction) => void;
+};
+
+/** Le groupe sous le préréglage : l'effet, l'enregistrement, puis les autres cases. */
+export function PanelToggles({ snapshot, onAction }: TogglesProps) {
+  return (
+    <div className="flex flex-col gap-3">
+      <PanelRow
+        label="Effets"
+        isChecked={snapshot.effectsActive}
+        onToggle={() => onAction("toggle_effects")}
+      />
+      <RecordingButtons
+        isRecording={snapshot.isRecording}
+        isPaused={snapshot.isPaused}
+        onToggleRecording={() => onAction("toggle_recording")}
+        onTogglePause={() => onAction("toggle_pause")}
+      />
+      <OptionToggles snapshot={snapshot} onAction={onAction} />
+    </div>
+  );
+}
+
+/** Les cases de la frappe, du son du PC, des sous-titres et de la bulle caméra. */
+function OptionToggles({ snapshot, onAction }: TogglesProps) {
+  const soundLabel = snapshot.isRecording
+    ? "Son du PC (au prochain enregistrement)"
+    : "Son du PC";
+  return (
+    <div className="flex flex-col gap-1">
+      <PanelRow
+        label="Afficher la frappe"
+        help={TYPING_WARNING}
+        isChecked={snapshot.typingEnabled}
+        onToggle={() => onAction("toggle_typing")}
+      />
+      <PanelRow
+        label={soundLabel}
+        isChecked={snapshot.systemSoundEnabled}
+        onToggle={() => onAction("toggle_system_sound")}
+      />
+      <PanelRow
+        label="Sous-titres"
+        isChecked={snapshot.captionsEnabled}
+        onToggle={() => onAction("toggle_captions")}
+      />
+      <CameraToggle snapshot={snapshot} onAction={onAction} />
+    </div>
+  );
+}
+
+/** La bulle caméra, désactivée pendant son ouverture ou sa fermeture. */
+function CameraToggle({ snapshot, onAction }: TogglesProps) {
+  // Un second clic pendant l'ouverture n'y fait rien.
+  // (PanelRow n'a pas de propriété « disabled » : le fieldset désactive son interrupteur.)
+  return (
+    <fieldset disabled={snapshot.cameraBusy} className="min-w-0">
+      <PanelRow
+        label="Bulle caméra"
+        isChecked={snapshot.cameraChecked}
+        onToggle={() => onAction("toggle_camera_bubble")}
+      />
+    </fieldset>
+  );
+}

@@ -11,6 +11,7 @@ vi.mock("@/shared/lib/panel-api", () => ({
   sendPanelAction: vi.fn(() => Promise.resolve()),
   closePanel: vi.fn(() => Promise.resolve()),
   quitFromPanel: vi.fn(() => Promise.resolve()),
+  resizePanel: vi.fn(() => Promise.resolve()),
 }));
 vi.mock("@/shared/lib/recording-api", () => ({
   notifyWindowReady: vi.fn(() => Promise.resolve()),
@@ -24,9 +25,20 @@ const IDLE: PanelSnapshot = {
   systemSoundEnabled: false,
   captionsEnabled: false,
   cameraChecked: false,
+  cameraBusy: false,
 };
 
 let pushState: (snapshot: PanelSnapshot) => void;
+// jsdom n'a pas de ResizeObserver : on garde son rappel pour le déclencher à la main.
+let onResize: (() => void) | undefined;
+
+class FakeResizeObserver {
+  constructor(callback: () => void) {
+    onResize = callback;
+  }
+  observe() {}
+  disconnect() {}
+}
 
 async function showPanel(first: PanelSnapshot) {
   vi.mocked(api.fetchPanelSnapshot).mockResolvedValue(first);
@@ -40,8 +52,20 @@ async function showPanel(first: PanelSnapshot) {
 }
 
 describe("Panel", () => {
-  beforeEach(() => vi.clearAllMocks());
-  afterEach(cleanup);
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.stubGlobal("ResizeObserver", FakeResizeObserver);
+  });
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
+
+  it("la hauteur du contenu est demandée au cœur à chaque changement de taille", async () => {
+    await showPanel(IDLE);
+    act(() => onResize?.());
+    expect(api.resizePanel).toHaveBeenCalledWith(expect.any(Number));
+  });
 
   it("« Enregistrer » devient « Arrêter » quand le cœur annonce l'enregistrement", async () => {
     await showPanel(IDLE);
@@ -106,6 +130,15 @@ describe("Panel", () => {
     expect(api.sendPanelAction).toHaveBeenCalledWith("toggle_camera_bubble");
   });
 
+  it("la bulle caméra est désactivée tant que `cameraBusy` est vrai", async () => {
+    await showPanel({ ...IDLE, cameraBusy: true });
+    const camera = screen.getByRole("switch", { name: "Bulle caméra" });
+    expect(camera.closest("fieldset")?.disabled).toBe(true);
+
+    act(() => pushState({ ...IDLE, cameraBusy: false }));
+    expect(camera.closest("fieldset")?.disabled).toBe(false);
+  });
+
   it("pendant un enregistrement, le son du PC dit que le changement vaut pour le suivant", async () => {
     await showPanel({ ...IDLE, isRecording: true });
     expect(
@@ -115,7 +148,7 @@ describe("Panel", () => {
     ).toBeDefined();
   });
 
-  it("l'ordre du focus au clavier suit l'ordre de lecture, jusqu'à « Quitter Wouzz »", async () => {
+  it("l'ordre du focus au clavier suit l'ordre de lecture, jusqu'à « Quitter »", async () => {
     await showPanel({ ...IDLE, isRecording: true });
 
     const focusables = Array.from(
@@ -130,13 +163,13 @@ describe("Panel", () => {
 
     expect(names).toEqual([
       "Effets",
+      "Arrêter",
+      "Pause",
       "Afficher la frappe",
       "Son du PC (au prochain enregistrement)",
       "Sous-titres",
       "Bulle caméra",
-      "Arrêter",
-      "Pause",
-      "Quitter Wouzz",
+      "Quitter",
     ]);
     expect(focusables.every((element) => element.tabIndex >= 0)).toBe(true);
   });

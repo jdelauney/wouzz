@@ -18,6 +18,8 @@ export type PanelSnapshot = {
   systemSoundEnabled: boolean;
   captionsEnabled: boolean;
   cameraChecked: boolean;
+  /** Vrai pendant l'ouverture ou la fermeture de la bulle : la case est alors désactivée. */
+  cameraBusy: boolean;
 };
 
 /** Les seules actions que le cœur accepte du panneau ; toute autre est refusée. */
@@ -50,6 +52,11 @@ export function listenPanelState(
 /** Demande une action au cœur ; l'état qui en résulte revient par `listenPanelState`. */
 export function sendPanelAction(action: PanelAction): Promise<void> {
   return invoke<void>("panel_action", { action });
+}
+
+/** La hauteur du contenu, en points : le cœur replace le panneau au-dessus de l'icône, bas collé. */
+export function resizePanel(height: number): Promise<void> {
+  return invoke<void>("panel_resize", { height });
 }
 
 /** Échap : ferme le panneau. */

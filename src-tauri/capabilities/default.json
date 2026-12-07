@@ -49,7 +49,7 @@
     },
     {
       "identifier": "panel",
-      "description": "Panneau de l'icône (clic gauche) : écouter les changements d'état (à partir de T46), rien d'autre ; ses commandes (fermer, quitter, préréglage) sont celles de l'app, réservées à cette fenêtre par son nom",
+      "description": "Panneau de l'icône (clic gauche) : écouter les changements d'état, rien d'autre ; ses commandes (fermer, quitter, préréglage, hauteur) sont celles de l'app, réservées à cette fenêtre par son nom",
       "windows": ["panel"],
       "permissions": ["core:event:allow-listen", "core:event:allow-unlisten"]
     },

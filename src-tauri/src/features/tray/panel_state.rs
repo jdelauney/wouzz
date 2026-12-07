@@ -1,23 +1,23 @@
 // L'état que montre le panneau de l'icône, et ce que le panneau peut demander.
 //
 // Le cœur construit UN instantané (effets, enregistrement, pause, frappe, son du PC, sous-titres,
-// bulle caméra) et l'envoie à la fenêtre
-// `panel` à chaque changement, d'où qu'il vienne (raccourci, barre, menu, panneau) : le panneau
-// n'a aucun état métier, il affiche ce reçu. Les actions de la page forment une liste fermée ;
-// toute autre est refusée.
+// bulle caméra) et l'envoie à la fenêtre `panel` à chaque changement, d'où qu'il vienne (raccourci,
+// barre, menu, panneau) : le panneau n'a aucun état métier, il affiche ce reçu. Les actions de la
+// page forment une liste fermée ; toute autre est refusée.
+//
+// `PanelController` porte ces règles ; ses dépendances et son port d'envoi entrent à la construction.
+// Les commandes Tauri de ce fichier ne sont que des adaptateurs qui le récupèrent dans l'état de l'app.
+
+use std::sync::{Arc, Mutex, PoisonError};
 
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, Manager, Runtime, State};
+use tauri::{AppHandle, Emitter, Manager, Runtime};
 
-use super::MenuControls;
-use super::panel_toggles::{
-    toggle_camera_bubble, toggle_captions, toggle_effects, toggle_system_sound, toggle_typing,
-};
-use super::panel_window::{PANEL_LABEL, PanelWindow};
-use super::recording_actions::run_recording_action;
-use crate::features::recording::RecordingService;
+use super::panel_toggles::{PanelDeps, Publish};
+use super::panel_window::PANEL_LABEL;
+use super::recording_actions::RecordingOp;
 
-/// Événement reçu par la fenêtre `panel` : la charge est un `PanelSnapshot`.
+/// Événement reçu par la fenêtre `panel` : la charge est un `PanelView`.
 const EVENT_PANEL_STATE: &str = "panel-state";
 
 /// Ce que le panneau affiche, en un seul objet (traduit en JSON pour la page).
@@ -31,6 +31,16 @@ pub struct PanelSnapshot {
     pub system_sound_enabled: bool,
     pub captions_enabled: bool,
     pub camera_checked: bool,
+}
+
+/// Ce que la page reçoit : l'instantané, plus ce qui ne dure que le temps d'une action de la bulle
+/// caméra (la case est alors désactivée). Le champ s'ajoute à côté de `PanelSnapshot`, qui reste l'état.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PanelView {
+    #[serde(flatten)]
+    pub snapshot: PanelSnapshot,
+    pub camera_busy: bool,
 }
 
 /// Les seules actions que la page peut demander ; son nom vient de la page, donc inconnu par défaut.
@@ -60,95 +70,116 @@ impl PanelAction {
     }
 }
 
-/// Lit l'état courant puis l'envoie : l'instantané est donc toujours celui de l'instant de l'envoi.
-fn send_current(read: impl FnOnce() -> PanelSnapshot, send: impl FnOnce(PanelSnapshot)) {
+/// Port d'envoi : là où part l'instantané. Le réel émet vers la fenêtre `panel` ; les tests gardent
+/// les envois dans une liste.
+pub(super) trait PanelSink: Send + Sync {
+    fn send(&self, view: PanelView);
+}
+
+/// Le port réel : émet l'instantané vers la fenêtre `panel`. Si elle n'existe pas (protection
+/// impossible), il n'y a personne à prévenir.
+pub(super) struct AppPanelSink<R: Runtime> {
+    pub(super) app: AppHandle<R>,
+}
+
+impl<R: Runtime> PanelSink for AppPanelSink<R> {
+    fn send(&self, view: PanelView) {
+        let _ = self.app.emit_to(PANEL_LABEL, EVENT_PANEL_STATE, view);
+    }
+}
+
+/// Verrou dédié à la lecture puis à l'envoi : deux changements venus de deux fils ne partent pas dans
+/// le désordre (un instantané ancien n'arrive pas après le récent). Jamais le verrou de la caméra.
+static PUBLISH_LOCK: Mutex<()> = Mutex::new(());
+
+/// Lit l'état courant puis l'envoie, sous `PUBLISH_LOCK` : l'instantané est celui de l'instant de l'envoi.
+fn send_current<T>(read: impl FnOnce() -> T, send: impl FnOnce(T)) {
+    let _order = PUBLISH_LOCK.lock().unwrap_or_else(PoisonError::into_inner);
     send(read());
 }
 
-fn snapshot_of<R: Runtime>(controls: &MenuControls<R>) -> PanelSnapshot {
-    PanelSnapshot {
-        effects_active: controls.effects.is_active(),
-        is_recording: controls.service.is_recording(),
-        is_paused: controls.service.is_paused(),
-        typing_enabled: controls.typing.is_enabled(),
-        system_sound_enabled: controls.system_sound.is_enabled(),
-        captions_enabled: controls.captions.is_enabled(),
-        camera_checked: controls.camera.is_checked(),
+/// Ce que le panneau change et publie : les actions de la page, et les changements venus du
+/// raccourci, de la barre ou du menu. Clonable (les copies partagent les mêmes dépendances).
+#[derive(Clone)]
+pub(super) struct PanelController {
+    pub(super) deps: Arc<dyn PanelDeps>,
+    pub(super) sink: Arc<dyn PanelSink>,
+}
+
+impl PanelController {
+    pub(super) fn new(deps: Arc<dyn PanelDeps>, sink: Arc<dyn PanelSink>) -> Self {
+        Self { deps, sink }
+    }
+
+    /// L'état lu à l'instant de l'appel (la page le demande à son chargement).
+    pub(super) fn view(&self) -> PanelView {
+        self.deps.view()
+    }
+
+    /// Envoie l'instantané lu à l'instant de l'envoi. À appeler après chaque changement d'état.
+    pub(super) fn publish(&self) {
+        send_current(|| self.deps.view(), |view| self.sink.send(view));
+    }
+
+    /// Le moyen de publier depuis un autre fil (fin du travail de la bulle caméra, des sous-titres).
+    pub(super) fn publisher(&self) -> Publish {
+        let controller = self.clone();
+        Arc::new(move || controller.publish())
+    }
+
+    /// Une action de la page : seules les actions de `PanelAction` existent.
+    pub(super) fn dispatch(&self, action: PanelAction) {
+        match action {
+            PanelAction::Effects => self.toggle_effects(),
+            PanelAction::Typing => self.toggle_typing(),
+            PanelAction::SystemSound => self.toggle_system_sound(),
+            PanelAction::Captions => self.toggle_captions(),
+            PanelAction::CameraBubble => self.toggle_camera_bubble(),
+            PanelAction::Pause => self.recording_later(RecordingOp::TogglePause),
+            PanelAction::Recording => self.toggle_recording(),
+        }
+    }
+
+    /// « Quitter Wouzz » : même chemin que l'entrée du menu de secours.
+    pub(super) fn quit(&self) {
+        self.deps.quit();
     }
 }
 
-/// Envoie l'instantané au panneau (même caché : il est préchargé). À appeler après chaque
-/// changement d'état. Sans effet tant que les contrôles de l'icône ne sont pas prêts.
+/// Envoie l'instantané au panneau, s'il existe ; sans effet tant que les contrôles de l'icône ne sont
+/// pas prêts. Appelé par la fenêtre du panneau à son ouverture.
 pub fn publish<R: Runtime>(app: &AppHandle<R>) {
-    let Some(controls) = app.try_state::<MenuControls<R>>() else {
-        return;
-    };
-    send_current(
-        || snapshot_of(&controls),
-        |snapshot| {
-            // Le panneau peut ne pas exister (protection impossible) : rien à prévenir alors.
-            let _ = app.emit_to(PANEL_LABEL, EVENT_PANEL_STATE, snapshot);
-        },
-    );
+    if let Some(controller) = app.try_state::<PanelController>() {
+        controller.publish();
+    }
 }
 
-/// L'état actuel, demandé par la page à son chargement.
+/// L'état actuel, demandé par la page à son chargement. Sur le fil principal : rien ici ne prend
+/// le verrou de la caméra.
 #[tauri::command]
-pub fn panel_snapshot(window: tauri::Window, app: AppHandle) -> Option<PanelSnapshot> {
+pub fn panel_snapshot(window: tauri::Window, app: AppHandle) -> Option<PanelView> {
     if window.label() != PANEL_LABEL {
         return None;
     }
-    let controls = app.try_state::<MenuControls<tauri::Wry>>()?;
-    Some(snapshot_of(&controls))
+    let controller = app.try_state::<PanelController>()?;
+    Some(controller.view())
 }
 
 /// Une action du panneau. Refusée si elle ne vient pas de la fenêtre `panel` ou si son nom est inconnu.
 #[tauri::command]
-pub fn panel_action(
-    window: tauri::Window,
-    app: AppHandle,
-    panel: State<'_, PanelWindow>,
-    action: String,
-) -> Result<(), String> {
+pub fn panel_action(window: tauri::Window, app: AppHandle, action: String) -> Result<(), String> {
     if window.label() != PANEL_LABEL {
         return Err("action refusée".to_string());
     }
     let action = PanelAction::parse(&action).ok_or("action inconnue")?;
-    let Some(controls) = app.try_state::<MenuControls<tauri::Wry>>() else {
-        return Ok(());
-    };
-    match action {
-        PanelAction::Effects => toggle_effects(&app, &controls),
-        PanelAction::Typing => toggle_typing(&app, &controls),
-        PanelAction::SystemSound => toggle_system_sound(&app, &controls),
-        PanelAction::Captions => toggle_captions(&app, &controls),
-        PanelAction::CameraBubble => toggle_camera_bubble(&app, &controls),
-        PanelAction::Pause => run_recording_action(&app, RecordingService::toggle_pause),
-        PanelAction::Recording => toggle_recording(&app, &panel),
+    if let Some(controller) = app.try_state::<PanelController>() {
+        controller.dispatch(action);
     }
     Ok(())
 }
 
-/// « Enregistrer » ou « Arrêter » : le panneau se ferme aussitôt. Un second clic parti avant la
-/// fermeture trouve le panneau caché et est ignoré : un seul enregistrement, jamais un arrêt par erreur.
-fn toggle_recording(app: &AppHandle, panel: &PanelWindow) {
-    let Some(webview) = app.get_webview_window(PANEL_LABEL) else {
-        return;
-    };
-    if !webview.is_visible().unwrap_or(false) {
-        return;
-    }
-    // L'écran est celui retenu à l'ouverture : le curseur était alors sur l'écran de travail.
-    let screen = panel.opened_screen();
-    panel.hide(&webview);
-    run_recording_action(app, move |service| service.toggle_on(screen));
-}
-
 #[cfg(test)]
 mod tests {
-    use std::cell::RefCell;
-    use std::sync::atomic::{AtomicBool, Ordering};
-
     use super::*;
 
     #[test]
@@ -173,29 +204,6 @@ mod tests {
         );
     }
 
-    /// Un changement venu du raccourci, de la barre ou du panneau n'a qu'un chemin : il envoie
-    /// l'instantané lu à cet instant, jamais un instantané plus ancien.
-    #[test]
-    fn snapshot_sent_after_each_change_shows_the_new_state() {
-        let is_recording = AtomicBool::new(false);
-        let sent = RefCell::new(Vec::new());
-        let read = || PanelSnapshot {
-            effects_active: true,
-            is_recording: is_recording.load(Ordering::Relaxed),
-            is_paused: false,
-            typing_enabled: false,
-            system_sound_enabled: false,
-            captions_enabled: false,
-            camera_checked: false,
-        };
-        for origin_starts in [true, false] {
-            is_recording.store(origin_starts, Ordering::Relaxed);
-            send_current(read, |snapshot| sent.borrow_mut().push(snapshot));
-        }
-        let states: Vec<bool> = sent.borrow().iter().map(|s| s.is_recording).collect();
-        assert_eq!(states, [true, false]);
-    }
-
     #[test]
     fn snapshot_is_sent_to_the_page_in_camel_case() {
         let json = serde_json::to_string(&PanelSnapshot {
@@ -211,6 +219,28 @@ mod tests {
         assert_eq!(
             json,
             r#"{"effectsActive":true,"isRecording":false,"isPaused":false,"typingEnabled":true,"systemSoundEnabled":true,"captionsEnabled":false,"cameraChecked":true}"#
+        );
+    }
+
+    /// La page reçoit l'instantané à plat, avec `cameraBusy` à côté de `cameraChecked`.
+    #[test]
+    fn view_sent_to_the_page_tells_when_the_camera_is_busy() {
+        let json = serde_json::to_string(&PanelView {
+            snapshot: PanelSnapshot {
+                effects_active: true,
+                is_recording: false,
+                is_paused: false,
+                typing_enabled: false,
+                system_sound_enabled: false,
+                captions_enabled: false,
+                camera_checked: true,
+            },
+            camera_busy: true,
+        })
+        .unwrap();
+        assert_eq!(
+            json,
+            r#"{"effectsActive":true,"isRecording":false,"isPaused":false,"typingEnabled":false,"systemSoundEnabled":false,"captionsEnabled":false,"cameraChecked":true,"cameraBusy":true}"#
         );
     }
 }
