@@ -29,27 +29,27 @@ Statut : ✅ terminée · US-010
 
 ### T29 – Tout effacer par Échap, dessiner sur chaque écran, suivre l'état des effets
 
-Statut : ⬜ à faire · US-010
+Statut : ✅ terminée · US-010
 
 > Échap efface tous les traits, et n'est retenu que s'il y en a ; un trait reste sur l'écran où il a commencé ; couper les effets efface les traits et rend Ctrl + Maj + D sans effet ; notification si le raccourci est pris
 
 - ⚠️ Action de votre part : Tests : aucun (rythme rapide : comportement visible, scénarios `@manuel`) ; les tests d'intégration existants `password_masking` restent verts
-- [ ] 🔵 Réaliser
+- [x] 🔵 Réaliser
   ```
   /pulse:implement US-010 T29
   ```
-- [ ] 🔵 Relire, puis tester vous-même
+- [x] 🔵 Relire, puis tester vous-même
   ```
   /pulse:review T29
   ```
-- [ ] 🔵 Enregistrer la version
+- [x] 🔵 Enregistrer la version
   ```
   /pulse:commit
   ```
 - ⚪ Ou les trois d'un coup, avec des points d'arrêt : `/pulse:spirc US-010 T29`
 
 🧪 Ce que vous vérifierez : US-010 critère 2 – deux traits puis Échap : tout disparaît ; sans trait, Échap ferme « Format de cellule » ; second écran : le trait y reste ; effets coupés : traits effacés, raccourci sans effet
-📄 Fichiers concernés : à modifier : `src-tauri/src/features/input/infrastructure/keyboard_hook.rs`, `src-tauri/src/features/overlay/infrastructure/annotation_layer.rs`, `src-tauri/src/features/recording/domain/notice.rs`, `src-tauri/src/startup.rs`
+📄 Fichiers concernés : à modifier : `src-tauri/src/features/input/infrastructure/keyboard_hook.rs`, `src-tauri/src/features/overlay/infrastructure/annotation_layer.rs`, `src-tauri/src/features/recording/domain/notice.rs`, `src-tauri/src/startup.rs` · écarts : `overlay/mod.rs` (demande d'effacement), `screen_annotations.rs` créé (sous 300 lignes), `overlay_window.rs` (commentaire)
 
 ## Fin de US-010
 

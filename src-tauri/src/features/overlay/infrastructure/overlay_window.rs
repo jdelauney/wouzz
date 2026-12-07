@@ -177,7 +177,7 @@ impl OverlayLoop {
                 // des images jusqu'à ce que l'écran soit redevenu normal.
                 feeds.spotlight.turn_off();
                 self.draw_spotlight(false);
-                // La souris est rendue ; l'effacement des traits aux effets coupés viendra avec Échap.
+                // La souris est rendue et les traits sont effacés.
                 self.annotations.release();
                 self.waves.clear();
                 self.keys.clear();

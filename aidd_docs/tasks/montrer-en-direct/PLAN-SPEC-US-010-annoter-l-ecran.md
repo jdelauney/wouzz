@@ -124,10 +124,10 @@ Classes et patrons de conception : `Annotations` (domaine : liste de traits, rè
   - Tests : aucun (rythme rapide : comportement visible, scénarios `@manuel`)
   - Attention : une fenêtre en couches laisse passer la souris sur ses pixels transparents : pendant le maintien, la couche doit couvrir l'écran d'un fond presque invisible (alpha 1) pour recevoir la souris ; jamais protégée de la capture ; sous l'anneau et les ondes
 
-- [ ] **T29 – Tout effacer par Échap, dessiner sur chaque écran, suivre l'état des effets** · US-010
+- [x] **T29 – Tout effacer par Échap, dessiner sur chaque écran, suivre l'état des effets** · US-010
   - Objectif : Échap efface tous les traits, et n'est retenu que s'il y en a ; un trait reste sur l'écran où il a commencé ; couper les effets efface les traits et rend Ctrl + Maj + D sans effet ; notification si le raccourci est pris
   - Dépend de : T28
-  - Fichiers : à modifier : `src-tauri/src/features/input/infrastructure/keyboard_hook.rs`, `src-tauri/src/features/overlay/infrastructure/annotation_layer.rs`, `src-tauri/src/features/recording/domain/notice.rs`, `src-tauri/src/startup.rs`
+  - Fichiers : à modifier : `src-tauri/src/features/input/infrastructure/keyboard_hook.rs`, `src-tauri/src/features/overlay/infrastructure/annotation_layer.rs`, `src-tauri/src/features/recording/domain/notice.rs`, `src-tauri/src/startup.rs` · écarts : `overlay/mod.rs` (demande d'effacement), `screen_annotations.rs` créé (sous 300 lignes), `overlay_window.rs` (commentaire)
   - Vérification : US-010 critère 2 – deux traits puis Échap : tout disparaît ; sans trait, Échap ferme « Format de cellule » ; second écran : le trait y reste ; effets coupés : traits effacés, raccourci sans effet
   - Tests : aucun (rythme rapide : comportement visible, scénarios `@manuel`) ; les tests d'intégration existants `password_masking` restent verts
   - Attention : le hook clavier décide sans verrou ni attente (délai imposé par Windows) : il lit un booléen partagé et prévient le calque par le canal existant ; aucune touche journalisée
@@ -143,6 +143,7 @@ Classes et patrons de conception : `Annotations` (domaine : liste de traits, rè
 
 - T28 · curseur crayon dessiné par le code (32 × 32, sans lissage) · Autre possibilité : une image de curseur fournie · Raison : aucune ressource externe ; à changer dans `annotation_cursor.rs` seulement
 - T28 · pendant le maintien, tous les écrans prennent la souris ; un trait reste sur l'écran où il a commencé · Autre possibilité : seul l'écran du curseur · Raison : le curseur peut passer d'un écran à l'autre pendant le maintien sans cliquer dans une application
+- T29 · Échap qui efface n'apparaît pas dans l'affichage des touches ; seul Échap sans Ctrl, Maj ni Alt efface · Autre possibilité : afficher « Échap » aussi quand il efface · Raison : il n'atteint pas l'application ; Ctrl + Échap (menu Démarrer) reste intact
 
 ## Journal
 
@@ -152,3 +153,4 @@ Classes et patrons de conception : `Annotations` (domaine : liste de traits, rè
 |---|---|---|---|
 | 2026-12-07 | — | — | plan validé ; avertissements gardés : T28 (5 fichiers) et T29 (4 fichiers) |
 | 2026-12-07 | T28 | feat(T28): dessine à l'écran en maintenant ctrl + maj + d | mode autonome · test reporté · rythme rapide · relecture de l'US à la fin ; écarts : 5 fichiers d'infrastructure créés pour rester sous 300 lignes, `hotkey.rs`, `layered_window.rs` ; 13 tests unitaires verts |
+| 2026-12-07 | T29 | feat(T29): efface les annotations par échap et aux effets coupés | mode autonome · test reporté · rythme rapide · relecture de l'US à la fin ; écarts : `overlay/mod.rs`, `screen_annotations.rs`, `overlay_window.rs` ; tests lib (96) et `password_masking` (13) verts |

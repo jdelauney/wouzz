@@ -10,29 +10,15 @@ use std::time::{Duration, Instant};
 use windows::Win32::Foundation::{POINT, RECT};
 use windows::core::Result;
 
-use super::annotation_canvas::AnnotationCanvas;
 use super::annotation_window::AnnotationClass;
-use super::layered_window::LayeredWindow;
 use super::physical_input::{is_chord_down, is_pointer_pressed};
-use super::screen::{
-    STANDARD_DPI, all_monitor_bounds, cursor_position, monitor_bounds, monitor_dpi,
-};
+use super::screen::{all_monitor_bounds, cursor_position, monitor_bounds};
+use super::screen_annotations::ScreenAnnotations;
 use crate::features::overlay::AnnotationsState;
-use crate::features::overlay::domain::annotation::{
-    Annotations, ScreenArea, StrokeLook, StrokePoint,
-};
+use crate::features::overlay::domain::annotation::{Annotations, ScreenArea, StrokePoint};
 
 /// Délai entre deux relevés des écrans branchés (comme le projecteur).
 const SCREENS_REFRESH_INTERVAL: Duration = Duration::from_millis(500);
-
-/// L'annotation d'un écran : sa fenêtre et la surface qu'elle affiche.
-struct ScreenAnnotations {
-    // La surface est déclarée avant la fenêtre : elle est libérée en premier.
-    canvas: AnnotationCanvas,
-    window: LayeredWindow,
-    is_click_through: bool,
-    is_shown: bool,
-}
 
 pub struct AnnotationLayer {
     annotations: Annotations,
@@ -84,18 +70,19 @@ impl AnnotationLayer {
         appeared
     }
 
-    /// Rend la souris sans toucher aux traits (effets coupés).
+    /// Effets coupés : rend la souris et efface tous les traits.
     pub fn release(&mut self) {
         if self.is_holding {
             self.end_hold();
         }
+        self.clear_strokes();
         self.sync_if_dirty();
     }
 
     /// Remet les fenêtres au premier plan sans les activer : après le projecteur, avant l'anneau.
     pub fn raise(&self) {
-        for screen in self.screens.iter().filter(|screen| screen.is_shown) {
-            screen.window.raise();
+        for screen in &self.screens {
+            screen.raise();
         }
     }
 
@@ -109,6 +96,10 @@ impl AnnotationLayer {
     /// Le raccourci vient d'être pressé et les trois touches sont encore enfoncées : le maintien
     /// commence. Un appui trop bref pour être vu à l'image suivante ne fait rien.
     fn follow_chord(&mut self) {
+        // Échap, retenu par le hook clavier : tous les traits disparaissent.
+        if self.state.take_clear_request() {
+            self.clear_strokes();
+        }
         let was_requested = self.state.take_drawing_request();
         if self.is_holding {
             if !is_chord_down() {
@@ -117,6 +108,14 @@ impl AnnotationLayer {
         } else if was_requested && is_chord_down() {
             self.begin_hold();
         }
+    }
+
+    fn clear_strokes(&mut self) {
+        if self.annotations.has_strokes() {
+            self.is_dirty = true;
+        }
+        self.annotations.clear();
+        self.state.set_has_strokes(false);
     }
 
     fn begin_hold(&mut self) {
@@ -211,81 +210,6 @@ impl AnnotationLayer {
             appeared |= screen.sync(&self.annotations, self.is_holding);
         }
         appeared
-    }
-}
-
-impl ScreenAnnotations {
-    fn create(class: &AnnotationClass, area: ScreenArea) -> Result<Self> {
-        Ok(Self {
-            canvas: AnnotationCanvas::create(area)?,
-            window: class.create_window()?,
-            is_click_through: true,
-            is_shown: false,
-        })
-    }
-
-    /// Règle la souris de la fenêtre, redessine les traits de l'écran et l'affiche (ou la masque s'il
-    /// n'y a rien). Renvoie `true` si elle vient d'apparaître. Échec de dessin : le prochain
-    /// changement réessaie.
-    fn sync(&mut self, annotations: &Annotations, is_holding: bool) -> bool {
-        self.set_click_through(!is_holding);
-        let area = self.canvas.area();
-        if !is_holding && annotations.drawable_on(area).next().is_none() {
-            self.hide();
-            return false;
-        }
-        let scale = monitor_dpi(POINT {
-            x: area.left,
-            y: area.top,
-        }) as f32
-            / STANDARD_DPI as f32;
-        if self
-            .canvas
-            .draw(annotations, &StrokeLook::scaled(scale), is_holding)
-            .is_err()
-        {
-            return false;
-        }
-        let position = POINT {
-            x: area.left,
-            y: area.top,
-        };
-        let size = windows::Win32::Foundation::SIZE {
-            cx: self.canvas.width(),
-            cy: self.canvas.height(),
-        };
-        if self
-            .window
-            .present_rect(self.canvas.device_context(), position, size)
-            .is_err()
-        {
-            return false;
-        }
-        self.show()
-    }
-
-    fn set_click_through(&mut self, is_click_through: bool) {
-        if self.is_click_through != is_click_through {
-            self.window.set_click_through(is_click_through);
-            self.is_click_through = is_click_through;
-        }
-    }
-
-    /// Affiche la fenêtre ; `true` si elle vient d'apparaître.
-    fn show(&mut self) -> bool {
-        if self.is_shown {
-            return false;
-        }
-        self.window.show();
-        self.is_shown = true;
-        true
-    }
-
-    fn hide(&mut self) {
-        if self.is_shown {
-            self.window.hide();
-            self.is_shown = false;
-        }
     }
 }
 

@@ -29,6 +29,7 @@ pub mod infrastructure {
     pub mod pixel_surface;
     pub mod ring_bitmap;
     pub mod screen;
+    pub mod screen_annotations;
     pub mod spotlight_layer;
     pub mod wave_canvas;
     pub mod wave_layer;
@@ -112,6 +113,7 @@ impl SpotlightState {
 pub struct AnnotationsState {
     has_strokes: Arc<AtomicBool>,
     drawing_requested: Arc<AtomicBool>,
+    clear_requested: Arc<AtomicBool>,
 }
 
 impl AnnotationsState {
@@ -130,6 +132,21 @@ impl AnnotationsState {
             self.drawing_requested.store(true, Ordering::Relaxed);
         }
         effects_active
+    }
+
+    /// Règle d'Échap, lue par le hook clavier (sans verrou) : s'il y a des traits, la demande
+    /// d'effacement est posée et `true` dit que la touche est retenue ; sinon l'application la reçoit.
+    pub fn request_clear_if_strokes(&self) -> bool {
+        let has_strokes = self.has_strokes();
+        if has_strokes {
+            self.clear_requested.store(true, Ordering::Relaxed);
+        }
+        has_strokes
+    }
+
+    /// Le calque prend la demande d'effacement (et la retire).
+    pub fn take_clear_request(&self) -> bool {
+        self.clear_requested.swap(false, Ordering::Relaxed)
     }
 
     /// Le calque prend la demande (et l'efface) : le raccourci a été pressé depuis la dernière image.
@@ -169,5 +186,16 @@ mod tests {
         let state = AnnotationsState::default();
         assert!(!state.request_drawing_if(false));
         assert!(!state.take_drawing_request());
+    }
+
+    #[test]
+    fn escape_is_kept_and_clears_only_when_strokes_exist() {
+        let state = AnnotationsState::default();
+        assert!(!state.request_clear_if_strokes());
+        assert!(!state.take_clear_request());
+        state.set_has_strokes(true);
+        assert!(state.request_clear_if_strokes());
+        assert!(state.take_clear_request());
+        assert!(!state.take_clear_request());
     }
 }

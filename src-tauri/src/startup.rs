@@ -25,10 +25,16 @@ pub(crate) fn start_inputs_and_overlay(app: &tauri::App, effects: &EffectsState)
     let field = SharedFieldState::new();
     let focus = start_focus_watcher(app, field.clone());
     let typing = TypingOption::default();
-    let keys = start_keyboard_hook(app, key_sender, field.clone(), typing.clone()) && focus;
     // Les raccourcis (posés plus tard) changent ces états ; le calque les lit à chaque image.
     let spotlight = SpotlightState::default();
     let annotations = AnnotationsState::default();
+    let keys = start_keyboard_hook(
+        app,
+        key_sender,
+        field.clone(),
+        typing.clone(),
+        annotations.clone(),
+    ) && focus;
     let feeds = Feeds {
         effects: effects.clone(),
         spotlight: spotlight.clone(),
@@ -71,8 +77,9 @@ fn start_keyboard_hook(
     keys: Sender<KeyEvent>,
     field: SharedFieldState,
     typing: TypingOption,
+    annotations: AnnotationsState,
 ) -> bool {
-    match KeyboardHook::start(keys, field, typing) {
+    match KeyboardHook::start(keys, field, typing, annotations) {
         Ok(hook) => {
             app.manage(hook);
             true
@@ -145,9 +152,9 @@ pub(crate) fn start_hotkey(app: &tauri::App, notifier: &dyn Notifier) -> bool {
         eprintln!("raccourci Ctrl + Maj + S indisponible : {reason}");
         notifier.notify(Notice::SpotlightHotkeyTaken);
     }
-    // La notification « déjà pris » de Ctrl + Maj + D viendra avec la tâche suivante de l'US.
     if let Err(reason) = &status.annotation {
         eprintln!("raccourci Ctrl + Maj + D indisponible : {reason}");
+        notifier.notify(Notice::AnnotationHotkeyTaken);
     }
     if let Some(hotkeys) = hotkeys {
         app.manage(hotkeys);

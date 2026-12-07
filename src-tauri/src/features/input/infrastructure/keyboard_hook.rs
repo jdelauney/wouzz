@@ -3,7 +3,10 @@
 // Windows attend la réponse du hook avant de livrer la touche : passé son délai, il retire le hook
 // en silence. Le hook ne dessine donc rien, ne prend aucun verrou et n'interroge aucune
 // application : lecture de la touche, décision par les règles (calcul pur), envoi non bloquant
-// dans un canal, puis `CallNextHookEx` aussitôt. La touche n'est jamais retenue ni modifiée.
+// dans un canal, puis `CallNextHookEx` aussitôt. La touche n'est jamais modifiée ; une seule
+// exception : Échap seul, retenu quand des annotations sont à l'écran (il les efface, l'application
+// ne le reçoit pas, et il n'est pas affiché non plus). Sans trait, Échap passe à l'application.
+// La décision se limite à lire un booléen atomique et à en poser un autre : ni verrou ni attente.
 //
 // Avec l'option « Afficher aussi la frappe », le hook envoie aussi chaque caractère tapé, avec un
 // cliché du focus (`FocusStamp`) : c'est le calque qui attend la confirmation du champ avant de
@@ -34,12 +37,19 @@ use crate::features::input::domain::key_display_rules::{
     KeyDecision, KeyDisplayRules, KeyPress, Modifiers, TypingEdit, TypingPress,
 };
 use crate::features::input::domain::typing_option::TypingOption;
+use crate::features::overlay::AnnotationsState;
 
 /// Canal vers le calque. Le hook n'a pas de contexte à lui : le canal est donc global au processus.
 static KEY_SENDER: OnceLock<Sender<KeyEvent>> = OnceLock::new();
 
 /// État du champ actif, tenu à jour par le suivi du focus (même raison : le hook n'a pas de contexte).
 static FOCUS: OnceLock<SharedFieldState> = OnceLock::new();
+
+/// Annotations à l'écran : Échap les efface (même raison : le hook n'a pas de contexte).
+static ANNOTATIONS: OnceLock<AnnotationsState> = OnceLock::new();
+
+/// Code virtuel d'Échap.
+const VK_ESCAPE: u32 = 0x1B;
 
 /// Option « Afficher aussi la frappe » : lue à chaque touche, changée par le menu de l'icône.
 static TYPING: OnceLock<TypingOption> = OnceLock::new();
@@ -57,11 +67,13 @@ impl KeyboardHook {
     /// Pose le hook et publie sur `keys` chaque raccourci ou touche spéciale à afficher.
     /// Renvoie la raison de l'échec si Windows refuse le hook ou si un hook existe déjà.
     /// `focus` dit si le champ actif est un mot de passe : le hook le lit, sans jamais interroger
-    /// une application. `typing` dit s'il faut aussi envoyer le texte tapé.
+    /// une application. `typing` dit s'il faut aussi envoyer le texte tapé. `annotations` dit s'il
+    /// y a des traits à effacer par Échap.
     pub fn start(
         keys: Sender<KeyEvent>,
         focus: SharedFieldState,
         typing: TypingOption,
+        annotations: AnnotationsState,
     ) -> std::result::Result<Self, String> {
         KEY_SENDER
             .set(keys)
@@ -69,6 +81,7 @@ impl KeyboardHook {
         // Le premier `set` a réussi : les suivants ne peuvent échouer que si `start` est appelé deux fois.
         let _ = FOCUS.set(focus);
         let _ = TYPING.set(typing);
+        let _ = ANNOTATIONS.set(annotations);
         let (ready_sender, ready_receiver) = mpsc::channel();
         let thread = thread::spawn(move || run(&ready_sender));
         match ready_receiver.recv() {
@@ -128,6 +141,9 @@ unsafe extern "system" fn hook_procedure(code: i32, wparam: WPARAM, lparam: LPAR
         // SAFETY : pour WH_KEYBOARD_LL et HC_ACTION, `lparam` pointe sur une `KBDLLHOOKSTRUCT`
         // valide pendant cet appel.
         let info = unsafe { &*(lparam.0 as *const KBDLLHOOKSTRUCT) };
+        if is_escape_kept_for_annotations(info.vkCode, wparam.0 as u32) {
+            return LRESULT(1);
+        }
         publish_if_shown(info.vkCode, info.scanCode);
     }
     // SAFETY : on transmet tels quels les paramètres reçus, sans hook précédent à désigner.
@@ -138,6 +154,21 @@ unsafe extern "system" fn hook_procedure(code: i32, wparam: WPARAM, lparam: LPAR
 /// lui, n'arrive jamais ici.
 fn is_key_down(message: u32) -> bool {
     matches!(message, WM_KEYDOWN | WM_SYSKEYDOWN)
+}
+
+/// Échap seul (ni Ctrl, ni Alt, ni Maj, ni Win : Ctrl + Échap ouvre le menu Démarrer) avec des traits
+/// à l'écran : il demande leur effacement et n'est pas transmis. Sans trait, il passe à l'application.
+fn is_escape_kept_for_annotations(virtual_key: u32, message: u32) -> bool {
+    if virtual_key != VK_ESCAPE || message != WM_KEYDOWN {
+        return false;
+    }
+    let Some(annotations) = ANNOTATIONS.get() else {
+        return false;
+    };
+    if Modifiers::from_held(&read_held_modifiers()) != Modifiers::default() {
+        return false;
+    }
+    annotations.request_clear_if_strokes()
 }
 
 /// Décide par les règles, puis envoie sans bloquer : si le calque est arrêté, le texte est perdu.
