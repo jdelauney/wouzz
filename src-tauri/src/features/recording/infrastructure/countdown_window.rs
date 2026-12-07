@@ -13,7 +13,7 @@ use super::control_windows::{Anchor, ControlWindows, WindowSpec, log_failure};
 /// Étiquette de la fenêtre du compte à rebours du départ : la page (`src/main.tsx`) la reconnaît.
 pub(super) const COUNTDOWN_LABEL: &str = "countdown";
 /// Étiquette de la fenêtre du compte à rebours de la reprise : la page et la capability la reconnaissent.
-const RESUME_COUNTDOWN_LABEL: &str = "resume-countdown";
+pub(super) const RESUME_COUNTDOWN_LABEL: &str = "resume-countdown";
 const COUNTDOWN_DURATION: Duration = Duration::from_secs(3);
 
 // Compte à rebours de 128 px ; la fenêtre fait 224 px, le reste est de la marge.
@@ -36,9 +36,18 @@ pub(super) const RESUME_COUNTDOWN_WINDOW: WindowSpec = WindowSpec {
 
 impl ControlWindows {
     /// Le « 3, 2, 1 » du démarrage et de la reprise : la fenêtre donnée, pendant la même durée.
-    pub(super) fn count_down(&self, monitor: &Monitor, spec: &WindowSpec) {
+    /// `still_wanted` est relu une fois la fenêtre montrée : une prise arrêtée pendant le chargement
+    /// ne montre rien.
+    pub(super) fn count_down(
+        &self,
+        monitor: &Monitor,
+        spec: &WindowSpec,
+        still_wanted: impl Fn() -> bool,
+    ) {
         match self.show_countdown(monitor, spec) {
-            Ok(()) => thread::sleep(COUNTDOWN_DURATION),
+            Ok(()) if still_wanted() => thread::sleep(COUNTDOWN_DURATION),
+            // Arrêtée pendant le chargement : la fenêtre est refermée tout de suite.
+            Ok(()) => {}
             // Sans compte à rebours visible, on ne fait pas attendre le créateur pour rien.
             Err(reason) => log_failure(&reason),
         }

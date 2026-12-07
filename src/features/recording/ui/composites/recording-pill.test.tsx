@@ -81,6 +81,8 @@ describe("RecordingPill : pause", () => {
     expect(screen.getByText("REC")).toBeDefined();
     // « PAUSE » reste dans la case, caché : les lecteurs d'écran n'annoncent que « REC ».
     expect(screen.getByText("PAUSE").getAttribute("aria-hidden")).toBe("true");
+    expect(screen.getByText("PAUSE").className).toContain("invisible");
+    expect(screen.getByText("REC").className).not.toContain("invisible");
     expect(
       screen.getByRole("button", { name: "Mettre en pause" }),
     ).toBeDefined();
@@ -92,6 +94,8 @@ describe("RecordingPill : pause", () => {
     expect(screen.getByText("PAUSE")).toBeDefined();
     // « REC » reste dans la case, caché : les lecteurs d'écran n'annoncent que « PAUSE ».
     expect(screen.getByText("REC").getAttribute("aria-hidden")).toBe("true");
+    expect(screen.getByText("REC").className).toContain("invisible");
+    expect(screen.getByText("PAUSE").className).not.toContain("invisible");
     expect(
       screen.getByRole("button", { name: "Reprendre l'enregistrement" }),
     ).toBeDefined();

@@ -113,7 +113,7 @@ impl RecordingService {
         &self,
         context: impl FnOnce() -> Result<StartContext, SessionError>,
     ) -> ToggleOutcome {
-        let Some(mut session) = self.shared.try_lock() else {
+        let Some(mut session) = self.shared.try_lock_briefly() else {
             return ToggleOutcome::Busy;
         };
         if session.state().is_recording() {
@@ -131,7 +131,7 @@ impl RecordingService {
             Some(VoicePlan::WithVoice) => true,
             Some(VoicePlan::WithoutVoice) => false,
         };
-        match self.shared.try_lock() {
+        match self.shared.try_lock_briefly() {
             Some(mut session) => self.start_with_voice(&mut session, context, has_voice),
             None => ToggleOutcome::Busy,
         }

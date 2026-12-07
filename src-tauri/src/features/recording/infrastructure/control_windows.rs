@@ -17,9 +17,11 @@ use tauri::{
 };
 
 use super::capture_protection::capture_protection_enabled;
-use super::countdown_window::{COUNTDOWN_LABEL, COUNTDOWN_WINDOW, RESUME_COUNTDOWN_WINDOW};
+use super::countdown_window::{
+    COUNTDOWN_LABEL, COUNTDOWN_WINDOW, RESUME_COUNTDOWN_LABEL, RESUME_COUNTDOWN_WINDOW,
+};
 use super::window_placement::protect_and_place;
-use crate::features::recording::{RecordingControls, ScreenTarget};
+use crate::features::recording::{RecordingControls, RecordingService, ScreenTarget};
 
 const BAR_LABEL: &str = "recording-bar";
 /// Événement envoyé à la barre quand la capture tourne ; sa charge est l'instant de départ
@@ -182,6 +184,13 @@ impl ControlWindows {
         chosen.or_else(|| self.app.primary_monitor().ok().flatten())
     }
 
+    /// La prise est-elle encore en pause ? Demandé au service, sans attendre un arrêt en cours.
+    fn is_still_paused(&self) -> bool {
+        self.app
+            .try_state::<RecordingService>()
+            .is_some_and(|service| service.is_still_paused())
+    }
+
     fn show_bar_now(&self) -> Result<(), String> {
         let window = self
             .app
@@ -205,12 +214,15 @@ impl RecordingControls for ControlWindows {
         if let Err(reason) = self.open_hidden(&BAR_WINDOW, &monitor) {
             log_failure(&reason);
         }
-        self.count_down(&monitor, &COUNTDOWN_WINDOW);
+        // Le départ n'a pas de pause à vérifier : il ne s'arrête pas pendant son compte à rebours.
+        self.count_down(&monitor, &COUNTDOWN_WINDOW, || true);
     }
 
     fn run_resume_countdown(&self, screen: ScreenTarget) {
         match self.target_monitor(screen) {
-            Some(monitor) => self.count_down(&monitor, &RESUME_COUNTDOWN_WINDOW),
+            Some(monitor) => self.count_down(&monitor, &RESUME_COUNTDOWN_WINDOW, || {
+                self.is_still_paused()
+            }),
             None => log_failure("aucun écran trouvé pour le compte à rebours de reprise"),
         }
     }
@@ -224,6 +236,7 @@ impl RecordingControls for ControlWindows {
 
     fn close_windows(&self) {
         self.destroy(COUNTDOWN_LABEL);
+        self.destroy(RESUME_COUNTDOWN_LABEL);
         self.destroy(BAR_LABEL);
     }
 
