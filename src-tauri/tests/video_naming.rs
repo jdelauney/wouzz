@@ -79,6 +79,7 @@ fn record_once(videos: &Path) -> PathBuf {
     let mut session = RecordingSession::new(Box::<FakeRecorder>::default());
     let context = StartContext {
         videos_root: videos.to_path_buf(),
+        folder: Default::default(),
         moment: DEC_6_14_32,
         screen: SCREEN,
     };

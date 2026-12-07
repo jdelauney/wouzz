@@ -17,7 +17,7 @@ mod startup;
 use features::camera::CameraBubble;
 use features::camera::bubble_tracking::BubbleTracking;
 use features::camera::infrastructure::bubble_commands::{
-    report_camera_problem, resize_camera_bubble,
+    bubble_look, report_camera_choice_missing, report_camera_problem, resize_camera_bubble,
 };
 use features::camera::infrastructure::bubble_window::BubbleWindow;
 use features::camera::infrastructure::camera_warning_window::{
@@ -30,6 +30,7 @@ use features::captions::infrastructure::model_download::ModelDownloader;
 use features::captions::infrastructure::model_window::{
     CaptionModelWindow, cancel_caption_model, caption_model_state, start_caption_model_download,
 };
+use features::captions::infrastructure::subtitled_files::clean_leftover_parts;
 use features::captions::{CaptionOption, CaptionService};
 use features::input::infrastructure::focus_watcher::UiaFocusWatcher;
 use features::input::infrastructure::hotkey::GlobalHotkeys;
@@ -53,13 +54,17 @@ use features::recording::infrastructure::microphone_probe::WasapiProbe;
 use features::recording::infrastructure::screen_watch::ScreenWatch;
 use features::recording::infrastructure::toast_notifier::ToastNotifier;
 use features::recording::{
-    DiskGuard, MicrophoneChoice, MicrophoneGate, MicrophoneOption, Notice, Notifier,
+    DiskGuard, FolderSource, MicrophoneChoice, MicrophoneGate, MicrophoneOption, Notice, Notifier,
     RecordingService, SharedRecording, SystemSoundOption,
 };
 use features::settings::SettingsService;
 use features::settings::infrastructure::appearance_commands::{
     appearance_view, apply_setting, commit_appearance, reset_section,
 };
+use features::settings::infrastructure::choice_commands::{
+    camera_choices, choose_camera, pick_video_folder, video_folder_view,
+};
+use features::settings::infrastructure::folder_picker::FolderPickerGate;
 use features::settings::infrastructure::mic_check as mic;
 use features::settings::infrastructure::onboarding_window::{
     finish_onboarding, onboarding_ready, quit_onboarding,
@@ -126,6 +131,10 @@ fn manage_recording(app: &tauri::App, notifier: &Arc<dyn Notifier>, bubble: Bubb
     let captions = CaptionService::for_app(captions_option);
     // Une copie de voix laissée par un arrêt brutal ne reste pas sur le disque.
     captions.clean_leftover_copies();
+    // Et dans le dossier choisi dans les Réglages, s'il y en a un (le dossier habituel est déjà nettoyé).
+    if let Some(folder) = app.state::<SettingsService>().video_folder() {
+        clean_leftover_parts(&folder);
+    }
     // La fenêtre de fin génère elle-même les sous-titres d'une vidéo qui n'en a pas (US-013).
     let caption_service = captions.clone();
     app.manage(CaptionsPromptWindow::new(windows.clone()));
@@ -146,9 +155,14 @@ fn manage_recording(app: &tauri::App, notifier: &Arc<dyn Notifier>, bubble: Bubb
     // À l'arrêt, la fenêtre de fin s'ouvre : le service passe par `FinishWindows`, qui enveloppe les
     // fenêtres de contrôle. La commande `window_ready` les lit dans l'état de l'app ; le service en tient une copie.
     let finish = FinishWindows::new(windows.clone(), caption_service);
+    // Le dossier des vidéos choisi dans les Réglages est relu à chaque démarrage d'un enregistrement.
+    let handle = app.handle().clone();
+    let folder_source: FolderSource =
+        Arc::new(move || handle.state::<SettingsService>().video_folder());
     app.manage(
         RecordingService::new(shared, Arc::new(finish.clone()), Arc::clone(notifier))
-            .with_microphone_gate(Arc::new(gate)),
+            .with_microphone_gate(Arc::new(gate))
+            .with_folder_source(folder_source),
     );
     app.manage(windows);
     // Sert au démarrage depuis le menu de l'icône : l'écran où le curseur s'est posé en dernier.
@@ -185,6 +199,8 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     // Le panneau de l'icône (clic gauche) : fenêtre de contrôle, protégée de la capture.
     // Les Réglages des effets : autre fenêtre de contrôle, ouverte depuis le panneau et le menu de secours.
     app.manage(SettingsWindow::new(controls.clone()));
+    // Une seule boîte « Choisir un dossier » à la fois.
+    app.manage(FolderPickerGate::default());
     app.manage(PanelWindow::new(controls));
     app.manage(warning.clone());
     // Éteinte à chaque lancement : le menu de l'icône (créé plus bas) l'allume.
@@ -328,7 +344,13 @@ pub fn run() {
             appearance_view,
             apply_setting,
             commit_appearance,
-            reset_section
+            reset_section,
+            camera_choices,
+            choose_camera,
+            video_folder_view,
+            pick_video_folder,
+            bubble_look,
+            report_camera_choice_missing
         ])
         .setup(setup)
         .build(tauri::generate_context!())

@@ -7,8 +7,13 @@ use tauri::{AppHandle, State};
 
 use crate::features::camera::CameraBubble;
 use crate::features::camera::domain::camera_problem::CameraProblem;
-use crate::features::camera::infrastructure::bubble_window::CAMERA_BUBBLE_LABEL;
+use crate::features::camera::infrastructure::bubble_window::{
+    BubbleLook, CAMERA_BUBBLE_LABEL, current_look,
+};
 use crate::features::camera::infrastructure::camera_warning_window::CameraWarningWindow;
+use crate::features::recording::infrastructure::toast_notifier::ToastNotifier;
+use crate::features::recording::{Notice, Notifier};
+use crate::features::settings::SettingsService;
 
 /// Le sens d'un cran de molette : une liste fermée, jamais une taille donnée par la page.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
@@ -59,5 +64,32 @@ pub fn report_camera_problem(
             eprintln!("message de la caméra : {reason}");
         }
     });
+    Ok(())
+}
+
+/// La forme et la caméra voulues, lues par la page à son ouverture (puis par l'événement `bubble-look`).
+/// Elles viennent des Réglages : la page ne les choisit pas.
+#[tauri::command]
+pub fn bubble_look(window: tauri::WebviewWindow, app: AppHandle) -> Result<BubbleLook, String> {
+    if window.label() != CAMERA_BUBBLE_LABEL {
+        return Err("commande réservée à la bulle caméra".to_string());
+    }
+    Ok(current_look(&app))
+}
+
+/// La caméra choisie n'est pas branchée : la bulle a pris la caméra par défaut, et le créateur en est
+/// prévenu par une notification. Le nom vient des Réglages, pas de la page (qui n'envoie rien).
+#[tauri::command]
+pub fn report_camera_choice_missing(
+    window: tauri::WebviewWindow,
+    app: AppHandle,
+    settings: State<SettingsService>,
+) -> Result<(), String> {
+    if window.label() != CAMERA_BUBBLE_LABEL {
+        return Err("commande réservée à la bulle caméra".to_string());
+    }
+    if let Some(name) = settings.camera_device() {
+        ToastNotifier::new(app).notify(Notice::ChosenCameraMissing { name });
+    }
     Ok(())
 }

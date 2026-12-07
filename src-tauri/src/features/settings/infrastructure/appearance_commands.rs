@@ -8,6 +8,7 @@ use serde::Serialize;
 use tauri::State;
 
 use super::settings_window::SETTINGS_LABEL;
+use crate::features::camera::CameraBubble;
 use crate::features::recording::RecordingService;
 use crate::features::settings::SettingsService;
 use crate::features::settings::domain::appearance::{
@@ -29,7 +30,10 @@ pub struct AppearanceView {
 
 /// Seule la fenêtre des Réglages règle quelque chose, et jamais pendant un enregistrement. Son nom vient
 /// de Tauri, jamais de la page.
-fn ensure_allowed(window: &tauri::Window, recording: &RecordingService) -> Result<(), String> {
+pub(super) fn ensure_allowed(
+    window: &tauri::Window,
+    recording: &RecordingService,
+) -> Result<(), String> {
     let flags = recording.recording_flags_now();
     check_allowed(
         window.label() == SETTINGS_LABEL,
@@ -71,12 +75,18 @@ pub async fn apply_setting(
     value: SettingValue,
     settings: State<'_, SettingsService>,
     recording: State<'_, RecordingService>,
+    camera: State<'_, CameraBubble>,
 ) -> Result<Appearance, String> {
     ensure_allowed(&window, &recording)?;
-    settings
+    let appearance = settings
         .appearance_state()
         .apply(setting, &value)
-        .map_err(|_| REFUSED_VALUE_MESSAGE.to_string())
+        .map_err(|_| REFUSED_VALUE_MESSAGE.to_string())?;
+    // La forme de la bulle n'est pas relue par le calque : la bulle ouverte est prévenue.
+    if setting == Setting::CameraShape {
+        apply_bubble_look(&camera);
+    }
+    Ok(appearance)
 }
 
 /// Garde les valeurs en cours dans `settings.json` : la page l'appelle à la fin d'un geste (curseur
@@ -99,18 +109,34 @@ pub async fn reset_section(
     section: Section,
     settings: State<'_, SettingsService>,
     recording: State<'_, RecordingService>,
+    camera: State<'_, CameraBubble>,
 ) -> Result<Appearance, String> {
     ensure_allowed(&window, &recording)?;
     let appearance = settings.appearance_state().reset(section);
-    save(&settings)?;
+    // Une seule écriture : les valeurs d'apparence et, pour la bulle et l'enregistrement, la caméra et
+    // le dossier remis à leur défaut.
+    settings.save_reset(section).map_err(save_failed)?;
+    if section == Section::Camera {
+        apply_bubble_look(&camera);
+    }
     Ok(appearance)
 }
 
+/// La forme ou la caméra de la bulle a changé : la bulle ouverte suit. Un échec n'annule pas le réglage
+/// (il est déjà gardé) : il va au journal.
+pub(super) fn apply_bubble_look(camera: &CameraBubble) {
+    if let Err(reason) = camera.apply_look() {
+        eprintln!("réglages : bulle caméra : {reason}");
+    }
+}
+
 fn save(settings: &SettingsService) -> Result<(), String> {
-    settings.save_appearance().map_err(|error| {
-        eprintln!("réglages : écriture impossible : {error}");
-        SAVE_FAILED_MESSAGE.to_string()
-    })
+    settings.save_appearance().map_err(save_failed)
+}
+
+pub(super) fn save_failed(error: std::io::Error) -> String {
+    eprintln!("réglages : écriture impossible : {error}");
+    SAVE_FAILED_MESSAGE.to_string()
 }
 
 #[cfg(test)]
@@ -139,7 +165,7 @@ mod tests {
         };
         let json = serde_json::to_string(&view).unwrap();
         assert!(json.starts_with(
-            r##"{"appearance":{"ring":{"color":"violet","size":56,"thickness":4,"opacity":100},"clicks":{"left_color":"violet","right_color":"ambre","size":76,"duration_ms":600},"keys":{"position":"bottom_center","text_size":26,"duration_ms":2000},"spotlight":{"radius":160,"darkness":60},"zoom":{"start_tenths":20},"annotations":{"color":"rouge","thickness":4}},"palette":[{"id":"violet","label":"Violet","hex":"#b85df1"}"##
+            r##"{"appearance":{"ring":{"color":"violet","size":56,"thickness":4,"opacity":100},"clicks":{"left_color":"violet","right_color":"ambre","size":76,"duration_ms":600},"keys":{"position":"bottom_center","text_size":26,"duration_ms":2000},"spotlight":{"radius":160,"darkness":60},"zoom":{"start_tenths":20},"annotations":{"color":"rouge","thickness":4},"camera":{"shape":"round"}},"palette":[{"id":"violet","label":"Violet","hex":"#b85df1"}"##
         ));
     }
 }

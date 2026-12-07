@@ -2,6 +2,7 @@
 // terminé et quel préréglage est actif. Ils ne contiennent rien de la personne.
 
 use std::io;
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -9,8 +10,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::features::camera::domain::bubble_placement::BubblePlace;
 use crate::features::recording::MicrophoneEntry;
-use domain::appearance::Appearance;
+use domain::appearance::{Appearance, Section};
 pub use domain::appearance_state::AppearanceState;
+use domain::camera_appearance::{is_valid_camera_name, is_valid_folder_text};
 pub use domain::presets::Preset;
 use domain::presets::TUTORIAL_PRESET_NAME;
 use infrastructure::settings_store::FileSettingsStore;
@@ -18,14 +20,18 @@ use infrastructure::settings_store::FileSettingsStore;
 pub mod domain {
     pub mod appearance;
     pub mod appearance_state;
+    pub mod camera_appearance;
     pub mod effects_appearance;
     pub mod onboarding_session;
     pub mod presets;
     pub mod tools_appearance;
+    pub mod video_folder_choice;
 }
 
 pub mod infrastructure {
     pub mod appearance_commands;
+    pub mod choice_commands;
+    pub mod folder_picker;
     pub mod mic_check;
     pub mod onboarding_window;
     pub mod settings_store;
@@ -59,6 +65,14 @@ pub struct Settings {
     /// prend les valeurs du « Tutoriel ». Même version de format.
     #[serde(default)]
     pub appearance: Appearance,
+    /// Le nom de la caméra choisie pour la bulle (US-016). Facultatif : absent d'un fichier d'avant les
+    /// Réglages et tant que la caméra par défaut de Windows est gardée. Même version de format.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub camera_device: Option<String>,
+    /// Le dossier des vidéos choisi (US-016). Facultatif : absent tant que `Vidéos\Wouzz` est gardé.
+    /// Il ne s'écrit que par la boîte « Choisir un dossier » ouverte par le cœur.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub video_folder: Option<String>,
 }
 
 fn is_unchecked(value: &bool) -> bool {
@@ -75,6 +89,8 @@ impl Default for Settings {
             captions_enabled: false,
             microphone: None,
             appearance: Preset::tutorial().appearance(),
+            camera_device: None,
+            video_folder: None,
         }
     }
 }
@@ -84,7 +100,8 @@ impl Settings {
     /// d'ailleurs ou a été modifié à la main, on repart du défaut en entier (accueil compris) plutôt
     /// que de deviner. Seule la taille de la bulle, modifiable à la main sans rien casser d'autre, est
     /// simplement ramenée entre 120 et 400 px ; un micro aux identifiant ou nom démesurés est ignoré
-    /// (micro par défaut).
+    /// (micro par défaut), de même qu'un nom de caméra ou un chemin de dossier démesurés (caméra par
+    /// défaut, `Vidéos\Wouzz`).
     pub fn or_default_if_invalid(self) -> Self {
         self.into_valid().unwrap_or_default()
     }
@@ -97,6 +114,8 @@ impl Settings {
         is_known.then(|| Self {
             camera_bubble: self.camera_bubble.map(BubblePlace::clamped),
             microphone: self.microphone.filter(MicrophoneEntry::is_within_limits),
+            camera_device: self.camera_device.filter(|name| is_valid_camera_name(name)),
+            video_folder: self.video_folder.filter(|path| is_valid_folder_text(path)),
             ..self
         })
     }
@@ -242,6 +261,40 @@ impl SettingsService {
         self.update(|settings| settings.appearance = appearance)
     }
 
+    /// « Rétablir » : écrit les valeurs d'apparence en cours et, pour les rubriques dont une partie est
+    /// un texte (la caméra, le dossier des vidéos), remet aussi ce texte à son défaut, en une seule écriture.
+    pub fn save_reset(&self, section: Section) -> io::Result<()> {
+        let appearance = self.appearance.current();
+        self.update(|settings| {
+            settings.appearance = appearance;
+            match section {
+                Section::Camera => settings.camera_device = None,
+                Section::Recording => settings.video_folder = None,
+                _ => {}
+            }
+        })
+    }
+
+    /// Le nom de la caméra choisie ; `None` : la caméra par défaut de Windows.
+    pub fn camera_device(&self) -> Option<String> {
+        self.snapshot().camera_device
+    }
+
+    /// Garde la caméra choisie (`None` : la caméra par défaut) : écrit d'abord, retient ensuite.
+    pub fn save_camera_device(&self, name: Option<String>) -> io::Result<()> {
+        self.update(|settings| settings.camera_device = name)
+    }
+
+    /// Le dossier des vidéos choisi ; `None` : `Vidéos\Wouzz`.
+    pub fn video_folder(&self) -> Option<PathBuf> {
+        self.snapshot().video_folder.map(PathBuf::from)
+    }
+
+    /// Garde le dossier des vidéos (`None` : `Vidéos\Wouzz`) : écrit d'abord, retient ensuite.
+    pub fn save_video_folder(&self, folder: Option<String>) -> io::Result<()> {
+        self.update(|settings| settings.video_folder = folder)
+    }
+
     /// Écrit d'abord, retient ensuite : si le fichier ne peut pas être écrit, la mémoire reste telle quelle.
     fn update(&self, change: impl FnOnce(&mut Settings)) -> io::Result<()> {
         let _writing = self.writing.lock().unwrap_or_else(PoisonError::into_inner);
@@ -284,6 +337,19 @@ mod tests {
             ..Settings::default()
         };
         assert_eq!(settings.clone().or_default_if_invalid(), settings);
+    }
+
+    #[test]
+    fn camera_and_folder_with_huge_texts_are_ignored_and_the_rest_is_kept() {
+        let settings = Settings {
+            camera_device: Some("x".repeat(257)),
+            video_folder: Some("D:\\".to_string() + &"a".repeat(300)),
+            onboarding_done: true,
+            ..Settings::default()
+        };
+        let read = settings.or_default_if_invalid();
+        assert_eq!((read.camera_device, read.video_folder), (None, None));
+        assert!(read.onboarding_done);
     }
 
     #[test]

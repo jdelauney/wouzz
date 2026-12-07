@@ -1,0 +1,139 @@
+// La rubrique « Bulle caméra » : la caméra utilisée parmi celles qui sont branchées (« Caméra par défaut de
+// Windows » en tête), la forme de la bulle (rond ou carré arrondi), et « Rétablir » qui ramène la bulle
+// ronde et la caméra par défaut. La caméra est désignée par son nom : le cœur la garde, la bulle la retrouve
+// parmi celles que sa page voit. Une caméra choisie puis débranchée garde son nom, marqué « absente », et
+// la bulle prendra la caméra par défaut.
+// Présentation seule : les valeurs et les callbacks viennent du container.
+
+import { useId } from "react";
+import {
+  type Choice,
+  ChoiceRadios,
+} from "@/features/settings/ui/composites/choice-radios";
+import type {
+  BubbleShape,
+  SettingId,
+  SettingValue,
+} from "@/shared/lib/settings-api";
+import { Button } from "@/shared/ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/shared/ui/select";
+
+const BUTTON_CLASSES = "h-(--cible) cursor-pointer px-4 text-sm";
+const DEFAULT_LABEL = "Caméra par défaut de Windows";
+// Radix refuse une valeur vide pour un élément : le défaut a sa valeur de liste, traduite en `null` pour le cœur.
+const DEFAULT_VALUE = "__default__";
+const NO_CAMERA = "Aucune caméra trouvée";
+const MISSING_NOTE =
+  "Introuvable : la bulle utilisera la caméra par défaut de Windows.";
+const SHAPES: readonly Choice[] = [
+  { id: "round", label: "Rond" },
+  { id: "rounded_square", label: "Carré arrondi" },
+];
+
+type CameraSectionProps = {
+  /** Les caméras branchées ; vide tant qu'elles ne sont pas lues ou si aucune n'est branchée. */
+  cameras: string[];
+  /** La liste a été lue : avant, une liste vide n'est pas « aucune caméra ». */
+  isLoaded: boolean;
+  /** Le nom de la caméra choisie ; `null` : la caméra par défaut de Windows. */
+  chosen: string | null;
+  shape: BubbleShape;
+  onChooseCamera: (name: string | null) => void;
+  onChange: (setting: SettingId, value: SettingValue) => void;
+  onCommit: () => void;
+  onReset: () => void;
+};
+
+type CameraSelectProps = Pick<
+  CameraSectionProps,
+  "cameras" | "chosen" | "onChooseCamera"
+>;
+
+function CameraSelect({ cameras, chosen, onChooseCamera }: CameraSelectProps) {
+  const labelId = useId();
+  // Choisie mais absente de la liste : sans cette ligne, la valeur choisie s'afficherait vide.
+  const isMissing = chosen !== null && !cameras.includes(chosen);
+  return (
+    <div className="grid grid-cols-[8rem_minmax(0,1fr)] items-center gap-4">
+      <span id={labelId} className="text-sm text-(--texte)">
+        Caméra
+      </span>
+      <Select
+        value={chosen ?? DEFAULT_VALUE}
+        onValueChange={(value) =>
+          onChooseCamera(value === DEFAULT_VALUE ? null : value)
+        }
+      >
+        <SelectTrigger aria-labelledby={labelId}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={DEFAULT_VALUE}>{DEFAULT_LABEL}</SelectItem>
+          {isMissing ? (
+            <SelectItem value={chosen}>{chosen} (absente)</SelectItem>
+          ) : null}
+          {cameras.map((name) => (
+            <SelectItem key={name} value={name}>
+              {name}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+}
+
+export function CameraSection({
+  cameras,
+  isLoaded,
+  chosen,
+  shape,
+  onChooseCamera,
+  onChange,
+  onCommit,
+  onReset,
+}: CameraSectionProps) {
+  const hasNoCamera = isLoaded && cameras.length === 0 && chosen === null;
+  const isMissing = chosen !== null && isLoaded && !cameras.includes(chosen);
+  return (
+    <div className="flex flex-col gap-2">
+      {hasNoCamera ? (
+        <p className="text-sm text-(--texte-secondaire)">{NO_CAMERA}</p>
+      ) : (
+        <CameraSelect
+          cameras={cameras}
+          chosen={chosen}
+          onChooseCamera={onChooseCamera}
+        />
+      )}
+      {isMissing ? (
+        <p className="text-xs text-(--texte-secondaire)">{MISSING_NOTE}</p>
+      ) : null}
+      <ChoiceRadios
+        label="Forme"
+        choices={SHAPES}
+        selectedId={shape}
+        onSelect={(id) => {
+          onChange("camera_shape", id);
+          onCommit();
+        }}
+      />
+      <div className="mt-4">
+        <Button
+          type="button"
+          variant="outline"
+          onClick={onReset}
+          className={BUTTON_CLASSES}
+        >
+          Rétablir
+        </Button>
+      </div>
+    </div>
+  );
+}

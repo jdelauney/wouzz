@@ -152,6 +152,7 @@ mod tests {
         let service = RecordingService::new(shared, Arc::new(Quiet), Arc::new(SilentNotifier));
         let context = StartContext {
             videos_root: videos.clone(),
+            folder: Default::default(),
             moment: LocalMoment {
                 year: 2026,
                 month: 12,

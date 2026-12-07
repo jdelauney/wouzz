@@ -116,6 +116,7 @@ fn setup() -> Setup {
 fn context(videos: &Path) -> Result<StartContext, SessionError> {
     Ok(StartContext {
         videos_root: videos.to_path_buf(),
+        folder: Default::default(),
         moment: MOMENT,
         screen: SCREEN,
     })

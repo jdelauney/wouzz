@@ -1,8 +1,8 @@
 // La fenêtre Réglages : une barre latérale à huit rubriques, la rubrique ouverte à droite, une ligne
 // d'état « Wouzz est actif » en bas. Les réglages de chaque rubrique arrivent avec les tâches
-// suivantes (T53 à T56) ; pour l'instant, « Anneau », « Effets de clic », « Affichage des touches »,
-// « Projecteur », « Zoom » et « Annotations »
-// sont réglables, les autres rubriques montrent leur titre.
+// suivantes (T53 à T56) ; les huit rubriques sont réglables : « Anneau », « Effets de clic »,
+// « Affichage des touches », « Projecteur », « Zoom », « Annotations », « Bulle caméra » (caméra et forme)
+// et « Enregistrement » (dossier des vidéos).
 // Chaque valeur du curseur est envoyée au cœur (l'effet suit en direct) ; le fichier n'est écrit qu'à la
 // fin du geste (relâchement, clic sur une pastille, « Rétablir »).
 // Pendant un enregistrement, la page ne propose aucun réglage : « Arrêtez l'enregistrement pour
@@ -13,6 +13,8 @@ import { useEffect, useState } from "react";
 import { CATEGORIES, type CategoryId } from "@/features/settings/ui/categories";
 import { SettingsSidebar } from "@/features/settings/ui/composites/settings-sidebar";
 import { SettingsTitleBar } from "@/features/settings/ui/composites/settings-title-bar";
+import { CameraPane } from "@/features/settings/ui/containers/camera-pane";
+import { RecordingPane } from "@/features/settings/ui/containers/recording-pane";
 import { useAppearance } from "@/features/settings/ui/containers/use-appearance";
 import { AnnotationsSection } from "@/features/settings/ui/sections/annotations-section";
 import { ClicksSection } from "@/features/settings/ui/sections/clicks-section";
@@ -165,6 +167,17 @@ export function Settings() {
                   onCommit={appearance.commit}
                   onReset={() => appearance.reset("annotations")}
                 />
+              )}
+              {selected.id === "camera" && appearance.view && (
+                <CameraPane
+                  camera={appearance.view.appearance.camera}
+                  onChange={appearance.change}
+                  onCommit={appearance.commit}
+                  onReset={() => appearance.reset("camera")}
+                />
+              )}
+              {selected.id === "recording" && (
+                <RecordingPane onReset={() => appearance.reset("recording")} />
               )}
               {appearance.problem && (
                 <p role="alert" className="mt-4 text-sm text-(--erreur)">

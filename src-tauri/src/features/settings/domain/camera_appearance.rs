@@ -1,0 +1,67 @@
+// Les réglages des rubriques « Bulle caméra » et « Enregistrement » : la forme de la bulle (une
+// valeur bornée, comme les autres rubriques) et les limites du nom de la caméra et du chemin du
+// dossier des vidéos. Ces deux derniers sont des textes : ils vivent dans `Settings` (comme le micro),
+// pas dans `Appearance`, qui reste copiable et lue 60 fois par seconde par le calque.
+// Pur calcul, sans Windows ni disque.
+
+use serde::{Deserialize, Serialize};
+
+use crate::features::camera::domain::bubble_shape::BubbleShape;
+
+/// Longueur la plus longue d'un nom de caméra, en caractères.
+pub const CAMERA_NAME_MAX_CHARS: usize = 256;
+/// Longueur la plus longue du chemin du dossier des vidéos, en caractères (`MAX_PATH`).
+pub const VIDEO_FOLDER_MAX_CHARS: usize = 260;
+
+/// Rubrique « Bulle caméra » (la forme ; la caméra, un nom, est gardée à part).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct CameraAppearance {
+    pub shape: BubbleShape,
+}
+
+impl CameraAppearance {
+    /// La bulle du préréglage « Tutoriel » : ronde, comme avant les Réglages.
+    pub const fn tutorial() -> Self {
+        Self {
+            shape: BubbleShape::Round,
+        }
+    }
+}
+
+/// Un nom de caméra utilisable : non vide, 256 caractères au plus, sans caractère de contrôle.
+pub fn is_valid_camera_name(name: &str) -> bool {
+    !name.trim().is_empty()
+        && name.chars().count() <= CAMERA_NAME_MAX_CHARS
+        && !name.chars().any(char::is_control)
+}
+
+/// Un chemin de dossier utilisable : non vide, 260 caractères au plus, sans caractère de contrôle.
+/// Ce n'est qu'une borne de forme : que le dossier existe et soit inscriptible se vérifie sur le disque.
+pub fn is_valid_folder_text(path: &str) -> bool {
+    !path.trim().is_empty()
+        && path.chars().count() <= VIDEO_FOLDER_MAX_CHARS
+        && !path.chars().any(char::is_control)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn camera_names_are_bounded() {
+        assert!(is_valid_camera_name("Caméra USB Lumo"));
+        assert!(is_valid_camera_name(&"é".repeat(256)));
+        assert!(!is_valid_camera_name(&"é".repeat(257)));
+        assert!(!is_valid_camera_name("  "));
+        assert!(!is_valid_camera_name("Lumo\n"));
+    }
+
+    #[test]
+    fn folder_paths_are_bounded() {
+        assert!(is_valid_folder_text("D:\\Tutoriels"));
+        assert!(is_valid_folder_text(&format!("D:\\{}", "a".repeat(257))));
+        assert!(!is_valid_folder_text(&format!("D:\\{}", "a".repeat(258))));
+        assert!(!is_valid_folder_text(""));
+    }
+}

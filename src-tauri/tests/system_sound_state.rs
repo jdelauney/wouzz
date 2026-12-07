@@ -105,6 +105,7 @@ fn record_with(state: SystemSoundState, name: &str) -> (Vec<bool>, Receiver<Noti
 fn context(videos: &Path) -> Result<StartContext, SessionError> {
     Ok(StartContext {
         videos_root: videos.to_path_buf(),
+        folder: Default::default(),
         moment: MOMENT,
         screen: SCREEN,
     })

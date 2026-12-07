@@ -65,6 +65,7 @@ impl Notifier for SilentNotifier {
 fn context(videos: &Path) -> Result<StartContext, SessionError> {
     Ok(StartContext {
         videos_root: videos.to_path_buf(),
+        folder: Default::default(),
         moment: LocalMoment {
             year: 2026,
             month: 12,

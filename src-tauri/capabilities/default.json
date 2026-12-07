@@ -19,9 +19,13 @@
     },
     {
       "identifier": "camera-bubble",
-      "description": "Bulle caméra : déplacer la fenêtre en la faisant glisser, rien d'autre (la webcam est lue par la page, sans commande Tauri)",
+      "description": "Bulle caméra : déplacer la fenêtre en la faisant glisser, écouter le changement de forme ou de caméra des Réglages, rien d'autre (la webcam est lue par la page, sans commande Tauri)",
       "windows": ["camera-bubble"],
-      "permissions": ["core:window:allow-start-dragging"]
+      "permissions": [
+        "core:event:allow-listen",
+        "core:event:allow-unlisten",
+        "core:window:allow-start-dragging"
+      ]
     },
     {
       "identifier": "camera-warning",

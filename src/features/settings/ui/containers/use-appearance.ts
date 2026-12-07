@@ -7,6 +7,7 @@ import {
   type Appearance,
   type AppearanceView,
   applySetting,
+  type BubbleShape,
   commitAppearance,
   fetchAppearance,
   type KeysPosition,
@@ -34,6 +35,7 @@ function withSetting(
   const spotlight = { ...appearance.spotlight };
   const zoom = { ...appearance.zoom };
   const annotations = { ...appearance.annotations };
+  const camera = { ...appearance.camera };
   if (setting === "ring_color") ring.color = String(value);
   if (setting === "ring_size") ring.size = Number(value);
   if (setting === "ring_thickness") ring.thickness = Number(value);
@@ -52,7 +54,17 @@ function withSetting(
   if (setting === "annotations_color") annotations.color = String(value);
   if (setting === "annotations_thickness")
     annotations.thickness = Number(value);
-  return { ...appearance, ring, clicks, keys, spotlight, zoom, annotations };
+  if (setting === "camera_shape") camera.shape = String(value) as BubbleShape;
+  return {
+    ...appearance,
+    ring,
+    clicks,
+    keys,
+    spotlight,
+    zoom,
+    annotations,
+    camera,
+  };
 }
 
 export function useAppearance() {
@@ -99,10 +111,11 @@ export function useAppearance() {
     });
   }, []);
 
+  /** Rend une promesse qui se tient quand le cœur a répondu, pour rafraîchir ce que la rubrique garde à part. */
   const reset = useCallback(
-    (section: SectionId) => {
+    (section: SectionId): Promise<void> => {
       setProblem(null);
-      resetSection(section)
+      return resetSection(section)
         .then((appearance) =>
           setView((current) =>
             current ? { ...current, appearance } : current,

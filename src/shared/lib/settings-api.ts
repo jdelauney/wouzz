@@ -71,6 +71,12 @@ export type ZoomAppearance = { start_tenths: number };
 /** Les réglages de la rubrique « Annotations ». */
 export type AnnotationsAppearance = { color: string; thickness: number };
 
+/** La forme de la bulle caméra : deux valeurs, comme `BubbleShape` côté Rust. */
+export type BubbleShape = "round" | "rounded_square";
+
+/** Les réglages de la rubrique « Bulle caméra » (la forme ; la caméra est gardée à part, par son nom). */
+export type CameraAppearance = { shape: BubbleShape };
+
 /** Tous les réglages d'apparence ; une rubrique de plus s'ajoute ici avec sa sous-structure. */
 export type Appearance = {
   ring: RingAppearance;
@@ -79,6 +85,7 @@ export type Appearance = {
   spotlight: SpotlightAppearance;
   zoom: ZoomAppearance;
   annotations: AnnotationsAppearance;
+  camera: CameraAppearance;
 };
 
 export type AppearanceView = {
@@ -103,7 +110,8 @@ export type SettingId =
   | "spotlight_darkness"
   | "zoom_start"
   | "annotations_color"
-  | "annotations_thickness";
+  | "annotations_thickness"
+  | "camera_shape";
 
 /** Les rubriques que « Rétablir » sait ramener (`Section` côté Rust). */
 export type SectionId =
@@ -112,7 +120,9 @@ export type SectionId =
   | "keys"
   | "spotlight"
   | "zoom"
-  | "annotations";
+  | "annotations"
+  | "camera"
+  | "recording";
 
 export type SettingValue = number | string;
 
@@ -147,4 +157,30 @@ export function commitAppearance(): Promise<void> {
 /** « Rétablir » : la rubrique reprend les valeurs du préréglage ; le cœur écrit le fichier. */
 export function resetSection(section: SectionId): Promise<Appearance> {
   return inOrder(() => invoke<Appearance>("reset_section", { section }));
+}
+
+/** Les caméras branchées et celle qui est choisie (`null` : la caméra par défaut de Windows). */
+export type CameraChoices = { cameras: string[]; chosen: string | null };
+
+/** Les caméras branchées, lues par le cœur sur un fil à part, et le choix en cours. */
+export function fetchCameraChoices(): Promise<CameraChoices> {
+  return invoke<CameraChoices>("camera_choices");
+}
+
+/** Choisit la caméra de la bulle par son nom (`null` : la caméra par défaut) ; le cœur la garde aussitôt. */
+export function chooseCamera(name: string | null): Promise<string | null> {
+  return inOrder(() => invoke<string | null>("choose_camera", { name }));
+}
+
+/** Le dossier des vidéos choisi, ou `null` pour `Vidéos\Wouzz`. */
+export function fetchVideoFolder(): Promise<string | null> {
+  return invoke<string | null>("video_folder_view");
+}
+
+/**
+ * Le cœur ouvre la boîte « Choisir un dossier » de Windows : la page n'envoie aucun chemin. Rend le
+ * dossier gardé, ou `null` si la personne a annulé ; refuse avec un message sans chemin technique.
+ */
+export function pickVideoFolder(): Promise<string | null> {
+  return invoke<string | null>("pick_video_folder");
 }

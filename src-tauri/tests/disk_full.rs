@@ -153,6 +153,7 @@ fn setup(rooms: u64) -> Setup {
 fn context(videos: &TempVideos) -> Result<StartContext, SessionError> {
     Ok(StartContext {
         videos_root: videos.0.clone(),
+        folder: Default::default(),
         moment: DEC_6_14_32,
         screen: SCREEN,
     })

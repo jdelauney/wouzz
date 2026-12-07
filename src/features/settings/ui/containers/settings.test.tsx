@@ -18,6 +18,12 @@ vi.mock("@/shared/lib/settings-api", () => ({
   applySetting: vi.fn(),
   commitAppearance: vi.fn(),
   resetSection: vi.fn(),
+  fetchCameraChoices: vi.fn(() =>
+    Promise.resolve({ cameras: [], chosen: null }),
+  ),
+  chooseCamera: vi.fn(),
+  fetchVideoFolder: vi.fn(() => Promise.resolve(null)),
+  pickVideoFolder: vi.fn(),
 }));
 vi.mock("@/shared/lib/recording-api", () => ({
   notifyWindowReady: vi.fn(() => Promise.resolve()),
@@ -42,6 +48,7 @@ const TUTORIAL_APPEARANCE: api.Appearance = {
   spotlight: { radius: 160, darkness: 60 },
   zoom: { start_tenths: 20 },
   annotations: { color: "rouge", thickness: 4 },
+  camera: { shape: "round" },
 };
 
 // Radix mesure la poignée du curseur avec ResizeObserver, absent de jsdom.
@@ -246,6 +253,105 @@ describe("Settings", () => {
 
       expect(screen.queryByRole("slider", { name: "Taille" })).toBeNull();
       expect(screen.queryByRole("button", { name: "Rétablir" })).toBeNull();
+    });
+  });
+
+  describe("rubrique Bulle caméra", () => {
+    async function openCamera() {
+      await showSettings(false);
+      vi.mocked(api.fetchCameraChoices).mockResolvedValue({
+        cameras: ["Caméra USB Lumo", "Caméra intégrée"],
+        chosen: null,
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Bulle caméra" }));
+      await screen.findByRole("radio", { name: "Rond" });
+    }
+
+    it("la forme carré arrondi est appliquée puis gardée", async () => {
+      await openCamera();
+
+      fireEvent.click(screen.getByRole("radio", { name: "Carré arrondi" }));
+
+      expect(api.applySetting).toHaveBeenCalledWith(
+        "camera_shape",
+        "rounded_square",
+      );
+      expect(api.commitAppearance).toHaveBeenCalledTimes(1);
+    });
+
+    it("une caméra choisie puis débranchée est marquée absente", async () => {
+      await showSettings(false);
+      vi.mocked(api.fetchCameraChoices).mockResolvedValue({
+        cameras: ["Caméra intégrée"],
+        chosen: "Caméra USB Lumo",
+      });
+
+      fireEvent.click(screen.getByRole("button", { name: "Bulle caméra" }));
+
+      expect(await screen.findByText(/Introuvable/)).toBeDefined();
+    });
+
+    it("« Rétablir » ramène la forme ronde et relit la caméra", async () => {
+      await openCamera();
+      vi.mocked(api.resetSection).mockResolvedValue(TUTORIAL_APPEARANCE);
+
+      fireEvent.click(screen.getByRole("button", { name: "Rétablir" }));
+
+      await screen.findByRole("radio", { name: "Rond" });
+      expect(api.resetSection).toHaveBeenCalledWith("camera");
+      expect(api.fetchCameraChoices).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe("rubrique Enregistrement", () => {
+    async function openRecording() {
+      await showSettings(false);
+      vi.mocked(api.fetchVideoFolder).mockResolvedValue(null);
+      fireEvent.click(screen.getByRole("button", { name: "Enregistrement" }));
+      await screen.findByText("Vidéos\\Wouzz");
+    }
+
+    it("sans choix, montre le dossier par défaut ; le dossier choisi par la boîte de Windows s'affiche", async () => {
+      await openRecording();
+      vi.mocked(api.pickVideoFolder).mockResolvedValue("D:\\Tutoriels");
+
+      fireEvent.click(
+        screen.getByRole("button", { name: "Choisir un dossier…" }),
+      );
+
+      expect(await screen.findByText("D:\\Tutoriels")).toBeDefined();
+      // La page n'envoie aucun chemin : le cœur ouvre la boîte.
+      expect(api.pickVideoFolder).toHaveBeenCalledWith();
+    });
+
+    it("un dossier refusé montre le message du cœur et garde l'ancien dossier", async () => {
+      await openRecording();
+      vi.mocked(api.pickVideoFolder).mockRejectedValue(
+        "Wouzz ne peut pas écrire dans ce dossier. Choisissez-en un autre : l'ancien dossier est gardé.",
+      );
+      vi.spyOn(console, "error").mockImplementation(() => {});
+
+      fireEvent.click(
+        screen.getByRole("button", { name: "Choisir un dossier…" }),
+      );
+
+      expect((await screen.findByRole("alert")).textContent).toContain(
+        "ne peut pas écrire",
+      );
+      expect(screen.getByText("Vidéos\\Wouzz")).toBeDefined();
+    });
+
+    it("annuler la boîte ne change rien", async () => {
+      await openRecording();
+      vi.mocked(api.pickVideoFolder).mockResolvedValue(null);
+
+      fireEvent.click(
+        screen.getByRole("button", { name: "Choisir un dossier…" }),
+      );
+
+      await vi.waitFor(() => expect(api.pickVideoFolder).toHaveBeenCalled());
+      expect(screen.getByText("Vidéos\\Wouzz")).toBeDefined();
+      expect(screen.queryByRole("alert")).toBeNull();
     });
   });
 });

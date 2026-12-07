@@ -4,6 +4,7 @@
 // être appelé hors du fil de l'interface.
 
 use std::io;
+use std::path::PathBuf;
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, mpsc};
 use std::thread;
@@ -11,6 +12,7 @@ use std::time::Duration;
 
 use super::domain::recording_state::RecordingState;
 use super::infrastructure::system_context;
+use super::infrastructure::video_folder::FolderChoice;
 use super::session::{RecordingSession, SessionError, StartContext};
 use super::shared_recording::SharedRecording;
 use super::{
@@ -23,6 +25,9 @@ const CAPTURE_CHECK_INTERVAL: Duration = Duration::from_millis(500);
 /// Ce que fait une surveillance qui décide d'arrêter l'enregistrement ; dit si la vidéo a bien
 /// été finalisée (le message au créateur ne part que dans ce cas).
 pub type StopAction = Arc<dyn Fn() -> bool + Send + Sync>;
+
+/// Ce qui donne, à chaque démarrage, le dossier des vidéos choisi dans les Réglages (`None` : le défaut).
+pub type FolderSource = Arc<dyn Fn() -> Option<PathBuf> + Send + Sync>;
 
 /// Ce qu'a donné un « démarrer ou arrêter ».
 #[derive(Debug)]
@@ -49,6 +54,8 @@ pub struct RecordingService {
     pub(super) capture_check_interval: Duration,
     /// Contrôle du micro avant le compte à rebours ; sans lui, la vidéo part toujours avec la voix.
     microphone_gate: Option<Arc<MicrophoneGate>>,
+    /// Le dossier des vidéos choisi dans les Réglages, relu à chaque démarrage ; sans lui, `Vidéos\Wouzz`.
+    folder_source: Option<FolderSource>,
     /// Un compte à rebours de reprise est en cours : un second « Reprendre » ne relance rien.
     pub(super) is_resuming: Arc<AtomicBool>,
 }
@@ -65,6 +72,7 @@ impl RecordingService {
             notifier,
             capture_check_interval: CAPTURE_CHECK_INTERVAL,
             microphone_gate: None,
+            folder_source: None,
             is_resuming: Arc::new(AtomicBool::new(false)),
         }
     }
@@ -74,6 +82,17 @@ impl RecordingService {
     pub fn with_microphone_gate(mut self, gate: Arc<MicrophoneGate>) -> Self {
         self.microphone_gate = Some(gate);
         self
+    }
+
+    /// Branche le dossier des vidéos choisi dans les Réglages : lu à chaque démarrage, pas avant.
+    pub fn with_folder_source(mut self, source: FolderSource) -> Self {
+        self.folder_source = Some(source);
+        self
+    }
+
+    /// Le dossier choisi à cet instant, `None` s'il n'y en a pas (ou pas de source branchée).
+    fn chosen_folder(&self) -> Option<PathBuf> {
+        self.folder_source.as_ref().and_then(|source| source())
     }
 
     /// Espace entre deux mesures de la capture (les tests le réduisent pour ne pas attendre).
@@ -100,13 +119,13 @@ impl RecordingService {
 
     /// Démarre l'enregistrement s'il est prêt, l'arrête s'il est en cours.
     pub fn toggle(&self) -> ToggleOutcome {
-        self.toggle_with(|| current_start_context(None))
+        self.toggle_with(|| current_start_context(None, self.chosen_folder()))
     }
 
     /// Comme `toggle`, mais un démarrage enregistre `screen` s'il est donné (menu de l'icône : le
     /// curseur est alors sur la barre des tâches, l'écran de travail est celui retenu avant).
     pub fn toggle_on(&self, screen: Option<ScreenTarget>) -> ToggleOutcome {
-        self.toggle_with(|| current_start_context(screen))
+        self.toggle_with(|| current_start_context(screen, self.chosen_folder()))
     }
 
     /// Comme `toggle`, avec le contexte du démarrage donné par l'appelant (lu seulement quand un
@@ -245,6 +264,9 @@ impl RecordingService {
                 self.controls.show_bar();
                 self.controls.set_voice(session.has_voice());
                 self.announce_system_sound(session.system_sound());
+                if context.folder.is_missing() {
+                    self.notifier.notify(Notice::ChosenFolderMissing);
+                }
                 if let Some(name) = session.missing_microphone() {
                     self.notifier
                         .notify(Notice::ChosenMicrophoneMissing { name });
@@ -260,8 +282,11 @@ impl RecordingService {
 }
 
 /// Ce que Windows donne maintenant : dossier Vidéos, heure locale, et l'écran demandé ou, à défaut,
-/// celui du curseur.
-fn current_start_context(preferred: Option<ScreenTarget>) -> Result<StartContext, SessionError> {
+/// celui du curseur. `chosen_folder` est le dossier des Réglages, vérifié ici (absent : le défaut).
+fn current_start_context(
+    preferred: Option<ScreenTarget>,
+    chosen_folder: Option<PathBuf>,
+) -> Result<StartContext, SessionError> {
     let Some(videos_root) = system_context::videos_folder() else {
         let missing = io::Error::new(io::ErrorKind::NotFound, "dossier Vidéos introuvable");
         return Err(SessionError::Folder(missing));
@@ -272,6 +297,7 @@ fn current_start_context(preferred: Option<ScreenTarget>) -> Result<StartContext
         .ok_or(SessionError::Recorder(RecorderError::Start))?;
     Ok(StartContext {
         videos_root,
+        folder: FolderChoice::resolve(chosen_folder),
         moment: system_context::local_moment(),
         screen,
     })

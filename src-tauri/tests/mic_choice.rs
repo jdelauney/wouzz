@@ -183,6 +183,7 @@ fn start_context(videos: &Path) -> impl FnOnce() -> Result<StartContext, Session
     move || {
         Ok(StartContext {
             videos_root,
+            folder: Default::default(),
             moment: DEC_6_14_32,
             screen: SCREEN,
         })

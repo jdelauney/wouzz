@@ -19,21 +19,50 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
+use serde::Serialize;
 use tauri::{
-    AppHandle, Manager, Monitor, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindow,
-    WebviewWindowBuilder, WindowEvent,
+    AppHandle, Emitter, Manager, Monitor, PhysicalPosition, PhysicalSize, WebviewUrl,
+    WebviewWindow, WebviewWindowBuilder, WindowEvent,
 };
 use windows::Win32::Foundation::HWND;
-use windows::Win32::Graphics::Gdi::{CreateEllipticRgn, DeleteObject, HGDIOBJ, SetWindowRgn};
+use windows::Win32::Graphics::Gdi::{
+    CreateEllipticRgn, CreateRoundRectRgn, DeleteObject, HGDIOBJ, HRGN, SetWindowRgn,
+};
 
 use crate::features::camera::bubble_tracking::BubbleSpot;
 use crate::features::camera::domain::bubble_placement::{
     BubblePlace, DEFAULT_DIAMETER, WorkArea, initial_place, resized_around_center, wheel_diameter,
 };
+use crate::features::camera::domain::bubble_shape::BubbleShape;
 use crate::features::camera::infrastructure::debounced_save::DebouncedSave;
 use crate::features::settings::SettingsService;
 
 pub const CAMERA_BUBBLE_LABEL: &str = "camera-bubble";
+/// Événement reçu par la page de la bulle quand la forme ou la caméra change (charge : `BubbleLook`).
+pub const EVENT_BUBBLE_LOOK: &str = "bubble-look";
+
+/// Ce que la page de la bulle a besoin de savoir : la forme à dessiner et le nom de la caméra voulue
+/// (`None` : la caméra par défaut). Les deux viennent des Réglages, jamais de la page.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BubbleLook {
+    pub shape: BubbleShape,
+    pub camera_name: Option<String>,
+}
+
+/// La forme et la caméra courantes des Réglages (la bulle ronde et la caméra par défaut sans Réglages).
+pub fn current_look(app: &AppHandle) -> BubbleLook {
+    app.try_state::<SettingsService>().map_or(
+        BubbleLook {
+            shape: BubbleShape::default(),
+            camera_name: None,
+        },
+        |settings| BubbleLook {
+            shape: settings.appearance_state().current().camera.shape,
+            camera_name: settings.camera_device(),
+        },
+    )
+}
 
 /// Sous-dossier des données locales de l'app réservé à la WebView2 de la bulle.
 const DATA_FOLDER: &str = "camera-bubble-webview";
@@ -85,7 +114,7 @@ impl BubbleWindow {
     pub fn open(&self) -> Result<(), String> {
         let place = self.starting_place()?;
         let window = self.build_hidden()?;
-        if let Err(reason) = shape_and_place(&window, place) {
+        if let Err(reason) = shape_and_place(&window, place, current_look(&self.app).shape) {
             let _ = window.destroy();
             return Err(reason);
         }
@@ -135,11 +164,27 @@ impl BubbleWindow {
         if next == current {
             return Ok(());
         }
-        shape_and_place(&window, next)?;
+        shape_and_place(&window, next, current_look(&self.app).shape)?;
         self.diameter.store(next.diameter, Ordering::SeqCst);
         self.spot.set(Some(next));
         self.saver.touch();
         Ok(())
+    }
+
+    /// La forme ou la caméra a changé dans les Réglages : la découpe de la fenêtre suit aussitôt, et la
+    /// page est prévenue (elle redessine ses coins et rouvre la caméra voulue). Sans bulle ouverte, ne
+    /// fait rien : la bulle lira les Réglages à son ouverture. À appeler hors du fil principal.
+    pub fn apply_look(&self) -> Result<(), String> {
+        let Some(window) = self.app.get_webview_window(CAMERA_BUBBLE_LABEL) else {
+            return Ok(());
+        };
+        let look = current_look(&self.app);
+        if let Some(place) = read_place(&window) {
+            make_shape(&window, place.diameter as i32, look.shape)?;
+        }
+        window
+            .emit_to(CAMERA_BUBBLE_LABEL, EVENT_BUBBLE_LOOK, look)
+            .map_err(|error| format!("forme de la bulle caméra : {error}"))
     }
 
     /// Garde la place d'un geste encore en attente, puis détruit la fenêtre : WebView2 relâche la
@@ -214,7 +259,11 @@ impl BubbleWindow {
 
 /// Taille en pixels physiques, place, puis découpe ronde. Position avant et après la taille : un
 /// écran d'une autre échelle peut la changer.
-fn shape_and_place(window: &WebviewWindow, place: BubblePlace) -> Result<(), String> {
+fn shape_and_place(
+    window: &WebviewWindow,
+    place: BubblePlace,
+    shape: BubbleShape,
+) -> Result<(), String> {
     let position = PhysicalPosition::new(place.x, place.y);
     let side = place.diameter;
     window
@@ -222,7 +271,7 @@ fn shape_and_place(window: &WebviewWindow, place: BubblePlace) -> Result<(), Str
         .and_then(|()| window.set_size(PhysicalSize::new(side, side)))
         .and_then(|()| window.set_position(position))
         .map_err(|error| format!("placement de la bulle caméra : {error}"))?;
-    make_round(window, side as i32)
+    make_shape(window, side as i32, shape)
 }
 
 /// Remet la bulle à son diamètre voulu après un changement d'échelle d'écran, puis refait la découpe
@@ -234,7 +283,7 @@ fn restore_diameter(app: &AppHandle, diameter: u32) {
     let result = window
         .set_size(PhysicalSize::new(diameter, diameter))
         .map_err(|error| format!("taille de la bulle caméra : {error}"))
-        .and_then(|()| make_round(&window, diameter as i32));
+        .and_then(|()| make_shape(&window, diameter as i32, current_look(app).shape));
     if let Err(reason) = result {
         eprintln!("bulle caméra : {reason}");
     }
@@ -292,20 +341,32 @@ fn screen_area_of(monitor: &Monitor) -> WorkArea {
     }
 }
 
-/// Découpe la fenêtre en disque (`SetWindowRgn`), comme le projecteur : tout ce qui est hors du
-/// disque laisse passer la souris et ne s'affiche pas.
-fn make_round(window: &WebviewWindow, diameter: i32) -> Result<(), String> {
+/// Découpe la fenêtre selon la forme (`SetWindowRgn`), comme le projecteur : tout ce qui est hors de la
+/// forme laisse passer la souris et ne s'affiche pas.
+fn make_shape(window: &WebviewWindow, side: i32, shape: BubbleShape) -> Result<(), String> {
     let handle = window
         .hwnd()
         .map_err(|error| format!("poignée de la bulle caméra : {error}"))?;
     let hwnd = HWND(handle.0);
     // SAFETY : région créée ici ; en cas de succès Windows en devient propriétaire, sinon on la libère.
     unsafe {
-        let region = CreateEllipticRgn(0, 0, diameter, diameter);
+        let region = create_region(side, shape);
         if SetWindowRgn(hwnd, Some(region), true) == 0 {
             let _ = DeleteObject(HGDIOBJ(region.0));
-            return Err("découpe ronde de la bulle caméra refusée par Windows".to_string());
+            return Err("découpe de la bulle caméra refusée par Windows".to_string());
         }
     }
     Ok(())
+}
+
+/// SAFETY : appel Win32 sans pointeur ; la région rendue est à confier à `SetWindowRgn` ou à libérer.
+unsafe fn create_region(side: i32, shape: BubbleShape) -> HRGN {
+    let corner = shape.corner_diameter(side);
+    // SAFETY : voir la règle de la fonction.
+    unsafe {
+        match shape {
+            BubbleShape::Round => CreateEllipticRgn(0, 0, side, side),
+            BubbleShape::RoundedSquare => CreateRoundRectRgn(0, 0, side, side, corner, corner),
+        }
+    }
 }

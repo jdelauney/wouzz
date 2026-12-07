@@ -7,6 +7,9 @@ use std::ops::RangeInclusive;
 
 use serde::{Deserialize, Serialize};
 
+use crate::features::camera::domain::bubble_shape::BubbleShape;
+
+use super::camera_appearance::CameraAppearance;
 use super::effects_appearance::{
     CLICK_DURATION_RANGE, CLICK_SIZE_RANGE, KEYS_DURATION_RANGE, KEYS_TEXT_SIZE_RANGE,
 };
@@ -189,6 +192,7 @@ pub struct Appearance {
     pub spotlight: SpotlightAppearance,
     pub zoom: ZoomAppearance,
     pub annotations: AnnotationsAppearance,
+    pub camera: CameraAppearance,
 }
 
 impl Appearance {
@@ -201,6 +205,7 @@ impl Appearance {
             spotlight: SpotlightAppearance::tutorial(),
             zoom: ZoomAppearance::tutorial(),
             annotations: AnnotationsAppearance::tutorial(),
+            camera: CameraAppearance::tutorial(),
         }
     }
 
@@ -213,6 +218,7 @@ impl Appearance {
             spotlight: self.spotlight.clamped(),
             zoom: self.zoom.clamped(),
             annotations: self.annotations.clamped(),
+            camera: self.camera,
         }
     }
 
@@ -231,6 +237,9 @@ impl Appearance {
             Section::Spotlight => self.spotlight = SpotlightAppearance::tutorial(),
             Section::Zoom => self.zoom = ZoomAppearance::tutorial(),
             Section::Annotations => self.annotations = AnnotationsAppearance::tutorial(),
+            Section::Camera => self.camera = CameraAppearance::tutorial(),
+            // Le dossier des vidéos est un texte gardé dans `Settings` : `SettingsService` le rétablit.
+            Section::Recording => {}
         }
     }
 }
@@ -245,6 +254,8 @@ pub enum Section {
     Spotlight,
     Zoom,
     Annotations,
+    Camera,
+    Recording,
 }
 
 /// Les réglages que la page peut changer : une liste fermée, rien d'autre ne s'écrit.
@@ -267,6 +278,7 @@ pub enum Setting {
     ZoomStart,
     AnnotationsColor,
     AnnotationsThickness,
+    CameraShape,
 }
 
 /// La valeur reçue de la page : un nombre (curseur) ou le nom d'une pastille.
@@ -309,6 +321,7 @@ impl Setting {
             Self::AnnotationsThickness => {
                 appearance.annotations.thickness = number_in(value, &ANNOTATION_THICKNESS_RANGE)?;
             }
+            Self::CameraShape => appearance.camera.shape = shape_from(value)?,
             _ => self.apply_effect(appearance, value)?,
         }
         Ok(())
@@ -341,7 +354,8 @@ impl Setting {
             | Self::SpotlightDarkness
             | Self::ZoomStart
             | Self::AnnotationsColor
-            | Self::AnnotationsThickness => {}
+            | Self::AnnotationsThickness
+            | Self::CameraShape => {}
         }
         Ok(())
     }
@@ -357,6 +371,13 @@ fn color_from(value: &SettingValue) -> Result<PaletteColor, SettingRefused> {
 fn position_from(value: &SettingValue) -> Result<KeysPosition, SettingRefused> {
     match value {
         SettingValue::Choice(id) => KeysPosition::from_id(id).ok_or(SettingRefused),
+        SettingValue::Number(_) => Err(SettingRefused),
+    }
+}
+
+fn shape_from(value: &SettingValue) -> Result<BubbleShape, SettingRefused> {
+    match value {
+        SettingValue::Choice(id) => BubbleShape::from_id(id).ok_or(SettingRefused),
         SettingValue::Number(_) => Err(SettingRefused),
     }
 }
@@ -476,6 +497,22 @@ mod tests {
             .apply(&mut appearance, &number(1000))
             .unwrap();
         assert_eq!(appearance.zoom.start_tenths, 40);
+    }
+
+    #[test]
+    fn bubble_shape_takes_two_names_only_and_resets_to_round() {
+        let mut appearance = Appearance::tutorial();
+        let square = SettingValue::Choice("rounded_square".into());
+        Setting::CameraShape
+            .apply(&mut appearance, &square)
+            .unwrap();
+        assert_eq!(appearance.camera.shape, BubbleShape::RoundedSquare);
+        let unknown =
+            Setting::CameraShape.apply(&mut appearance, &SettingValue::Choice("etoile".into()));
+        let by_number = Setting::CameraShape.apply(&mut appearance, &number(1));
+        assert_eq!([unknown, by_number], [Err(SettingRefused); 2]);
+        appearance.reset(Section::Camera);
+        assert_eq!(appearance, Appearance::tutorial());
     }
 
     fn number(value: i64) -> SettingValue {

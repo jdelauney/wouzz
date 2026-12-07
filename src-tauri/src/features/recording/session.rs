@@ -13,7 +13,7 @@ use super::domain::finished_video::FinishedVideo;
 use super::domain::recorded_time::RecordedTime;
 use super::domain::recording_state::RecordingState;
 use super::domain::video_naming::LocalMoment;
-use super::infrastructure::video_folder;
+use super::infrastructure::video_folder::{self, FolderChoice};
 use super::{
     Recorder, RecorderError, RecordingControls, ScreenTarget, SystemSoundState, VoiceLossKind,
 };
@@ -35,6 +35,8 @@ pub enum SessionError {
 /// Ce que Windows donne au moment de « Démarrer » : où ranger la vidéo, quand, et quel écran.
 pub struct StartContext {
     pub videos_root: PathBuf,
+    /// Le dossier choisi dans les Réglages, ou le dossier habituel `<videos_root>\Wouzz`.
+    pub folder: FolderChoice,
     pub moment: LocalMoment,
     pub screen: ScreenTarget,
 }
@@ -152,7 +154,7 @@ impl RecordingSession {
         self.state.is_recording() && self.recorder.has_ended()
     }
 
-    /// Démarre un enregistrement de l'écran du contexte dans `<videos_root>\Wouzz\` après le
+    /// Démarre un enregistrement de l'écran du contexte dans le dossier des vidéos (`<videos_root>\Wouzz\` ou le dossier choisi) après le
     /// compte à rebours, et renvoie le fichier de la vidéo.
     pub fn start(
         &mut self,
@@ -164,8 +166,9 @@ impl RecordingSession {
             .begin_countdown()
             .map_err(|_| SessionError::NotReady)?;
         // Avant le fichier et avant le compte à rebours : un disque plein ne laisse rien derrière lui.
-        self.check_disk_room(&context.videos_root)?;
-        let file = video_folder::reserve_video_file(&context.videos_root, context.moment)
+        let folder = context.folder.target(&context.videos_root);
+        self.check_disk_room(&folder)?;
+        let file = video_folder::reserve_video_file(&folder, context.moment)
             .map_err(SessionError::Folder)?;
         self.state = counting;
         // Rien ne s'enregistre pendant le 3-2-1 : la vidéo commence après lui.
@@ -250,10 +253,10 @@ impl RecordingSession {
         }
     }
 
-    fn check_disk_room(&self, videos_root: &Path) -> Result<(), SessionError> {
+    fn check_disk_room(&self, folder: &Path) -> Result<(), SessionError> {
         match &self.disk_guard {
             Some(guard) => guard
-                .check_start(&video_folder::wouzz_folder(videos_root))
+                .check_start(folder)
                 .map_err(|_| SessionError::DiskFull),
             None => Ok(()),
         }

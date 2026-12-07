@@ -31,6 +31,12 @@ pub enum Notice {
     /// Le micro choisi dans le panneau est introuvable (débranché, identifiant changé) : la voix est
     /// enregistrée avec le micro par défaut de Windows. `name` est le nom que le créateur avait choisi.
     ChosenMicrophoneMissing { name: String },
+    /// Le dossier des vidéos choisi dans les Réglages est introuvable (clé USB retirée) : la vidéo est
+    /// enregistrée dans `Vidéos\Wouzz`.
+    ChosenFolderMissing,
+    /// La caméra choisie pour la bulle est introuvable (débranchée) : la bulle utilise la caméra par
+    /// défaut. `name` est le nom que le créateur avait choisi.
+    ChosenCameraMissing { name: String },
     /// Le fichier des réglages était illisible ou hors bornes : Wouzz a repris ceux du « Tutoriel ».
     SettingsDamaged,
 }
@@ -49,6 +55,8 @@ impl Notice {
             Self::SystemSoundUnavailable => "Son du PC indisponible",
             Self::ZoomUnavailable => "Zoom indisponible",
             Self::ChosenMicrophoneMissing { .. } => "Micro introuvable",
+            Self::ChosenFolderMissing => "Dossier introuvable",
+            Self::ChosenCameraMissing { .. } => "Caméra introuvable",
             Self::SettingsDamaged => "Réglages réinitialisés",
         }
     }
@@ -59,6 +67,14 @@ impl Notice {
                 return Cow::Owned(format!(
                     "« {name} » est introuvable : la voix est enregistrée avec le micro par défaut de Windows."
                 ));
+            }
+            Self::ChosenCameraMissing { name } => {
+                return Cow::Owned(format!(
+                    "« {name} » est introuvable : la bulle utilise la caméra par défaut de Windows."
+                ));
+            }
+            Self::ChosenFolderMissing => {
+                "Le dossier des vidéos choisi est introuvable. Cette vidéo est enregistrée dans Vidéos\\Wouzz."
             }
             Self::DiskFullAtStart => {
                 "L'enregistrement n'a pas démarré : il reste trop peu de place sur le disque. Libérez de l'espace, puis réessayez. Vos vidéos se trouvent dans Vidéos\\Wouzz."
@@ -105,7 +121,7 @@ impl Notice {
 mod tests {
     use super::*;
 
-    fn all() -> [Notice; 13] {
+    fn all() -> [Notice; 15] {
         [
             Notice::DiskFullAtStart,
             Notice::DiskFullStopped,
@@ -119,6 +135,10 @@ mod tests {
             Notice::SystemSoundUnavailable,
             Notice::ZoomUnavailable,
             Notice::SettingsDamaged,
+            Notice::ChosenFolderMissing,
+            Notice::ChosenCameraMissing {
+                name: "Caméra USB Lumo".to_string(),
+            },
             missing_microphone("Rode NT-USB"),
         ]
     }
@@ -137,6 +157,24 @@ mod tests {
             "« Rode NT-USB » est introuvable : la voix est enregistrée avec le micro par défaut de Windows."
         );
         assert_eq!(notice.title(), "Micro introuvable");
+    }
+
+    #[test]
+    fn missing_folder_says_the_video_went_to_the_default_folder_without_a_path() {
+        let body = Notice::ChosenFolderMissing.body();
+        assert!(body.contains("Vidéos\\Wouzz"));
+        assert!(!body.contains(":\\"));
+    }
+
+    #[test]
+    fn missing_camera_names_the_choice_and_the_default_camera() {
+        let notice = Notice::ChosenCameraMissing {
+            name: "Caméra USB Lumo".to_string(),
+        };
+        assert_eq!(
+            notice.body(),
+            "« Caméra USB Lumo » est introuvable : la bulle utilise la caméra par défaut de Windows."
+        );
     }
 
     #[test]

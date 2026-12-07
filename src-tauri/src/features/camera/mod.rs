@@ -20,6 +20,7 @@ pub mod bubble_tracking;
 pub mod domain {
     pub mod bubble_placement;
     pub mod bubble_rules;
+    pub mod bubble_shape;
     pub mod bubble_trace;
     pub mod camera_problem;
 }
@@ -27,6 +28,7 @@ pub mod domain {
 pub mod infrastructure {
     pub mod bubble_commands;
     pub mod bubble_window;
+    pub mod camera_list;
     pub mod camera_warning_window;
     pub mod debounced_save;
 }
@@ -165,6 +167,11 @@ impl CameraBubble {
             self.window.close();
             state.is_open = false;
         }
+    }
+
+    /// La forme ou la caméra a changé dans les Réglages : la bulle ouverte suit (voir `BubbleWindow::apply_look`).
+    pub fn apply_look(&self) -> Result<(), String> {
+        self.window.apply_look()
     }
 
     /// Un cran de molette sur la bulle. Sans bulle active, ne fait rien.

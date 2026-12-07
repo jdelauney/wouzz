@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 
 // Seul point de passage entre la page de la bulle caméra et le cœur Rust. Le cœur vérifie
 // lui-même que l'appel vient de la fenêtre « camera-bubble ».
@@ -77,4 +78,56 @@ export function closeCameraWarning(): Promise<void> {
 /** Ouvre la page « Confidentialité > Caméra » de Windows, puis ferme le message. */
 export function openCameraSettings(): Promise<void> {
   return invoke<void>("open_camera_settings");
+}
+
+/** La forme de la bulle : deux valeurs, comme `BubbleShape` côté Rust. */
+export type BubbleShape = "round" | "rounded_square";
+
+/** Ce que la bulle doit montrer, décidé par les Réglages : sa forme et le nom de la caméra voulue (`null` : la caméra par défaut). */
+export type BubbleLook = { shape: BubbleShape; cameraName: string | null };
+
+// Nom de l'événement envoyé par le cœur quand la forme ou la caméra change dans les Réglages.
+const BUBBLE_LOOK_EVENT = "bubble-look";
+
+/** La forme et la caméra voulues, lues à l'ouverture de la bulle. */
+export function fetchBubbleLook(): Promise<BubbleLook> {
+  return invoke<BubbleLook>("bubble_look");
+}
+
+/** Écoute les changements de forme ou de caméra ; renvoie la fonction qui arrête l'écoute. */
+export function listenBubbleLook(
+  onChange: (look: BubbleLook) => void,
+): Promise<() => void> {
+  return listen<BubbleLook>(BUBBLE_LOOK_EVENT, (event) =>
+    onChange(event.payload),
+  );
+}
+
+/** La caméra choisie n'est pas branchée : le cœur prévient le créateur (il connaît le nom, la page n'envoie rien). */
+export function reportCameraChoiceMissing(): Promise<void> {
+  return invoke<void>("report_camera_choice_missing");
+}
+
+// WebView2 ajoute parfois l'identifiant matériel au nom : « Caméra USB Lumo (046d:0825) ».
+const HARDWARE_SUFFIX = /\s*\([0-9a-f]{4}:[0-9a-f]{4}\)$/i;
+
+/** Le nom vu par la WebView est-il celui que Media Foundation a donné (au suffixe matériel près) ? */
+export function labelMatches(label: string, name: string): boolean {
+  return label === name || label.replace(HARDWARE_SUFFIX, "") === name;
+}
+
+/** La première caméra de ce nom parmi celles de la WebView ; `undefined` si elle n'est pas branchée. */
+export function findCameraByName(
+  devices: readonly MediaDeviceInfo[],
+  name: string,
+): MediaDeviceInfo | undefined {
+  return devices.find(
+    (device) =>
+      device.kind === "videoinput" && labelMatches(device.label, name),
+  );
+}
+
+/** Les coins de la page : ronds pour un disque, à 22 % du côté pour un carré arrondi (comme la découpe du cœur). */
+export function shapeClasses(shape: BubbleShape): string {
+  return shape === "rounded_square" ? "rounded-[22%]" : "rounded-full";
 }

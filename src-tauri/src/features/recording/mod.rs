@@ -20,7 +20,7 @@ pub use microphone_gate::{
     MicChoice, MicStatus, MicrophoneGate, MicrophoneProbe, MicrophonePrompt, VoicePlan,
 };
 pub use mixing_sink::MixingSink;
-pub use recording_service::{RecordingService, StopAction, ToggleOutcome};
+pub use recording_service::{FolderSource, RecordingService, StopAction, ToggleOutcome};
 pub use session::{RecordingSession, SessionError, StartContext};
 pub use shared_recording::SharedRecording;
 pub use voice_feed::{SharedClock, VoiceFeed, VoiceLoss, wait_for_sink};
