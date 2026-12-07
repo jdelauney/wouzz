@@ -4,7 +4,7 @@ La pile et ses règles générales sont dans la section « Stack technique » de
 
 ## Conventions propres au projet
 
-<!-- Une ligne par convention qui s'ajoute à la pile (ex. « Les dates sont stockées en ISO, affichées au format local »). Une convention vérifiable porte son contrôle en fin de ligne (« — Contrôle : … »). Supprimer ce commentaire à la première entrée. -->
+- Disque SATA lent : jamais deux cargo en même temps ; `-j 3` et `-- --test-threads=3` pour test et clippy, `CARGO_BUILD_JOBS=3` pour `tauri dev`, pas de `tauri dev` pendant un `cargo test`.
 
 ## Sécurité propre au projet
 
@@ -14,6 +14,11 @@ La pile et ses règles générales sont dans la section « Stack technique » de
 
 - `npx shadcn add` échoue avec `EALLOWSCRIPTS` (réglage `allow-scripts` du `~/.npmrc` personnel) : installer d'abord la dépendance avec `npm install --save-exact`, puis relancer `shadcn add`.
 - Biome formate aussi le Markdown : il en est exclu (`biome.json`), pour ne pas réécrire `CLAUDE.md` et les documents Pulse.
+- Une fenêtre qui écoute un événement du cœur doit avoir `core:event:allow-listen` dans sa capability, sinon rien n'arrive et aucune erreur ne s'affiche (micro « jamais trouvé » de US-007).
+- L'encodeur de `windows-capture` 2.0.1 rogne au lieu de réduire : Wouzz réduit l'image lui-même hors 1080 px.
+- La CSP de `tauri.conf.json` ne s'applique pas en `tauri dev` (page servie par Vite) : la vérifier sur l'installeur.
+- Un SVG sans `width`/`height` s'étale dans la WebView.
+- Un MP4 non renommable 30 s à 1 min après l'arrêt : Wouzz l'a déjà relâché (< 1 ms), le verrou vient d'un autre programme (antivirus, indexeur, aperçu).
 
 ## Décisions techniques
 
