@@ -114,6 +114,8 @@ pub struct AnnotationsState {
     has_strokes: Arc<AtomicBool>,
     drawing_requested: Arc<AtomicBool>,
     clear_requested: Arc<AtomicBool>,
+    is_holding: Arc<AtomicBool>,
+    escape_held: Arc<AtomicBool>,
 }
 
 impl AnnotationsState {
@@ -134,14 +136,32 @@ impl AnnotationsState {
         effects_active
     }
 
+    /// Le maintien de Ctrl + Maj + D est en cours (posé par le calque) : le hook souris n'y voit
+    /// aucun clic à animer, les appuis servent à tracer.
+    pub fn is_holding(&self) -> bool {
+        self.is_holding.load(Ordering::Relaxed)
+    }
+
+    pub fn set_holding(&self, is_holding: bool) {
+        self.is_holding.store(is_holding, Ordering::Relaxed);
+    }
+
     /// Règle d'Échap, lue par le hook clavier (sans verrou) : s'il y a des traits, la demande
     /// d'effacement est posée et `true` dit que la touche est retenue ; sinon l'application la reçoit.
+    /// Une touche retenue est mémorisée : son relâchement sera retenu aussi.
     pub fn request_clear_if_strokes(&self) -> bool {
         let has_strokes = self.has_strokes();
         if has_strokes {
             self.clear_requested.store(true, Ordering::Relaxed);
+            self.escape_held.store(true, Ordering::Relaxed);
         }
         has_strokes
+    }
+
+    /// Relâchement d'Échap, lu par le hook clavier : `true` s'il suit un appui retenu (l'application
+    /// n'a jamais reçu l'appui, elle ne doit pas recevoir le relâchement).
+    pub fn take_escape_release(&self) -> bool {
+        self.escape_held.swap(false, Ordering::Relaxed)
     }
 
     /// Le calque prend la demande d'effacement (et la retire).
@@ -197,5 +217,26 @@ mod tests {
         assert!(state.request_clear_if_strokes());
         assert!(state.take_clear_request());
         assert!(!state.take_clear_request());
+    }
+
+    #[test]
+    fn the_escape_release_is_kept_only_after_a_kept_press() {
+        let state = AnnotationsState::default();
+        assert!(!state.request_clear_if_strokes());
+        assert!(!state.take_escape_release());
+        state.set_has_strokes(true);
+        assert!(state.request_clear_if_strokes());
+        assert!(state.take_escape_release());
+        assert!(!state.take_escape_release());
+    }
+
+    #[test]
+    fn the_holding_flag_follows_the_layer() {
+        let state = AnnotationsState::default();
+        assert!(!state.is_holding());
+        state.set_holding(true);
+        assert!(state.is_holding());
+        state.set_holding(false);
+        assert!(!state.is_holding());
     }
 }

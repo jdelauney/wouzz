@@ -21,13 +21,13 @@ use tauri::Manager;
 pub(crate) fn start_inputs_and_overlay(app: &tauri::App, effects: &EffectsState) -> StartupStatus {
     let (click_sender, click_receiver) = mpsc::channel();
     let (key_sender, key_receiver) = mpsc::channel();
-    let clicks = start_mouse_hook(app, click_sender);
+    let annotations = AnnotationsState::default();
+    let clicks = start_mouse_hook(app, click_sender, annotations.clone());
     let field = SharedFieldState::new();
     let focus = start_focus_watcher(app, field.clone());
     let typing = TypingOption::default();
     // Les raccourcis (posés plus tard) changent ces états ; le calque les lit à chaque image.
     let spotlight = SpotlightState::default();
-    let annotations = AnnotationsState::default();
     let keys = start_keyboard_hook(
         app,
         key_sender,
@@ -57,8 +57,12 @@ pub(crate) fn start_inputs_and_overlay(app: &tauri::App, effects: &EffectsState)
 
 /// Écoute des clics. Sans elle, les clics n'ont pas d'onde mais l'anneau et Wouzz continuent.
 /// L'état géré par Tauri garde le hook en vie tant que Wouzz tourne.
-fn start_mouse_hook(app: &tauri::App, clicks: Sender<ClickEvent>) -> bool {
-    match MouseHook::start(clicks) {
+fn start_mouse_hook(
+    app: &tauri::App,
+    clicks: Sender<ClickEvent>,
+    annotations: AnnotationsState,
+) -> bool {
+    match MouseHook::start(clicks, annotations) {
         Ok(hook) => {
             app.manage(hook);
             true

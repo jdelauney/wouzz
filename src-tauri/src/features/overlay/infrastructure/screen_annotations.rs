@@ -17,6 +17,10 @@ pub struct ScreenAnnotations {
     window: LayeredWindow,
     is_click_through: bool,
     is_shown: bool,
+    /// Un trait ou le mode de souris a changé : la fenêtre est à remettre à jour.
+    is_stale: bool,
+    /// Un échec a déjà été écrit au journal : pas un message par image.
+    has_reported_failure: bool,
 }
 
 impl ScreenAnnotations {
@@ -26,31 +30,55 @@ impl ScreenAnnotations {
             window: class.create_window()?,
             is_click_through: true,
             is_shown: false,
+            is_stale: true,
+            has_reported_failure: false,
         })
+    }
+
+    pub fn is_stale(&self) -> bool {
+        self.is_stale
+    }
+
+    pub fn mark_stale(&mut self) {
+        self.is_stale = true;
     }
 
     /// Règle la souris de la fenêtre, redessine les traits de l'écran et l'affiche (ou la masque s'il
     /// n'y a rien). Renvoie `true` si elle vient d'apparaître. Échec de dessin : le prochain
     /// changement réessaie.
     pub fn sync(&mut self, annotations: &Annotations, is_holding: bool) -> bool {
+        self.is_stale = false;
+        match self.redraw(annotations, is_holding) {
+            Ok(has_appeared) => has_appeared,
+            Err(error) => {
+                self.report_failure(&error);
+                false
+            }
+        }
+    }
+
+    /// Détail technique de l'échec, une seule fois : jamais de touche ni de position.
+    fn report_failure(&mut self, error: &windows::core::Error) {
+        if !self.has_reported_failure {
+            self.has_reported_failure = true;
+            eprintln!("annotations : dessin d'un écran impossible : {error}");
+        }
+    }
+
+    fn redraw(&mut self, annotations: &Annotations, is_holding: bool) -> Result<bool> {
         self.set_click_through(!is_holding);
         let area = self.canvas.area();
         if !is_holding && annotations.drawable_on(area).next().is_none() {
             self.hide();
-            return false;
+            return Ok(false);
         }
         let scale = monitor_dpi(POINT {
             x: area.left,
             y: area.top,
         }) as f32
             / STANDARD_DPI as f32;
-        if self
-            .canvas
-            .draw(annotations, &StrokeLook::scaled(scale), is_holding)
-            .is_err()
-        {
-            return false;
-        }
+        self.canvas
+            .draw(annotations, &StrokeLook::scaled(scale), is_holding)?;
         let position = POINT {
             x: area.left,
             y: area.top,
@@ -59,14 +87,9 @@ impl ScreenAnnotations {
             cx: self.canvas.width(),
             cy: self.canvas.height(),
         };
-        if self
-            .window
-            .present_rect(self.canvas.device_context(), position, size)
-            .is_err()
-        {
-            return false;
-        }
-        self.show()
+        self.window
+            .present_rect(self.canvas.device_context(), position, size)?;
+        Ok(self.show())
     }
 
     fn set_click_through(&mut self, is_click_through: bool) {

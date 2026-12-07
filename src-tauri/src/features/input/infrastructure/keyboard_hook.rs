@@ -5,7 +5,7 @@
 // application : lecture de la touche, décision par les règles (calcul pur), envoi non bloquant
 // dans un canal, puis `CallNextHookEx` aussitôt. La touche n'est jamais modifiée ; une seule
 // exception : Échap seul, retenu quand des annotations sont à l'écran (il les efface, l'application
-// ne le reçoit pas, et il n'est pas affiché non plus). Sans trait, Échap passe à l'application.
+// ne le reçoit pas, ni son relâchement, et il n'est pas affiché non plus). Sans trait, Échap passe à l'application.
 // La décision se limite à lire un booléen atomique et à en poser un autre : ni verrou ni attente.
 //
 // Avec l'option « Afficher aussi la frappe », le hook envoie aussi chaque caractère tapé, avec un
@@ -25,7 +25,7 @@ use std::time::Instant;
 use windows::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
 use windows::Win32::UI::WindowsAndMessaging::{
     CallNextHookEx, HC_ACTION, KBDLLHOOKSTRUCT, PostThreadMessageW, SetWindowsHookExW,
-    UnhookWindowsHookEx, WH_KEYBOARD_LL, WM_KEYDOWN, WM_QUIT, WM_SYSKEYDOWN,
+    UnhookWindowsHookEx, WH_KEYBOARD_LL, WM_KEYDOWN, WM_KEYUP, WM_QUIT, WM_SYSKEYDOWN,
 };
 use windows::core::Result;
 
@@ -137,21 +137,26 @@ fn install_hook() -> Result<windows::Win32::UI::WindowsAndMessaging::HHOOK> {
 
 /// Appelée par Windows à chaque événement clavier, avant sa livraison à l'application visée.
 unsafe extern "system" fn hook_procedure(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
-    if code == HC_ACTION as i32 && is_key_down(wparam.0 as u32) {
+    if code == HC_ACTION as i32 {
+        let message = wparam.0 as u32;
         // SAFETY : pour WH_KEYBOARD_LL et HC_ACTION, `lparam` pointe sur une `KBDLLHOOKSTRUCT`
         // valide pendant cet appel.
         let info = unsafe { &*(lparam.0 as *const KBDLLHOOKSTRUCT) };
-        if is_escape_kept_for_annotations(info.vkCode, wparam.0 as u32) {
+        if is_key_down(message) {
+            if is_escape_kept_for_annotations(info.vkCode, message) {
+                return LRESULT(1);
+            }
+            publish_if_shown(info.vkCode, info.scanCode);
+        } else if is_kept_escape_release(info.vkCode, message) {
             return LRESULT(1);
         }
-        publish_if_shown(info.vkCode, info.scanCode);
     }
     // SAFETY : on transmet tels quels les paramètres reçus, sans hook précédent à désigner.
     unsafe { CallNextHookEx(None, code, wparam, lparam) }
 }
 
-/// Seul l'appui compte (la répétition automatique en envoie un par répétition) ; le relâchement,
-/// lui, n'arrive jamais ici.
+/// Seul l'appui est affiché (la répétition automatique en envoie un par répétition) ; le relâchement
+/// ne sert qu'à suivre un Échap retenu (voir `is_kept_escape_release`).
 fn is_key_down(message: u32) -> bool {
     matches!(message, WM_KEYDOWN | WM_SYSKEYDOWN)
 }
@@ -169,6 +174,16 @@ fn is_escape_kept_for_annotations(virtual_key: u32, message: u32) -> bool {
         return false;
     }
     annotations.request_clear_if_strokes()
+}
+
+/// Le relâchement d'un Échap dont l'appui a été retenu : l'application n'a pas vu l'appui, elle ne
+/// reçoit pas non plus le relâchement. Un autre relâchement passe toujours.
+fn is_kept_escape_release(virtual_key: u32, message: u32) -> bool {
+    virtual_key == VK_ESCAPE
+        && message == WM_KEYUP
+        && ANNOTATIONS
+            .get()
+            .is_some_and(AnnotationsState::take_escape_release)
 }
 
 /// Décide par les règles, puis envoie sans bloquer : si le calque est arrêté, le texte est perdu.

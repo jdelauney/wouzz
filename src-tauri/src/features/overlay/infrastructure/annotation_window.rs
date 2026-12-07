@@ -6,9 +6,9 @@
 use windows::Win32::Foundation::{HINSTANCE, HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DestroyIcon, HCURSOR, HICON, RegisterClassExW, SetCursor,
-    UnregisterClassW, WNDCLASSEXW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
-    WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_POPUP,
+    CreateWindowExW, DefWindowProcW, DestroyIcon, HCURSOR, HICON, IDC_ARROW, LoadCursorW,
+    RegisterClassExW, SetCursor, UnregisterClassW, WNDCLASSEXW, WS_EX_LAYERED, WS_EX_NOACTIVATE,
+    WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_POPUP,
 };
 use windows::core::{Error, PCWSTR, Result, w};
 
@@ -86,6 +86,15 @@ impl AnnotationClass {
     pub fn show_pencil(&self) {
         // SAFETY : le curseur appartient à cet objet et reste valide.
         let _ = unsafe { SetCursor(Some(self.pencil)) };
+    }
+
+    /// Rend la flèche à la fin du maintien : sans cela, le crayon reste jusqu'au prochain mouvement.
+    pub fn show_arrow(&self) {
+        // SAFETY : curseur système partagé, jamais à détruire.
+        if let Ok(arrow) = unsafe { LoadCursorW(None, IDC_ARROW) } {
+            // SAFETY : `arrow` vient d'être chargé et reste valide.
+            let _ = unsafe { SetCursor(Some(arrow)) };
+        }
     }
 }
 

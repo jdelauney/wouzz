@@ -147,6 +147,29 @@ impl Annotations {
         is_dot
     }
 
+    /// L'écran du trait en cours, s'il y en a un.
+    pub fn open_screen(&self) -> Option<ScreenArea> {
+        self.strokes
+            .last()
+            .filter(|_| self.is_stroke_open)
+            .map(Stroke::screen)
+    }
+
+    /// Retire les traits dont l'écran n'est plus branché (`screens` = écrans actuels). Renvoie
+    /// `true` si au moins un trait est retiré.
+    pub fn remove_off_screens(&mut self, screens: &[ScreenArea]) -> bool {
+        if self
+            .open_screen()
+            .is_some_and(|screen| !screens.contains(&screen))
+        {
+            self.is_stroke_open = false;
+        }
+        let before = self.strokes.len();
+        self.strokes
+            .retain(|stroke| screens.contains(&stroke.screen));
+        self.strokes.len() != before
+    }
+
     /// Efface tous les traits.
     pub fn clear(&mut self) {
         self.strokes.clear();
@@ -263,6 +286,22 @@ mod tests {
         annotations.clear();
         assert!(!annotations.has_strokes());
         assert!(!annotations.extend_stroke(at(60, 10)));
+    }
+
+    #[test]
+    fn strokes_of_unplugged_screens_are_removed() {
+        let mut annotations = Annotations::default();
+        annotations.begin_stroke(SCREEN, at(10, 10));
+        annotations.extend_stroke(at(30, 10));
+        annotations.end_stroke();
+        annotations.begin_stroke(SECOND_SCREEN, at(2000, 10));
+        annotations.extend_stroke(at(2030, 10));
+        assert_eq!(annotations.open_screen(), Some(SECOND_SCREEN));
+        assert!(annotations.remove_off_screens(&[SCREEN]));
+        assert_eq!(annotations.drawable_on(SCREEN).count(), 1);
+        assert_eq!(annotations.open_screen(), None);
+        assert!(!annotations.extend_stroke(at(2060, 10)));
+        assert!(!annotations.remove_off_screens(&[SCREEN]));
     }
 
     #[test]

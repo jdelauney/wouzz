@@ -144,6 +144,7 @@ Classes et patrons de conception : `Annotations` (domaine : liste de traits, rè
 - T28 · curseur crayon dessiné par le code (32 × 32, sans lissage) · Autre possibilité : une image de curseur fournie · Raison : aucune ressource externe ; à changer dans `annotation_cursor.rs` seulement
 - T28 · pendant le maintien, tous les écrans prennent la souris ; un trait reste sur l'écran où il a commencé · Autre possibilité : seul l'écran du curseur · Raison : le curseur peut passer d'un écran à l'autre pendant le maintien sans cliquer dans une application
 - T29 · Échap qui efface n'apparaît pas dans l'affichage des touches ; seul Échap sans Ctrl, Maj ni Alt efface · Autre possibilité : afficher « Échap » aussi quand il efface · Raison : il n'atteint pas l'application ; Ctrl + Échap (menu Démarrer) reste intact
+- Examen de l'US · pendant le maintien de Ctrl + Maj + D, aucun effet de clic (onde) au début d'un trait · Autre possibilité : garder l'onde · Raison : la spec dit « la souris dessine au lieu de cliquer » ; l'onde montrerait au spectateur un clic qui n'a pas lieu
 
 ## Journal
 
@@ -154,3 +155,4 @@ Classes et patrons de conception : `Annotations` (domaine : liste de traits, rè
 | 2026-12-07 | — | — | plan validé ; avertissements gardés : T28 (5 fichiers) et T29 (4 fichiers) |
 | 2026-12-07 | T28 | feat(T28): dessine à l'écran en maintenant ctrl + maj + d | mode autonome · test reporté · rythme rapide · relecture de l'US à la fin ; écarts : 5 fichiers d'infrastructure créés pour rester sous 300 lignes, `hotkey.rs`, `layered_window.rs` ; 13 tests unitaires verts |
 | 2026-12-07 | T29 | feat(T29): efface les annotations par échap et aux effets coupés | mode autonome · test reporté · rythme rapide · relecture de l'US à la fin ; écarts : `overlay/mod.rs`, `screen_annotations.rs`, `overlay_window.rs` ; tests lib (96) et `password_masking` (13) verts |
+| 2026-12-07 | US-010 | fix(US-010): affiche les traits et allège le dessin des annotations | correction : 7 constats de la relecture de l'US (1 Critique, 2 Moyenne, 4 Basse) ; relecture de contrôle à suivre ; test groupé à venir |

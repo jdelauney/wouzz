@@ -29,8 +29,6 @@ pub struct AnnotationLayer {
     is_holding: bool,
     /// Le bouton principal était enfoncé à l'image précédente.
     was_pointer_pressed: bool,
-    /// Le dessin ou le mode de souris a changé : les fenêtres sont à remettre à jour.
-    is_dirty: bool,
     // La classe est déclarée en dernier : elle est retirée une fois les fenêtres détruites.
     class: AnnotationClass,
 }
@@ -45,7 +43,6 @@ impl AnnotationLayer {
             last_screens_refresh: None,
             is_holding: false,
             was_pointer_pressed: false,
-            is_dirty: false,
             class: AnnotationClass::register()?,
         })
     }
@@ -59,10 +56,9 @@ impl AnnotationLayer {
         if self.is_holding {
             self.follow_pointer();
         }
-        if !self.is_dirty {
+        if !self.screens.iter().any(ScreenAnnotations::is_stale) {
             return false;
         }
-        self.is_dirty = false;
         let appeared = self.sync_windows();
         if appeared && self.is_holding {
             self.class.show_pencil();
@@ -76,7 +72,7 @@ impl AnnotationLayer {
             self.end_hold();
         }
         self.clear_strokes();
-        self.sync_if_dirty();
+        self.sync_windows();
     }
 
     /// Remet les fenêtres au premier plan sans les activer : après le projecteur, avant l'anneau.
@@ -86,10 +82,17 @@ impl AnnotationLayer {
         }
     }
 
-    fn sync_if_dirty(&mut self) {
-        if self.is_dirty {
-            self.is_dirty = false;
-            self.sync_windows();
+    /// Tous les écrans sont à remettre à jour (mode de souris, effacement, écrans changés).
+    fn mark_all_stale(&mut self) {
+        for screen in &mut self.screens {
+            screen.mark_stale();
+        }
+    }
+
+    /// Seul l'écran de ce trait est à redessiner.
+    fn mark_stale(&mut self, area: ScreenArea) {
+        for screen in self.screens.iter_mut().filter(|s| s.canvas.area() == area) {
+            screen.mark_stale();
         }
     }
 
@@ -111,9 +114,7 @@ impl AnnotationLayer {
     }
 
     fn clear_strokes(&mut self) {
-        if self.annotations.has_strokes() {
-            self.is_dirty = true;
-        }
+        self.mark_all_stale();
         self.annotations.clear();
         self.state.set_has_strokes(false);
     }
@@ -123,7 +124,8 @@ impl AnnotationLayer {
         // Un bouton déjà enfoncé avant le raccourci ne commence pas un trait.
         self.was_pointer_pressed = is_pointer_pressed();
         self.last_screens_refresh = None;
-        self.is_dirty = true;
+        self.state.set_holding(true);
+        self.mark_all_stale();
     }
 
     /// Relâché en plein trait : le trait s'arrête là où il est.
@@ -131,8 +133,10 @@ impl AnnotationLayer {
         self.annotations.end_stroke();
         self.is_holding = false;
         self.was_pointer_pressed = false;
-        self.is_dirty = true;
+        self.state.set_holding(false);
         self.state.set_has_strokes(self.annotations.has_strokes());
+        self.mark_all_stale();
+        self.class.show_arrow();
     }
 
     /// Suit le bouton principal et le curseur : appui = début de trait, déplacement = point de plus,
@@ -150,12 +154,16 @@ impl AnnotationLayer {
             (false, true) => self.begin_stroke(cursor, point),
             (true, true) => {
                 if self.annotations.extend_stroke(point) {
-                    self.mark_changed();
+                    self.mark_stroke_changed();
                 }
             }
             (true, false) => {
+                let screen = self.annotations.open_screen();
                 self.annotations.end_stroke();
-                self.mark_changed();
+                if let Some(screen) = screen {
+                    self.mark_stale(screen);
+                }
+                self.state.set_has_strokes(self.annotations.has_strokes());
             }
             (false, false) => {}
         }
@@ -168,8 +176,11 @@ impl AnnotationLayer {
         }
     }
 
-    fn mark_changed(&mut self) {
-        self.is_dirty = true;
+    /// Un point s'ajoute au trait en cours : seul son écran est à redessiner.
+    fn mark_stroke_changed(&mut self) {
+        if let Some(screen) = self.annotations.open_screen() {
+            self.mark_stale(screen);
+        }
         self.state.set_has_strokes(self.annotations.has_strokes());
     }
 
@@ -191,14 +202,18 @@ impl AnnotationLayer {
         if areas == current {
             return;
         }
+        // Un trait dont l'écran a disparu ne peut plus s'afficher : on le retire, sinon Échap serait
+        // retenu sans effet visible.
+        if !areas.is_empty() && self.annotations.remove_off_screens(&areas) {
+            self.state.set_has_strokes(self.annotations.has_strokes());
+        }
         self.screens = areas
             .into_iter()
             .filter_map(|area| ScreenAnnotations::create(&self.class, area).ok())
             .collect();
-        self.is_dirty = true;
     }
 
-    /// Met chaque fenêtre à jour. Sans maintien ni trait, les fenêtres et leurs surfaces (de la
+    /// Met à jour les fenêtres à refaire. Sans maintien ni trait, les fenêtres et leurs surfaces (de la
     /// taille de l'écran) sont libérées. Renvoie `true` si une fenêtre vient d'apparaître.
     fn sync_windows(&mut self) -> bool {
         if !self.is_holding && !self.annotations.has_strokes() {
@@ -206,7 +221,7 @@ impl AnnotationLayer {
             return false;
         }
         let mut appeared = false;
-        for screen in &mut self.screens {
+        for screen in self.screens.iter_mut().filter(|s| s.is_stale()) {
             appeared |= screen.sync(&self.annotations, self.is_holding);
         }
         appeared

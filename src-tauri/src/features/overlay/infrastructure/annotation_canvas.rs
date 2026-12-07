@@ -8,9 +8,9 @@ use windows::Win32::Graphics::Direct2D::Common::{
     D2D1_COLOR_F, D2D1_FIGURE_BEGIN_HOLLOW, D2D1_FIGURE_END_OPEN,
 };
 use windows::Win32::Graphics::Direct2D::{
-    D2D1_CAP_STYLE_ROUND, D2D1_DASH_STYLE_SOLID, D2D1_FACTORY_TYPE_SINGLE_THREADED,
-    D2D1_LINE_JOIN_ROUND, D2D1_STROKE_STYLE_PROPERTIES, D2D1CreateFactory, ID2D1DCRenderTarget,
-    ID2D1Factory, ID2D1PathGeometry, ID2D1SolidColorBrush, ID2D1StrokeStyle,
+    D2D1_CAP_STYLE_ROUND, D2D1_DASH_STYLE_SOLID, D2D1_LINE_JOIN_ROUND,
+    D2D1_STROKE_STYLE_PROPERTIES, ID2D1DCRenderTarget, ID2D1Factory, ID2D1PathGeometry,
+    ID2D1SolidColorBrush, ID2D1StrokeStyle,
 };
 use windows::Win32::Graphics::Gdi::HDC;
 use windows::core::Result;
@@ -28,11 +28,21 @@ const MOUSE_CATCHING_BACKGROUND: D2D1_COLOR_F = D2D1_COLOR_F {
 };
 
 pub struct AnnotationCanvas {
-    // La cible est déclarée avant la surface : elle est libérée avant le contexte qu'elle utilise.
+    // Déclaré dans l'ordre de libération : pinceaux, puis cible, puis le contexte qu'elle utilise.
+    brushes: Brushes,
     target: ID2D1DCRenderTarget,
+    // La fabrique de la cible : géométries et style doivent venir d'elle (sinon Direct2D refuse
+    // le dessin avec `D2DERR_WRONG_FACTORY`).
     factory: ID2D1Factory,
+    style: ID2D1StrokeStyle,
     surface: PixelSurface,
     area: ScreenArea,
+}
+
+/// Les deux pinceaux, créés une seule fois : le liseré sombre et le trait.
+struct Brushes {
+    outline: ID2D1SolidColorBrush,
+    stroke: ID2D1SolidColorBrush,
 }
 
 impl AnnotationCanvas {
@@ -40,11 +50,17 @@ impl AnnotationCanvas {
     pub fn create(area: ScreenArea) -> Result<Self> {
         let surface = PixelSurface::create_rect(area.right - area.left, area.bottom - area.top)?;
         let target = surface.render_target()?;
-        // SAFETY : création d'une fabrique Direct2D sans options ni pointeur à garder.
-        let factory = unsafe { D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, None)? };
+        // SAFETY : la cible vient d'être créée ; sa fabrique reste valide tant qu'on la garde.
+        let factory = unsafe { target.GetFactory()? };
+        let style = round_style(&factory)?;
+        // Les couleurs ne dépendent pas de l'échelle de l'écran : seules les largeurs en dépendent.
+        let colors = StrokeLook::scaled(1.0);
+        let brushes = Brushes::create(&target, &colors)?;
         Ok(Self {
+            brushes,
             target,
             factory,
+            style,
             surface,
             area,
         })
@@ -78,16 +94,6 @@ impl AnnotationCanvas {
             .drawable_on(self.area)
             .map(|stroke| self.path_of(stroke))
             .collect::<Result<Vec<_>>>()?;
-        let style = self.round_style()?;
-        // SAFETY : la cible est valide ; les pinceaux rendus vivent tant que l'on dessine.
-        let (outline_brush, stroke_brush) = unsafe {
-            (
-                self.target
-                    .CreateSolidColorBrush(&to_d2d_color(look.outline_color), None)?,
-                self.target
-                    .CreateSolidColorBrush(&to_d2d_color(look.color), None)?,
-            )
-        };
         let background = if is_catching_mouse {
             &MOUSE_CATCHING_BACKGROUND
         } else {
@@ -99,8 +105,8 @@ impl AnnotationCanvas {
             self.target.Clear(Some(background));
         }
         let outline_width = look.thickness + 2.0 * look.outline_width;
-        self.stroke_all(&geometries, &outline_brush, outline_width, &style);
-        self.stroke_all(&geometries, &stroke_brush, look.thickness, &style);
+        self.stroke_all(&geometries, &self.brushes.outline, outline_width);
+        self.stroke_all(&geometries, &self.brushes.stroke, look.thickness);
         // SAFETY : le dessin commencé par `BeginDraw` ci-dessus se termine ici.
         unsafe { self.target.EndDraw(None, None) }
     }
@@ -110,27 +116,14 @@ impl AnnotationCanvas {
         geometries: &[ID2D1PathGeometry],
         brush: &ID2D1SolidColorBrush,
         width: f32,
-        style: &ID2D1StrokeStyle,
     ) {
         for geometry in geometries {
             // SAFETY : la cible, la géométrie et le pinceau sont valides pendant le dessin ouvert.
-            unsafe { self.target.DrawGeometry(geometry, brush, width, style) };
+            unsafe {
+                self.target
+                    .DrawGeometry(geometry, brush, width, &self.style)
+            };
         }
-    }
-
-    /// Bouts et angles arrondis : un trait à main levée n'a pas d'arêtes.
-    fn round_style(&self) -> Result<ID2D1StrokeStyle> {
-        let properties = D2D1_STROKE_STYLE_PROPERTIES {
-            startCap: D2D1_CAP_STYLE_ROUND,
-            endCap: D2D1_CAP_STYLE_ROUND,
-            dashCap: D2D1_CAP_STYLE_ROUND,
-            lineJoin: D2D1_LINE_JOIN_ROUND,
-            miterLimit: 1.0,
-            dashStyle: D2D1_DASH_STYLE_SOLID,
-            dashOffset: 0.0,
-        };
-        // SAFETY : `properties` vit jusqu'au retour de l'appel.
-        unsafe { self.factory.CreateStrokeStyle(&properties, None) }
     }
 
     /// Ligne brisée du trait, en pixels de cet écran.
@@ -152,4 +145,31 @@ impl AnnotationCanvas {
             Ok(geometry)
         }
     }
+}
+
+impl Brushes {
+    fn create(target: &ID2D1DCRenderTarget, look: &StrokeLook) -> Result<Self> {
+        // SAFETY : la cible est valide ; les couleurs vivent jusqu'au retour des appels.
+        unsafe {
+            Ok(Self {
+                outline: target.CreateSolidColorBrush(&to_d2d_color(look.outline_color), None)?,
+                stroke: target.CreateSolidColorBrush(&to_d2d_color(look.color), None)?,
+            })
+        }
+    }
+}
+
+/// Bouts et angles arrondis : un trait à main levée n'a pas d'arêtes.
+fn round_style(factory: &ID2D1Factory) -> Result<ID2D1StrokeStyle> {
+    let properties = D2D1_STROKE_STYLE_PROPERTIES {
+        startCap: D2D1_CAP_STYLE_ROUND,
+        endCap: D2D1_CAP_STYLE_ROUND,
+        dashCap: D2D1_CAP_STYLE_ROUND,
+        lineJoin: D2D1_LINE_JOIN_ROUND,
+        miterLimit: 1.0,
+        dashStyle: D2D1_DASH_STYLE_SOLID,
+        dashOffset: 0.0,
+    };
+    // SAFETY : `properties` vit jusqu'au retour de l'appel.
+    unsafe { factory.CreateStrokeStyle(&properties, None) }
 }

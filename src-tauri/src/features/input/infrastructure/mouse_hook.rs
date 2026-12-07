@@ -21,9 +21,14 @@ use windows::core::Result;
 
 use super::hook_thread::{run_message_loop, thread_id_with_queue};
 use crate::features::input::{ClickButton, ClickEvent};
+use crate::features::overlay::AnnotationsState;
 
 /// Canal vers le calque. Le hook n'a pas de contexte à lui : le canal est donc global au processus.
 static CLICK_SENDER: OnceLock<Sender<ClickEvent>> = OnceLock::new();
+
+/// Annotations : pendant le maintien de Ctrl + Maj + D, les appuis tracent et n'animent rien (même
+/// raison : le hook n'a pas de contexte). Lecture d'un booléen atomique, ni verrou ni attente.
+static ANNOTATIONS: OnceLock<AnnotationsState> = OnceLock::new();
 
 /// Hook souris en marche, dans son propre fil (le hook appelle la boucle de messages du fil qui l'a
 /// posé). `stop` (ou la destruction de l'objet) retire le hook et attend le fil.
@@ -37,10 +42,15 @@ pub struct MouseHook {
 impl MouseHook {
     /// Pose le hook et publie chaque appui gauche ou droit sur `clicks`.
     /// Renvoie la raison de l'échec si Windows refuse le hook ou si un hook existe déjà.
-    pub fn start(clicks: Sender<ClickEvent>) -> std::result::Result<Self, String> {
+    /// `annotations` dit si le créateur dessine : les appuis ne sont alors pas publiés.
+    pub fn start(
+        clicks: Sender<ClickEvent>,
+        annotations: AnnotationsState,
+    ) -> std::result::Result<Self, String> {
         CLICK_SENDER
             .set(clicks)
             .map_err(|_| "le hook souris est déjà démarré".to_string())?;
+        let _ = ANNOTATIONS.set(annotations);
         let (ready_sender, ready_receiver) = mpsc::channel();
         let thread = thread::spawn(move || run(&ready_sender));
         match ready_receiver.recv() {
@@ -100,6 +110,7 @@ fn install_hook() -> Result<windows::Win32::UI::WindowsAndMessaging::HHOOK> {
 /// Appelée par Windows à chaque événement souris, avant sa livraison à l'application visée.
 unsafe extern "system" fn hook_procedure(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     if code == HC_ACTION as i32
+        && !is_drawing()
         && let Some(button) = pressed_button(wparam.0 as u32)
     {
         // SAFETY : pour WH_MOUSE_LL et HC_ACTION, `lparam` pointe sur une `MSLLHOOKSTRUCT`
@@ -109,6 +120,11 @@ unsafe extern "system" fn hook_procedure(code: i32, wparam: WPARAM, lparam: LPAR
     }
     // SAFETY : on transmet tels quels les paramètres reçus, sans hook précédent à désigner.
     unsafe { CallNextHookEx(None, code, wparam, lparam) }
+}
+
+/// Le créateur dessine (Ctrl + Maj + D maintenu) : ses appuis ne sont pas des clics à marquer.
+fn is_drawing() -> bool {
+    ANNOTATIONS.get().is_some_and(AnnotationsState::is_holding)
 }
 
 /// Bouton dont c'est l'appui (messages `WM_LBUTTONDOWN` / `WM_RBUTTONDOWN`), sinon rien.
