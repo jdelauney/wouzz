@@ -1,5 +1,5 @@
 // Icône de Wouzz près de l'horloge : le clic gauche ouvre le panneau (`panel_window`), qui pilote
-// tout ; le clic droit ouvre le menu de secours : démarrer ou arrêter l'enregistrement, quitter.
+// tout ; le clic droit ouvre le menu de secours : démarrer ou arrêter l'enregistrement, les Réglages, quitter.
 // `MenuControls` reçoit à la construction ce que le panneau et le menu touchent ; `PanelController`
 // fait les changements et publie l'état au panneau, quel que soit le chemin (raccourci, barre, menu).
 
@@ -15,7 +15,8 @@ use crate::features::recording::infrastructure::microphone_list::{
 };
 use crate::features::recording::infrastructure::screen_watch::ScreenWatch;
 use crate::features::recording::{MicrophoneOption, RecordingService, SystemSoundOption};
-use menu_items::{ID_QUIT, ID_TOGGLE_RECORDING, MenuItems};
+use crate::features::settings::infrastructure::settings_window::SettingsWindow;
+use menu_items::{ID_QUIT, ID_SETTINGS, ID_TOGGLE_RECORDING, MenuItems};
 use panel_mic_watch::PanelMicWatch;
 use panel_placement::{PixelRect, panel_position};
 use panel_state::{AppPanelSink, PanelController};
@@ -95,6 +96,7 @@ struct MenuControls<R: Runtime> {
     camera: CameraBubble,
     service: RecordingService,
     panel: PanelWindow,
+    settings: SettingsWindow,
     base_tooltip: &'static str,
     items: MenuItems<R>,
 }
@@ -117,6 +119,7 @@ pub fn start(app: &AppHandle, status: StartupStatus) -> tauri::Result<()> {
         camera: app.state::<CameraBubble>().inner().clone(),
         service: app.state::<RecordingService>().inner().clone(),
         panel: app.state::<PanelWindow>().inner().clone(),
+        settings: app.state::<SettingsWindow>().inner().clone(),
         base_tooltip: tooltip(status),
         items,
     };
@@ -229,6 +232,8 @@ fn handle_menu_event<R: Runtime>(
                 .and_then(|watch| watch.working_screen());
             controller.recording_later(RecordingOp::ToggleOn(screen));
         }
+        // Sur le fil principal : l'ouverture part sur un fil à part, elle ne bloque pas le menu.
+        ID_SETTINGS => controller.open_settings(),
         ID_QUIT => controller.quit(),
         _ => {}
     }

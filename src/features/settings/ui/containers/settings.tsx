@@ -1,0 +1,117 @@
+// La fenêtre Réglages : une barre latérale à huit rubriques, la rubrique ouverte à droite, une ligne
+// d'état « Wouzz est actif » en bas. Les réglages de chaque rubrique arrivent avec les tâches
+// suivantes (T53 à T56) ; la rubrique ouverte ne montre ici que son titre.
+// Pendant un enregistrement, la page ne propose aucun réglage : « Arrêtez l'enregistrement pour
+// régler les effets » (le cœur ferme aussi les Réglages quand un enregistrement démarre).
+// Fenêtre de contrôle : le cœur la protège de la capture avant de la montrer ; Échap la ferme.
+
+import { useEffect, useState } from "react";
+import { CATEGORIES, type CategoryId } from "@/features/settings/ui/categories";
+import { SettingsSidebar } from "@/features/settings/ui/composites/settings-sidebar";
+import { SettingsTitleBar } from "@/features/settings/ui/composites/settings-title-bar";
+import { notifyWindowReady } from "@/shared/lib/recording-api";
+import {
+  closeSettings,
+  fetchSettingsState,
+  listenSettingsState,
+  type SettingsState,
+} from "@/shared/lib/settings-api";
+import "@/features/recording/ui/recording.css";
+
+const RECORDING_MESSAGE = "Arrêtez l'enregistrement pour régler les effets";
+const STATUS_LINE = "Wouzz est actif";
+
+function logFailure(what: string) {
+  return (error: unknown) => console.error(`réglages : ${what}`, error);
+}
+
+function close() {
+  closeSettings().catch(logFailure("fermeture impossible"));
+}
+
+/** L'état : lu à l'ouverture, puis suit les événements du cœur. */
+function useSettingsState() {
+  const [state, setState] = useState<SettingsState | null>(null);
+
+  useEffect(() => {
+    let isCancelled = false;
+    let stopListening: (() => void) | undefined;
+    // L'écoute d'abord, la lecture ensuite : aucun changement ne passe entre les deux.
+    listenSettingsState((next) => {
+      if (!isCancelled) setState(next);
+    })
+      .then((stop) => {
+        if (isCancelled) return stop();
+        stopListening = stop;
+        return fetchSettingsState().then((first) => {
+          if (!isCancelled) setState((current) => current ?? first);
+        });
+      })
+      .catch(logFailure("état introuvable"));
+    return () => {
+      isCancelled = true;
+      stopListening?.();
+    };
+  }, []);
+
+  return state;
+}
+
+/** Prévient le cœur quand le contenu est là (il montre alors la fenêtre), et ferme à Échap. */
+function useSettingsWindow(isReady: boolean) {
+  useEffect(() => {
+    if (!isReady) return;
+    notifyWindowReady().catch(logFailure("le cœur n'a pas été prévenu"));
+  }, [isReady]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") close();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+}
+
+export function Settings() {
+  const state = useSettingsState();
+  const [selectedId, setSelectedId] = useState<CategoryId>(CATEGORIES[0].id);
+  useSettingsWindow(state !== null);
+  if (state === null) return null;
+
+  const selected =
+    CATEGORIES.find((category) => category.id === selectedId) ?? CATEGORIES[0];
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Réglages"
+      className="grid h-screen w-screen grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden rounded-(--rayon-carte) border border-(--filet) bg-(--fond) text-(--texte)"
+    >
+      <SettingsTitleBar onClose={close} />
+      <div className="grid min-h-0 grid-cols-[14rem_minmax(0,1fr)]">
+        <SettingsSidebar
+          categories={CATEGORIES}
+          selectedId={selected.id}
+          onSelect={setSelectedId}
+        />
+        <main className="overflow-y-auto p-6">
+          {state.isRecording ? (
+            <p role="status" className="text-sm text-(--texte-secondaire)">
+              {RECORDING_MESSAGE}
+            </p>
+          ) : (
+            <h1 className="text-lg font-semibold">{selected.title}</h1>
+          )}
+        </main>
+      </div>
+      <footer className="flex h-9 items-center gap-2 border-t border-(--filet) bg-(--surface) px-4 text-xs text-(--texte-secondaire)">
+        <span
+          aria-hidden="true"
+          className="size-2 rounded-full bg-(--succes)"
+        />
+        <span>{STATUS_LINE}</span>
+      </footer>
+    </div>
+  );
+}

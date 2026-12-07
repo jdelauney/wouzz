@@ -18,6 +18,9 @@ use super::panel_window::PANEL_LABEL;
 use super::recording_actions::RecordingOp;
 use crate::features::overlay::Effect;
 use crate::features::recording::MicrophoneEntry;
+use crate::features::settings::infrastructure::settings_window::{
+    EVENT_SETTINGS_STATE, SETTINGS_LABEL, SettingsView,
+};
 
 /// Événement reçu par la fenêtre `panel` : la charge est un `PanelView`.
 const EVENT_PANEL_STATE: &str = "panel-state";
@@ -76,6 +79,7 @@ pub enum PanelAction {
     SystemSound,
     Captions,
     CameraBubble,
+    Settings,
 }
 
 impl PanelAction {
@@ -92,6 +96,7 @@ impl PanelAction {
             "toggle_system_sound" => Some(Self::SystemSound),
             "toggle_captions" => Some(Self::Captions),
             "toggle_camera_bubble" => Some(Self::CameraBubble),
+            "open_settings" => Some(Self::Settings),
             _ => None,
         }
     }
@@ -111,6 +116,13 @@ pub(super) struct AppPanelSink<R: Runtime> {
 
 impl<R: Runtime> PanelSink for AppPanelSink<R> {
     fn send(&self, view: PanelView) {
+        // Les Réglages, s'ils sont ouverts, apprennent aussi si un enregistrement les ferme ou les rouvre.
+        let settings = SettingsView {
+            is_recording: view.snapshot.is_recording || view.snapshot.is_paused,
+        };
+        let _ = self
+            .app
+            .emit_to(SETTINGS_LABEL, EVENT_SETTINGS_STATE, settings);
         let _ = self.app.emit_to(PANEL_LABEL, EVENT_PANEL_STATE, view);
     }
 }
@@ -168,6 +180,7 @@ impl PanelController {
             PanelAction::CameraBubble => self.toggle_camera_bubble(),
             PanelAction::Pause => self.recording_later(RecordingOp::TogglePause),
             PanelAction::Recording => self.toggle_recording(),
+            PanelAction::Settings => self.open_settings(),
         }
     }
 
@@ -273,6 +286,10 @@ mod tests {
         assert_eq!(
             PanelAction::parse("toggle_system_sound"),
             Some(PanelAction::SystemSound)
+        );
+        assert_eq!(
+            PanelAction::parse("open_settings"),
+            Some(PanelAction::Settings)
         );
         assert_eq!(
             PanelAction::parse("toggle_camera_bubble"),

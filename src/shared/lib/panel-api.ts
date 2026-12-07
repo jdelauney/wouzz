@@ -53,7 +53,8 @@ export type PanelAction =
   | "toggle_typing"
   | "toggle_system_sound"
   | "toggle_captions"
-  | "toggle_camera_bubble";
+  | "toggle_camera_bubble"
+  | "open_settings";
 
 // Nom de l'événement envoyé par le cœur à chaque changement d'état (voir `panel_state.rs`).
 const PANEL_STATE_EVENT = "panel-state";

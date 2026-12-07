@@ -21,6 +21,7 @@ pub mod infrastructure {
     pub mod mic_check;
     pub mod onboarding_window;
     pub mod settings_store;
+    pub mod settings_window;
 }
 
 /// Version du format du fichier. Un fichier d'une autre version est ignoré.

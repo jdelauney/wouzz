@@ -49,6 +49,10 @@ pub(super) trait PanelDeps: Send + Sync {
     fn stop_microphone_watch(&self);
     /// Si le panneau est ouvert, il se ferme et rend l'écran retenu à l'ouverture ; sinon `None`.
     fn close_panel_for_recording(&self) -> Option<Option<ScreenTarget>>;
+    /// Ouvre les Réglages (sur un fil à part) ou ramène ceux qui sont ouverts ; ne bloque jamais.
+    fn open_settings(&self);
+    /// Ferme les Réglages s'ils sont ouverts : un enregistrement démarre.
+    fn close_settings(&self);
     fn run_recording(&self, op: RecordingOp) -> ToggleOutcome;
     fn refresh_tray(&self, outcome: &ToggleOutcome);
     fn watch_recording(&self, stop: StopAction);
@@ -155,6 +159,14 @@ impl PanelDeps for MenuControls<Wry> {
         Some(screen)
     }
 
+    fn open_settings(&self) {
+        self.settings.open();
+    }
+
+    fn close_settings(&self) {
+        self.settings.close();
+    }
+
     fn run_recording(&self, op: RecordingOp) -> ToggleOutcome {
         run_op(&self.service, op)
     }
@@ -211,6 +223,11 @@ impl PanelController {
         }
         self.deps.toggle_camera(self.publisher());
         self.publish();
+    }
+
+    /// « Réglages » : la fenêtre s'ouvre sur un fil à part ; le panneau, lui, se ferme en perdant le focus.
+    pub(super) fn open_settings(&self) {
+        self.deps.open_settings();
     }
 
     /// « Enregistrer » ou « Arrêter » : le panneau se ferme aussitôt. Un second clic parti avant la

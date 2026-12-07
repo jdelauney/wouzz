@@ -77,6 +77,9 @@ impl PanelController {
         }
         if matches!(outcome, ToggleOutcome::Started) {
             self.watch_stops();
+            // Un réglage qui change en pleine vidéo surprendrait le spectateur : les Réglages se ferment,
+            // quel que soit le chemin du démarrage (raccourci, panneau, menu de secours).
+            self.deps.close_settings();
         }
         self.deps.refresh_tray(&outcome);
         self.publish();

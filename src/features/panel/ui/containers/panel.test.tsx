@@ -270,9 +270,18 @@ describe("Panel", () => {
       "Sous-titres",
       "Micro par défaut de Windows",
       "Pause",
+      "Réglages",
       "Quitter",
     ]);
     expect(focusables.every((element) => element.tabIndex >= 0)).toBe(true);
+  });
+
+  it("« Réglages » demande l'ouverture des Réglages au cœur", async () => {
+    await showPanel(IDLE);
+
+    act(() => screen.getByRole("button", { name: "Réglages" }).click());
+
+    expect(api.sendPanelAction).toHaveBeenCalledWith("open_settings");
   });
 
   it("la ligne « Micro » montre le micro par défaut, puis le micro choisi par le cœur", async () => {

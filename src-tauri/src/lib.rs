@@ -61,6 +61,9 @@ use features::settings::infrastructure::mic_check as mic;
 use features::settings::infrastructure::onboarding_window::{
     finish_onboarding, onboarding_ready, quit_onboarding,
 };
+use features::settings::infrastructure::settings_window::{
+    SettingsWindow, close_settings, settings_state,
+};
 use features::tray::{
     MenuCaptureGuard, PanelWindow, StartupStatus, close_panel, panel_action,
     panel_choose_microphone, panel_preset, panel_resize, panel_snapshot, quit_from_panel,
@@ -172,6 +175,8 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let controls = app.state::<ControlWindows>().inner().clone();
     let warning = CameraWarningWindow::new(controls.clone());
     // Le panneau de l'icône (clic gauche) : fenêtre de contrôle, protégée de la capture.
+    // Les Réglages des effets : autre fenêtre de contrôle, ouverte depuis le panneau et le menu de secours.
+    app.manage(SettingsWindow::new(controls.clone()));
     app.manage(PanelWindow::new(controls));
     app.manage(warning.clone());
     // Éteinte à chaque lancement : le menu de l'icône (créé plus bas) l'allume.
@@ -309,7 +314,9 @@ pub fn run() {
             panel_snapshot,
             panel_action,
             panel_choose_microphone,
-            panel_resize
+            panel_resize,
+            settings_state,
+            close_settings
         ])
         .setup(setup)
         .build(tauri::generate_context!())

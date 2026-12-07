@@ -1,6 +1,6 @@
 // Le panneau de l'icône : le préréglage actif en tête, l'interrupteur des effets, « Enregistrer » ou
 // « Arrêter », « Pause » pendant un enregistrement, « Afficher la frappe », « Son du PC »,
-// « Sous-titres », « Micro », « Bulle caméra », « Quitter » en bas. Tout se pilote au clavier : Tab suit
+// « Sous-titres », « Micro », « Bulle caméra », « Réglages » puis « Quitter » en bas. Tout se pilote au clavier : Tab suit
 // l'ordre de lecture, Espace ou Entrée active (boutons et interrupteurs natifs).
 // Aucun état métier ici : le cœur envoie un instantané à chaque changement (raccourci, barre,
 // menu ou panneau) et la page l'affiche ; chaque geste est une demande au cœur. La page mesure
@@ -39,6 +39,10 @@ function request(action: PanelAction) {
 
 function requestMicrophone(microphoneId: string | null) {
   chooseMicrophone(microphoneId).catch(logFailure("choix du micro impossible"));
+}
+
+function openSettings() {
+  request("open_settings");
 }
 
 function quitWouzz() {
@@ -150,6 +154,14 @@ export function Panel() {
           onChooseMicrophone={requestMicrophone}
           micGauge={<MicLevel labelId={MIC_LABEL_ID} />}
         />
+        <Button
+          type="button"
+          variant="ghost"
+          className="h-(--cible) cursor-pointer justify-start px-3 text-sm"
+          onClick={openSettings}
+        >
+          Réglages
+        </Button>
         <Button
           type="button"
           variant="ghost"

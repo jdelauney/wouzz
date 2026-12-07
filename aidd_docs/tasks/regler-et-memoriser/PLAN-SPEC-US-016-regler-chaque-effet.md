@@ -146,7 +146,7 @@ Classes et patrons de conception : `Appearance` (domaine, valeurs bornées, une 
 
 > US terminée quand : depuis le panneau ou le menu de secours, la fenêtre Réglages règle les huit rubriques en direct ; les réglages sont gardés ; « Rétablir » ramène une rubrique au préréglage ; un fichier abîmé ramène au « Tutoriel » avec une notification.
 
-- [ ] **T52 – Ouvrir la fenêtre Réglages et parcourir ses huit rubriques** · US-016
+- [x] **T52 – Ouvrir la fenêtre Réglages et parcourir ses huit rubriques** · US-016
   - Objectif : « Réglages » dans le panneau et le menu de secours ouvre une fenêtre protégée de la capture : barre latérale à huit rubriques (vides pour l'instant, sauf leur titre), ligne d'état « Wouzz est actif » ; pendant un enregistrement : « Arrêtez l'enregistrement pour régler les effets », et un enregistrement lancé la ferme
   - Dépend de : T51
   - Fichiers : à créer : `src-tauri/src/features/settings/infrastructure/settings_window.rs`, `src/app/settings/settings.tsx`, `src/features/settings/ui/containers/settings.tsx` · à modifier : `src-tauri/src/features/tray/panel_state.rs`, `src-tauri/src/features/tray/menu_items.rs`, `src-tauri/src/lib.rs`, `src-tauri/capabilities/default.json`, `src/main.tsx`
@@ -202,3 +202,4 @@ Classes et patrons de conception : `Appearance` (domaine, valeurs bornées, une 
 | Date | Tâche | Commit | Remarque (écart, limite connue, idée pour plus tard) |
 |---|---|---|---|
 | 2026-12-07 | — | — | plan validé ; 5 tâches gardées en une US (accord de la personne) ; avertissements gardés : T52 (8 fichiers), T53 (11), T54 (7), T55 (5), T56 (6) |
+| 2026-12-07 | T52 | feat(T52): ouvre la fenêtre Réglages et ses huit rubriques | mode autonome · test reporté · rythme rapide · relecture de l'US à la fin ; écarts : créés en plus `settings-sidebar.tsx`, `settings-title-bar.tsx`, `categories.ts`, `settings-api.ts`, `settings.test.tsx`, modifiés en plus `panel_toggles.rs`, `tray/mod.rs`, `recording_actions.rs`, `settings/mod.rs`, `panel.tsx`, `panel-api.ts` ; création de la fenêtre sur un fil à part, état lu sans attente (`recording_flags_now`) ; choix à confirmer : Tab parcourt les rubriques (Entrée ou Espace ouvre, flèches changent), second « Réglages » ramène la fenêtre au premier plan, fermeture à l'issue `Started` (fenêtre ouverte mais protégée pendant le compte à rebours), fenêtre toujours au-dessus et hors barre des tâches, détruite à la fermeture (petit délai d'ouverture) ; limite : rien d'essayé à l'écran ; Rust +6 tests, vitest +6, suites vertes (lib 234, vitest 93) |

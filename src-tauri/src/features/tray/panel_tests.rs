@@ -30,6 +30,8 @@ struct FakeState {
     recording: bool,
     paused: bool,
     ops: Vec<RecordingOp>,
+    settings_opens: usize,
+    settings_closes: usize,
     tray_refreshes: usize,
     watches: usize,
     microphone: MicrophoneOption,
@@ -143,6 +145,14 @@ impl PanelDeps for FakeDeps {
         }
         s.panel_open = false;
         Some(None)
+    }
+
+    fn open_settings(&self) {
+        self.state().settings_opens += 1;
+    }
+
+    fn close_settings(&self) {
+        self.state().settings_closes += 1;
     }
 
     /// Un appui qui n'a pas lieu d'être (arrêter sans enregistrement, démarrer pendant un enregistrement) rend `Busy`.
@@ -279,6 +289,25 @@ fn shortcut_start_refreshes_the_menu_then_publishes() {
     assert!(last_sent(&sink).snapshot.is_recording);
     assert_eq!(deps.state().tray_refreshes, 1);
     assert_eq!(deps.state().watches, 1);
+}
+
+/// « Réglages » du panneau ouvre la fenêtre, sans rien publier ni toucher aux interrupteurs.
+#[test]
+fn settings_action_opens_the_settings_window_only() {
+    let (deps, sink, controller) = setup();
+    controller.dispatch(PanelAction::Settings);
+    assert_eq!(deps.state().settings_opens, 1);
+    assert_eq!(sent_count(&sink), 0);
+}
+
+/// Un enregistrement qui démarre ferme les Réglages, par le chemin commun ; un arrêt ou un appui ignoré, non.
+#[test]
+fn recording_start_closes_the_settings_window() {
+    let (deps, _sink, controller) = setup();
+    controller.recording(RecordingOp::Toggle);
+    assert_eq!(deps.state().settings_closes, 1);
+    controller.recording(RecordingOp::Toggle);
+    assert_eq!(deps.state().settings_closes, 1);
 }
 
 /// La barre : pause, puis arrêt, chacun publié.
