@@ -6,7 +6,7 @@
 
 **En tant que** créateur, **je souhaite** enregistrer mes réglages sous un nom **afin de** passer d'un style de tutoriel à l'autre en un clic.
 
-**Priorité** : Essentiel · **Taille** : S · **Dépend de** : US-016
+**Priorité** : Essentiel · **Taille** : S · **Dépend de** : US-016, US-027
 
 ## Règle(s) métier
 
@@ -15,13 +15,13 @@
 ## Exemple concret
 
 - Karim enregistre ses réglages actuels sous « Formation en salle » (projecteur et zoom, sans caméra).
-- Avant un tutoriel YouTube, il choisit « Tutoriel » dans le menu de l'icône près de l'horloge.
+- Avant un tutoriel YouTube, il choisit « Tutoriel » dans le panneau de l'icône près de l'horloge.
 - Les effets changent aussitôt.
 
 ## Critères d'acceptation
 
-1. **Cas nominal** – **Étant donné** des réglages modifiés, **lorsque** le créateur les enregistre sous « Formation en salle », **alors** ce préréglage apparaît dans la liste et dans le menu de l'icône.
-2. **Cas alternatif** – **Étant donné** plusieurs préréglages, **lorsque** le créateur en choisit un dans le menu de l'icône, **alors** tous ses réglages s'appliquent aussitôt.
+1. **Cas nominal** – **Étant donné** des réglages modifiés, **lorsque** le créateur les enregistre sous « Formation en salle », **alors** ce préréglage apparaît dans la liste et dans le panneau de l'icône.
+2. **Cas alternatif** – **Étant donné** plusieurs préréglages, **lorsque** le créateur en choisit un dans le panneau de l'icône, **alors** tous ses réglages s'appliquent aussitôt.
 3. **Cas d'erreur** – **Étant donné** un nom vide ou déjà pris, **lorsque** le créateur enregistre, **alors** un message l'explique et rien n'est écrasé.
 
 ## Hors périmètre de cette US
