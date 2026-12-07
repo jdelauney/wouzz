@@ -92,10 +92,14 @@ impl SettingsStore for FileSettingsStore {
                 return LoadedSettings::damaged();
             }
             // Lecture impossible pour une raison d'E/S : le Tutoriel en mémoire, sans déclarer le
-            // fichier abîmé, et sans jamais le réécrire tant qu'il n'a pas été lu.
+            // fichier abîmé, et sans jamais le réécrire tant qu'il n'a pas été lu. Le fichier existe,
+            // donc l'accueil a déjà été fait : il ne réapparaît pas, et les effets démarrent.
             Err(_) => {
                 self.unread.store(true, Ordering::Release);
-                return LoadedSettings::intact(Settings::default());
+                return LoadedSettings::intact(Settings {
+                    onboarding_done: true,
+                    ..Settings::default()
+                });
             }
         };
         serde_json::from_str::<Settings>(&text)

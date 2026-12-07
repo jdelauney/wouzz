@@ -103,7 +103,17 @@ fn locked_file_is_not_declared_damaged_and_is_never_overwritten() {
     let store = FileSettingsStore::new(folder.0.clone());
     let loaded = store.load_checked();
     assert!(!loaded.was_damaged);
-    assert_eq!(loaded.settings, Settings::default());
+    assert!(
+        loaded.settings.onboarding_done,
+        "fichier présent : accueil déjà fait"
+    );
+    assert_eq!(
+        loaded.settings,
+        Settings {
+            onboarding_done: true,
+            ..Settings::default()
+        }
+    );
     assert!(
         store.save(&Settings::default()).is_err(),
         "fichier non lu : pas d'écriture"

@@ -5,6 +5,7 @@
 // jamais sur le fil principal de Tauri ni dans une commande synchrone. Une seule boîte à la fois
 // (`FolderPickerGate`). Le chemin vient de la boîte, jamais de la page.
 
+use std::collections::HashSet;
 use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -96,17 +97,38 @@ impl Drop for CaptureShield {
     }
 }
 
-/// Tant que `stop` n'est pas levé, exclut de la capture toutes les fenêtres du fil de la boîte.
+/// Les fenêtres vues par le fil de surveillance. Une fenêtre déjà protégée n'est plus traitée.
+#[derive(Default)]
+struct SeenWindows {
+    /// Poignées vues à la passe précédente : déjà protégées.
+    known: HashSet<isize>,
+    /// Poignées vues pendant la passe en cours.
+    current: HashSet<isize>,
+}
+
+/// Tant que `stop` n'est pas levé, exclut de la capture toutes les fenêtres du fil de la boîte. Chaque
+/// fenêtre n'est protégée et journalisée qu'à sa première apparition.
 fn watch_dialog_windows(dialog_thread: u32, stop: &AtomicBool) {
+    let mut seen = SeenWindows::default();
     while !stop.load(Ordering::Acquire) {
-        // SAFETY : le rappel est une fonction statique, sans état passé (`LPARAM(0)`).
-        let _ = unsafe { EnumThreadWindows(dialog_thread, Some(protect_window), LPARAM(0)) };
+        // SAFETY : le rappel reçoit l'adresse de `seen`, vivante pendant toute l'énumération, sur ce même fil.
+        let param = LPARAM(std::ptr::addr_of_mut!(seen) as isize);
+        let _ = unsafe { EnumThreadWindows(dialog_thread, Some(protect_window), param) };
+        // Les fenêtres fermées entre deux passes sortent de la liste : leur poignée peut être réutilisée.
+        seen.known = std::mem::take(&mut seen.current);
         std::thread::sleep(CAPTURE_WATCH_INTERVAL);
     }
 }
 
 /// Une fenêtre du fil de la boîte : exclue de la capture (même protection que le menu de l'icône).
-unsafe extern "system" fn protect_window(window: HWND, _param: LPARAM) -> BOOL {
+unsafe extern "system" fn protect_window(window: HWND, param: LPARAM) -> BOOL {
+    // SAFETY : `param` est l'adresse de `SeenWindows` posée par `watch_dialog_windows` pour cette énumération.
+    let seen = unsafe { &mut *(param.0 as *mut SeenWindows) };
+    let handle = window.0 as isize;
+    seen.current.insert(handle);
+    if seen.known.contains(&handle) {
+        return BOOL(1);
+    }
     if capture_protection_enabled() {
         // SAFETY : fenêtre de notre processus, le fil de la boîte appartient à Wouzz.
         if let Err(error) = unsafe { SetWindowDisplayAffinity(window, WDA_EXCLUDEFROMCAPTURE) } {

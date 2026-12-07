@@ -97,7 +97,7 @@ Pour finir, Wouzz fermé : remettez `settings.garde.json` en `settings.json` et 
 
 - Palette de 11 pastilles (dont « Ambre »), hors `docs/design.md`.
 - L'accueil réapparaît après un fichier abîmé (y compris une valeur hors bornes) ; la notification revient à chaque lancement tant que le fichier n'est pas réécrit.
-- Un fichier illisible pour une raison passagère (verrouillé par un antivirus) n'est ni déclaré abîmé ni écrasé : Wouzz prend le « Tutoriel » sans notification, et n'écrit plus les réglages pendant cette session.
+- Un fichier illisible pour une raison passagère (verrouillé par un antivirus) n'est ni déclaré abîmé ni écrasé : Wouzz prend le « Tutoriel » sans notification ni accueil, et n'écrit plus les réglages pendant cette session.
 - La fenêtre Réglages se ferme au démarrage d'un enregistrement ; une valeur en cours de glissement est écrite à la fermeture.
 - Une seconde ouverture ramène la fenêtre au premier plan (la spec notait « Une seule fenêtre » comme refusée).
 - Zoom réglé en dixièmes, au pas de 0,5 ; la durée des touches ne change pas le texte tapé (2 s).
