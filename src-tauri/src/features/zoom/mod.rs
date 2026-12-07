@@ -3,9 +3,9 @@
 // applique la transformation est dans `infrastructure`.
 
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU8, AtomicU32, Ordering};
 
-use domain::live_zoom::{DEFAULT_LEVEL, snap_level};
+use domain::live_zoom::{DEFAULT_LEVEL, level_after_notches, snap_level, wheel_notches};
 
 pub mod domain {
     pub mod live_zoom;
@@ -43,6 +43,8 @@ pub struct LiveZoomState {
     held_buttons: Arc<AtomicU8>,
     /// Grossissement visé (`f32` rangé en bits), gardé d'un zoom à l'autre jusqu'à la fermeture.
     target_bits: Arc<AtomicU32>,
+    /// Mouvement de molette pas encore complet (moins d'un cran), cumulé pour les molettes de précision.
+    wheel_remainder: Arc<AtomicI32>,
 }
 
 impl Default for LiveZoomState {
@@ -51,6 +53,7 @@ impl Default for LiveZoomState {
             is_on: Arc::default(),
             held_buttons: Arc::default(),
             target_bits: Arc::new(AtomicU32::new(DEFAULT_LEVEL.to_bits())),
+            wheel_remainder: Arc::default(),
         }
     }
 }
@@ -83,6 +86,17 @@ impl LiveZoomState {
     pub fn set_target_level(&self, level: f32) {
         self.target_bits
             .store(snap_level(level).to_bits(), Ordering::Relaxed);
+    }
+
+    /// Règle du hook souris, à un mouvement de molette (Ctrl + Maj maintenus, zoom actif) : règle le
+    /// grossissement visé par crans entiers. Appelée par le seul fil du hook : pas de course sur le reste.
+    pub fn apply_wheel(&self, delta: i32) {
+        let (notches, remainder) =
+            wheel_notches(self.wheel_remainder.load(Ordering::Relaxed), delta);
+        self.wheel_remainder.store(remainder, Ordering::Relaxed);
+        if notches != 0 {
+            self.set_target_level(level_after_notches(self.target_level(), notches));
+        }
     }
 
     /// Règle du hook souris, à l'appui d'un bouton : zoom actif, le clic arrête le zoom et n'est pas
@@ -147,6 +161,27 @@ mod tests {
         assert!(state.swallow_press(HeldButton::Right));
         assert!(!state.swallow_release(HeldButton::Left));
         assert!(state.swallow_release(HeldButton::Right));
+    }
+
+    #[test]
+    fn the_wheel_steps_the_target_and_it_is_kept_after_the_zoom_stops() {
+        let state = LiveZoomState::default();
+        state.toggle_if(true);
+        state.apply_wheel(120);
+        assert_eq!(state.target_level(), 2.5);
+        state.stop_if_active();
+        assert_eq!(state.target_level(), 2.5);
+        state.apply_wheel(-240);
+        assert_eq!(state.target_level(), 1.5);
+    }
+
+    #[test]
+    fn small_wheel_moves_add_up_in_the_state() {
+        let state = LiveZoomState::default();
+        state.apply_wheel(60);
+        assert_eq!(state.target_level(), 2.0);
+        state.apply_wheel(60);
+        assert_eq!(state.target_level(), 2.5);
     }
 
     #[test]

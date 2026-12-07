@@ -133,7 +133,7 @@ Classes et patrons de conception : `LiveZoom` (domaine, valeurs pures : niveau, 
   - Tests : aucun (rythme rapide : comportement visible, scénarios `@manuel`)
   - Attention : pas de `MagSetInputTransform` (exige `uiAccess`, Q1) ; le hook souris retient l'appui et le relâchement du clic qui arrête le zoom, seulement zoom actif, sans délai ni verrou ; toujours remettre la transformation à 1 à l'arrêt, à la sortie et au lancement suivant
 
-- [ ] **T26 – Régler le grossissement à la molette, Ctrl + Maj maintenus** · US-009
+- [x] **T26 – Régler le grossissement à la molette, Ctrl + Maj maintenus** · US-009
   - Objectif : zoom actif, la molette avec Ctrl + Maj fait passer de 1,5 à 4 fois par pas de 0,5, sans faire défiler l'application ; le dernier grossissement est repris au zoom suivant
   - Dépend de : T25
   - Fichiers : à modifier : `src-tauri/src/features/input/infrastructure/mouse_hook.rs`, `src-tauri/src/features/zoom/domain/live_zoom.rs`, `src-tauri/src/features/zoom/mod.rs`
@@ -178,3 +178,4 @@ Classes et patrons de conception : `LiveZoom` (domaine, valeurs pures : niveau, 
 | 2026-12-07 | — | — | plan validé ; avertissements gardés : T25 (5 fichiers) et T27 (4 fichiers) |
 | 2026-12-07 | T25 | — | plan modifié : Q1 tranchée par vous, un clic pendant le zoom ramène l'écran à la normale (pas de `uiAccess`) ; `mouse_hook.rs` ajouté à T25 |
 | 2026-12-07 | T25 | feat(T25): grossit l'écran par ctrl + maj + g, un clic le ramène | mode autonome · test reporté · rythme rapide · relecture de l'US à la fin ; écarts : `hotkey.rs`, `Cargo.toml` (feature du crate `windows`) ; 14 tests unitaires, suite lib verte (114) |
+| 2026-12-07 | T26 | feat(T26): règle le zoom à la molette avec ctrl + maj | mode autonome · test reporté · rythme rapide · relecture de l'US à la fin ; 9 tests unitaires, suite lib verte (123) ; `live_zoom.rs` à 307 lignes, à revoir à l'examen |

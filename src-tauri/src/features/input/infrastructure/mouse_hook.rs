@@ -1,5 +1,6 @@
 // Hook souris bas niveau (WH_MOUSE_LL) : transmet chaque appui du bouton gauche ou droit au calque.
-// Relâchements, déplacements, molette et autres boutons sont ignorés (un glisser = une seule onde).
+// Relâchements, déplacements, molette et autres boutons sont ignorés (un glisser = une seule onde),
+// sauf la molette avec Ctrl + Maj pendant le zoom en direct : elle règle le grossissement.
 // Windows attend la réponse du hook avant de livrer le clic : passé son délai, il retire le hook
 // en silence. Le hook ne fait donc AUCUN travail : un envoi non bloquant dans un canal, puis
 // `CallNextHookEx` aussitôt. Un clic n'est jamais modifié ; il n'est retenu que pendant le zoom en direct
@@ -14,14 +15,16 @@ use windows::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
 use windows::Win32::UI::HiDpi::{
     DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetThreadDpiAwarenessContext,
 };
+use windows::Win32::UI::Input::KeyboardAndMouse::{VK_CONTROL, VK_SHIFT};
 use windows::Win32::UI::WindowsAndMessaging::{
     CallNextHookEx, HC_ACTION, MSLLHOOKSTRUCT, PostThreadMessageW, SetWindowsHookExW,
     UnhookWindowsHookEx, WH_MOUSE_LL, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDOWN, WM_MBUTTONUP,
-    WM_QUIT, WM_RBUTTONDOWN, WM_RBUTTONUP,
+    WM_MOUSEWHEEL, WM_QUIT, WM_RBUTTONDOWN, WM_RBUTTONUP,
 };
 use windows::core::Result;
 
 use super::hook_thread::{run_message_loop, thread_id_with_queue};
+use super::keyboard_layout::is_held;
 use crate::features::input::{ClickButton, ClickEvent};
 use crate::features::overlay::AnnotationsState;
 use crate::features::zoom::{HeldButton, LiveZoomState};
@@ -120,7 +123,7 @@ fn install_hook() -> Result<windows::Win32::UI::WindowsAndMessaging::HHOOK> {
 unsafe extern "system" fn hook_procedure(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     if code == HC_ACTION as i32 {
         let message = wparam.0 as u32;
-        if zoom_keeps(message) {
+        if zoom_keeps(message) || zoom_takes_wheel(message, lparam) {
             // Un résultat non nul retient l'événement : l'application ne le reçoit pas.
             return LRESULT(1);
         }
@@ -148,6 +151,36 @@ fn zoom_keeps(message: u32) -> bool {
         Some((button, false)) => zoom.swallow_release(button),
         None => false,
     }
+}
+
+/// Zoom actif, molette avec Ctrl + Maj maintenus : elle règle le grossissement et n'atteint pas
+/// l'application (la page ne défile pas). Sinon rien n'est retenu. Les touches ne sont lues qu'une
+/// fois le zoom actif ; aucun verrou, aucune attente.
+fn zoom_takes_wheel(message: u32, lparam: LPARAM) -> bool {
+    if message != WM_MOUSEWHEEL {
+        return false;
+    }
+    let Some(zoom) = ZOOM.get() else {
+        return false;
+    };
+    if !keeps_wheel(zoom.is_on(), || is_held(VK_CONTROL) && is_held(VK_SHIFT)) {
+        return false;
+    }
+    // SAFETY : pour WH_MOUSE_LL et HC_ACTION, `lparam` pointe sur une `MSLLHOOKSTRUCT` valide
+    // pendant cet appel.
+    let info = unsafe { &*(lparam.0 as *const MSLLHOOKSTRUCT) };
+    zoom.apply_wheel(wheel_delta(info.mouseData));
+    true
+}
+
+/// Règle de retenue de la molette : seulement zoom actif et raccourci tenu (lu en dernier).
+fn keeps_wheel(zoom_is_on: bool, shortcut_is_held: impl FnOnce() -> bool) -> bool {
+    zoom_is_on && shortcut_is_held()
+}
+
+/// Mouvement de la molette : le mot haut de `mouseData`, signé (positif : vers l'avant).
+fn wheel_delta(mouse_data: u32) -> i32 {
+    i32::from((mouse_data >> 16) as u16 as i16)
 }
 
 /// Bouton et sens (`true` : appui) d'un message gauche, droit ou milieu ; rien pour le reste
@@ -187,5 +220,31 @@ fn publish_press(button: ClickButton, x: i32, y: i32) {
             y,
             at: Instant::now(),
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_wheel_is_kept_only_with_the_zoom_on_and_the_shortcut_held() {
+        assert!(keeps_wheel(true, || true));
+        assert!(!keeps_wheel(true, || false));
+        assert!(!keeps_wheel(false, || true));
+    }
+
+    #[test]
+    fn the_keys_are_not_read_when_the_zoom_is_off() {
+        assert!(!keeps_wheel(false, || panic!(
+            "lecture inutile des touches"
+        )));
+    }
+
+    #[test]
+    fn the_wheel_delta_is_the_signed_high_word() {
+        assert_eq!(wheel_delta(120 << 16), 120);
+        assert_eq!(wheel_delta((-120i16 as u16 as u32) << 16), -120);
+        assert_eq!(wheel_delta(0), 0);
     }
 }
