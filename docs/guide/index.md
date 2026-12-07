@@ -41,6 +41,7 @@ Tâche à reprendre : **T22 – Mettre en ligne la première version** (⬜ à f
 | enregistrer-une-video | US-006 – Retrouver la vidéo à la fin | Indispensable | 3 | 2/3 | [enregistrer-une-video/US-006-retrouver-la-video-a-la-fin.md](enregistrer-une-video/US-006-retrouver-la-video-a-la-fin.md) |
 | curseur-en-evidence | US-008 – Assombrir l'écran autour du curseur (projecteur) | Essentiel | 2 | 0/2 | [curseur-en-evidence/US-008-assombrir-l-ecran-autour-du-curseur.md](curseur-en-evidence/US-008-assombrir-l-ecran-autour-du-curseur.md) |
 | montrer-en-direct | US-009 – Zoomer en direct | Essentiel | 3 | 0/3 | [montrer-en-direct/US-009-zoomer-en-direct.md](montrer-en-direct/US-009-zoomer-en-direct.md) |
+| montrer-en-direct | US-010 – Annoter l'écran | Essentiel | 2 | 0/2 | [montrer-en-direct/US-010-annoter-l-ecran.md](montrer-en-direct/US-010-annoter-l-ecran.md) |
 
 ## Conventions
 
