@@ -1,0 +1,159 @@
+// Zoom en direct : Ctrl + Maj + G grossit l'écran entier autour du curseur (API Magnification de
+// Windows). Le domaine (grossissement, fondu, décalage) ne dépend pas de Windows ; le fil qui
+// applique la transformation est dans `infrastructure`.
+
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU32, Ordering};
+
+use domain::live_zoom::{DEFAULT_LEVEL, snap_level};
+
+pub mod domain {
+    pub mod live_zoom;
+}
+
+pub mod infrastructure {
+    pub mod magnifier;
+}
+
+/// Bouton de souris dont l'appui peut être retenu pendant le zoom.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HeldButton {
+    Left,
+    Right,
+    Middle,
+}
+
+impl HeldButton {
+    fn bit(self) -> u8 {
+        match self {
+            Self::Left => 1,
+            Self::Right => 2,
+            Self::Middle => 4,
+        }
+    }
+}
+
+/// État du zoom en direct, partagé entre le fil du raccourci (qui l'inverse), le fil du grossissement
+/// (qui le lit à chaque image) et le hook souris (qui le lit sans verrou). En mémoire seulement :
+/// inactif à chaque lancement.
+#[derive(Clone, Debug)]
+pub struct LiveZoomState {
+    is_on: Arc<AtomicBool>,
+    /// Boutons dont l'appui a été retenu : leur relâchement le sera aussi.
+    held_buttons: Arc<AtomicU8>,
+    /// Grossissement visé (`f32` rangé en bits), gardé d'un zoom à l'autre jusqu'à la fermeture.
+    target_bits: Arc<AtomicU32>,
+}
+
+impl Default for LiveZoomState {
+    fn default() -> Self {
+        Self {
+            is_on: Arc::default(),
+            held_buttons: Arc::default(),
+            target_bits: Arc::new(AtomicU32::new(DEFAULT_LEVEL.to_bits())),
+        }
+    }
+}
+
+impl LiveZoomState {
+    pub fn is_on(&self) -> bool {
+        self.is_on.load(Ordering::Relaxed)
+    }
+
+    /// Règle du raccourci : effets coupés, il n'allume rien. Renvoie le nouvel état du zoom.
+    pub fn toggle_if(&self, effects_active: bool) -> bool {
+        if effects_active {
+            !self.is_on.fetch_xor(true, Ordering::Relaxed)
+        } else {
+            self.is_on()
+        }
+    }
+
+    /// Arrête le zoom ; renvoie `true` s'il tournait.
+    pub fn stop_if_active(&self) -> bool {
+        self.is_on.swap(false, Ordering::Relaxed)
+    }
+
+    /// Grossissement visé (de 1,5 à 4, par pas de 0,5).
+    pub fn target_level(&self) -> f32 {
+        f32::from_bits(self.target_bits.load(Ordering::Relaxed))
+    }
+
+    /// Change le grossissement visé, ramené à la grille permise.
+    pub fn set_target_level(&self, level: f32) {
+        self.target_bits
+            .store(snap_level(level).to_bits(), Ordering::Relaxed);
+    }
+
+    /// Règle du hook souris, à l'appui d'un bouton : zoom actif, le clic arrête le zoom et n'est pas
+    /// transmis (`true`) ; sinon il passe. Aucun verrou, aucune attente.
+    pub fn swallow_press(&self, button: HeldButton) -> bool {
+        if !self.stop_if_active() {
+            return false;
+        }
+        self.held_buttons.fetch_or(button.bit(), Ordering::Relaxed);
+        true
+    }
+
+    /// Règle du hook souris, au relâchement : `true` s'il suit un appui retenu (l'application n'a
+    /// jamais reçu l'appui, elle ne doit pas recevoir le relâchement).
+    pub fn swallow_release(&self, button: HeldButton) -> bool {
+        self.held_buttons
+            .fetch_and(!button.bit(), Ordering::Relaxed)
+            & button.bit()
+            != 0
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_shortcut_toggles_the_zoom_when_effects_are_active() {
+        let state = LiveZoomState::default();
+        assert!(state.toggle_if(true));
+        assert!(!state.toggle_if(true));
+    }
+
+    #[test]
+    fn the_shortcut_zooms_nothing_when_effects_are_off() {
+        let state = LiveZoomState::default();
+        assert!(!state.toggle_if(false));
+        assert!(!state.is_on());
+    }
+
+    #[test]
+    fn a_press_passes_when_the_zoom_is_off() {
+        let state = LiveZoomState::default();
+        assert!(!state.swallow_press(HeldButton::Left));
+        assert!(!state.swallow_release(HeldButton::Left));
+    }
+
+    #[test]
+    fn a_press_stops_the_zoom_and_is_kept_with_its_release() {
+        let state = LiveZoomState::default();
+        state.toggle_if(true);
+        assert!(state.swallow_press(HeldButton::Left));
+        assert!(!state.is_on());
+        assert!(state.swallow_release(HeldButton::Left));
+        assert!(!state.swallow_release(HeldButton::Left));
+    }
+
+    #[test]
+    fn only_the_kept_button_has_its_release_kept() {
+        let state = LiveZoomState::default();
+        state.toggle_if(true);
+        assert!(state.swallow_press(HeldButton::Right));
+        assert!(!state.swallow_release(HeldButton::Left));
+        assert!(state.swallow_release(HeldButton::Right));
+    }
+
+    #[test]
+    fn the_target_level_starts_at_two_and_is_snapped() {
+        let state = LiveZoomState::default();
+        assert_eq!(state.target_level(), 2.0);
+        state.set_target_level(7.0);
+        assert_eq!(state.target_level(), 4.0);
+    }
+}

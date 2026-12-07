@@ -2,7 +2,8 @@
 // Relâchements, déplacements, molette et autres boutons sont ignorés (un glisser = une seule onde).
 // Windows attend la réponse du hook avant de livrer le clic : passé son délai, il retire le hook
 // en silence. Le hook ne fait donc AUCUN travail : un envoi non bloquant dans un canal, puis
-// `CallNextHookEx` aussitôt. Le clic n'est jamais retenu ni modifié.
+// `CallNextHookEx` aussitôt. Un clic n'est jamais modifié ; il n'est retenu que pendant le zoom en direct
+// (le clic qui arrête le zoom, appui et relâchement, n'atteint pas l'application).
 
 use std::sync::mpsc::{self, Sender};
 use std::sync::{Mutex, OnceLock};
@@ -15,13 +16,15 @@ use windows::Win32::UI::HiDpi::{
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     CallNextHookEx, HC_ACTION, MSLLHOOKSTRUCT, PostThreadMessageW, SetWindowsHookExW,
-    UnhookWindowsHookEx, WH_MOUSE_LL, WM_LBUTTONDOWN, WM_QUIT, WM_RBUTTONDOWN,
+    UnhookWindowsHookEx, WH_MOUSE_LL, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDOWN, WM_MBUTTONUP,
+    WM_QUIT, WM_RBUTTONDOWN, WM_RBUTTONUP,
 };
 use windows::core::Result;
 
 use super::hook_thread::{run_message_loop, thread_id_with_queue};
 use crate::features::input::{ClickButton, ClickEvent};
 use crate::features::overlay::AnnotationsState;
+use crate::features::zoom::{HeldButton, LiveZoomState};
 
 /// Canal vers le calque. Le hook n'a pas de contexte à lui : le canal est donc global au processus.
 static CLICK_SENDER: OnceLock<Sender<ClickEvent>> = OnceLock::new();
@@ -29,6 +32,9 @@ static CLICK_SENDER: OnceLock<Sender<ClickEvent>> = OnceLock::new();
 /// Annotations : pendant le maintien de Ctrl + Maj + D, les appuis tracent et n'animent rien (même
 /// raison : le hook n'a pas de contexte). Lecture d'un booléen atomique, ni verrou ni attente.
 static ANNOTATIONS: OnceLock<AnnotationsState> = OnceLock::new();
+
+/// Zoom en direct : pendant le zoom, un clic l'arrête et n'est pas transmis (même raison : pas de contexte).
+static ZOOM: OnceLock<LiveZoomState> = OnceLock::new();
 
 /// Hook souris en marche, dans son propre fil (le hook appelle la boucle de messages du fil qui l'a
 /// posé). `stop` (ou la destruction de l'objet) retire le hook et attend le fil.
@@ -43,14 +49,17 @@ impl MouseHook {
     /// Pose le hook et publie chaque appui gauche ou droit sur `clicks`.
     /// Renvoie la raison de l'échec si Windows refuse le hook ou si un hook existe déjà.
     /// `annotations` dit si le créateur dessine : les appuis ne sont alors pas publiés.
+    /// `zoom` dit si le zoom en direct est actif : le clic qui l'arrête est retenu.
     pub fn start(
         clicks: Sender<ClickEvent>,
         annotations: AnnotationsState,
+        zoom: LiveZoomState,
     ) -> std::result::Result<Self, String> {
         CLICK_SENDER
             .set(clicks)
             .map_err(|_| "le hook souris est déjà démarré".to_string())?;
         let _ = ANNOTATIONS.set(annotations);
+        let _ = ZOOM.set(zoom);
         let (ready_sender, ready_receiver) = mpsc::channel();
         let thread = thread::spawn(move || run(&ready_sender));
         match ready_receiver.recv() {
@@ -109,17 +118,50 @@ fn install_hook() -> Result<windows::Win32::UI::WindowsAndMessaging::HHOOK> {
 
 /// Appelée par Windows à chaque événement souris, avant sa livraison à l'application visée.
 unsafe extern "system" fn hook_procedure(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
-    if code == HC_ACTION as i32
-        && !is_drawing()
-        && let Some(button) = pressed_button(wparam.0 as u32)
-    {
-        // SAFETY : pour WH_MOUSE_LL et HC_ACTION, `lparam` pointe sur une `MSLLHOOKSTRUCT`
-        // valide pendant cet appel.
-        let info = unsafe { &*(lparam.0 as *const MSLLHOOKSTRUCT) };
-        publish_press(button, info.pt.x, info.pt.y);
+    if code == HC_ACTION as i32 {
+        let message = wparam.0 as u32;
+        if zoom_keeps(message) {
+            // Un résultat non nul retient l'événement : l'application ne le reçoit pas.
+            return LRESULT(1);
+        }
+        if !is_drawing()
+            && let Some(button) = pressed_button(message)
+        {
+            // SAFETY : pour WH_MOUSE_LL et HC_ACTION, `lparam` pointe sur une `MSLLHOOKSTRUCT`
+            // valide pendant cet appel.
+            let info = unsafe { &*(lparam.0 as *const MSLLHOOKSTRUCT) };
+            publish_press(button, info.pt.x, info.pt.y);
+        }
     }
     // SAFETY : on transmet tels quels les paramètres reçus, sans hook précédent à désigner.
     unsafe { CallNextHookEx(None, code, wparam, lparam) }
+}
+
+/// Pendant le zoom, l'appui d'un bouton arrête le zoom et est retenu, son relâchement aussi : le clic
+/// part vers l'élément non grossi, pas vers celui que le créateur vise. Lecture d'atomiques seulement.
+fn zoom_keeps(message: u32) -> bool {
+    let Some(zoom) = ZOOM.get() else {
+        return false;
+    };
+    match zoom_button_event(message) {
+        Some((button, true)) => zoom.swallow_press(button),
+        Some((button, false)) => zoom.swallow_release(button),
+        None => false,
+    }
+}
+
+/// Bouton et sens (`true` : appui) d'un message gauche, droit ou milieu ; rien pour le reste
+/// (déplacement, molette, boutons latéraux).
+fn zoom_button_event(message: u32) -> Option<(HeldButton, bool)> {
+    match message {
+        WM_LBUTTONDOWN => Some((HeldButton::Left, true)),
+        WM_LBUTTONUP => Some((HeldButton::Left, false)),
+        WM_RBUTTONDOWN => Some((HeldButton::Right, true)),
+        WM_RBUTTONUP => Some((HeldButton::Right, false)),
+        WM_MBUTTONDOWN => Some((HeldButton::Middle, true)),
+        WM_MBUTTONUP => Some((HeldButton::Middle, false)),
+        _ => None,
+    }
 }
 
 /// Le créateur dessine (Ctrl + Maj + D maintenu) : ses appuis ne sont pas des clics à marquer.

@@ -1,0 +1,181 @@
+// Fil du grossissement : applique à l'écran entier, une image sur 16 ms, la transformation de l'API
+// Magnification de Windows (`MagSetFullscreenTransform`). L'API grossit tout l'affichage
+// (applications, anneau, effets). Elle doit être appelée depuis le fil qui l'a initialisée, d'où
+// ce fil à lui. Au repos (grossissement 1), il n'appelle rien et ne fait que guetter le raccourci.
+// Pas de `MagSetInputTransform` : il exige le privilège `uiAccess` (la souris agit donc aux
+// coordonnées non grossies), c'est pourquoi le hook souris retient le clic qui arrête le zoom.
+
+use std::sync::Mutex;
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
+use std::thread::{self, JoinHandle};
+use std::time::{Duration, Instant};
+
+use windows::Win32::UI::HiDpi::{
+    DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetThreadDpiAwarenessContext,
+};
+use windows::Win32::UI::Magnification::{
+    MagInitialize, MagSetFullscreenTransform, MagUninitialize,
+};
+
+use crate::features::overlay::infrastructure::screen::{cursor_position, monitor_bounds};
+use crate::features::zoom::LiveZoomState;
+use crate::features::zoom::domain::live_zoom::{LiveZoom, ScreenRect};
+
+/// Cadence d'une image du zoom (environ 60 i/s), et guet du raccourci quand le zoom est au repos.
+const FRAME_INTERVAL: Duration = Duration::from_millis(16);
+const IDLE_INTERVAL: Duration = Duration::from_millis(30);
+
+/// Fil du grossissement en marche. `stop` (ou la destruction de l'objet) l'arrête et remet l'écran à
+/// la normale. Tauri quitte par `std::process::exit` : `Drop` ne tourne pas, d'où l'arrêt explicite
+/// sur l'événement de sortie.
+pub struct Magnifier {
+    stop: Sender<()>,
+    thread: Mutex<Option<JoinHandle<()>>>,
+}
+
+impl Magnifier {
+    /// Démarre le fil ; il remet d'abord l'écran à 1 (au cas d'un arrêt brutal précédent).
+    pub fn start(state: LiveZoomState) -> std::result::Result<Self, String> {
+        let (stop, stopped) = mpsc::channel();
+        let thread = thread::Builder::new()
+            .name("magnifier".to_string())
+            .spawn(move || run(&state, &stopped))
+            .map_err(|error| error.to_string())?;
+        Ok(Self {
+            stop,
+            thread: Mutex::new(Some(thread)),
+        })
+    }
+
+    /// Demande l'arrêt du fil et l'attend ; l'écran revient à la normale. Sans effet au 2e appel.
+    pub fn stop(&self) {
+        let thread = self.thread.lock().ok().and_then(|mut slot| slot.take());
+        if let Some(thread) = thread {
+            let _ = self.stop.send(());
+            let _ = thread.join();
+        }
+    }
+}
+
+impl Drop for Magnifier {
+    fn drop(&mut self) {
+        self.stop();
+    }
+}
+
+/// À la fin du fil (même sur une panique), le zoom est déclaré arrêté : sans fil pour l'afficher,
+/// le hook souris ne doit plus retenir aucun clic.
+struct StopOnExit<'a>(&'a LiveZoomState);
+
+impl Drop for StopOnExit<'_> {
+    fn drop(&mut self) {
+        self.0.stop_if_active();
+    }
+}
+
+/// L'API Magnification ouverte par ce fil. La fermer remet l'écran à 1 puis la libère.
+struct MagSession;
+
+impl MagSession {
+    fn open() -> std::result::Result<Self, String> {
+        // SAFETY : appel Win32 sans pointeur ; la session est fermée par `Drop`, sur ce même fil.
+        if unsafe { MagInitialize() }.as_bool() {
+            Ok(Self)
+        } else {
+            Err("MagInitialize a échoué".to_string())
+        }
+    }
+
+    fn apply(&self, level: f32, offset_x: i32, offset_y: i32) -> bool {
+        // SAFETY : appel Win32 sans pointeur, après `MagInitialize`, depuis le fil qui l'a appelé.
+        unsafe { MagSetFullscreenTransform(level, offset_x, offset_y) }.as_bool()
+    }
+}
+
+impl Drop for MagSession {
+    fn drop(&mut self) {
+        let _ = self.apply(1.0, 0, 0);
+        // SAFETY : appel Win32 sans pointeur, après un `MagInitialize` réussi du même fil.
+        let _ = unsafe { MagUninitialize() };
+    }
+}
+
+/// Corps du fil : suit l'état du zoom, fait avancer le fondu et applique la transformation.
+fn run(state: &LiveZoomState, stopped: &Receiver<()>) {
+    let _guard = StopOnExit(state);
+    // Les positions du curseur sont en pixels réels de chaque écran seulement si le fil connaît l'échelle.
+    // SAFETY : réglage du fil courant, sans pointeur.
+    unsafe { SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
+    // Un arrêt brutal précédent a pu laisser l'écran grossi : on le remet à 1 (la fermeture le fait).
+    drop(MagSession::open());
+    let mut zoom = LiveZoom::new(state.target_level());
+    let mut session: Option<MagSession> = None;
+    let mut last = Instant::now();
+    loop {
+        let wait = if session.is_some() {
+            FRAME_INTERVAL
+        } else {
+            IDLE_INTERVAL
+        };
+        if !matches!(stopped.recv_timeout(wait), Err(RecvTimeoutError::Timeout)) {
+            break;
+        }
+        let elapsed = last.elapsed();
+        last = Instant::now();
+        zoom.set_target(state.target_level());
+        zoom.set_zooming(state.is_on());
+        if !zoom.is_at_rest() {
+            zoom.advance(elapsed.as_secs_f32());
+        }
+        if zoom.is_at_rest() {
+            session = None;
+            continue;
+        }
+        if !show_frame(&zoom, &mut session) {
+            // L'écran ne peut pas être grossi : le zoom s'arrête, le clic ne sera plus retenu.
+            state.stop_if_active();
+            session = None;
+            zoom = LiveZoom::new(state.target_level());
+        }
+    }
+}
+
+/// Applique l'image courante du zoom (ouvre l'API au besoin). `false` si Windows la refuse.
+fn show_frame(zoom: &LiveZoom, session: &mut Option<MagSession>) -> bool {
+    if session.is_none() {
+        match MagSession::open() {
+            Ok(opened) => *session = Some(opened),
+            Err(reason) => {
+                eprintln!("zoom en direct indisponible : {reason}");
+                return false;
+            }
+        }
+    }
+    let Some(screen) = cursor_screen() else {
+        // Curseur introuvable (bureau verrouillé) : on garde l'image précédente.
+        return true;
+    };
+    let frame = zoom.frame(screen.0, screen.1);
+    let applied = session
+        .as_ref()
+        .is_some_and(|open| open.apply(frame.level, frame.offset_x, frame.offset_y));
+    if !applied {
+        eprintln!("zoom en direct : Windows a refusé la transformation");
+    }
+    applied
+}
+
+/// Position du curseur et écran qui la porte, en pixels du bureau.
+fn cursor_screen() -> Option<((i32, i32), ScreenRect)> {
+    let cursor = cursor_position()?;
+    let bounds = monitor_bounds(cursor)?;
+    Some((
+        (cursor.x, cursor.y),
+        ScreenRect {
+            left: bounds.left,
+            top: bounds.top,
+            right: bounds.right,
+            bottom: bounds.bottom,
+        },
+    ))
+}

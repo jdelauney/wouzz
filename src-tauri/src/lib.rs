@@ -7,6 +7,7 @@ pub mod features {
     pub mod recording;
     pub mod settings;
     pub mod tray;
+    pub mod zoom;
 }
 
 mod startup;
@@ -38,6 +39,7 @@ use features::settings::infrastructure::onboarding_window::{
     finish_onboarding, onboarding_ready, quit_onboarding,
 };
 use features::tray::{MenuCaptureGuard, StartupStatus};
+use features::zoom::infrastructure::magnifier::Magnifier;
 use startup::{start_hotkey, start_inputs_and_overlay, start_menu_protection};
 use std::sync::Arc;
 use std::time::Duration;
@@ -129,6 +131,10 @@ fn stop_features(app: &tauri::AppHandle) {
     // Le raccourci d'abord : plus aucune prise ne peut démarrer pendant la finalisation.
     if let Some(hotkey) = app.try_state::<GlobalHotkeys>() {
         hotkey.stop();
+    }
+    // L'écran revient à la normale avant la finalisation, qui peut durer.
+    if let Some(magnifier) = app.try_state::<Magnifier>() {
+        magnifier.stop();
     }
     finish_recording_on_exit(app);
     if let Some(hook) = app.try_state::<MouseHook>() {

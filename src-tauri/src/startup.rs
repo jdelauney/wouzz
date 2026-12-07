@@ -14,6 +14,8 @@ use crate::features::overlay::infrastructure::overlay_window::{Feeds, OverlayWin
 use crate::features::overlay::{AnnotationsState, EffectsState, SpotlightState};
 use crate::features::recording::{Notice, Notifier};
 use crate::features::tray::{MenuCaptureGuard, StartupStatus};
+use crate::features::zoom::LiveZoomState;
+use crate::features::zoom::infrastructure::magnifier::Magnifier;
 use std::sync::mpsc::{self, Sender};
 use tauri::Manager;
 
@@ -22,7 +24,9 @@ pub(crate) fn start_inputs_and_overlay(app: &tauri::App, effects: &EffectsState)
     let (click_sender, click_receiver) = mpsc::channel();
     let (key_sender, key_receiver) = mpsc::channel();
     let annotations = AnnotationsState::default();
-    let clicks = start_mouse_hook(app, click_sender, annotations.clone());
+    let zoom = LiveZoomState::default();
+    let clicks = start_mouse_hook(app, click_sender, annotations.clone(), zoom.clone());
+    start_magnifier(app, zoom.clone());
     let field = SharedFieldState::new();
     let focus = start_focus_watcher(app, field.clone());
     let typing = TypingOption::default();
@@ -47,6 +51,7 @@ pub(crate) fn start_inputs_and_overlay(app: &tauri::App, effects: &EffectsState)
     app.manage(typing);
     app.manage(spotlight);
     app.manage(annotations);
+    app.manage(zoom);
     StartupStatus {
         overlay,
         clicks,
@@ -61,8 +66,9 @@ fn start_mouse_hook(
     app: &tauri::App,
     clicks: Sender<ClickEvent>,
     annotations: AnnotationsState,
+    zoom: LiveZoomState,
 ) -> bool {
-    match MouseHook::start(clicks, annotations) {
+    match MouseHook::start(clicks, annotations, zoom) {
         Ok(hook) => {
             app.manage(hook);
             true
@@ -71,6 +77,17 @@ fn start_mouse_hook(
             eprintln!("écoute de la souris indisponible : {reason}");
             false
         }
+    }
+}
+
+/// Fil du zoom en direct. Sans lui, Ctrl + Maj + G n'a aucun effet (voir `toggle_zoom`) mais le reste
+/// continue : seule la raison technique est écrite dans le journal.
+fn start_magnifier(app: &tauri::App, zoom: LiveZoomState) {
+    match Magnifier::start(zoom) {
+        Ok(magnifier) => {
+            app.manage(magnifier);
+        }
+        Err(reason) => eprintln!("zoom en direct indisponible : {reason}"),
     }
 }
 
@@ -135,7 +152,7 @@ pub(crate) fn start_menu_protection(app: &tauri::App) {
     }
 }
 
-/// Raccourcis Ctrl + Maj + R (enregistrement), S (projecteur) et D (annotations), posés indépendamment :
+/// Raccourcis Ctrl + Maj + R (enregistrement), S (projecteur), D (annotations) et G (zoom), posés indépendamment :
 /// chacun déjà pris ailleurs est dit par sa propre notification, sans gêner l'autre. Renvoie `true`
 /// si Ctrl + Maj + R est posé ; sinon le menu de l'icône reste utilisable et l'infobulle le dit
 /// (`StartupStatus`).
@@ -143,10 +160,12 @@ pub(crate) fn start_hotkey(app: &tauri::App, notifier: &dyn Notifier) -> bool {
     let recording_handle = app.handle().clone();
     let spotlight_handle = app.handle().clone();
     let annotation_handle = app.handle().clone();
+    let zoom_handle = app.handle().clone();
     let (hotkeys, status) = GlobalHotkeys::start(
         move || crate::features::tray::toggle_recording_from_hotkey(&recording_handle),
         move || toggle_spotlight(&spotlight_handle),
         move || request_drawing(&annotation_handle),
+        move || toggle_zoom(&zoom_handle),
     );
     if let Err(reason) = &status.recording {
         eprintln!("raccourci Ctrl + Maj + R indisponible : {reason}");
@@ -159,6 +178,10 @@ pub(crate) fn start_hotkey(app: &tauri::App, notifier: &dyn Notifier) -> bool {
     if let Err(reason) = &status.annotation {
         eprintln!("raccourci Ctrl + Maj + D indisponible : {reason}");
         notifier.notify(Notice::AnnotationHotkeyTaken);
+    }
+    // La notification « raccourci du zoom déjà pris » viendra avec la tâche T27 : journal seulement.
+    if let Err(reason) = &status.zoom {
+        eprintln!("raccourci Ctrl + Maj + G indisponible : {reason}");
     }
     if let Some(hotkeys) = hotkeys {
         app.manage(hotkeys);
@@ -188,4 +211,18 @@ fn request_drawing(app: &tauri::AppHandle) {
         return;
     };
     annotations.request_drawing_if(effects.is_active());
+}
+
+/// Allume ou éteint le zoom en direct. La règle « effets coupés : rien ne s'allume » est celle de
+/// `LiveZoomState::toggle_if` ; sans fil du grossissement, rien ne l'afficherait et le hook souris
+/// retiendrait des clics pour rien : le zoom ne s'allume donc pas.
+fn toggle_zoom(app: &tauri::AppHandle) {
+    let (Some(effects), Some(zoom), Some(_magnifier)) = (
+        app.try_state::<EffectsState>(),
+        app.try_state::<LiveZoomState>(),
+        app.try_state::<Magnifier>(),
+    ) else {
+        return;
+    };
+    zoom.toggle_if(effects.is_active());
 }

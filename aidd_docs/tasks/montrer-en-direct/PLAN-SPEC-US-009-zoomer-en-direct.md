@@ -125,10 +125,10 @@ Classes et patrons de conception : `LiveZoom` (domaine, valeurs pures : niveau, 
 
 > US terminée quand : Ctrl + Maj + G grossit l'écran du curseur en douceur, la zone grossie suit la souris, un clic ramène à la normale, la molette règle le grossissement de 1,5 à 4 fois, et la vidéo montre le zoom comme à l'écran.
 
-- [~] **T25 – Zoomer par Ctrl + Maj + G autour du curseur ; un clic ramène à la normale** · US-009
+- [x] **T25 – Zoomer par Ctrl + Maj + G autour du curseur ; un clic ramène à la normale** · US-009
   - Objectif : Ctrl + Maj + G grossit l'écran 2 fois autour du curseur, en douceur ; la zone suit la souris sans bande noire aux bords ; pendant le zoom, un clic ramène l'écran à la normale sans atteindre l'application (Q1) ; un second appui revient aussi à la normale
   - Dépend de : T23
-  - Fichiers : à créer : `src-tauri/src/features/zoom/domain/live_zoom.rs`, `src-tauri/src/features/zoom/infrastructure/magnifier.rs`, `src-tauri/src/features/zoom/mod.rs` · à modifier : `src-tauri/src/lib.rs`, `src-tauri/src/startup.rs`, `src-tauri/src/features/input/infrastructure/mouse_hook.rs`
+  - Fichiers : à créer : `src-tauri/src/features/zoom/domain/live_zoom.rs`, `src-tauri/src/features/zoom/infrastructure/magnifier.rs`, `src-tauri/src/features/zoom/mod.rs` · à modifier : `src-tauri/src/lib.rs`, `src-tauri/src/startup.rs`, `src-tauri/src/features/input/infrastructure/mouse_hook.rs` · écarts : `hotkey.rs` (Ctrl + Maj + G), `Cargo.toml` (feature `Win32_UI_Magnification` du crate `windows` déjà présent)
   - Vérification : US-009 critère 1 – Ctrl + Maj + G dans les options de Word : l'écran grossit 2 fois autour du curseur, suit la souris ; un clic sur une case grossie : l'écran revient à la normale, la case n'est pas cochée ; coin de l'écran : pas de bande noire ; nouvel appui : retour en douceur ; Wouzz quitté pendant le zoom : écran normal
   - Tests : aucun (rythme rapide : comportement visible, scénarios `@manuel`)
   - Attention : pas de `MagSetInputTransform` (exige `uiAccess`, Q1) ; le hook souris retient l'appui et le relâchement du clic qui arrête le zoom, seulement zoom actif, sans délai ni verrou ; toujours remettre la transformation à 1 à l'arrêt, à la sortie et au lancement suivant
@@ -177,3 +177,4 @@ Classes et patrons de conception : `LiveZoom` (domaine, valeurs pures : niveau, 
 |---|---|---|---|
 | 2026-12-07 | — | — | plan validé ; avertissements gardés : T25 (5 fichiers) et T27 (4 fichiers) |
 | 2026-12-07 | T25 | — | plan modifié : Q1 tranchée par vous, un clic pendant le zoom ramène l'écran à la normale (pas de `uiAccess`) ; `mouse_hook.rs` ajouté à T25 |
+| 2026-12-07 | T25 | feat(T25): grossit l'écran par ctrl + maj + g, un clic le ramène | mode autonome · test reporté · rythme rapide · relecture de l'US à la fin ; écarts : `hotkey.rs`, `Cargo.toml` (feature du crate `windows`) ; 14 tests unitaires, suite lib verte (114) |
