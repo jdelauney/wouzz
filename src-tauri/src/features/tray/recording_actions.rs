@@ -16,9 +16,6 @@ const TOOLTIP_START_FAILED: &str =
 const TOOLTIP_FINISH_FAILED: &str =
     "Wouzz – la vidéo n'a pas pu être terminée proprement. Vérifiez le dossier Vidéos\\Wouzz.";
 
-/// Ce qu'on fait du service d'enregistrement (démarrer/arrêter, arrêter, arrêter en attendant).
-pub(super) type RecordingAction = fn(&RecordingService) -> ToggleOutcome;
-
 /// Message de l'infobulle après un échec : en français, sans chemin ni erreur brute.
 fn failure_tooltip(error: &SessionError) -> Option<&'static str> {
     match error {
@@ -34,7 +31,12 @@ fn failure_tooltip(error: &SessionError) -> Option<&'static str> {
 /// Démarrer (compte à rebours compris) ou arrêter peut durer plusieurs secondes : on le fait sur un
 /// fil à part, pour que le menu et l'icône restent réactifs. Un second appui pendant ce temps est
 /// ignoré.
-pub(super) fn run_recording_action<R: Runtime>(app: &AppHandle<R>, action: RecordingAction) {
+///
+/// L'action est ce qu'on fait du service (démarrer/arrêter, arrêter, arrêter en attendant).
+pub(super) fn run_recording_action<R: Runtime>(
+    app: &AppHandle<R>,
+    action: impl FnOnce(&RecordingService) -> ToggleOutcome + Send + 'static,
+) {
     let app = app.clone();
     thread::spawn(move || {
         perform_recording_action(&app, action);
@@ -45,7 +47,7 @@ pub(super) fn run_recording_action<R: Runtime>(app: &AppHandle<R>, action: Recor
 /// fini (la vidéo est alors finalisée). Sans effet (`Busy`) si l'icône n'est pas encore là.
 fn perform_recording_action<R: Runtime>(
     app: &AppHandle<R>,
-    action: RecordingAction,
+    action: impl FnOnce(&RecordingService) -> ToggleOutcome,
 ) -> ToggleOutcome {
     let Some(controls) = app.try_state::<MenuControls<R>>() else {
         return ToggleOutcome::Busy;

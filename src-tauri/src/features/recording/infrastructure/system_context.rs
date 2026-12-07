@@ -4,7 +4,7 @@
 use std::path::PathBuf;
 
 use windows::Win32::Graphics::Gdi::{
-    GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromPoint,
+    GetMonitorInfoW, HMONITOR, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromPoint,
 };
 use windows::Win32::System::Com::CoTaskMemFree;
 use windows::Win32::System::SystemInformation::GetLocalTime;
@@ -45,6 +45,15 @@ pub fn screen_under_cursor() -> Option<ScreenTarget> {
     let point = cursor_position()?;
     // SAFETY : appel Win32 sans pointeur à garder.
     let handle = unsafe { MonitorFromPoint(point, MONITOR_DEFAULTTONEAREST) };
+    screen_of(handle)
+}
+
+/// L'écran désigné par sa poignée ; `None` s'il n'existe plus (écran débranché depuis).
+pub fn screen_of_handle(handle: isize) -> Option<ScreenTarget> {
+    screen_of(HMONITOR(handle as *mut _))
+}
+
+fn screen_of(handle: HMONITOR) -> Option<ScreenTarget> {
     let mut info = MONITORINFO {
         cbSize: size_of::<MONITORINFO>() as u32,
         ..Default::default()

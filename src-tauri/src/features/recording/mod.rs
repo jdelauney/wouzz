@@ -23,6 +23,7 @@ pub mod domain {
     pub mod finished_video;
     pub mod notice;
     pub mod recording_state;
+    pub mod screen_memory;
     pub mod video_format;
     pub mod video_naming;
     pub mod video_rename;
@@ -41,6 +42,7 @@ pub mod infrastructure {
     pub mod microphone_open_error;
     pub mod microphone_probe;
     pub mod screen_recorder;
+    pub mod screen_watch;
     pub mod system_context;
     pub mod toast_notifier;
     pub mod video_encoding;

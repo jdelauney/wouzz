@@ -29,6 +29,7 @@ use features::recording::infrastructure::mic_warning_window::{
     MicWarningWindow, answer_mic_warning, mic_warning_kind, open_microphone_settings,
 };
 use features::recording::infrastructure::microphone_probe::WasapiProbe;
+use features::recording::infrastructure::screen_watch::ScreenWatch;
 use features::recording::infrastructure::toast_notifier::ToastNotifier;
 use features::recording::{DiskGuard, MicrophoneGate, Notifier, RecordingService, SharedRecording};
 use features::settings::SettingsService;
@@ -80,6 +81,8 @@ fn manage_recording(app: &tauri::App, notifier: &Arc<dyn Notifier>) {
             .with_microphone_gate(Arc::new(gate)),
     );
     app.manage(windows);
+    // Sert au démarrage depuis le menu de l'icône : l'écran où le curseur s'est posé en dernier.
+    app.manage(ScreenWatch::start());
     app.manage(finish);
     app.manage(warning);
 }

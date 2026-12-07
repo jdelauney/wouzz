@@ -14,7 +14,8 @@ use super::infrastructure::system_context;
 use super::session::{RecordingSession, SessionError, StartContext};
 use super::shared_recording::SharedRecording;
 use super::{
-    MicrophoneGate, Notice, Notifier, RecorderError, RecordingControls, VoiceLossKind, VoicePlan,
+    MicrophoneGate, Notice, Notifier, RecorderError, RecordingControls, ScreenTarget,
+    VoiceLossKind, VoicePlan,
 };
 
 /// Mesure de la capture, deux fois par seconde : un écran débranché se voit en moins d'une seconde.
@@ -92,7 +93,13 @@ impl RecordingService {
 
     /// Démarre l'enregistrement s'il est prêt, l'arrête s'il est en cours.
     pub fn toggle(&self) -> ToggleOutcome {
-        self.toggle_with(current_start_context)
+        self.toggle_with(|| current_start_context(None))
+    }
+
+    /// Comme `toggle`, mais un démarrage enregistre `screen` s'il est donné (menu de l'icône : le
+    /// curseur est alors sur la barre des tâches, l'écran de travail est celui retenu avant).
+    pub fn toggle_on(&self, screen: Option<ScreenTarget>) -> ToggleOutcome {
+        self.toggle_with(|| current_start_context(screen))
     }
 
     /// Comme `toggle`, avec le contexte du démarrage donné par l'appelant (lu seulement quand un
@@ -280,14 +287,16 @@ fn voice_notice(kind: VoiceLossKind) -> Notice {
     }
 }
 
-/// Ce que Windows donne maintenant : dossier Vidéos, heure locale, écran sous le curseur.
-fn current_start_context() -> Result<StartContext, SessionError> {
+/// Ce que Windows donne maintenant : dossier Vidéos, heure locale, et l'écran demandé ou, à défaut,
+/// celui du curseur.
+fn current_start_context(preferred: Option<ScreenTarget>) -> Result<StartContext, SessionError> {
     let Some(videos_root) = system_context::videos_folder() else {
         let missing = io::Error::new(io::ErrorKind::NotFound, "dossier Vidéos introuvable");
         return Err(SessionError::Folder(missing));
     };
     // L'écran se choisit ici, une seule fois : la capture, le compte à rebours et la barre le partagent.
-    let screen = system_context::screen_under_cursor()
+    let screen = preferred
+        .or_else(system_context::screen_under_cursor)
         .ok_or(SessionError::Recorder(RecorderError::Start))?;
     Ok(StartContext {
         videos_root,

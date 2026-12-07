@@ -6,6 +6,7 @@
 use crate::features::input::TypingOption;
 use crate::features::overlay::EffectsState;
 use crate::features::recording::RecordingService;
+use crate::features::recording::infrastructure::screen_watch::ScreenWatch;
 use menu_items::{
     ID_QUIT, ID_TOGGLE_EFFECTS, ID_TOGGLE_RECORDING, ID_TOGGLE_TYPING, MenuItems, toggle_label,
 };
@@ -122,7 +123,13 @@ fn handle_menu_event<R: Runtime>(
                 eprintln!("Mise à jour du menu impossible : {error}");
             }
         }
-        ID_TOGGLE_RECORDING => run_recording_action(app, RecordingService::toggle),
+        ID_TOGGLE_RECORDING => {
+            // Le curseur est sur l'icône : l'écran enregistré est celui où le créateur travaillait.
+            let screen = app
+                .try_state::<ScreenWatch>()
+                .and_then(|watch| watch.working_screen());
+            run_recording_action(app, move |service| service.toggle_on(screen));
+        }
         ID_QUIT => quit_wouzz(app, &controls.service),
         _ => {}
     }
