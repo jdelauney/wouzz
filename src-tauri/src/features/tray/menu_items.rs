@@ -16,7 +16,7 @@ const ID_TYPING_WARNING: &str = "typing_warning";
 /// Entrée grisée sous la frappe : Wouzz masque les champs de mot de passe qu'il reconnaît, pas ceux
 /// d'un terminal ou d'un bureau à distance ; le créateur doit le savoir avant de cocher.
 const LABEL_TYPING_WARNING: &str =
-    "Jamais pendant un mot de passe dans un terminal ou un bureau à distance";
+    "Décochez avant un mot de passe hors navigateur (terminal, bureau à distance, VM)";
 const LABEL_QUIT: &str = "Quitter Wouzz";
 
 /// Libellé de l'entrée qui bascule les effets, selon leur état courant.
