@@ -125,17 +125,19 @@ Classes et patrons de conception : `LiveZoom` (domaine, valeurs pures : niveau, 
 
 > US terminée quand : Ctrl + Maj + G grossit l'écran du curseur en douceur, la zone grossie suit la souris et reste cliquable, la molette règle le grossissement de 1,5 à 4 fois, et la vidéo montre le zoom comme à l'écran.
 
-- [ ] **T25 – Zoomer par Ctrl + Maj + G autour du curseur, et cliquer dans l'écran grossi** · US-009
+- [~] **T25 – Zoomer par Ctrl + Maj + G autour du curseur, et cliquer dans l'écran grossi** · US-009
   - Objectif : Ctrl + Maj + G grossit l'écran 2 fois autour du curseur, en douceur ; la zone suit la souris sans bande noire aux bords ; un clic atteint l'élément grossi visé ; un second appui revient à la normale
   - Dépend de : T23
   - Fichiers : à créer : `src-tauri/src/features/zoom/domain/live_zoom.rs`, `src-tauri/src/features/zoom/infrastructure/magnifier.rs`, `src-tauri/src/features/zoom/mod.rs` · à modifier : `src-tauri/src/lib.rs`, `src-tauri/src/startup.rs`
   - Vérification : US-009 critère 1 – Ctrl + Maj + G dans les options de Word : l'écran grossit 2 fois autour du curseur, suit la souris ; un clic sur une case grossie la coche ; coin de l'écran : pas de bande noire ; nouvel appui : retour en douceur ; Wouzz quitté pendant le zoom : écran normal
   - Tests : aucun (rythme rapide : comportement visible, scénarios `@manuel`)
+  - En pause : Q1 (votre décision)
   - Attention : **à prouver d'abord** : un clic sur l'écran grossi doit atteindre l'élément visé (`MagSetInputTransform`, qui peut exiger une application signée avec `uiAccess`). Si ce n'est pas possible sans signature, s'arrêter et rendre la main : c'est une décision de la personne (Q possible : « un clic arrête d'abord le zoom »). Toujours remettre la transformation à 1 à l'arrêt et à la sortie
 
 - [ ] **T26 – Régler le grossissement à la molette, Ctrl + Maj maintenus** · US-009
   - Objectif : zoom actif, la molette avec Ctrl + Maj fait passer de 1,5 à 4 fois par pas de 0,5, sans faire défiler l'application ; le dernier grossissement est repris au zoom suivant
   - Dépend de : T25
+  - En pause : Q1 (votre décision)
   - Fichiers : à modifier : `src-tauri/src/features/input/infrastructure/mouse_hook.rs`, `src-tauri/src/features/zoom/domain/live_zoom.rs`, `src-tauri/src/features/zoom/mod.rs`
   - Vérification : US-009 critère 2 – un cran vers l'avant à 2 fois : 2,5 fois ; à 4 fois : reste 4 ; à 1,5 vers l'arrière : reste 1,5 ; page web : ne défile pas ; molette seule : la page défile ; zoom relancé : même grossissement
   - Tests : aucun (rythme rapide : comportement visible, scénarios `@manuel`)
@@ -144,6 +146,7 @@ Classes et patrons de conception : `LiveZoom` (domaine, valeurs pures : niveau, 
 - [ ] **T27 – Voir le zoom dans la vidéo, sur l'écran du curseur, selon l'état des effets** · US-009
   - Objectif : pendant un enregistrement, la vidéo montre le zoom comme à l'écran ; le zoom suit le curseur d'un écran à l'autre ; effets coupés, il s'arrête et Ctrl + Maj + G n'a pas d'effet ; notification si le raccourci est pris
   - Dépend de : T26
+  - En pause : Q1 (votre décision)
   - Fichiers : à modifier : `src-tauri/src/features/recording/infrastructure/screen_recorder.rs`, `src-tauri/src/features/recording/infrastructure/frame_scaler.rs`, `src-tauri/src/features/recording/domain/notice.rs`, `src-tauri/src/features/zoom/infrastructure/magnifier.rs`
   - Vérification : US-009 critère 3 – enregistrer en zoomant sur une case, arrêter le zoom : la vidéo montre la case grossie puis l'écran normal, sans double grossissement ; deux écrans : le zoom suit le curseur ; effets coupés : retour à la normale, raccourci sans effet
   - Tests : aucun (rythme rapide : comportement visible, scénarios `@manuel`)
@@ -156,6 +159,10 @@ Classes et patrons de conception : `LiveZoom` (domaine, valeurs pures : niveau, 
 | Clics sur l'écran grossi impossibles sans signature (`uiAccess`) | T25 | prouvé d'abord ; sinon arrêt et décision de la personne (question en attente) |
 | Écran laissé grossi après un arrêt brutal de Wouzz | T25 | remise à 1 à l'arrêt, à la sortie et au lancement suivant |
 | Double grossissement dans la vidéo | T27 | vérifié sur une vidéo, recadrage seulement si la capture ne voit pas le zoom |
+
+## Questions en attente
+
+- [ ] Q1 · T25 · Windows ne laisse un clic atteindre l'élément grossi que si Wouzz est signé avec un certificat de code et installé dans Program Files (privilège `uiAccess`, doc Microsoft de `MagSetInputTransform`) ; sans cela, le clic part à l'endroit non grossi. Que faire du clic pendant le zoom ? · Options : un clic ramène d'abord l'écran à la normale (spec et plan modifiés, sans signature) / signer Wouzz avec uiAccess (certificat payant, installeur modifié, ne marche pas en `tauri dev`) / essayer d'abord un prototype où Wouzz replace le pointeur réel sous l'élément visé (non prouvé, le pointeur peut sauter) · Recommandé : un clic ramène d'abord l'écran à la normale · Rien mis de côté (aucun code écrit)
 
 ## Journal
 
