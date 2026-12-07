@@ -5,8 +5,8 @@
 // Pas de `MagSetInputTransform` : il exige le privilège `uiAccess` (la souris agit donc aux
 // coordonnées non grossies), c'est pourquoi le hook souris retient le clic qui arrête le zoom.
 
-use std::sync::Mutex;
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
+use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
@@ -16,11 +16,15 @@ use windows::Win32::UI::HiDpi::{
 use windows::Win32::UI::Magnification::{
     MagInitialize, MagSetFullscreenTransform, MagUninitialize,
 };
+use windows::Win32::UI::WindowsAndMessaging::{
+    GetSystemMetrics, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN,
+};
 
 use crate::features::overlay::EffectsState;
 use crate::features::overlay::infrastructure::screen::{cursor_position, monitor_bounds};
+use crate::features::recording::{Notice, Notifier};
 use crate::features::zoom::LiveZoomState;
-use crate::features::zoom::domain::live_zoom::{LiveZoom, ScreenRect};
+use crate::features::zoom::domain::live_zoom::{LiveZoom, ScreenRect, api_offsets};
 use crate::features::zoom::domain::visible_area::ZoomView;
 
 /// Cadence d'une image du zoom (environ 60 i/s), et guet du raccourci quand le zoom est au repos.
@@ -38,11 +42,15 @@ pub struct Magnifier {
 impl Magnifier {
     /// Démarre le fil ; il remet d'abord l'écran à 1 (au cas d'un arrêt brutal précédent).
     /// `effects` : effets coupés, le zoom s'arrête (retour en douceur) et le raccourci n'allume rien.
-    pub fn start(state: LiveZoomState, effects: EffectsState) -> std::result::Result<Self, String> {
+    pub fn start(
+        state: LiveZoomState,
+        effects: EffectsState,
+        notifier: Arc<dyn Notifier>,
+    ) -> std::result::Result<Self, String> {
         let (stop, stopped) = mpsc::channel();
         let thread = thread::Builder::new()
             .name("magnifier".to_string())
-            .spawn(move || run(&state, &effects, &stopped))
+            .spawn(move || run(&state, &effects, notifier.as_ref(), &stopped))
             .map_err(|error| error.to_string())?;
         Ok(Self {
             stop,
@@ -104,19 +112,104 @@ impl Drop for MagSession {
     }
 }
 
-/// Corps du fil : suit l'état du zoom, fait avancer le fondu et applique la transformation.
-fn run(state: &LiveZoomState, effects: &EffectsState, stopped: &Receiver<()>) {
+/// Ce que le fil fait avancer à chaque image : le zoom, et l'API Magnification quand elle est ouverte.
+struct Driver<'a> {
+    state: &'a LiveZoomState,
+    effects: &'a EffectsState,
+    notifier: &'a dyn Notifier,
+    zoom: LiveZoom,
+    session: Option<MagSession>,
+}
+
+impl Driver<'_> {
+    /// Une image : suit l'état du zoom, fait avancer le fondu, puis affiche l'image ou se met au repos.
+    fn step(&mut self, elapsed: Duration) {
+        if !self.effects.is_active() {
+            // Effets coupés : le zoom s'arrête, le fondu ramène l'écran à la normale.
+            self.state.stop_if_active();
+        }
+        self.zoom.set_target(self.state.target_level());
+        self.zoom.set_zooming(self.state.is_on());
+        if !self.zoom.is_at_rest() {
+            self.zoom.advance(elapsed.as_secs_f32());
+        }
+        if self.zoom.is_at_rest() {
+            self.session = None;
+            self.state.publish_shown(None);
+        } else if !self.show_frame() {
+            self.give_up();
+        }
+    }
+
+    /// L'écran ne peut pas être grossi : le zoom s'arrête (le clic ne sera plus retenu) et le créateur
+    /// en est prévenu une fois.
+    fn give_up(&mut self) {
+        self.state.stop_if_active();
+        self.state.publish_shown(None);
+        self.session = None;
+        self.zoom = LiveZoom::new(self.state.target_level());
+        self.notifier.notify(Notice::ZoomUnavailable);
+    }
+
+    /// Applique l'image courante du zoom (ouvre l'API au besoin) et la publie pour l'enregistrement.
+    /// `false` si Windows la refuse. L'écran est celui du curseur, recalculé à chaque image : le zoom
+    /// le suit d'un écran à l'autre.
+    fn show_frame(&mut self) -> bool {
+        if self.session.is_none() {
+            match MagSession::open() {
+                Ok(opened) => self.session = Some(opened),
+                Err(reason) => {
+                    eprintln!("zoom en direct indisponible : {reason}");
+                    return false;
+                }
+            }
+        }
+        let Some(screen) = cursor_screen() else {
+            // Curseur introuvable (bureau verrouillé) : on garde l'image précédente.
+            return true;
+        };
+        let frame = self.zoom.frame(screen.0, screen.1);
+        // La vue publiée reste en pixels du bureau ; seule l'API reçoit les décalages convertis.
+        let (offset_x, offset_y) = api_offsets(frame, virtual_screen_origin());
+        let applied = self
+            .session
+            .as_ref()
+            .is_some_and(|open| open.apply(frame.level, offset_x, offset_y));
+        if applied {
+            self.state.publish_shown(Some(ZoomView {
+                frame,
+                screen: screen.1,
+            }));
+        } else {
+            eprintln!("zoom en direct : Windows a refusé la transformation");
+        }
+        applied
+    }
+}
+
+/// Corps du fil : une image toutes les 16 ms (30 ms au repos) jusqu'à la demande d'arrêt.
+fn run(
+    state: &LiveZoomState,
+    effects: &EffectsState,
+    notifier: &dyn Notifier,
+    stopped: &Receiver<()>,
+) {
     let _guard = StopOnExit(state);
     // Les positions du curseur sont en pixels réels de chaque écran seulement si le fil connaît l'échelle.
     // SAFETY : réglage du fil courant, sans pointeur.
     unsafe { SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
     // Un arrêt brutal précédent a pu laisser l'écran grossi : on le remet à 1 (la fermeture le fait).
     drop(MagSession::open());
-    let mut zoom = LiveZoom::new(state.target_level());
-    let mut session: Option<MagSession> = None;
+    let mut driver = Driver {
+        state,
+        effects,
+        notifier,
+        zoom: LiveZoom::new(state.target_level()),
+        session: None,
+    };
     let mut last = Instant::now();
     loop {
-        let wait = if session.is_some() {
+        let wait = if driver.session.is_some() {
             FRAME_INTERVAL
         } else {
             IDLE_INTERVAL
@@ -126,61 +219,19 @@ fn run(state: &LiveZoomState, effects: &EffectsState, stopped: &Receiver<()>) {
         }
         let elapsed = last.elapsed();
         last = Instant::now();
-        if !effects.is_active() {
-            // Effets coupés : le zoom s'arrête, le fondu ramène l'écran à la normale.
-            state.stop_if_active();
-        }
-        zoom.set_target(state.target_level());
-        zoom.set_zooming(state.is_on());
-        if !zoom.is_at_rest() {
-            zoom.advance(elapsed.as_secs_f32());
-        }
-        if zoom.is_at_rest() {
-            session = None;
-            state.publish_shown(None);
-            continue;
-        }
-        if !show_frame(&zoom, &mut session, state) {
-            // L'écran ne peut pas être grossi : le zoom s'arrête, le clic ne sera plus retenu.
-            state.stop_if_active();
-            state.publish_shown(None);
-            session = None;
-            zoom = LiveZoom::new(state.target_level());
-        }
+        driver.step(elapsed);
     }
 }
 
-/// Applique l'image courante du zoom (ouvre l'API au besoin) et la publie pour l'enregistrement.
-/// `false` si Windows la refuse. L'écran est celui du curseur, recalculé à chaque image : le zoom
-/// le suit d'un écran à l'autre. Les décalages sont en pixels du bureau (négatifs à gauche de
-/// l'écran principal, que l'API accepte) : à vérifier sur deux écrans au test groupé.
-fn show_frame(zoom: &LiveZoom, session: &mut Option<MagSession>, state: &LiveZoomState) -> bool {
-    if session.is_none() {
-        match MagSession::open() {
-            Ok(opened) => *session = Some(opened),
-            Err(reason) => {
-                eprintln!("zoom en direct indisponible : {reason}");
-                return false;
-            }
-        }
+/// Coin haut-gauche du bureau virtuel (tous les écrans), en pixels : l'origine dont l'API a besoin.
+fn virtual_screen_origin() -> (i32, i32) {
+    // SAFETY : appel Win32 sans pointeur, sans état.
+    unsafe {
+        (
+            GetSystemMetrics(SM_XVIRTUALSCREEN),
+            GetSystemMetrics(SM_YVIRTUALSCREEN),
+        )
     }
-    let Some(screen) = cursor_screen() else {
-        // Curseur introuvable (bureau verrouillé) : on garde l'image précédente.
-        return true;
-    };
-    let frame = zoom.frame(screen.0, screen.1);
-    let applied = session
-        .as_ref()
-        .is_some_and(|open| open.apply(frame.level, frame.offset_x, frame.offset_y));
-    if applied {
-        state.publish_shown(Some(ZoomView {
-            frame,
-            screen: screen.1,
-        }));
-    } else {
-        eprintln!("zoom en direct : Windows a refusé la transformation");
-    }
-    applied
 }
 
 /// Position du curseur et écran qui la porte, en pixels du bureau.

@@ -22,6 +22,8 @@ pub enum Notice {
     MicrophoneLost,
     /// La voix n'a pas pu démarrer (micro absent ou refusé, encodeur) : la vidéo part sans voix.
     VoiceUnavailable,
+    /// Windows refuse le zoom (grossissement de l'écran) : il ne s'allume pas.
+    ZoomUnavailable,
 }
 
 impl Notice {
@@ -35,6 +37,7 @@ impl Notice {
             Self::CaptureStopped => "Enregistrement arrêté",
             Self::MicrophoneLost => "Micro débranché",
             Self::VoiceUnavailable => "Enregistrement sans voix",
+            Self::ZoomUnavailable => "Zoom indisponible",
         }
     }
 
@@ -67,6 +70,9 @@ impl Notice {
             Self::VoiceUnavailable => {
                 "La voix ne peut pas être enregistrée. L'enregistrement continue, sans voix."
             }
+            Self::ZoomUnavailable => {
+                "Windows ne permet pas de grossir l'écran pour le moment. Le zoom ne s'est pas allumé ; le reste de Wouzz continue."
+            }
         }
     }
 }
@@ -75,7 +81,7 @@ impl Notice {
 mod tests {
     use super::*;
 
-    const ALL: [Notice; 9] = [
+    const ALL: [Notice; 10] = [
         Notice::DiskFullAtStart,
         Notice::DiskFullStopped,
         Notice::HotkeyTaken,
@@ -85,6 +91,7 @@ mod tests {
         Notice::CaptureStopped,
         Notice::MicrophoneLost,
         Notice::VoiceUnavailable,
+        Notice::ZoomUnavailable,
     ];
 
     #[test]

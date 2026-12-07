@@ -133,6 +133,19 @@ impl LiveZoom {
     }
 }
 
+/// Décalages à donner à `MagSetFullscreenTransform` pour une vue dont le coin haut-gauche est en
+/// pixels du bureau. La doc Microsoft (Remarks) : « to position the upper-left corner of the magnified
+/// view to the left of the primary monitor, the offsets must be adjusted by the upper-left corner of
+/// the virtual screen and the magnification factor being applied » ; son exemple retire
+/// `(int)(virtualscreen.left / magVal)` (idem pour le haut). Troncature vers zéro, comme le `(int)` du C.
+pub fn api_offsets(frame: ZoomFrame, virtual_origin: (i32, i32)) -> (i32, i32) {
+    let adjust = |offset: i32, origin: i32| offset - (origin as f32 / frame.level) as i32;
+    (
+        adjust(frame.offset_x, virtual_origin.0),
+        adjust(frame.offset_y, virtual_origin.1),
+    )
+}
+
 /// Début de la zone visible sur un axe : centrée sur le curseur, puis ramenée dans `[start, end)`.
 /// L'arrondi vers le bas ne sort jamais la zone de l'écran.
 fn visible_origin(cursor: i32, start: i32, end: i32, level: f32) -> i32 {
@@ -202,6 +215,21 @@ mod tests {
         assert_eq!((frame.offset_x, frame.offset_y), (2880, 540));
         let frame = zoom.frame((1920, 0), right_screen);
         assert_eq!((frame.offset_x, frame.offset_y), (1920, 0));
+    }
+
+    #[test]
+    fn api_offsets_follow_the_microsoft_multi_monitor_example() {
+        let frame = ZoomFrame {
+            level: 2.0,
+            offset_x: -1500,
+            offset_y: -100,
+        };
+        // Écran principal à droite d'un écran de 1920 px, et 200 px au-dessus : origine (-1920, -200).
+        assert_eq!(api_offsets(frame, (-1920, -200)), (-540, 0));
+        // Division tronquée vers zéro, comme `(int)` en C : -1921 / 2 = -960,5 -> -960.
+        assert_eq!(api_offsets(frame, (-1921, 0)).0, -540);
+        // Un seul écran (ou écran principal en haut à gauche) : rien ne change.
+        assert_eq!(api_offsets(frame, (0, 0)), (-1500, -100));
     }
 
     #[test]

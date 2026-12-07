@@ -36,6 +36,7 @@ pub mod infrastructure {
     pub mod finish_commands;
     pub mod finish_window;
     pub mod frame_scaler;
+    pub mod frame_writer;
     pub mod mic_level;
     pub mod mic_warning_window;
     pub mod microphone;

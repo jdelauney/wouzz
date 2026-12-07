@@ -43,6 +43,9 @@ impl HeldButton {
 #[derive(Clone, Debug)]
 pub struct LiveZoomState {
     is_on: Arc<AtomicBool>,
+    /// Vrai tant que l'écran est grossi (fondu de retour compris) : un clic y reste retenu même si
+    /// `is_on` est déjà retombé.
+    is_magnified: Arc<AtomicBool>,
     /// Boutons dont l'appui a été retenu : leur relâchement le sera aussi.
     held_buttons: Arc<AtomicU8>,
     /// Grossissement visé (`f32` rangé en bits), gardé d'un zoom à l'autre jusqu'à la fermeture.
@@ -58,6 +61,7 @@ impl Default for LiveZoomState {
     fn default() -> Self {
         Self {
             is_on: Arc::default(),
+            is_magnified: Arc::default(),
             held_buttons: Arc::default(),
             target_bits: Arc::new(AtomicU32::new(DEFAULT_LEVEL.to_bits())),
             wheel_remainder: Arc::default(),
@@ -98,6 +102,8 @@ impl LiveZoomState {
 
     /// Publié par le fil du grossissement à chaque image affichée ; `None` quand l'écran est normal.
     pub fn publish_shown(&self, view: Option<ZoomView>) {
+        let is_magnified = view.is_some_and(|shown| shown.frame.level > 1.0);
+        self.is_magnified.store(is_magnified, Ordering::Relaxed);
         *self.shown.lock().unwrap_or_else(PoisonError::into_inner) = view;
     }
 
@@ -117,14 +123,20 @@ impl LiveZoomState {
         }
     }
 
-    /// Règle du hook souris, à l'appui d'un bouton : zoom actif, le clic arrête le zoom et n'est pas
-    /// transmis (`true`) ; sinon il passe. Aucun verrou, aucune attente.
+    /// Règle du hook souris, à l'appui d'un bouton : zoom actif ou écran encore grossi (fondu de
+    /// retour), le clic n'est pas transmis (`true`) et arrête le zoom s'il tournait ; sinon il passe.
+    /// Aucun verrou, aucune attente.
     pub fn swallow_press(&self, button: HeldButton) -> bool {
-        if !self.stop_if_active() {
-            return false;
+        let was_on = self.stop_if_active();
+        if was_on || self.is_magnified.load(Ordering::Relaxed) {
+            self.held_buttons.fetch_or(button.bit(), Ordering::Relaxed);
+            true
+        } else {
+            // Un appui transmis : un relâchement retenu jamais arrivé ne doit pas en retenir un autre.
+            self.held_buttons
+                .fetch_and(!button.bit(), Ordering::Relaxed);
+            false
         }
-        self.held_buttons.fetch_or(button.bit(), Ordering::Relaxed);
-        true
     }
 
     /// Règle du hook souris, au relâchement : `true` s'il suit un appui retenu (l'application n'a
@@ -169,6 +181,48 @@ mod tests {
         assert!(state.swallow_press(HeldButton::Left));
         assert!(!state.is_on());
         assert!(state.swallow_release(HeldButton::Left));
+        assert!(!state.swallow_release(HeldButton::Left));
+    }
+
+    fn view_at(level: f32) -> ZoomView {
+        use domain::live_zoom::{ScreenRect, ZoomFrame};
+        ZoomView {
+            frame: ZoomFrame {
+                level,
+                offset_x: 0,
+                offset_y: 0,
+            },
+            screen: ScreenRect {
+                left: 0,
+                top: 0,
+                right: 100,
+                bottom: 100,
+            },
+        }
+    }
+
+    #[test]
+    fn a_press_during_the_fade_back_is_kept_with_its_release() {
+        let state = LiveZoomState::default();
+        state.toggle_if(true);
+        state.publish_shown(Some(view_at(1.4)));
+        // Le premier clic arrête le zoom ; le second tombe pendant le fondu de retour.
+        assert!(state.swallow_press(HeldButton::Left));
+        assert!(state.swallow_release(HeldButton::Left));
+        assert!(state.swallow_press(HeldButton::Left));
+        assert!(state.swallow_release(HeldButton::Left));
+        // Écran revenu à la normale : le clic passe.
+        state.publish_shown(None);
+        assert!(!state.swallow_press(HeldButton::Left));
+    }
+
+    #[test]
+    fn a_passed_press_clears_a_kept_release_that_never_came() {
+        let state = LiveZoomState::default();
+        state.toggle_if(true);
+        assert!(state.swallow_press(HeldButton::Left));
+        // Le relâchement n'est jamais arrivé ; l'écran est normal, l'appui suivant passe.
+        assert!(!state.swallow_press(HeldButton::Left));
         assert!(!state.swallow_release(HeldButton::Left));
     }
 

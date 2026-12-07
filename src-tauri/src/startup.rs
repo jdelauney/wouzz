@@ -12,10 +12,12 @@ use crate::features::input::{ClickEvent, KeyEvent};
 use crate::features::overlay::domain::ring::Ring;
 use crate::features::overlay::infrastructure::overlay_window::{Feeds, OverlayWindow};
 use crate::features::overlay::{AnnotationsState, EffectsState, SpotlightState};
+use crate::features::recording::infrastructure::toast_notifier::ToastNotifier;
 use crate::features::recording::{Notice, Notifier};
 use crate::features::tray::{MenuCaptureGuard, StartupStatus};
 use crate::features::zoom::LiveZoomState;
 use crate::features::zoom::infrastructure::magnifier::Magnifier;
+use std::sync::Arc;
 use std::sync::mpsc::{self, Sender};
 use tauri::Manager;
 
@@ -83,7 +85,8 @@ fn start_mouse_hook(
 /// Fil du zoom en direct. Sans lui, Ctrl + Maj + G n'a aucun effet (voir `toggle_zoom`) mais le reste
 /// continue : seule la raison technique est écrite dans le journal.
 fn start_magnifier(app: &tauri::App, zoom: LiveZoomState, effects: EffectsState) {
-    match Magnifier::start(zoom, effects) {
+    let notifier = Arc::new(ToastNotifier::new(app.handle().clone()));
+    match Magnifier::start(zoom, effects, notifier) {
         Ok(magnifier) => {
             app.manage(magnifier);
         }
