@@ -20,10 +20,11 @@ use windows_capture::settings::{
 
 use super::frame_writer::{CaptureJob, FrameWriter, VoiceLink, log_failure};
 use super::microphone::VoiceThread;
+use super::system_sound::SystemSoundThread;
 use crate::features::recording::domain::av_clock::{AvClock, VOICE_SAMPLE_RATE};
 use crate::features::recording::domain::video_format::{FRAME_RATE, VideoFormat};
 use crate::features::recording::{
-    Recorder, RecorderError, ScreenTarget, SharedClock, VoiceLossKind,
+    Recorder, RecorderError, ScreenTarget, SharedClock, SystemSoundOption, VoiceLossKind,
 };
 use crate::features::zoom::LiveZoomState;
 use crate::features::zoom::domain::live_zoom::ScreenRect;
@@ -40,6 +41,10 @@ type Capture = windows_capture::capture::CaptureControl<FrameWriter, BoxError>;
 pub struct ScreenRecorder {
     capture: Option<Capture>,
     voice: Option<VoiceThread>,
+    /// Le son du PC de la vidéo en cours, s'il est capté.
+    system_sound: Option<SystemSoundThread>,
+    /// La case « Son du PC » du menu, lue au démarrage de chaque enregistrement.
+    system_sound_option: SystemSoundOption,
     /// Faux après « Enregistrer sans voix » : le micro n'est alors pas ouvert.
     is_voice_enabled: bool,
     /// Le zoom en direct, dont la vidéo reprend la zone affichée.
@@ -47,10 +52,12 @@ pub struct ScreenRecorder {
 }
 
 impl ScreenRecorder {
-    pub fn new(zoom: LiveZoomState) -> Self {
+    pub fn new(zoom: LiveZoomState, system_sound_option: SystemSoundOption) -> Self {
         Self {
             capture: None,
             voice: None,
+            system_sound: None,
+            system_sound_option,
             is_voice_enabled: true,
             zoom,
         }
@@ -59,17 +66,23 @@ impl ScreenRecorder {
 
 /// Ouvre le micro par défaut et prépare son lien avec la capture. Sans micro exploitable, la
 /// vidéo part sans voix : le créateur en a déjà été averti avant le compte à rebours.
-fn open_voice() -> Option<(VoiceThread, VoiceLink)> {
+fn open_voice(
+    with_system_sound: bool,
+) -> Option<(VoiceThread, Option<SystemSoundThread>, VoiceLink)> {
     let clock: SharedClock = Arc::new(Mutex::new(AvClock::new(VOICE_SAMPLE_RATE)));
     let thread = VoiceThread::open(Arc::clone(&clock)).ok()?;
     let sink_port = thread.sink_port()?;
-    let loss = thread.loss.clone();
+    // Sans sortie son exploitable, la voix part seule (le voyant et la notification : T31).
+    let system = with_system_sound
+        .then(|| SystemSoundThread::open(Arc::clone(&clock)).ok())
+        .flatten();
     let link = VoiceLink {
         clock,
         sink_port,
-        loss,
+        loss: thread.loss.clone(),
+        system: system.as_ref().map(SystemSoundThread::track),
     };
-    Some((thread, link))
+    Some((thread, system, link))
 }
 
 /// L'écran enregistré, en pixels du bureau (même repère que le zoom en direct).
@@ -103,10 +116,14 @@ impl Recorder for ScreenRecorder {
         }
         keep_com_alive();
         let monitor = Monitor::from_raw_hmonitor(screen.handle as *mut c_void);
-        let (voice, link) = if self.is_voice_enabled {
-            open_voice().unzip()
+        let opened = if self.is_voice_enabled {
+            open_voice(self.system_sound_option.is_enabled())
         } else {
-            (None, None)
+            None
+        };
+        let (voice, system, link) = match opened {
+            Some((voice, system, link)) => (Some(voice), system, Some(link)),
+            None => (None, None, None),
         };
         let job = CaptureJob {
             file,
@@ -122,6 +139,7 @@ impl Recorder for ScreenRecorder {
         })?;
         self.capture = Some(capture);
         self.voice = voice;
+        self.system_sound = system;
         Ok(())
     }
 
@@ -130,6 +148,9 @@ impl Recorder for ScreenRecorder {
         // La voix s'arrête d'abord : plus aucun son n'arrive quand on clôt l'encodeur.
         if let Some(voice) = self.voice.take() {
             voice.stop();
+        }
+        if let Some(system) = self.system_sound.take() {
+            system.stop();
         }
         let writer = capture.callback();
         let ended_alone = capture.is_finished();

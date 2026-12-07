@@ -13,8 +13,9 @@ use windows_capture::graphics_capture_api::InternalCaptureControl;
 use super::frame_scaler::{SourceImage, scale_region_flipped};
 use super::microphone::SinkPort;
 use super::video_encoding::{EncoderSink, SharedEncoder, create_encoder, lock_encoder};
+use crate::features::recording::domain::audio_mix::SharedTrack;
 use crate::features::recording::domain::video_format::VideoSize;
-use crate::features::recording::{SharedClock, VoiceLoss, VoiceLossKind};
+use crate::features::recording::{AudioSink, MixingSink, SharedClock, VoiceLoss, VoiceLossKind};
 use crate::features::zoom::LiveZoomState;
 use crate::features::zoom::domain::live_zoom::ScreenRect;
 use crate::features::zoom::domain::visible_area::{PixelRect, visible_region};
@@ -27,6 +28,8 @@ pub(super) struct VoiceLink {
     pub(super) clock: SharedClock,
     pub(super) sink_port: SinkPort,
     pub(super) loss: VoiceLoss,
+    /// Le son du PC, à mélanger à la voix ; `None` si la case est décochée ou la sortie son absente.
+    pub(super) system: Option<SharedTrack>,
 }
 
 /// La capture (Windows Graphics Capture) voit-elle déjà le grossissement plein écran de l'API
@@ -125,11 +128,16 @@ impl GraphicsCaptureApiHandler for FrameWriter {
         let (encoder, voice) = create_encoder_or_silent(&job)?;
         let encoder: SharedEncoder = Arc::new(Mutex::new(Some(encoder)));
         let clock = voice.map(|link| {
-            let sink = EncoderSink {
+            let sink: Box<dyn AudioSink> = Box::new(EncoderSink {
                 encoder: Arc::clone(&encoder),
+            });
+            // Avec le son du PC, la voix passe d'abord par le mélange.
+            let sink = match &link.system {
+                Some(track) => Box::new(MixingSink::new(sink, Arc::clone(track))),
+                None => sink,
             };
             // Le fil de la voix attend ce dépôt pour commencer à lire le micro.
-            let _ = link.sink_port.send(Box::new(sink));
+            let _ = link.sink_port.send(sink);
             Arc::clone(&link.clock)
         });
         Ok(Self {

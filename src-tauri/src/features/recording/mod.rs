@@ -9,21 +9,25 @@ pub use domain::av_clock::AvClock;
 pub use domain::finished_video::{FinishedVideo, VideoState};
 pub use domain::notice::Notice;
 pub use domain::recording_state::{DiskLimits, RecordingState};
+pub use domain::system_sound_option::SystemSoundOption;
 pub use domain::video_naming::LocalMoment;
 pub use microphone_gate::{
     MicChoice, MicStatus, MicrophoneGate, MicrophoneProbe, MicrophonePrompt, VoicePlan,
 };
+pub use mixing_sink::MixingSink;
 pub use recording_service::{RecordingService, StopAction, ToggleOutcome};
 pub use session::{RecordingSession, SessionError, StartContext};
 pub use shared_recording::SharedRecording;
 pub use voice_feed::{SharedClock, VoiceFeed, VoiceLoss, wait_for_sink};
 
 pub mod domain {
+    pub mod audio_mix;
     pub mod av_clock;
     pub mod finished_video;
     pub mod notice;
     pub mod recording_state;
     pub mod screen_memory;
+    pub mod system_sound_option;
     pub mod video_format;
     pub mod video_naming;
     pub mod video_rename;
@@ -45,6 +49,7 @@ pub mod infrastructure {
     pub mod screen_recorder;
     pub mod screen_watch;
     pub mod system_context;
+    pub mod system_sound;
     pub mod toast_notifier;
     pub mod video_encoding;
     pub mod video_folder;
@@ -56,6 +61,7 @@ pub mod disk_guard;
 pub mod finish;
 pub mod finish_errors;
 pub mod microphone_gate;
+pub mod mixing_sink;
 pub mod recording_service;
 pub mod session;
 pub mod shared_recording;

@@ -58,6 +58,11 @@ impl AvClock {
         self.origin.get_or_insert(frame_qpc);
     }
 
+    /// Instant QPC de la première image ; `None` tant qu'aucune image n'est arrivée.
+    pub fn origin(&self) -> Option<i64> {
+        self.origin
+    }
+
     /// Position de cette image dans la vidéo (100 ns depuis l'origine) ; `None` avant l'origine.
     pub fn video_position(&self, frame_qpc: i64) -> Option<i64> {
         self.origin.map(|origin| frame_qpc - origin)

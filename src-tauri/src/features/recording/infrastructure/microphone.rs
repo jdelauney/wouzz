@@ -13,7 +13,7 @@ use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
 use wasapi::{
-    AudioCaptureClient, AudioClient, DeviceEnumerator, Direction, Handle, Role, SampleType,
+    AudioCaptureClient, AudioClient, Device, DeviceEnumerator, Direction, Handle, Role, SampleType,
     StreamMode, WasapiError, WaveFormat, initialize_mta,
 };
 
@@ -63,6 +63,12 @@ impl WasapiMicrophone {
             .or_else(|_| {
                 enumerator.get_default_device_for_role(Direction::Capture, Role::Console)
             })?;
+        Self::open_on(&device)
+    }
+
+    /// Ouvre ce périphérique en capture 48 kHz stéréo 16 bits. Sur une sortie son (périphérique de
+    /// rendu), WASAPI en fait une capture « loopback » : c'est ce que le son du PC utilise.
+    pub(super) fn open_on(device: &Device) -> Result<Self, WasapiError> {
         let device_name = device.get_friendlyname().unwrap_or_default();
         let mut client = device.get_iaudioclient()?;
         let format = WaveFormat::new(

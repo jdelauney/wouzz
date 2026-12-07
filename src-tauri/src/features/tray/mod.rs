@@ -5,10 +5,11 @@
 
 use crate::features::input::TypingOption;
 use crate::features::overlay::EffectsState;
-use crate::features::recording::RecordingService;
 use crate::features::recording::infrastructure::screen_watch::ScreenWatch;
+use crate::features::recording::{RecordingService, SystemSoundOption};
 use menu_items::{
-    ID_QUIT, ID_TOGGLE_EFFECTS, ID_TOGGLE_RECORDING, ID_TOGGLE_TYPING, MenuItems, toggle_label,
+    ID_QUIT, ID_TOGGLE_EFFECTS, ID_TOGGLE_RECORDING, ID_TOGGLE_SYSTEM_SOUND, ID_TOGGLE_TYPING,
+    MenuItems, toggle_label,
 };
 use recording_actions::{quit_wouzz, run_recording_action};
 use tauri::menu::{Menu, MenuEvent};
@@ -55,10 +56,11 @@ fn tooltip(status: StartupStatus) -> &'static str {
     }
 }
 
-/// Ce que le menu change : les effets, l'option de frappe, l'enregistrement, et leurs entrées.
+/// Ce que le menu change : les effets, l'option de frappe, le son du PC, l'enregistrement, et leurs entrées.
 struct MenuControls<R: Runtime> {
     effects: EffectsState,
     typing: TypingOption,
+    system_sound: SystemSoundOption,
     service: RecordingService,
     base_tooltip: &'static str,
     items: MenuItems<R>,
@@ -69,13 +71,20 @@ struct MenuControls<R: Runtime> {
 pub fn start<R: Runtime>(app: &AppHandle<R>, status: StartupStatus) -> tauri::Result<()> {
     let effects = app.state::<EffectsState>().inner().clone();
     let typing = app.state::<TypingOption>().inner().clone();
+    let system_sound = app.state::<SystemSoundOption>().inner().clone();
     let service = app.state::<RecordingService>().inner().clone();
-    let items = MenuItems::new(app, effects.is_active(), typing.is_enabled())?;
+    let items = MenuItems::new(
+        app,
+        effects.is_active(),
+        typing.is_enabled(),
+        system_sound.is_enabled(),
+    )?;
     let menu = items.menu(app)?;
     // Les contrôles restent dans l'état de l'app : la barre d'enregistrement passe par eux aussi.
     app.manage(MenuControls {
         effects,
         typing,
+        system_sound,
         service,
         base_tooltip: tooltip(status),
         items,
@@ -120,6 +129,13 @@ fn handle_menu_event<R: Runtime>(
             // La case se coche d'elle-même au clic ; on la recale sur l'état en mémoire, qui fait foi.
             let is_enabled = controls.typing.toggle();
             if let Err(error) = controls.items.typing.set_checked(is_enabled) {
+                eprintln!("Mise à jour du menu impossible : {error}");
+            }
+        }
+        ID_TOGGLE_SYSTEM_SOUND => {
+            // Lue au démarrage de l'enregistrement suivant ; la case se recale sur l'état en mémoire.
+            let is_enabled = controls.system_sound.toggle();
+            if let Err(error) = controls.items.system_sound.set_checked(is_enabled) {
                 eprintln!("Mise à jour du menu impossible : {error}");
             }
         }

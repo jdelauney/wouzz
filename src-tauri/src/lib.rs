@@ -32,7 +32,9 @@ use features::recording::infrastructure::mic_warning_window::{
 use features::recording::infrastructure::microphone_probe::WasapiProbe;
 use features::recording::infrastructure::screen_watch::ScreenWatch;
 use features::recording::infrastructure::toast_notifier::ToastNotifier;
-use features::recording::{DiskGuard, MicrophoneGate, Notifier, RecordingService, SharedRecording};
+use features::recording::{
+    DiskGuard, MicrophoneGate, Notifier, RecordingService, SharedRecording, SystemSoundOption,
+};
 use features::settings::SettingsService;
 use features::settings::infrastructure::mic_check as mic;
 use features::settings::infrastructure::onboarding_window::{
@@ -74,7 +76,10 @@ fn manage_recording(app: &tauri::App, notifier: &Arc<dyn Notifier>) {
     let windows = ControlWindows::new(app.handle().clone());
     // L'état du zoom est posé par `start_inputs_and_overlay`, avant ceci.
     let zoom = app.state::<LiveZoomState>().inner().clone();
-    let shared = SharedRecording::for_screen(guard, zoom);
+    // Décochée à chaque lancement ; le menu de l'icône la change, l'enregistreur la lit au démarrage.
+    let system_sound = SystemSoundOption::default();
+    app.manage(system_sound.clone());
+    let shared = SharedRecording::for_screen(guard, zoom, system_sound);
     // Avant le compte à rebours, un micro absent ou refusé par Windows s'annonce dans la fenêtre « mic-warning ».
     let warning = MicWarningWindow::new(windows.clone());
     let gate = MicrophoneGate::new(Arc::new(WasapiProbe), Arc::new(warning.clone()));

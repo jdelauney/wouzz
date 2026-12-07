@@ -122,7 +122,7 @@ Classes et patrons de conception : `AudioMix` (domaine, valeurs pures) · `Syste
 
 > US terminée quand : « Son du PC » coché, la vidéo fait entendre la voix et le son du PC, calés sur l'image, la voix restant compréhensible ; décoché (par défaut), rien du PC n'y entre.
 
-- [ ] **T30 – Cocher « Son du PC » et l'entendre dans la vidéo, mélangé à la voix** · US-014
+- [x] **T30 – Cocher « Son du PC » et l'entendre dans la vidéo, mélangé à la voix** · US-014
   - Objectif : la case « Son du PC » du menu de l'icône, décochée au lancement ; cochée au démarrage, la vidéo contient le son du PC mélangé à la voix, baissé quand elle parle, calé sur l'image ; décochée, rien du PC n'y entre
   - Dépend de : — (T14 à T16 terminées)
   - Fichiers : à créer : `src-tauri/src/features/recording/domain/audio_mix.rs`, `src-tauri/src/features/recording/infrastructure/system_sound.rs`, `src-tauri/tests/audio_mix.rs` · à modifier : `src-tauri/src/features/recording/voice_feed.rs`, `src-tauri/src/features/recording/infrastructure/screen_recorder.rs`, `src-tauri/src/features/tray/menu_items.rs`, `src-tauri/src/features/tray/mod.rs`
@@ -151,3 +151,4 @@ Classes et patrons de conception : `AudioMix` (domaine, valeurs pures) · `Syste
 | Date | Tâche | Commit | Remarque (écart, limite connue, idée pour plus tard) |
 |---|---|---|---|
 | 2026-12-07 | — | — | plan validé ; avertissements gardés : T30 (7 fichiers dont les tests) et T31 (5 fichiers) |
+| 2026-12-07 | T30 | feat(T30): mélange le son du PC à la voix dans la vidéo | mode autonome · test reporté · rythme rapide · relecture de l'US à la fin ; écarts : mélange par un `MixingSink` enveloppant l'encodeur (`voice_feed.rs` intact), 17 fichiers au lieu de 7 (`mixing_sink.rs`, `system_sound_option.rs` créés ; `av_clock.rs`, `microphone.rs`, `frame_writer.rs`, `shared_recording.rs`, `lib.rs` modifiés) ; choix à confirmer : son du PC capté seulement si le micro s'ouvre (cas sans voix en T31), seuil de voix ≈ -30 dBFS, gain 0,5, maintien 300 ms, limiteur doux à 80 % ; limite : loopback réel à écouter au test groupé, écho avec haut-parleurs ; 6 tests d'intégration, suite verte (lib 142) |

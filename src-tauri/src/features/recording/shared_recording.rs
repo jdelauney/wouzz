@@ -4,10 +4,10 @@
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, TryLockError};
 
 use super::Recorder;
-use super::VoiceLossKind;
 use super::disk_guard::DiskGuard;
 use super::infrastructure::screen_recorder::ScreenRecorder;
 use super::session::RecordingSession;
+use super::{SystemSoundOption, VoiceLossKind};
 use crate::features::zoom::LiveZoomState;
 
 #[derive(Clone)]
@@ -15,9 +15,13 @@ pub struct SharedRecording(Arc<Mutex<RecordingSession>>);
 
 impl SharedRecording {
     /// Session branchée sur l'écran de Windows, avec la surveillance de l'espace disque ; la vidéo
-    /// reprend la zone du zoom en direct.
-    pub fn for_screen(disk_guard: DiskGuard, zoom: LiveZoomState) -> Self {
-        let session = RecordingSession::new(Box::new(ScreenRecorder::new(zoom)));
+    /// reprend la zone du zoom en direct, et l'option « Son du PC » est lue à chaque démarrage.
+    pub fn for_screen(
+        disk_guard: DiskGuard,
+        zoom: LiveZoomState,
+        system_sound: SystemSoundOption,
+    ) -> Self {
+        let session = RecordingSession::new(Box::new(ScreenRecorder::new(zoom, system_sound)));
         Self::from_session(session.with_disk_guard(disk_guard))
     }
 
