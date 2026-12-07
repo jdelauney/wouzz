@@ -39,6 +39,7 @@ Tâche à reprendre : **T22 – Mettre en ligne la première version** (⬜ à f
 | enregistrer-une-video | US-005 – Ajouter la voix du micro | Indispensable | 3 | 3/3 | [enregistrer-une-video/US-005-ajouter-la-voix-du-micro.md](enregistrer-une-video/US-005-ajouter-la-voix-du-micro.md) |
 | demarrer-sans-configuration | US-007 – Démarrer avec le préréglage « Tutoriel » | Indispensable | 3 | 3/3 | [demarrer-sans-configuration/US-007-demarrer-avec-le-prereglage-tutoriel.md](demarrer-sans-configuration/US-007-demarrer-avec-le-prereglage-tutoriel.md) |
 | enregistrer-une-video | US-006 – Retrouver la vidéo à la fin | Indispensable | 3 | 2/3 | [enregistrer-une-video/US-006-retrouver-la-video-a-la-fin.md](enregistrer-une-video/US-006-retrouver-la-video-a-la-fin.md) |
+| curseur-en-evidence | US-008 – Assombrir l'écran autour du curseur (projecteur) | Essentiel | 2 | 0/2 | [curseur-en-evidence/US-008-assombrir-l-ecran-autour-du-curseur.md](curseur-en-evidence/US-008-assombrir-l-ecran-autour-du-curseur.md) |
 
 ## Conventions
 
