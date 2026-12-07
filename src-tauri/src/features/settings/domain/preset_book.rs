@@ -244,9 +244,22 @@ pub struct LoadedPresets {
     pub has_discarded: bool,
 }
 
+/// Pourquoi la liste n'a pas pu être écrite.
+#[derive(Debug)]
+pub enum PresetSaveError {
+    /// Le fichier n'a pas pu être lu au lancement : il n'est jamais réécrit, pour ne rien écraser.
+    NotRead,
+    /// L'écriture sur le disque a échoué.
+    Disk(io::Error),
+}
+
 /// Où les préréglages du créateur sont gardés (fichier en production, doublure dans les tests).
 pub trait PresetsStore: Send + Sync {
     /// Ne plante jamais : une entrée abîmée est écartée seule, les autres restent.
     fn load(&self) -> LoadedPresets;
     fn save(&self, book: &PresetBook) -> io::Result<()>;
+    /// Comme `save`, mais dit pourquoi l'écriture n'a pas abouti. Par défaut, c'est une erreur du disque.
+    fn save_checked(&self, book: &PresetBook) -> Result<(), PresetSaveError> {
+        self.save(book).map_err(PresetSaveError::Disk)
+    }
 }

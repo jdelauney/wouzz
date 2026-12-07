@@ -2,7 +2,8 @@
 // un réglage a changé depuis), un bouton « Choisir » sur les autres, « Mettre à jour » sur l'actif modifié, « Renommer » et « Supprimer » sur
 // ceux du créateur (jamais sur « Tutoriel », écrit dans le code : voir `PresetRow`), puis le champ
 // « Nom » et « Enregistrer mes réglages » directement sous la liste. Le nom est affiché comme du texte, jamais
-// interprété. Un refus du cœur (nom vide, pris, trop long, 20 déjà) s'affiche à côté du champ, qui garde la saisie.
+// interprété. Un refus de création (nom vide, pris, trop long, 20 déjà) s'affiche sous le champ, qui garde la saisie ;
+// un refus de « Choisir » ou « Mettre à jour » s'affiche sous la liste.
 // Présentation seule : les valeurs et les callbacks viennent du container.
 
 import { type FormEvent, useId } from "react";
@@ -21,8 +22,10 @@ type PresetsSectionProps = {
   isModified: boolean;
   max: number;
   name: string;
-  /** Le message du cœur pour la dernière tentative ; `null` : rien à dire. */
+  /** Le refus du cœur pour la création du préréglage ; `null` : rien à dire. */
   problem: string | null;
+  /** Le refus du cœur pour « Choisir » ou « Mettre à jour » ; `null` : rien à dire. */
+  listProblem: string | null;
   isSaving: boolean;
   onNameChange: (name: string) => void;
   onSave: () => void;
@@ -80,6 +83,7 @@ export function PresetsSection({
   max,
   name,
   problem,
+  listProblem,
   isSaving,
   onNameChange,
   onSave,
@@ -109,6 +113,11 @@ export function PresetsSection({
           onRename={onRename}
           onDelete={onDelete}
         />
+        {listProblem && (
+          <p role="alert" className="text-sm text-(--erreur)">
+            {listProblem}
+          </p>
+        )}
         <p className="text-xs text-(--texte-secondaire)">
           {names.length} sur {max} préréglages.
           {names.length === 1 &&

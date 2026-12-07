@@ -21,6 +21,7 @@ use crate::features::recording::infrastructure::control_windows::{
 };
 use crate::features::settings::SettingsService;
 use crate::features::settings::domain::onboarding_session::OnboardingSession;
+use crate::features::settings::preset_service::PresetService;
 use crate::features::tray::{self, StartupStatus};
 
 pub const ONBOARDING_LABEL: &str = "onboarding";
@@ -203,13 +204,16 @@ fn close_window(window: &tauri::Window) {
     }
 }
 
-/// Allume les effets du préréglage actif et montre l'icône près de l'horloge.
+/// Allume les effets du préréglage actif et montre l'icône près de l'horloge. Le contenu vient du
+/// préréglage actif (« Tutoriel » ou celui du créateur), comme au lancement.
 fn start_wouzz(app: &AppHandle) {
-    if let (Some(settings), Some(effects)) = (
+    if let (Some(settings), Some(presets), Some(effects)) = (
         app.try_state::<SettingsService>(),
+        app.try_state::<PresetService>(),
         app.try_state::<EffectsState>(),
     ) {
-        effects.set_active(settings.active_preset().has_effects());
+        let active = presets.settle_active(&settings);
+        effects.set_active(active.has_effects());
     }
     let Some(status) = app.try_state::<StartupStatus>() else {
         return;

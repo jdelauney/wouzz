@@ -71,21 +71,43 @@ impl MenuControls<Wry> {
         if live.appearance.current().camera != shape_before {
             apply_bubble_look(&self.camera);
         }
-        follow_camera(&self.camera, content.effects.camera, publish);
-        // Les Réglages ouverts relisent la liste et leurs valeurs.
-        let _ = self.app.emit_to(SETTINGS_LABEL, EVENT_PRESETS_CHANGED, ());
+        follow_camera(&self.app, &self.camera, content.effects.camera, publish);
+        tell_settings_presets_changed(&self.app);
         true
     }
 }
 
-/// La bulle caméra suit le préréglage : l'interrupteur change aussitôt, la fenêtre et la webcam suivent
-/// sur un fil à part. Une ouverture ou fermeture déjà en cours n'est pas doublée.
-fn follow_camera(camera: &CameraBubble, wanted: bool, publish: Publish) {
-    if camera.is_busy() || camera.is_switch_on() == wanted {
-        return;
+/// Les Réglages ouverts relisent leur rubrique « Préréglages » (« (modifié) », « Mettre à jour »). Émettre
+/// un événement est léger : à appeler depuis le fil de l'action, sans rien de lourd ici.
+pub(super) fn tell_settings_presets_changed<R: Runtime>(app: &AppHandle<R>) {
+    let _ = app.emit_to(SETTINGS_LABEL, EVENT_PRESETS_CHANGED, ());
+}
+
+/// La bulle s'est fermée d'elle-même (webcam absente ou refusée) : son interrupteur, déjà remis sur coupé,
+/// devient la référence du « (modifié) ». Le créateur n'a rien changé, donc rien n'est signalé.
+pub(super) fn settle_camera_after_problem<R: Runtime>(app: &AppHandle<R>) {
+    if let Some(camera) = app.try_state::<CameraBubble>() {
+        app.state::<PresetService>()
+            .settle_camera_switch(camera.is_switch_on());
     }
-    camera.toggle_switch();
-    run_camera_action(camera, publish, CameraBubble::sync_with_effects);
+}
+
+/// La bulle caméra suit le préréglage : l'interrupteur change aussitôt, la fenêtre et la webcam suivent
+/// sur un fil à part. Une ouverture ou fermeture déjà en cours n'est pas doublée. La référence du
+/// « (modifié) » prend la position réelle de la bulle : tout de suite si elle ne bouge pas, et à la fin
+/// de son action sinon.
+fn follow_camera(app: &AppHandle<Wry>, camera: &CameraBubble, wanted: bool, publish: Publish) {
+    if !camera.is_busy() && camera.is_switch_on() != wanted {
+        camera.toggle_switch();
+        let app = app.clone();
+        run_camera_action(camera, publish, move |bubble| {
+            bubble.sync_with_effects();
+            app.state::<PresetService>()
+                .settle_camera_switch(bubble.is_switch_on());
+        });
+    }
+    app.state::<PresetService>()
+        .settle_camera_switch(camera.is_switch_on());
 }
 
 /// Choisit un préréglage depuis un autre endroit que le panneau (la liste des Réglages) ; `false` si le

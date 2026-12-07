@@ -9,31 +9,15 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use super::SettingsService;
 use super::domain::appearance::Appearance;
-use super::domain::preset_book::{PresetBook, PresetContent, PresetError, PresetsStore};
+use super::domain::preset_book::{PresetBook, PresetContent, PresetSaveError, PresetsStore};
 use super::domain::presets::{Preset, TUTORIAL_PRESET_NAME};
 use super::infrastructure::presets_store::FilePresetsStore;
-use super::preset_live::LiveSettings;
+use super::preset_live::{LaunchSwitches, LiveSettings};
 
-const NOT_SAVED_MESSAGE: &str = "Wouzz n'a pas pu enregistrer ce préréglage : il n'a pas été créé. Vérifiez la place sur le disque.";
+pub use super::preset_action::{PresetAction, PresetActionError};
 
-/// Pourquoi un préréglage n'a pas été créé ou mis à jour.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum CreateError {
-    /// Les règles de la liste le refusent (nom vide, pris, trop long, 20 déjà).
-    Refused(PresetError),
-    /// Le fichier n'a pas pu être écrit : rien n'est créé ni changé.
-    NotSaved,
-}
-
-impl CreateError {
-    /// Le message du créateur : jamais de détail technique.
-    pub fn message(self) -> &'static str {
-        match self {
-            Self::Refused(error) => error.message(),
-            Self::NotSaved => NOT_SAVED_MESSAGE,
-        }
-    }
-}
+// Le suivi du « (modifié) » et des interrupteurs du lancement : `preset_service/modified.rs`.
+mod modified;
 
 pub struct PresetService {
     store: Arc<dyn PresetsStore>,
@@ -46,6 +30,8 @@ pub struct PresetService {
     /// « (modifié) » dès que les réglages en vie en diffèrent. `None` : déjà modifié au lancement (le
     /// drapeau du fichier le disait), jusqu'au prochain choix ou à la prochaine mise à jour.
     baseline: Mutex<Option<PresetContent>>,
+    /// La bulle caméra et le son du PC au lancement, tant que le créateur ne les a pas changés.
+    launch: Mutex<LaunchSwitches>,
 }
 
 impl PresetService {
@@ -57,6 +43,7 @@ impl PresetService {
             writing: Mutex::new(()),
             discard_to_report: AtomicBool::new(loaded.has_discarded),
             baseline: Mutex::new(None),
+            launch: Mutex::new(LaunchSwitches::default()),
         }
     }
 
@@ -78,7 +65,7 @@ impl PresetService {
 
     /// Enregistre ces réglages sous un nom. Rien n'est écrasé ni créé si le nom ou la limite le refusent,
     /// ou si le fichier ne peut pas être écrit.
-    pub fn create(&self, raw_name: &str, content: PresetContent) -> Result<(), CreateError> {
+    pub fn create(&self, raw_name: &str, content: PresetContent) -> Result<(), PresetActionError> {
         let _writing = self.writing.lock().unwrap_or_else(PoisonError::into_inner);
         self.add(raw_name, content).map(|_| ())
     }
@@ -90,7 +77,7 @@ impl PresetService {
         raw_name: &str,
         settings: &SettingsService,
         live: &LiveSettings,
-    ) -> Result<(), CreateError> {
+    ) -> Result<(), PresetActionError> {
         let _writing = self.writing.lock().unwrap_or_else(PoisonError::into_inner);
         let content = live.read();
         let name = self.add(raw_name, content)?;
@@ -100,15 +87,12 @@ impl PresetService {
     }
 
     /// Ajoute et écrit, sous le verrou de l'appelant ; rend le nom retenu (espaces du début et de la fin retirés).
-    fn add(&self, raw_name: &str, content: PresetContent) -> Result<String, CreateError> {
+    fn add(&self, raw_name: &str, content: PresetContent) -> Result<String, PresetActionError> {
         let mut updated = self.snapshot();
         updated
             .create(raw_name, content)
-            .map_err(CreateError::Refused)?;
-        if let Err(error) = self.store.save(&updated) {
-            eprintln!("préréglages : écriture impossible : {error}");
-            return Err(CreateError::NotSaved);
-        }
+            .map_err(PresetActionError::Refused)?;
+        self.write(&updated, PresetAction::Create)?;
         let name = raw_name.trim().to_string();
         *self.book.lock().unwrap_or_else(PoisonError::into_inner) = updated;
         Ok(name)
@@ -146,19 +130,6 @@ impl PresetService {
         tutorial
     }
 
-    /// Une fois tous les états en place : ce qui est en vie devient la référence du préréglage actif, sauf si
-    /// le fichier le disait déjà modifié.
-    pub fn begin(&self, settings: &SettingsService, live: &LiveSettings) {
-        let reference = (!settings.is_preset_modified()).then(|| live.read());
-        *self.baseline.lock().unwrap_or_else(PoisonError::into_inner) = reference;
-    }
-
-    /// Le préréglage actif a-t-il des réglages changés depuis qu'il a été posé ? Lecture brève, sans disque.
-    pub fn is_modified(&self, live: &LiveSettings) -> bool {
-        let reference = *self.baseline.lock().unwrap_or_else(PoisonError::into_inner);
-        reference.is_none_or(|reference| reference != live.read())
-    }
-
     /// Choisit un préréglage : ses interrupteurs, son apparence, le son du PC et les sous-titres sont posés
     /// aussitôt, il devient actif et n'est plus « modifié ». Rend son contenu (le panneau y lit la bulle
     /// caméra), ou `None` si le nom n'existe pas. Un fichier de réglages qui ne s'écrit pas n'annule pas le
@@ -177,27 +148,29 @@ impl PresetService {
         let mut reference = live.read();
         reference.effects.camera = content.effects.camera;
         *self.baseline.lock().unwrap_or_else(PoisonError::into_inner) = Some(reference);
+        // Le choix pose aussi la bulle caméra et le son du PC : ils comptent désormais.
+        *self.launch.lock().unwrap_or_else(PoisonError::into_inner) = LaunchSwitches::default();
         self.keep_in_settings(settings, name, live);
         Some(content)
     }
 
     /// « Mettre à jour » : les réglages en vie remplacent ceux du préréglage actif. « Tutoriel » est refusé.
+    /// La bulle caméra et le son du PC non touchés depuis le lancement gardent leur valeur enregistrée.
     pub fn update_active(
         &self,
         settings: &SettingsService,
         live: &LiveSettings,
-    ) -> Result<(), CreateError> {
+    ) -> Result<(), PresetActionError> {
         let _writing = self.writing.lock().unwrap_or_else(PoisonError::into_inner);
         let name = settings.active_preset_name();
-        let content = live.read();
+        let observed = self.observe_launch(live);
+        let saved = self.snapshot().content_of(&name).unwrap_or(observed);
+        let content = self.keep_untouched(observed, &saved);
         let mut updated = self.snapshot();
         updated
             .update(&name, content)
-            .map_err(CreateError::Refused)?;
-        if let Err(error) = self.store.save(&updated) {
-            eprintln!("préréglages : écriture impossible : {error}");
-            return Err(CreateError::NotSaved);
-        }
+            .map_err(PresetActionError::Refused)?;
+        self.write(&updated, PresetAction::Update)?;
         *self.book.lock().unwrap_or_else(PoisonError::into_inner) = updated;
         *self.baseline.lock().unwrap_or_else(PoisonError::into_inner) = Some(content);
         self.keep_in_settings(settings, &name, live);
@@ -211,24 +184,24 @@ impl PresetService {
         name: &str,
         raw_new_name: &str,
         settings: &SettingsService,
-    ) -> Result<(), CreateError> {
+    ) -> Result<(), PresetActionError> {
         let _writing = self.writing.lock().unwrap_or_else(PoisonError::into_inner);
         let mut updated = self.snapshot();
         let new_name = updated
             .rename(name, raw_new_name)
-            .map_err(CreateError::Refused)?;
+            .map_err(PresetActionError::Refused)?;
         let is_active = settings.active_preset_name() == name;
         // Le nom actif d'abord : s'il ne s'écrit pas, rien n'a changé ; si la liste ne s'écrit pas
         // ensuite, le nom actif revient à l'ancien.
         if is_active {
-            Self::keep_active_name(settings, &new_name).map_err(|_| CreateError::NotSaved)?;
+            Self::keep_active_name(settings, &new_name)
+                .map_err(|_| PresetActionError::NotSaved(PresetAction::Rename))?;
         }
-        if let Err(error) = self.store.save(&updated) {
-            eprintln!("préréglages : écriture impossible : {error}");
-            if is_active {
-                let _ = Self::keep_active_name(settings, name);
+        if let Err(error) = self.write(&updated, PresetAction::Rename) {
+            if is_active && let Err(reverted) = Self::keep_active_name(settings, name) {
+                eprintln!("préréglages : retour du nom actif non gardé : {reverted}");
             }
-            return Err(CreateError::NotSaved);
+            return Err(error);
         }
         *self.book.lock().unwrap_or_else(PoisonError::into_inner) = updated;
         Ok(())
@@ -236,33 +209,46 @@ impl PresetService {
 
     /// Supprime un préréglage du créateur. Rend `true` si c'était le préréglage actif : l'appelant choisit
     /// alors « Tutoriel » (`choose`, qui suit aussi la bulle caméra). « Tutoriel » est refusé.
-    pub fn delete(&self, name: &str, settings: &SettingsService) -> Result<bool, CreateError> {
+    pub fn delete(
+        &self,
+        name: &str,
+        settings: &SettingsService,
+    ) -> Result<bool, PresetActionError> {
         let _writing = self.writing.lock().unwrap_or_else(PoisonError::into_inner);
         let mut updated = self.snapshot();
-        updated.delete(name).map_err(CreateError::Refused)?;
-        if let Err(error) = self.store.save(&updated) {
-            eprintln!("préréglages : écriture impossible : {error}");
-            return Err(CreateError::NotSaved);
-        }
+        updated.delete(name).map_err(PresetActionError::Refused)?;
+        self.write(&updated, PresetAction::Delete)?;
         *self.book.lock().unwrap_or_else(PoisonError::into_inner) = updated;
         Ok(settings.active_preset_name() == name)
     }
 
-    fn keep_active_name(settings: &SettingsService, name: &str) -> std::io::Result<()> {
-        settings.update(|current| current.active_preset = name.to_string())
+    /// Écrit la liste ; une écriture refusée devient le message de l'action, ou celui d'un fichier non lu
+    /// au lancement. Sous le verrou de l'appelant.
+    fn write(&self, book: &PresetBook, action: PresetAction) -> Result<(), PresetActionError> {
+        self.store.save_checked(book).map_err(|error| match error {
+            PresetSaveError::NotRead => PresetActionError::NotRead,
+            PresetSaveError::Disk(error) => {
+                eprintln!("préréglages : écriture impossible : {error}");
+                PresetActionError::NotSaved(action)
+            }
+        })
     }
 
-    /// Garde dans `settings.json` le drapeau « modifié » tel qu'il est en vie : appelé à la fin d'un geste
-    /// de réglage (curseur relâché, « Rétablir », fermeture des Réglages). N'écrit que si le drapeau change.
-    pub fn keep_modified_flag(&self, settings: &SettingsService, live: &LiveSettings) {
-        let _writing = self.writing.lock().unwrap_or_else(PoisonError::into_inner);
-        let is_modified = self.is_modified(live);
-        if settings.is_preset_modified() == is_modified {
-            return;
+    /// La bulle caméra a fini de suivre le préréglage choisi : sa position réelle devient la référence du
+    /// « (modifié) ». Une bulle occupée ou une webcam absente ne fait ainsi pas apparaître « (modifié) ».
+    pub fn settle_camera_switch(&self, is_on: bool) {
+        if let Some(reference) = self
+            .baseline
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .as_mut()
+        {
+            reference.effects.camera = is_on;
         }
-        if let Err(error) = settings.update(|current| current.preset_modified = is_modified) {
-            eprintln!("préréglages : drapeau « modifié » non gardé : {error}");
-        }
+    }
+
+    fn keep_active_name(settings: &SettingsService, name: &str) -> std::io::Result<()> {
+        settings.update(|current| current.active_preset = name.to_string())
     }
 
     /// Le préréglage actif, son état « non modifié », l'apparence et les sous-titres en vie : une seule écriture.

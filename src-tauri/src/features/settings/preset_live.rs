@@ -36,22 +36,70 @@ impl LiveSettings {
         }
     }
 
+    /// Pose les quatre interrupteurs d'effet d'un préréglage (la bulle caméra n'en fait pas partie). Le
+    /// lancement et le choix passent tous deux par ici : un seul chemin pour ces interrupteurs.
+    pub fn apply_effect_switches(effects: &EffectsState, switches: &EffectSwitches) {
+        effects.set_switch(Effect::Ring, switches.ring);
+        effects.set_switch(Effect::ClickEffects, switches.click_effects);
+        effects.set_switch(Effect::KeyDisplay, switches.key_display);
+        effects.set_switch(Effect::Spotlight, switches.spotlight);
+    }
+
     /// Pose tous les réglages du préréglage, sauf la bulle caméra (sa fenêtre et sa webcam sont suivies par
     /// le panneau). Les sous-titres ne s'allument que si `can_enable_captions` (modèle présent : sinon la
     /// case ne se coche qu'après son téléchargement) ; ils s'éteignent toujours.
     pub fn apply(&self, content: &PresetContent, can_enable_captions: bool) {
-        let switches = &content.effects;
-        self.effects.set_switch(Effect::Ring, switches.ring);
-        self.effects
-            .set_switch(Effect::ClickEffects, switches.click_effects);
-        self.effects
-            .set_switch(Effect::KeyDisplay, switches.key_display);
-        self.effects
-            .set_switch(Effect::Spotlight, switches.spotlight);
+        Self::apply_effect_switches(&self.effects, &content.effects);
         self.appearance.replace(&content.appearance);
         self.system_sound.set(content.system_sound);
         if !content.captions || can_enable_captions {
             self.captions.set(content.captions);
         }
+    }
+}
+
+/// La bulle caméra et le son du PC tels qu'ils étaient au lancement. La règle de lancement les coupe : tant
+/// que le créateur ne les a pas changés (ou qu'il n'a pas choisi un préréglage), leur valeur ne compte pas
+/// comme un réglage. `Some(valeur de lancement)` : pas encore touché ; `None` : touché.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct LaunchSwitches {
+    camera: Option<bool>,
+    system_sound: Option<bool>,
+}
+
+impl LaunchSwitches {
+    /// Les valeurs lues au lancement : rien n'a encore été touché.
+    pub fn at_launch(content: &PresetContent) -> Self {
+        Self {
+            camera: Some(content.effects.camera),
+            system_sound: Some(content.system_sound),
+        }
+    }
+
+    /// Un réglage qui diffère de sa valeur de lancement a été touché : il compte désormais.
+    pub fn observe(&mut self, content: &PresetContent) {
+        if self
+            .camera
+            .is_some_and(|launch| launch != content.effects.camera)
+        {
+            self.camera = None;
+        }
+        if self
+            .system_sound
+            .is_some_and(|launch| launch != content.system_sound)
+        {
+            self.system_sound = None;
+        }
+    }
+
+    /// `content`, avec la bulle caméra et le son du PC pris dans `kept` tant qu'ils ne sont pas touchés.
+    pub fn keep_untouched(self, mut content: PresetContent, kept: &PresetContent) -> PresetContent {
+        if self.camera.is_some() {
+            content.effects.camera = kept.effects.camera;
+        }
+        if self.system_sound.is_some() {
+            content.system_sound = kept.system_sound;
+        }
+        content
     }
 }

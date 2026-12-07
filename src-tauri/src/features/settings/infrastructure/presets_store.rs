@@ -12,7 +12,7 @@ use serde_json::Value;
 
 use super::settings_store::write_replacing;
 use crate::features::settings::domain::preset_book::{
-    LoadedPresets, NamedPreset, PresetBook, PresetsStore,
+    LoadedPresets, NamedPreset, PresetBook, PresetSaveError, PresetsStore,
 };
 
 const PRESETS_FILE: &str = "presets.json";
@@ -122,16 +122,25 @@ impl PresetsStore for FilePresetsStore {
     }
 
     fn save(&self, book: &PresetBook) -> io::Result<()> {
+        self.save_checked(book).map_err(|error| match error {
+            PresetSaveError::Disk(error) => error,
+            PresetSaveError::NotRead => {
+                io::Error::other("fichier de préréglages non lu : écriture gardée")
+            }
+        })
+    }
+
+    fn save_checked(&self, book: &PresetBook) -> Result<(), PresetSaveError> {
         if self.unread.load(Ordering::Acquire) {
-            return Err(io::Error::other(
-                "fichier de préréglages non lu : écriture gardée",
-            ));
+            return Err(PresetSaveError::NotRead);
         }
         let file = FileOut {
             version: FILE_VERSION,
             presets: book.customs(),
         };
-        let text = serde_json::to_string_pretty(&file).map_err(io::Error::other)?;
-        write_replacing(&self.folder, PRESETS_FILE, TEMP_FILE, &text)
+        let text = serde_json::to_string_pretty(&file)
+            .map_err(io::Error::other)
+            .map_err(PresetSaveError::Disk)?;
+        write_replacing(&self.folder, PRESETS_FILE, TEMP_FILE, &text).map_err(PresetSaveError::Disk)
     }
 }

@@ -6,16 +6,13 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use serde::{Deserialize, Serialize};
-
 use crate::features::camera::domain::bubble_placement::BubblePlace;
 use crate::features::recording::MicrophoneEntry;
-use domain::appearance::{Appearance, Section};
+use domain::appearance::Section;
 pub use domain::appearance_state::AppearanceState;
-use domain::camera_appearance::{is_valid_camera_name, is_valid_folder_text};
-use domain::preset_book::PresetName;
+use domain::preset_book::PresetContent;
 pub use domain::presets::Preset;
-use domain::presets::TUTORIAL_PRESET_NAME;
+pub use domain::settings::{SETTINGS_VERSION, Settings};
 use infrastructure::settings_store::FileSettingsStore;
 
 pub mod domain {
@@ -28,10 +25,12 @@ pub mod domain {
     pub mod preset_book;
     pub mod presets;
     pub mod setting;
+    pub mod settings;
     pub mod tools_appearance;
     pub mod video_folder_choice;
 }
 
+pub mod preset_action;
 pub mod preset_live;
 pub mod preset_service;
 
@@ -45,105 +44,6 @@ pub mod infrastructure {
     pub mod presets_store;
     pub mod settings_store;
     pub mod settings_window;
-}
-
-/// Version du format du fichier. Un fichier d'une autre version est ignoré.
-pub const SETTINGS_VERSION: u32 = 1;
-
-/// Le contenu du fichier de réglages.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Settings {
-    pub version: u32,
-    /// Vrai seulement après « Terminer » à l'accueil : faux, l'accueil s'affiche au lancement.
-    pub onboarding_done: bool,
-    pub active_preset: String,
-    /// Où le créateur a laissé la bulle caméra. Facultatif : absent d'un fichier d'avant US-011,
-    /// et tant que la bulle n'a pas été déplacée. Le format n'a pas changé de version : un
-    /// ancien fichier reste lu tel quel.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub camera_bubble: Option<BubblePlace>,
-    /// La case « Sous-titres » du menu de l'icône. Facultative : absente d'un fichier d'avant US-012
-    /// (décochée), et omise tant qu'elle est décochée. Le format n'a pas changé de version.
-    #[serde(default, skip_serializing_if = "is_unchecked")]
-    pub captions_enabled: bool,
-    /// Le micro choisi dans le panneau (identifiant Windows et nom). Facultatif : absent d'un fichier
-    /// d'avant US-029 et tant que le micro par défaut de Windows est gardé. Même version de format.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub microphone: Option<MicrophoneEntry>,
-    /// Les réglages des effets (US-016). Facultatifs : un fichier d'avant les Réglages n'en a pas et
-    /// prend les valeurs du « Tutoriel ». Même version de format.
-    #[serde(default)]
-    pub appearance: Appearance,
-    /// Le nom de la caméra choisie pour la bulle (US-016). Facultatif : absent d'un fichier d'avant les
-    /// Réglages et tant que la caméra par défaut de Windows est gardée. Même version de format.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub camera_device: Option<String>,
-    /// Le dossier des vidéos choisi (US-016). Facultatif : absent tant que `Vidéos\Wouzz` est gardé.
-    /// Il ne s'écrit que par la boîte « Choisir un dossier » ouverte par le cœur.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub video_folder: Option<String>,
-    /// Un réglage d'apparence a changé depuis le choix du préréglage actif (US-017) : « (modifié) ».
-    /// Facultatif : absent d'un fichier d'avant les préréglages du créateur. Même version de format.
-    #[serde(default, skip_serializing_if = "is_unchecked")]
-    pub preset_modified: bool,
-}
-
-fn is_unchecked(value: &bool) -> bool {
-    !*value
-}
-
-impl Default for Settings {
-    fn default() -> Self {
-        Self {
-            version: SETTINGS_VERSION,
-            onboarding_done: false,
-            active_preset: TUTORIAL_PRESET_NAME.to_string(),
-            camera_bubble: None,
-            captions_enabled: false,
-            microphone: None,
-            appearance: Preset::tutorial().appearance(),
-            camera_device: None,
-            video_folder: None,
-            preset_modified: false,
-        }
-    }
-}
-
-impl Settings {
-    /// Version ou préréglage inconnus, ou une valeur d'apparence hors de ses bornes : le fichier vient
-    /// d'ailleurs ou a été modifié à la main, on repart du défaut en entier (accueil compris) plutôt
-    /// que de deviner. Seule la taille de la bulle, modifiable à la main sans rien casser d'autre, est
-    /// simplement ramenée entre 120 et 400 px ; un micro aux identifiant ou nom démesurés est ignoré
-    /// (micro par défaut), de même qu'un nom de caméra ou un chemin de dossier démesurés (caméra par
-    /// défaut, `Vidéos\Wouzz`).
-    pub fn or_default_if_invalid(self) -> Self {
-        self.into_valid().unwrap_or_default()
-    }
-
-    /// Les réglages lus, ou `None` si le fichier est à refuser en entier (voir `or_default_if_invalid`).
-    pub fn into_valid(self) -> Option<Self> {
-        let is_known = self.version == SETTINGS_VERSION
-            && is_preset_name(&self.active_preset)
-            && self.appearance.is_within_bounds();
-        is_known.then(|| Self {
-            camera_bubble: self.camera_bubble.map(BubblePlace::clamped),
-            microphone: self.microphone.filter(MicrophoneEntry::is_within_limits),
-            camera_device: self.camera_device.filter(|name| is_valid_camera_name(name)),
-            video_folder: self.video_folder.filter(|path| is_valid_folder_text(path)),
-            ..self
-        })
-    }
-
-    /// Le préréglage actif ; « Tutoriel » si le nom n'existe plus.
-    pub fn preset(&self) -> Preset {
-        Preset::named(&self.active_preset).unwrap_or_else(Preset::tutorial)
-    }
-}
-
-/// Le nom du préréglage actif est un nom possible (« Tutoriel » ou celui d'un préréglage du créateur) ;
-/// qu'il existe encore dans `presets.json` se vérifie au lancement (`PresetService::settle_active`).
-fn is_preset_name(name: &str) -> bool {
-    PresetName::parse(name).is_ok_and(|parsed| parsed.as_str() == name)
 }
 
 /// Où les réglages sont gardés (fichier en production, dossier temporaire dans les tests).
@@ -226,7 +126,7 @@ impl SettingsService {
     }
 
     pub fn active_preset(&self) -> Preset {
-        self.snapshot().preset()
+        self.snapshot().builtin_preset()
     }
 
     /// Le nom du préréglage actif, « Tutoriel » ou celui d'un préréglage du créateur.
@@ -239,10 +139,13 @@ impl SettingsService {
         self.snapshot().preset_modified
     }
 
-    /// Les effets sont montrés dès le lancement, sauf pendant l'accueil : ils s'allument à
-    /// « Terminer » (l'anneau ne suit pas le curseur sur l'accueil).
+    /// Effets montrés dès le lancement, sauf pendant l'accueil (« Terminer » les allume).
+    pub fn effects_at_launch(&self, active: &PresetContent) -> bool {
+        !self.is_onboarding_needed() && active.has_effects()
+    }
+
     pub fn has_effects_at_launch(&self) -> bool {
-        !self.is_onboarding_needed() && self.active_preset().has_effects()
+        self.effects_at_launch(&self.active_preset().content())
     }
 
     /// Mémorise la fin de l'accueil : écrit d'abord, retient ensuite, pour que l'état en mémoire
@@ -347,60 +250,5 @@ impl SettingsService {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .clone()
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    const OLD_FILE: &str = r#"{"version":1,"onboarding_done":true,"active_preset":"Tutoriel"}"#;
-
-    #[test]
-    fn old_settings_without_microphone_are_read_with_the_default_microphone() {
-        let settings: Settings = serde_json::from_str(OLD_FILE).unwrap();
-        let settings = settings.or_default_if_invalid();
-        assert!(settings.onboarding_done);
-        assert_eq!(settings.microphone, None);
-    }
-
-    #[test]
-    fn microphone_is_kept_when_within_limits() {
-        let settings = Settings {
-            microphone: Some(MicrophoneEntry {
-                id: "{0.0.1.00000000}.{usb}".to_string(),
-                name: "Rode NT-USB".to_string(),
-            }),
-            ..Settings::default()
-        };
-        assert_eq!(settings.clone().or_default_if_invalid(), settings);
-    }
-
-    #[test]
-    fn camera_and_folder_with_huge_texts_are_ignored_and_the_rest_is_kept() {
-        let settings = Settings {
-            camera_device: Some("x".repeat(257)),
-            video_folder: Some("D:\\".to_string() + &"a".repeat(300)),
-            onboarding_done: true,
-            ..Settings::default()
-        };
-        let read = settings.or_default_if_invalid();
-        assert_eq!((read.camera_device, read.video_folder), (None, None));
-        assert!(read.onboarding_done);
-    }
-
-    #[test]
-    fn microphone_with_a_huge_name_is_ignored() {
-        let settings = Settings {
-            microphone: Some(MicrophoneEntry {
-                id: "usb".to_string(),
-                name: "x".repeat(10_000),
-            }),
-            onboarding_done: true,
-            ..Settings::default()
-        };
-        let read = settings.or_default_if_invalid();
-        assert_eq!(read.microphone, None);
-        assert!(read.onboarding_done);
     }
 }

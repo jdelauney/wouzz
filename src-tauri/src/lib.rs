@@ -36,8 +36,8 @@ use features::input::infrastructure::focus_watcher::UiaFocusWatcher;
 use features::input::infrastructure::hotkey::GlobalHotkeys;
 use features::input::infrastructure::keyboard_hook::KeyboardHook;
 use features::input::infrastructure::mouse_hook::MouseHook;
+use features::overlay::EffectsState;
 use features::overlay::infrastructure::overlay_window::OverlayWindow;
-use features::overlay::{Effect, EffectsState};
 use features::recording::infrastructure::capture_protection::warn_if_lifted;
 use features::recording::infrastructure::control_windows::{ControlWindows, window_ready};
 use features::recording::infrastructure::disk_space::{VolumeDiskSpace, configured_limits};
@@ -75,6 +75,7 @@ use features::settings::infrastructure::preset_commands::{
 use features::settings::infrastructure::settings_window::{
     SettingsWindow, close_settings, settings_state,
 };
+use features::settings::preset_live::LiveSettings;
 use features::settings::preset_service::PresetService;
 use features::tray::{
     MenuCaptureGuard, PanelWindow, StartupStatus, close_panel, panel_action,
@@ -192,12 +193,11 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     // (la bulle caméra, le son du PC et les sous-titres gardent leur règle de lancement).
     let presets = PresetService::load_from_app_data();
     let active = presets.settle_active(&settings);
-    let effects =
-        EffectsState::at_launch(settings.has_effects_at_launch(), &settings.active_preset());
-    effects.set_switch(Effect::Ring, active.effects.ring);
-    effects.set_switch(Effect::ClickEffects, active.effects.click_effects);
-    effects.set_switch(Effect::KeyDisplay, active.effects.key_display);
-    effects.set_switch(Effect::Spotlight, active.effects.spotlight);
+    let effects = EffectsState::at_launch(
+        settings.effects_at_launch(&active),
+        &settings.active_preset(),
+    );
+    LiveSettings::apply_effect_switches(&effects, &active.effects);
     let damaged_settings = settings.take_damage_to_report();
     app.manage(settings);
     let discarded_presets = presets.take_discard_to_report();

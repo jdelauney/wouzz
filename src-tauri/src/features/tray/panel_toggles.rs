@@ -10,7 +10,8 @@ use std::thread;
 use tauri::{AppHandle, Manager, Runtime, Wry};
 
 use super::MenuControls;
-use super::panel_state::{self, PanelController, PanelSnapshot, PanelView};
+use super::panel_presets::{settle_camera_after_problem, tell_settings_presets_changed};
+use super::panel_state::{self, PanelController, PanelView};
 use super::panel_window::PANEL_LABEL;
 use super::recording_actions::{RecordingOp, quit_wouzz, run_op, update_tray};
 use crate::features::camera::CameraBubble;
@@ -19,7 +20,9 @@ use crate::features::captions::infrastructure::model_window::{CaptionModelWindow
 use crate::features::overlay::Effect;
 use crate::features::recording::{ScreenTarget, StopAction, ToggleOutcome};
 use crate::features::settings::SettingsService;
-use crate::features::settings::preset_service::PresetService;
+
+// La lecture de ce que le panneau montre (`PanelDeps::view`), dans son fichier voisin.
+mod panel_view;
 
 /// Ce qu'un travail en cours publie à sa fin ; il vit sur un autre fil, d'où l'`Arc`.
 pub(super) type Publish = Arc<dyn Fn() + Send + Sync>;
@@ -66,35 +69,7 @@ pub(super) trait PanelDeps: Send + Sync {
 // Concret (`Wry`) : la fenêtre du panneau (`PanelWindow`) est typée pour l'exécution Wry.
 impl PanelDeps for MenuControls<Wry> {
     fn view(&self) -> PanelView {
-        // Lecture sans attente : ce fil ne doit pas attendre un démarrage ou un arrêt en cours.
-        let recording = self.service.recording_flags_now();
-        let state = self.microphone.state();
-        PanelView {
-            snapshot: PanelSnapshot {
-                effects_active: self.effects.is_active(),
-                ring_enabled: self.effects.is_switch_on(Effect::Ring),
-                click_effects_enabled: self.effects.is_switch_on(Effect::ClickEffects),
-                key_display_enabled: self.effects.is_switch_on(Effect::KeyDisplay),
-                spotlight_enabled: self.effects.is_switch_on(Effect::Spotlight),
-                is_recording: recording.is_recording,
-                is_paused: recording.is_paused,
-                typing_enabled: self.typing.is_enabled(),
-                system_sound_enabled: self.system_sound.is_enabled(),
-                captions_enabled: self.captions.is_enabled(),
-                camera_enabled: self.camera.is_switch_on(),
-            },
-            camera_busy: self.camera.is_busy(),
-            // Copies : la liste est énumérée ailleurs, ce fil ne parle jamais à WASAPI.
-            microphones: state.devices.clone(),
-            microphones_loaded: state.is_loaded,
-            microphone_id: state.choice.id().map(str::to_owned),
-            microphone_name: state.choice.entry().map(|entry| entry.name.clone()),
-            microphone_missing: state.is_choice_missing(),
-            // Lectures brèves, sans disque : ce fil est le fil principal.
-            presets: self.app.state::<PresetService>().names(),
-            active_preset: self.app.state::<SettingsService>().active_preset_name(),
-            preset_modified: self.is_preset_modified(),
-        }
+        self.panel_view()
     }
 
     fn camera_busy(&self) -> bool {
@@ -108,6 +83,7 @@ impl PanelDeps for MenuControls<Wry> {
 
     fn toggle_effect(&self, effect: Effect) {
         self.effects.toggle_switch(effect);
+        tell_settings_presets_changed(&self.app);
     }
 
     fn toggle_typing(&self) {
@@ -116,6 +92,7 @@ impl PanelDeps for MenuControls<Wry> {
 
     fn toggle_system_sound(&self) {
         self.system_sound.toggle();
+        tell_settings_presets_changed(&self.app);
     }
 
     fn toggle_captions(&self, publish: Publish) {
@@ -137,6 +114,7 @@ impl PanelDeps for MenuControls<Wry> {
     fn toggle_camera(&self, publish: Publish) {
         // L'interrupteur change tout de suite (atomique) ; la fenêtre et la webcam suivent sur un fil à part.
         self.camera.toggle_switch();
+        tell_settings_presets_changed(&self.app);
         run_camera_action(&self.camera, publish, CameraBubble::sync_with_effects);
     }
 
@@ -253,8 +231,9 @@ impl PanelController {
 }
 
 /// Créer la WebView2 de la bulle bloque le fil qui la crée : le travail part sur un fil à part. La
-/// marque « occupée » est posée ici, sur le fil principal, avant ce fil ; elle tombe avant la
-/// publication de fin.
+/// marque « occupée » est posée ici, avant ce fil, sur le fil de l'appelant : le fil principal pour les
+/// cases du panneau, un fil des commandes async pour un choix de préréglage (`panel_presets.rs`). Elle
+/// tombe avant la publication de fin.
 pub(super) fn run_camera_action(
     camera: &CameraBubble,
     publish: Publish,
@@ -283,6 +262,7 @@ impl Drop for PublishAtEnd {
 
 /// Garde l'état de la case « Sous-titres » dans les réglages, puis le montre au panneau.
 fn save_captions<R: Runtime>(app: &AppHandle<R>, is_enabled: bool, publish: &Publish) {
+    tell_settings_presets_changed(app);
     if app
         .state::<SettingsService>()
         .save_captions_enabled(is_enabled)
@@ -313,5 +293,6 @@ fn ask_captions_model<R: Runtime>(
 
 /// La bulle s'est fermée d'elle-même (webcam absente, occupée ou refusée) : son interrupteur se coupe.
 pub fn refresh_camera_switch<R: Runtime>(app: &AppHandle<R>) {
+    settle_camera_after_problem(app);
     panel_state::publish(app);
 }

@@ -21,7 +21,9 @@ use wouzz_lib::features::settings::domain::preset_book::{
 use wouzz_lib::features::settings::domain::presets::Preset;
 use wouzz_lib::features::settings::infrastructure::presets_store::FilePresetsStore;
 use wouzz_lib::features::settings::preset_live::LiveSettings;
-use wouzz_lib::features::settings::preset_service::{CreateError, PresetService};
+use wouzz_lib::features::settings::preset_service::{
+    PresetAction, PresetActionError, PresetService,
+};
 
 fn content() -> PresetContent {
     let mut appearance = Appearance::tutorial();
@@ -52,8 +54,8 @@ fn presets_file(folder: &TempFolder) -> std::path::PathBuf {
     folder.0.join("presets.json")
 }
 
-fn refused(error: PresetError) -> Result<(), CreateError> {
-    Err(CreateError::Refused(error))
+fn refused(error: PresetError) -> Result<(), PresetActionError> {
+    Err(PresetActionError::Refused(error))
 }
 
 // US-017-3 – Un nom déjà pris est refusé sans tenir compte des majuscules ni des espaces autour
@@ -243,10 +245,14 @@ fn preset_is_not_created_when_the_file_cannot_be_written() {
 
     assert_eq!(
         service.create("Formation en salle", content()),
-        Err(CreateError::NotSaved)
+        Err(PresetActionError::NotSaved(PresetAction::Create))
     );
     assert_eq!(service.names(), vec!["Tutoriel"]);
-    assert!(!CreateError::NotSaved.message().contains("disque plein"));
+    assert!(
+        !PresetActionError::NotSaved(PresetAction::Create)
+            .message()
+            .contains("disque plein")
+    );
 }
 
 /// Les réglages en vie au départ : ceux de « Tutoriel », sans bulle caméra, son du PC ni sous-titres.
@@ -360,6 +366,50 @@ fn modified_flag_is_raised_by_a_change_then_lowered_by_the_update() {
     assert!(presets.is_modified(&live));
     let written = fs::read_to_string(presets_file(&folder)).expect("fichier");
     assert!(!written.contains("Tutoriel"));
+}
+
+// US-017-2 – Après une relance, « Mettre à jour » garde la bulle caméra et le son du PC tant qu'ils ne sont pas changés
+#[test]
+fn update_after_relaunch_keeps_camera_and_system_sound_until_they_are_changed() {
+    let folder = TempFolder::new();
+    let mut custom = content();
+    custom.effects.camera = true;
+    service_in(&folder)
+        .create("Bulle", custom)
+        .expect("création");
+    let settings = folder.service();
+    service_in(&folder).choose("Bulle", &settings, &live_tutorial(), true);
+
+    // Relance : la règle de lancement coupe la bulle caméra et le son du PC.
+    let relaunched_settings = folder.service();
+    let presets = service_in(&folder);
+    presets.settle_active(&relaunched_settings);
+    let live = LiveSettings {
+        effects: EffectsState::new(),
+        system_sound: SystemSoundOption::default(),
+        captions: CaptionOption::new(false),
+        appearance: AppearanceState::new(content().appearance),
+    };
+    presets.begin(&relaunched_settings, &live);
+    assert!(
+        !presets.is_modified(&live),
+        "la bulle caméra et le son du PC non touchés ne comptent pas"
+    );
+
+    live.appearance
+        .apply(Setting::RingSize, &SettingValue::Number(32))
+        .expect("réglage");
+    assert!(presets.is_modified(&live));
+    presets
+        .update_active(&relaunched_settings, &live)
+        .expect("mise à jour");
+
+    let saved = service_in(&folder)
+        .content_of("Bulle")
+        .expect("préréglage gardé");
+    assert!(saved.effects.camera && saved.system_sound);
+    assert_eq!(saved.appearance.ring.size, 32);
+    assert!(!presets.is_modified(&live));
 }
 
 // US-017-2 – « Rétablir » une rubrique suit le préréglage actif
@@ -574,16 +624,32 @@ fn rename_and_delete_change_nothing_when_the_file_cannot_be_written() {
 
     assert_eq!(
         presets.rename("Formation en salle", "Formation", &settings),
-        Err(CreateError::NotSaved)
+        Err(PresetActionError::NotSaved(PresetAction::Rename))
     );
     assert_eq!(
         presets.delete("Formation en salle", &settings),
-        Err(CreateError::NotSaved)
+        Err(PresetActionError::NotSaved(PresetAction::Delete))
     );
     assert_eq!(presets.names(), vec!["Tutoriel", "Formation en salle"]);
     assert_eq!(settings.active_preset_name(), "Formation en salle");
 }
 
-fn refused_with<T>(error: PresetError) -> Result<T, CreateError> {
-    Err(CreateError::Refused(error))
+// US-017 – Fichier non lu au lancement : écriture gardée, message sans parler de disque
+#[test]
+fn unread_presets_file_is_never_overwritten_and_the_message_says_so() {
+    let folder = TempFolder::new();
+    // Un dossier à la place du fichier : la lecture échoue sans être « absente » ni « abîmée ».
+    fs::create_dir_all(presets_file(&folder)).expect("dossier de test");
+    let presets = service_in(&folder);
+
+    assert_eq!(
+        presets.create("Formation en salle", content()),
+        Err(PresetActionError::NotRead)
+    );
+    assert!(!PresetActionError::NotRead.message().contains("disque"));
+    assert!(presets_file(&folder).is_dir());
+}
+
+fn refused_with<T>(error: PresetError) -> Result<T, PresetActionError> {
+    Err(PresetActionError::Refused(error))
 }

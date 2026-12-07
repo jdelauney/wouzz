@@ -608,6 +608,29 @@ describe("Settings", () => {
       expect((field as HTMLInputElement).value).toBe("tutoriel");
     });
 
+    it("un refus de « Choisir » s'affiche sous la liste, sans marquer le champ « Nom »", async () => {
+      vi.mocked(api.fetchPresets).mockResolvedValueOnce(WITH_ONE);
+      vi.mocked(api.choosePreset).mockRejectedValueOnce(
+        "Ce préréglage n'existe plus.",
+      );
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      await showSettings(false);
+
+      fireEvent.click(
+        await screen.findByRole("button", {
+          name: "Choisir le préréglage Formation en salle",
+        }),
+      );
+
+      expect((await screen.findByRole("alert")).textContent).toBe(
+        "Ce préréglage n'existe plus.",
+      );
+      const field = screen.getByRole("textbox", { name: "Nom" });
+      expect(field.getAttribute("aria-invalid")).toBe("false");
+      expect(field.getAttribute("aria-describedby")).toBeNull();
+      expect(field.className).not.toContain("border-(--erreur)");
+    });
+
     it("un nom saisi comme du HTML s'affiche comme du texte", async () => {
       await showSettings(false);
       vi.mocked(api.saveCurrentAsPreset).mockResolvedValue({

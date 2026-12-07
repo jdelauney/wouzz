@@ -133,122 +133,155 @@ function DeleteConfirmation({
   );
 }
 
-export function PresetRow({
-  name,
-  isActive,
-  isModified,
-  isBusy,
-  onChoose,
-  onUpdate,
-  onRename,
-  onDelete,
-}: PresetRowProps) {
+/** L'état d'une ligne (au repos, en renommage, en confirmation) et ses actions ; les noms rendus sont ceux des props des sous-composants. */
+function usePresetRowMode(
+  name: string,
+  { onRename, onDelete }: Pick<PresetRowProps, "onRename" | "onDelete">,
+) {
   const [mode, setMode] = useState<Mode>("idle");
   const [problem, setProblem] = useState<string | null>(null);
-  const isEditable = name !== TUTORIAL;
-
-  const close = () => {
+  const onCancel = () => {
     setMode("idle");
     setProblem(null);
   };
-  const open = (next: Mode) => {
+  const onOpen = (next: Mode) => {
     setProblem(null);
     setMode(next);
   };
-  const rename = (newName: string) =>
+  const onSubmit = (newName: string) =>
     onRename(name, newName).then((refusal) =>
-      refusal === null ? close() : setProblem(refusal),
+      refusal === null ? onCancel() : setProblem(refusal),
     );
-  const remove = () =>
+  const onConfirm = () =>
     onDelete(name).then((refusal) => {
       if (refusal !== null) setProblem(refusal);
     });
+  return { mode, problem, onOpen, onCancel, onSubmit, onConfirm };
+}
 
+type RowProps = PresetRowProps & ReturnType<typeof usePresetRowMode>;
+
+type ActionsProps = Pick<
+  PresetRowProps,
+  "name" | "isActive" | "isModified" | "isBusy" | "onChoose" | "onUpdate"
+> & { onOpen: (next: Mode) => void };
+
+type ActiveProps = Pick<
+  ActionsProps,
+  "name" | "isModified" | "isBusy" | "onUpdate"
+> & { isEditable: boolean };
+
+type ChooseProps = Pick<ActionsProps, "name" | "isBusy" | "onChoose">;
+type EditProps = Pick<ActionsProps, "name" | "isBusy" | "onOpen">;
+
+/** « Actif », suivi de « (modifié) » si un réglage a changé ; « Mettre à jour » sur un préréglage du créateur modifié. */
+function ActiveMark({
+  name,
+  isModified,
+  isBusy,
+  isEditable,
+  onUpdate,
+}: ActiveProps) {
+  return (
+    <>
+      <span className="text-xs text-(--texte-secondaire)">
+        Actif{isModified && " (modifié)"}
+      </span>
+      {isModified && isEditable && (
+        <Button
+          type="button"
+          variant="outline"
+          disabled={isBusy}
+          onClick={onUpdate}
+          aria-label={`Mettre à jour le préréglage ${name}`}
+          className={ROW_BUTTON_CLASSES}
+        >
+          Mettre à jour
+        </Button>
+      )}
+    </>
+  );
+}
+
+/** « Choisir » sur un préréglage qui n'est pas l'actif. */
+function ChooseButton({ name, isBusy, onChoose }: ChooseProps) {
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      disabled={isBusy}
+      onClick={() => onChoose(name)}
+      aria-label={`Choisir le préréglage ${name}`}
+      className={ROW_BUTTON_CLASSES}
+    >
+      Choisir
+    </Button>
+  );
+}
+
+/** « Renommer » et « Supprimer », sur les préréglages du créateur seulement (jamais « Tutoriel »). */
+function EditButtons({ name, isBusy, onOpen }: EditProps) {
+  return (
+    <>
+      <Button
+        type="button"
+        variant="ghost"
+        disabled={isBusy}
+        onClick={() => onOpen("renaming")}
+        aria-label={`Renommer le préréglage ${name}`}
+        className={ROW_BUTTON_CLASSES}
+      >
+        Renommer
+      </Button>
+      <Button
+        type="button"
+        variant="ghost"
+        disabled={isBusy}
+        onClick={() => onOpen("confirming")}
+        aria-label={`Supprimer le préréglage ${name}`}
+        className={ROW_BUTTON_CLASSES}
+      >
+        Supprimer
+      </Button>
+    </>
+  );
+}
+
+/** La partie « au repos » d'une ligne : son nom, « Actif » ou « Choisir », puis « Renommer » et « Supprimer ». */
+function PresetRowActions(props: ActionsProps) {
+  const isEditable = props.name !== TUTORIAL;
+  return (
+    <>
+      <span className="min-w-0 break-words">{props.name}</span>
+      <span className="flex shrink-0 items-center gap-2">
+        {props.isActive ? (
+          <ActiveMark {...props} isEditable={isEditable} />
+        ) : (
+          <ChooseButton {...props} />
+        )}
+        {isEditable && <EditButtons {...props} />}
+      </span>
+    </>
+  );
+}
+
+/** Le contenu d'une ligne selon son mode : au repos, en renommage, ou en attente de confirmation. */
+function PresetRowMode(row: RowProps) {
+  if (row.mode === "renaming") return <RenameForm {...row} />;
+  if (row.mode === "confirming") return <DeleteConfirmation {...row} />;
+  return <PresetRowActions {...row} />;
+}
+
+export function PresetRow(props: PresetRowProps) {
+  const row = usePresetRowMode(props.name, props);
   return (
     <li className="flex flex-col gap-1">
       <div className={ROW_CLASSES}>
-        {mode === "renaming" && (
-          <RenameForm
-            name={name}
-            isBusy={isBusy}
-            problem={problem}
-            onSubmit={rename}
-            onCancel={close}
-          />
-        )}
-        {mode === "confirming" && (
-          <DeleteConfirmation
-            name={name}
-            isBusy={isBusy}
-            onConfirm={remove}
-            onCancel={close}
-          />
-        )}
-        {mode === "idle" && (
-          <>
-            <span className="min-w-0 break-words">{name}</span>
-            <span className="flex shrink-0 items-center gap-2">
-              {isActive ? (
-                <>
-                  <span className="text-xs text-(--texte-secondaire)">
-                    Actif{isModified && " (modifié)"}
-                  </span>
-                  {isModified && isEditable && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      disabled={isBusy}
-                      onClick={onUpdate}
-                      aria-label={`Mettre à jour le préréglage ${name}`}
-                      className={ROW_BUTTON_CLASSES}
-                    >
-                      Mettre à jour
-                    </Button>
-                  )}
-                </>
-              ) : (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  disabled={isBusy}
-                  onClick={() => onChoose(name)}
-                  aria-label={`Choisir le préréglage ${name}`}
-                  className={ROW_BUTTON_CLASSES}
-                >
-                  Choisir
-                </Button>
-              )}
-              {isEditable && (
-                <>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    disabled={isBusy}
-                    onClick={() => open("renaming")}
-                    aria-label={`Renommer le préréglage ${name}`}
-                    className={ROW_BUTTON_CLASSES}
-                  >
-                    Renommer
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    disabled={isBusy}
-                    onClick={() => open("confirming")}
-                    aria-label={`Supprimer le préréglage ${name}`}
-                    className={ROW_BUTTON_CLASSES}
-                  >
-                    Supprimer
-                  </Button>
-                </>
-              )}
-            </span>
-          </>
-        )}
+        <PresetRowMode {...props} {...row} />
       </div>
-      {problem && (
+      {row.problem && (
         <p role="alert" className="px-3 text-sm text-(--erreur)">
-          {problem}
+          {row.problem}
         </p>
       )}
     </li>
