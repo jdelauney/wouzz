@@ -59,14 +59,31 @@ export function RecordingPill({
             : "bg-(--accent) [animation:pulse_2.4s_ease-in-out_infinite]",
         )}
       />
+      {/* « REC » et « PAUSE » partagent la même case : la pilule garde la largeur du plus long. */}
       <span
         data-tauri-drag-region
-        className={cn(
-          "min-w-[5.5ch] text-sm leading-none font-semibold tracking-[0.06em]",
-          isPaused ? "text-(--alerte)" : "text-(--accent)",
-        )}
+        className="grid text-sm leading-none font-semibold tracking-[0.06em]"
       >
-        {isPaused ? "PAUSE" : "REC"}
+        <span
+          data-tauri-drag-region
+          aria-hidden={isPaused}
+          className={cn(
+            "col-start-1 row-start-1",
+            isPaused ? "invisible" : "text-(--accent)",
+          )}
+        >
+          REC
+        </span>
+        <span
+          data-tauri-drag-region
+          aria-hidden={!isPaused}
+          className={cn(
+            "col-start-1 row-start-1",
+            isPaused ? "text-(--alerte)" : "invisible",
+          )}
+        >
+          PAUSE
+        </span>
       </span>
       <span
         data-tauri-drag-region

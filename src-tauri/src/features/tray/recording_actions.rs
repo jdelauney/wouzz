@@ -11,6 +11,8 @@ use super::{MenuControls, TOOLTIP_RECORDING, TRAY_ID};
 use crate::features::input::infrastructure::hotkey::GlobalHotkeys;
 use crate::features::recording::{RecorderError, RecordingService, SessionError, ToggleOutcome};
 
+/// Infobulle pendant une pause : la prise reste ouverte, « en cours » ne serait pas juste.
+const TOOLTIP_PAUSED: &str = "Wouzz – enregistrement en pause";
 const TOOLTIP_START_FAILED: &str =
     "Wouzz – l'enregistrement n'a pas pu démarrer. Vérifiez votre dossier Vidéos, puis réessayez.";
 const TOOLTIP_FINISH_FAILED: &str =
@@ -96,6 +98,7 @@ fn refresh_menu_and_tooltip<R: Runtime>(
     }
     let tooltip = match outcome {
         ToggleOutcome::Failed(error) => failure_tooltip(error).unwrap_or(controls.base_tooltip),
+        _ if is_recording && controls.service.is_paused() => TOOLTIP_PAUSED,
         _ if is_recording => TOOLTIP_RECORDING,
         _ => controls.base_tooltip,
     };

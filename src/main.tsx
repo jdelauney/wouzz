@@ -14,6 +14,7 @@ import "@/styles/theme.css";
 // et ce nom choisit l'écran à afficher.
 const CONTROL_SCREENS: Record<string, React.ComponentType> = {
   countdown: CountdownWindow,
+  "resume-countdown": CountdownWindow,
   "recording-bar": RecordingBarWindow,
   "mic-warning": MicWarningWindow,
   onboarding: OnboardingWindow,

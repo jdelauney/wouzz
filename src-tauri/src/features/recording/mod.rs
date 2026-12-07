@@ -40,6 +40,7 @@ pub mod infrastructure {
     pub mod audio_start;
     pub mod capture_protection;
     pub mod control_windows;
+    pub mod countdown_window;
     pub mod disk_space;
     pub mod finish_commands;
     pub mod finish_window;
@@ -59,6 +60,7 @@ pub mod infrastructure {
     pub mod video_encoding;
     pub mod video_folder;
     pub mod video_move;
+    pub mod window_placement;
 }
 
 pub mod capture_watch;

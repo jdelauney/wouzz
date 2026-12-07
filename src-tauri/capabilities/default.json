@@ -4,7 +4,7 @@
     {
       "identifier": "default",
       "description": "Droits des fenêtres de contrôle de l'enregistrement (compte à rebours et barre) : écouter le départ du chrono et déplacer la barre, rien d'autre",
-      "windows": ["countdown", "recording-bar"],
+      "windows": ["countdown", "resume-countdown", "recording-bar"],
       "permissions": [
         "core:event:allow-listen",
         "core:event:allow-unlisten",

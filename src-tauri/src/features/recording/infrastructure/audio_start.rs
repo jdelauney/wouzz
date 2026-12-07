@@ -47,12 +47,7 @@ pub(super) fn open_audio(
         .then(|| VoiceThread::open(Arc::clone(clock)).ok())
         .flatten();
     let voice_fallback = is_voice_enabled && microphone.is_none();
-    let voice = microphone.or_else(|| {
-        system
-            .is_some()
-            .then(|| VoiceThread::open_silent(Arc::clone(clock)).ok())
-            .flatten()
-    });
+    let voice = pick_voice(clock, microphone, system.as_ref());
     let system_state = SystemSoundState::of(with_system_sound, system.is_some(), voice.is_some());
     let Some(voice) = voice else {
         return AudioStart::none(system_state);
@@ -67,6 +62,21 @@ pub(super) fn open_audio(
         system_state,
         voice_fallback,
     }
+}
+
+/// La voix de la vidéo : le micro s'il s'est ouvert, sinon une voix muette pour garder le son du PC,
+/// sinon rien.
+fn pick_voice(
+    clock: &SharedClock,
+    microphone: Option<VoiceThread>,
+    system: Option<&SystemSoundThread>,
+) -> Option<VoiceThread> {
+    microphone.or_else(|| {
+        system
+            .is_some()
+            .then(|| VoiceThread::open_silent(Arc::clone(clock)).ok())
+            .flatten()
+    })
 }
 
 /// Le lien que la capture reçoit : le port de l'encodeur, la perte de voix et le son du PC.

@@ -1,7 +1,7 @@
 // La pause et la reprise d'un enregistrement, depuis la barre. Même garde que « Arrêter » : un appui
 // de trop (double clic, démarrage ou arrêt en cours) est ignoré.
 
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use super::ScreenTarget;
 use super::recording_service::{RecordingService, ToggleOutcome};
@@ -57,11 +57,11 @@ impl RecordingService {
         if self.is_resuming.swap(true, Ordering::AcqRel) {
             return ToggleOutcome::Busy;
         }
+        // Le drapeau retombe à la sortie, même si le compte à rebours plante.
+        let _resuming = ResumingGuard(&self.is_resuming);
         self.controls.run_resume_countdown(screen);
         // Arrêtée pendant le compte à rebours, la prise n'est plus en pause : `resume` ignore l'appel.
-        let outcome = self.resume();
-        self.is_resuming.store(false, Ordering::Release);
-        outcome
+        self.resume()
     }
 
     /// L'écran de la prise si elle est en pause (sans attendre : un arrêt en cours rend `None`).
@@ -80,5 +80,15 @@ impl RecordingService {
         let recorded = session.recorded().unwrap_or_default();
         self.controls.set_pause(is_paused, recorded);
         outcome
+    }
+}
+
+/// Remet `is_resuming` à faux à la sortie du compte à rebours, même si le fil plante : sinon la
+/// reprise resterait bloquée jusqu'au redémarrage de Wouzz.
+struct ResumingGuard<'a>(&'a AtomicBool);
+
+impl Drop for ResumingGuard<'_> {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::Release);
     }
 }

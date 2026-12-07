@@ -79,7 +79,8 @@ describe("RecordingPill : pause", () => {
     renderPill(true);
 
     expect(screen.getByText("REC")).toBeDefined();
-    expect(screen.queryByText("PAUSE")).toBeNull();
+    // « PAUSE » reste dans la case, caché : les lecteurs d'écran n'annoncent que « REC ».
+    expect(screen.getByText("PAUSE").getAttribute("aria-hidden")).toBe("true");
     expect(
       screen.getByRole("button", { name: "Mettre en pause" }),
     ).toBeDefined();
@@ -89,12 +90,15 @@ describe("RecordingPill : pause", () => {
     renderPill(true, true);
 
     expect(screen.getByText("PAUSE")).toBeDefined();
-    expect(screen.queryByText("REC")).toBeNull();
+    // « REC » reste dans la case, caché : les lecteurs d'écran n'annoncent que « PAUSE ».
+    expect(screen.getByText("REC").getAttribute("aria-hidden")).toBe("true");
     expect(
       screen.getByRole("button", { name: "Reprendre l'enregistrement" }),
     ).toBeDefined();
     expect(screen.getByRole("timer").textContent).toContain("04:12");
-    const light = screen.getByText("PAUSE").previousElementSibling;
+    // Le voyant est frère de la case « REC » / « PAUSE », qui enveloppe les deux mots.
+    const light =
+      screen.getByText("PAUSE").parentElement?.previousElementSibling;
     expect(light?.className).toContain("bg-(--alerte)");
     // Fixe : aucune animation, avec ou sans « Réduire les animations ».
     expect(light?.className).not.toContain("animation");

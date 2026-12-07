@@ -9,7 +9,6 @@
 use std::borrow::Cow;
 use std::collections::HashSet;
 use std::sync::{Arc, Condvar, Mutex};
-use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use tauri::{
@@ -18,9 +17,10 @@ use tauri::{
 };
 
 use super::capture_protection::capture_protection_enabled;
+use super::countdown_window::{COUNTDOWN_LABEL, COUNTDOWN_WINDOW, RESUME_COUNTDOWN_WINDOW};
+use super::window_placement::protect_and_place;
 use crate::features::recording::{RecordingControls, ScreenTarget};
 
-const COUNTDOWN_LABEL: &str = "countdown";
 const BAR_LABEL: &str = "recording-bar";
 /// Événement envoyé à la barre quand la capture tourne ; sa charge est l'instant de départ
 /// (millisecondes depuis 1970), d'où elle calcule le chrono.
@@ -40,7 +40,6 @@ struct PauseState {
     recorded_milliseconds: u64,
 }
 
-const COUNTDOWN_DURATION: Duration = Duration::from_secs(3);
 /// Temps laissé à une fenêtre pour charger son contenu avant qu'on s'en passe.
 const READY_TIMEOUT: Duration = Duration::from_secs(3);
 
@@ -62,14 +61,7 @@ pub(crate) struct WindowSpec {
     pub(crate) is_interactive: bool,
 }
 
-// Tailles : pilule de 44 px de haut (maquette), compte à rebours de 128 px ; le reste est de la marge.
-const COUNTDOWN_WINDOW: WindowSpec = WindowSpec {
-    label: Cow::Borrowed(COUNTDOWN_LABEL),
-    width: 224.0,
-    height: 224.0,
-    anchor: Anchor::Center,
-    is_interactive: false,
-};
+// Taille de la barre : pilule de 44 px de haut (maquette) ; le reste est de la marge.
 const BAR_WINDOW: WindowSpec = WindowSpec {
     label: Cow::Borrowed(BAR_LABEL),
     width: 320.0,
@@ -173,22 +165,7 @@ impl ControlWindows {
             .map_err(|error| format!("fenêtre « {label} » : {error}"))
     }
 
-    fn show_countdown(&self, monitor: &Monitor) -> Result<(), String> {
-        let window = self.open_hidden(&COUNTDOWN_WINDOW, monitor)?;
-        self.show_when_ready(&window, COUNTDOWN_LABEL)
-    }
-
-    /// Le « 3, 2, 1 » du démarrage et de la reprise : même fenêtre, même durée.
-    fn count_down(&self, monitor: &Monitor) {
-        match self.show_countdown(monitor) {
-            Ok(()) => thread::sleep(COUNTDOWN_DURATION),
-            // Sans compte à rebours visible, on ne fait pas attendre le créateur pour rien.
-            Err(reason) => log_failure(&reason),
-        }
-        self.destroy(COUNTDOWN_LABEL);
-    }
-
-    fn destroy(&self, label: &str) {
+    pub(super) fn destroy(&self, label: &str) {
         if let Some(window) = self.app.get_webview_window(label) {
             let _ = window.destroy();
         }
@@ -228,12 +205,12 @@ impl RecordingControls for ControlWindows {
         if let Err(reason) = self.open_hidden(&BAR_WINDOW, &monitor) {
             log_failure(&reason);
         }
-        self.count_down(&monitor);
+        self.count_down(&monitor, &COUNTDOWN_WINDOW);
     }
 
     fn run_resume_countdown(&self, screen: ScreenTarget) {
         match self.target_monitor(screen) {
-            Some(monitor) => self.count_down(&monitor),
+            Some(monitor) => self.count_down(&monitor, &RESUME_COUNTDOWN_WINDOW),
             None => log_failure("aucun écran trouvé pour le compte à rebours de reprise"),
         }
     }
@@ -277,54 +254,6 @@ pub fn window_ready(window: tauri::Window, controls: tauri::State<'_, ControlWin
     controls.signals.mark(window.label());
 }
 
-/// Protège la fenêtre de la capture, règle son comportement et la pose sur l'écran.
-fn protect_and_place(
-    window: &WebviewWindow,
-    spec: &WindowSpec,
-    monitor: &Monitor,
-) -> Result<(), String> {
-    window
-        .set_content_protected(capture_protection_enabled())
-        .map_err(|error| format!("protection de la capture refusée : {error}"))?;
-    if !spec.is_interactive {
-        window
-            .set_ignore_cursor_events(true)
-            .map_err(|error| error.to_string())?;
-    }
-    place(window, spec, monitor).map_err(|error| error.to_string())
-}
-
-/// Pose la fenêtre en pixels physiques : centrée sur la zone de travail (hors barre des tâches) ou en
-/// haut de l'écran. Position avant et après la taille : un écran d'une autre échelle peut la changer.
-fn place(window: &WebviewWindow, spec: &WindowSpec, monitor: &Monitor) -> tauri::Result<()> {
-    let scale = monitor.scale_factor();
-    let size = PhysicalSize::new(
-        (spec.width * scale).round() as u32,
-        (spec.height * scale).round() as u32,
-    );
-    let position = anchored_position(spec.anchor, monitor, size);
-    window.set_position(position)?;
-    window.set_size(size)?;
-    window.set_position(position)
-}
-
-fn anchored_position(
-    anchor: Anchor,
-    monitor: &Monitor,
-    size: PhysicalSize<u32>,
-) -> PhysicalPosition<i32> {
-    let (origin, area) = match anchor {
-        Anchor::Center => (monitor.work_area().position, monitor.work_area().size),
-        Anchor::TopCenter => (*monitor.position(), *monitor.size()),
-    };
-    let x = origin.x + (area.width as i32 - size.width as i32) / 2;
-    let y = match anchor {
-        Anchor::Center => origin.y + (area.height as i32 - size.height as i32) / 2,
-        Anchor::TopCenter => origin.y,
-    };
-    PhysicalPosition::new(x, y)
-}
-
 /// Millisecondes depuis 1970 ; 0 si l'horloge est avant 1970 (le chrono repartira de zéro).
 fn epoch_millis() -> u64 {
     SystemTime::now()
@@ -333,6 +262,6 @@ fn epoch_millis() -> u64 {
 }
 
 /// Seule la raison technique va au journal ; le créateur garde le menu de l'icône pour arrêter.
-fn log_failure(reason: &str) {
+pub(super) fn log_failure(reason: &str) {
     eprintln!("fenêtres de contrôle de l'enregistrement : {reason}");
 }
