@@ -52,6 +52,7 @@ Tâche à reprendre : **T22 – Mettre en ligne la première version** (⬜ à f
 | piloter-depuis-l-icone | US-029 – Choisir son micro depuis le panneau | Essentiel | 2 | 0/2 | [piloter-depuis-l-icone/US-029-choisir-son-micro-depuis-le-panneau.md](piloter-depuis-l-icone/US-029-choisir-son-micro-depuis-le-panneau.md) |
 | regler-et-memoriser | US-016 – Régler chaque effet | Essentiel | 5 | 0/5 | [regler-et-memoriser/US-016-regler-chaque-effet.md](regler-et-memoriser/US-016-regler-chaque-effet.md) |
 | regler-et-memoriser | US-017 – Créer ses préréglages | Essentiel | 3 | 0/3 | [regler-et-memoriser/US-017-creer-ses-prereglages.md](regler-et-memoriser/US-017-creer-ses-prereglages.md) |
+| regler-et-memoriser | US-018 – Personnaliser les raccourcis | Essentiel | 3 | 0/3 | [regler-et-memoriser/US-018-personnaliser-les-raccourcis.md](regler-et-memoriser/US-018-personnaliser-les-raccourcis.md) |
 
 ## Conventions
 
