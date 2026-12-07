@@ -12,6 +12,11 @@ const LABEL_STOP_RECORDING: &str = "Arrêter l'enregistrement";
 const LABEL_CUT_EFFECTS: &str = "Couper les effets";
 const LABEL_ENABLE_EFFECTS: &str = "Activer les effets";
 const LABEL_SHOW_TYPING: &str = "Afficher aussi la frappe";
+const ID_TYPING_WARNING: &str = "typing_warning";
+/// Entrée grisée sous la frappe : Wouzz masque les champs de mot de passe qu'il reconnaît, pas ceux
+/// d'un terminal ou d'un bureau à distance ; le créateur doit le savoir avant de cocher.
+const LABEL_TYPING_WARNING: &str =
+    "Jamais pendant un mot de passe dans un terminal ou un bureau à distance";
 const LABEL_QUIT: &str = "Quitter Wouzz";
 
 /// Libellé de l'entrée qui bascule les effets, selon leur état courant.
@@ -37,6 +42,7 @@ pub(super) struct MenuItems<R: Runtime> {
     pub record: MenuItem<R>,
     pub effects: MenuItem<R>,
     pub typing: CheckMenuItem<R>,
+    typing_warning: MenuItem<R>,
     quit: MenuItem<R>,
 }
 
@@ -69,6 +75,13 @@ impl<R: Runtime> MenuItems<R> {
                 typing_enabled,
                 None::<&str>,
             )?,
+            typing_warning: MenuItem::with_id(
+                app,
+                ID_TYPING_WARNING,
+                LABEL_TYPING_WARNING,
+                false,
+                None::<&str>,
+            )?,
             quit: MenuItem::with_id(app, ID_QUIT, LABEL_QUIT, true, None::<&str>)?,
         })
     }
@@ -76,7 +89,13 @@ impl<R: Runtime> MenuItems<R> {
     pub fn menu(&self, app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         Menu::with_items(
             app,
-            &[&self.record, &self.effects, &self.typing, &self.quit],
+            &[
+                &self.record,
+                &self.effects,
+                &self.typing,
+                &self.typing_warning,
+                &self.quit,
+            ],
         )
     }
 }
