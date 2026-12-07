@@ -29,6 +29,36 @@ export function listenRecordingStarted(
   );
 }
 
+/** Demande au cœur de mettre l'enregistrement en pause. */
+export function requestPauseRecording(): Promise<void> {
+  return invoke<void>("pause_recording");
+}
+
+/** Demande au cœur de reprendre l'enregistrement en pause. */
+export function requestResumeRecording(): Promise<void> {
+  return invoke<void>("resume_recording");
+}
+
+// Nom de l'événement envoyé par le cœur quand l'enregistrement passe en pause ou reprend (voir
+// `control_windows.rs`).
+const PAUSE_STATE_EVENT = "pause-state";
+
+/** Où en est la pause : le chrono se fige, ou repart, à la durée enregistrée. */
+export interface PauseState {
+  isPaused: boolean;
+  /** Durée enregistrée à cet instant, pauses non comptées. */
+  recordedMilliseconds: number;
+}
+
+/** Écoute la pause et la reprise. Renvoie la fonction qui arrête l'écoute. */
+export function listenPauseState(
+  onChange: (state: PauseState) => void,
+): Promise<() => void> {
+  return listen<PauseState>(PAUSE_STATE_EVENT, (event) =>
+    onChange(event.payload),
+  );
+}
+
 // Nom de l'événement envoyé par le cœur quand la vidéo gagne ou perd la voix : sa charge est vraie
 // si elle porte la voix (voir `control_windows.rs`).
 const VOICE_STATE_EVENT = "voice-state";

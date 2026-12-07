@@ -1,5 +1,6 @@
 import { formatChrono } from "@/shared/lib/format-chrono";
 import { cn } from "@/shared/lib/utils";
+import { PillButton } from "../elements/pill-button";
 import "../recording.css";
 
 const MIC_LABEL_ACTIVE = "Micro actif";
@@ -12,18 +13,26 @@ interface RecordingPillProps {
   hasVoice: boolean;
   /** La vidéo porte-t-elle le son du PC ? Alors une icône de haut-parleur le dit. */
   hasSystemSound?: boolean;
+  /** L'enregistrement est-il en pause ? Voyant ambre fixe, « PAUSE », chrono figé par l'appelant. */
+  isPaused: boolean;
   isStopping: boolean;
+  onPause: () => void;
+  onResume: () => void;
   onStop: () => void;
 }
 
 // Présentation seule : la pilule « Pilule compacte » de la maquette retenue (v1) : poignée, voyant
-// violet qui pulse, REC, chrono, icône du micro (barrée et grisée quand la vidéo est sans voix, comme
-// la classe `est-coupe` de la maquette) et bouton « Arrêter ».
+// violet qui pulse, REC, chrono, bouton « Pause », icône du micro (barrée et grisée quand la vidéo est
+// sans voix, comme la classe `est-coupe` de la maquette) et bouton « Arrêter ». En pause : voyant
+// ambre fixe, « PAUSE », bouton « Reprendre » ; la pilule garde la même largeur.
 export function RecordingPill({
   elapsedSeconds,
   hasVoice,
   hasSystemSound = false,
+  isPaused,
   isStopping,
+  onPause,
+  onResume,
   onStop,
 }: RecordingPillProps) {
   const micLabel = hasVoice ? MIC_LABEL_ACTIVE : MIC_LABEL_MUTED;
@@ -43,13 +52,21 @@ export function RecordingPill({
       <span
         data-tauri-drag-region
         aria-hidden="true"
-        className="mr-2 ml-1 size-2.5 rounded-full bg-(--accent) [animation:pulse_2.4s_ease-in-out_infinite]"
+        className={cn(
+          "mr-2 ml-1 size-2.5 rounded-full",
+          isPaused
+            ? "bg-(--alerte)"
+            : "bg-(--accent) [animation:pulse_2.4s_ease-in-out_infinite]",
+        )}
       />
       <span
         data-tauri-drag-region
-        className="text-sm leading-none font-semibold tracking-[0.06em] text-(--accent)"
+        className={cn(
+          "min-w-[5.5ch] text-sm leading-none font-semibold tracking-[0.06em]",
+          isPaused ? "text-(--alerte)" : "text-(--accent)",
+        )}
       >
-        REC
+        {isPaused ? "PAUSE" : "REC"}
       </span>
       <span
         data-tauri-drag-region
@@ -59,6 +76,13 @@ export function RecordingPill({
         <span className="sr-only">Durée enregistrée </span>
         {formatChrono(elapsedSeconds)}
       </span>
+      <PillButton
+        label={isPaused ? "Reprendre l'enregistrement" : "Mettre en pause"}
+        onClick={isPaused ? onResume : onPause}
+        className="mr-1"
+      >
+        {isPaused ? <ResumeGlyph /> : <PauseGlyph />}
+      </PillButton>
       <span
         data-tauri-drag-region
         title={micLabel}
@@ -109,15 +133,14 @@ export function RecordingPill({
           </svg>
         </span>
       )}
-      <button
-        type="button"
+      <PillButton
+        label="Arrêter l'enregistrement (Ctrl + Maj + R)"
         onClick={onStop}
         disabled={isStopping}
-        aria-label="Arrêter l'enregistrement (Ctrl + Maj + R)"
-        className="peer grid size-(--cible) flex-none cursor-pointer place-items-center rounded-full bg-(--surface-relevee) p-0 text-(--texte) transition-[background-color,transform] duration-(--duree-rapide) ease-(--courbe-entree) hover:bg-(--graphite-700) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus) focus-visible:[box-shadow:0_0_0_6px_var(--graphite-950)] active:scale-[0.97] active:bg-(--surface-relevee) disabled:cursor-default disabled:opacity-60"
+        className="peer"
       >
         <span aria-hidden="true" className="size-3 rounded-[2px] bg-current" />
-      </button>
+      </PillButton>
       {/* Infobulle : au survol ou au focus clavier de « Arrêter » seulement */}
       <span
         aria-hidden="true"
@@ -129,5 +152,34 @@ export function RecordingPill({
         </kbd>
       </span>
     </div>
+  );
+}
+
+function PauseGlyph() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width="14"
+      height="14"
+      fill="currentColor"
+      aria-hidden="true"
+    >
+      <rect x="6" y="5" width="4" height="14" rx="1" />
+      <rect x="14" y="5" width="4" height="14" rx="1" />
+    </svg>
+  );
+}
+
+function ResumeGlyph() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width="14"
+      height="14"
+      fill="currentColor"
+      aria-hidden="true"
+    >
+      <path d="M8 5v14l11-7z" />
+    </svg>
   );
 }

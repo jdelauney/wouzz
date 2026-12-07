@@ -171,6 +171,18 @@ fn stop_recording(app: tauri::AppHandle) {
     features::tray::stop_recording_from_bar(&app);
 }
 
+/// « Pause » de la barre : sans enregistrement en cours, elle ne fait rien (même garantie que « Arrêter »).
+#[tauri::command]
+fn pause_recording(app: tauri::AppHandle) {
+    features::tray::pause_recording_from_bar(&app);
+}
+
+/// « Reprendre » de la barre : sans pause en cours, elle ne fait rien.
+#[tauri::command]
+fn resume_recording(app: tauri::AppHandle) {
+    features::tray::resume_recording_from_bar(&app);
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     if !is_first_instance() {
@@ -182,6 +194,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             window_ready,
             stop_recording,
+            pause_recording,
+            resume_recording,
             finish_video,
             open_finished_video,
             rename_finished_video,

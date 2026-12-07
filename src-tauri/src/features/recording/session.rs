@@ -5,11 +5,12 @@
 
 use std::io;
 use std::path::{Path, PathBuf};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use super::capture_watch::CaptureWatch;
 use super::disk_guard::{DiskGuard, DiskWatch, OnFull};
 use super::domain::finished_video::FinishedVideo;
+use super::domain::recorded_time::RecordedTime;
 use super::domain::recording_state::RecordingState;
 use super::domain::video_naming::LocalMoment;
 use super::infrastructure::video_folder;
@@ -42,8 +43,8 @@ pub struct RecordingSession {
     recorder: Box<dyn Recorder>,
     state: RecordingState,
     file: Option<PathBuf>,
-    /// Où et quand la capture a commencé : la durée de la vidéo et l'écran de sa fenêtre de fin.
-    capture: Option<(Instant, ScreenTarget)>,
+    /// Le temps enregistré (pauses retirées) et l'écran : la durée de la vidéo et sa fenêtre de fin.
+    capture: Option<(RecordedTime, ScreenTarget)>,
     disk_guard: Option<DiskGuard>,
     disk_watch: Option<DiskWatch>,
     capture_watch: Option<CaptureWatch>,
@@ -164,7 +165,7 @@ impl RecordingSession {
             Ok(recording) => {
                 self.state = recording;
                 self.file = Some(file.clone());
-                self.capture = Some((Instant::now(), context.screen));
+                self.capture = Some((RecordedTime::start(Instant::now()), context.screen));
                 Ok(file)
             }
             Err(error) => {
@@ -177,9 +178,40 @@ impl RecordingSession {
     /// La vidéo en cours, telle qu'elle sera à l'arrêt (durée mesurée maintenant), avec l'écran
     /// enregistré ; `None` hors enregistrement. À lire juste avant `stop`.
     pub fn video_in_progress(&self) -> Option<(FinishedVideo, ScreenTarget)> {
-        let (started, screen) = self.capture?;
+        let screen = self.capture.as_ref()?.1;
         let file = self.file.clone()?;
-        Some((FinishedVideo::finalizing(file, started.elapsed()), screen))
+        Some((FinishedVideo::finalizing(file, self.recorded()?), screen))
+    }
+
+    /// Durée enregistrée, pauses non comptées ; figée pendant la pause. `None` hors enregistrement.
+    pub fn recorded(&self) -> Option<Duration> {
+        let (time, _) = self.capture.as_ref()?;
+        Some(time.elapsed(Instant::now()))
+    }
+
+    /// Met l'enregistrement en pause : rien de ce qui suit n'entre dans la vidéo.
+    pub fn pause(&mut self) -> Result<(), SessionError> {
+        let paused = self.state.pause().map_err(|_| SessionError::NotRecording)?;
+        self.recorder.pause();
+        if let Some((time, _)) = self.capture.as_mut() {
+            time.pause(Instant::now());
+        }
+        self.state = paused;
+        Ok(())
+    }
+
+    /// Reprend l'enregistrement en pause : la vidéo repart là où elle s'était arrêtée.
+    pub fn resume(&mut self) -> Result<(), SessionError> {
+        let recording = self
+            .state
+            .resume()
+            .map_err(|_| SessionError::NotRecording)?;
+        self.recorder.resume();
+        if let Some((time, _)) = self.capture.as_mut() {
+            time.resume(Instant::now());
+        }
+        self.state = recording;
+        Ok(())
     }
 
     /// Arrête l'enregistrement en cours et renvoie le fichier de la vidéo, lisible.

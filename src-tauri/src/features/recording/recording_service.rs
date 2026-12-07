@@ -26,6 +26,10 @@ pub type StopAction = Arc<dyn Fn() -> bool + Send + Sync>;
 pub enum ToggleOutcome {
     Started,
     Stopped,
+    /// L'enregistrement est en pause (la barre le sait).
+    Paused,
+    /// L'enregistrement a repris après une pause.
+    Resumed,
     /// Un démarrage ou un arrêt était déjà en cours, ou rien à arrêter : cet appui est ignoré.
     Busy,
     /// Le créateur a annulé à l'avertissement du micro : rien n'a démarré, aucun fichier n'existe.

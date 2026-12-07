@@ -11,7 +11,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use super::domain::av_clock::{
-    AvClock, TICKS_PER_SECOND, VOICE_CHANNELS, VOICE_SAMPLE_RATE, duration_ticks,
+    Alignment, AvClock, TICKS_PER_SECOND, VOICE_CHANNELS, VOICE_SAMPLE_RATE, duration_ticks,
 };
 use super::{AudioPacket, AudioSink, Microphone, MicrophoneError, MicrophoneRead, VoiceLossKind};
 
@@ -115,8 +115,11 @@ impl VoiceFeed {
     fn feed(&mut self, packet: &AudioPacket, stamp_known: bool) -> Result<(), MicrophoneError> {
         let alignment = {
             let mut clock = self.lock_clock();
-            let qpc = placement_qpc(&clock, packet.qpc_start, stamp_known);
-            clock.align_packet(qpc, packet.samples.len() / VOICE_CHANNELS)
+            let frames = packet.samples.len() / VOICE_CHANNELS;
+            match placement_qpc(&clock, packet.qpc_start, stamp_known) {
+                Some(qpc) => clock.align_on_timeline(qpc, frames),
+                None => Alignment::dropped(frames),
+            }
         };
         self.write_silence(alignment.silence_frames)?;
         let kept = &packet.samples[alignment.skip_frames * VOICE_CHANNELS..];
@@ -141,12 +144,17 @@ impl VoiceFeed {
     }
 
     /// Écrit le silence au rythme de l'horloge (et non d'un compte d'échantillons) jusqu'à `stop`.
+    /// Le temps d'une pause ne compte pas : la voix n'avance pas plus que l'image.
     fn write_silence_on_clock(&mut self, stop: &AtomicBool) -> Result<(), MicrophoneError> {
-        let started = Instant::now();
-        let base = self.lock_clock().audio_position();
+        let mut wanted = self.lock_clock().audio_position();
+        let mut last = Instant::now();
         while !stop.load(Ordering::Acquire) {
             thread::sleep(SILENCE_STEP);
-            let wanted = base + duration_ticks(started.elapsed());
+            let now = Instant::now();
+            if !self.lock_clock().is_paused() {
+                wanted += duration_ticks(now - last);
+            }
+            last = now;
             let frames = self.lock_clock().fill_silence_to(wanted);
             self.write_silence(frames)?;
         }
@@ -176,21 +184,17 @@ impl VoiceFeed {
     }
 }
 
-/// Date (100 ns) à donner à `align_packet`. Heure douteuse : le compte courant, donc ni trou ni
-/// recalage. Trou au-delà de `MAX_SILENCE_PER_PACKET` : date ramenée à ce trou maximal. Sans origine,
-/// la date est gardée : `align_packet` écarte alors le paquet.
-fn placement_qpc(clock: &AvClock, packet_qpc: i64, stamp_known: bool) -> i64 {
-    let Some(now) = clock.current_qpc() else {
-        return packet_qpc;
-    };
+/// Date (100 ns, ligne de temps sans pauses) à donner à `align_on_timeline`. Heure douteuse : le
+/// compte courant, donc ni trou ni recalage. Trou au-delà de `MAX_SILENCE_PER_PACKET` : date ramenée
+/// à ce trou maximal. `None` : le paquet est écarté (sans origine, il précède la première image ; ou il
+/// tombe dans une pause).
+fn placement_qpc(clock: &AvClock, packet_qpc: i64, stamp_known: bool) -> Option<i64> {
+    let now = clock.current_qpc()?;
     if !stamp_known {
-        return now;
+        return (!clock.is_paused()).then_some(now);
     }
-    if packet_qpc - now > MAX_SILENCE_PER_PACKET {
-        now + MAX_SILENCE_PER_PACKET
-    } else {
-        packet_qpc
-    }
+    let timeline = clock.timeline_qpc(packet_qpc)?;
+    Some(timeline.min(now + MAX_SILENCE_PER_PACKET))
 }
 
 #[cfg(test)]

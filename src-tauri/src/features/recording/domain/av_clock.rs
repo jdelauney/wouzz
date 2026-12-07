@@ -7,6 +7,10 @@
 // à l'image. On ne s'y fie donc jamais seul : chaque paquet garde l'horodatage QPC de sa capture,
 // et l'écart entre sa position réelle et le nombre d'échantillons déjà écrits est rattrapé en
 // insérant du silence (trou) ou en écartant des échantillons (carte son plus rapide).
+//
+// Une pause retire de la ligne de temps l'intervalle qu'elle couvre : une image ou un paquet daté dans
+// la pause est écarté, un autre daté après elle est ramené de la durée de la pause. Image et son
+// partagent cette même règle, donc ce qui suit la reprise tombe juste après ce qui précède la pause.
 
 use std::time::Duration;
 
@@ -35,12 +39,26 @@ pub struct Alignment {
     pub skip_frames: usize,
 }
 
+impl Alignment {
+    /// Le paquet entier est écarté (daté avant l'origine ou dans une pause).
+    pub fn dropped(frames: usize) -> Self {
+        Self {
+            silence_frames: 0,
+            skip_frames: frames,
+        }
+    }
+}
+
 pub struct AvClock {
     sample_rate: u32,
-    /// Instant QPC de la première image ; inconnu tant qu'aucune image n'est arrivée.
+    /// Instant de la première image sur la ligne de temps sans pauses ; inconnu avant elle.
     origin: Option<i64>,
     /// Échantillons déjà donnés à l'encodeur (silence compris) : sa propre horloge de son.
     frames_written: u64,
+    /// Les pauses terminées, en instants QPC bruts (début inclus, fin exclue), dans l'ordre.
+    pauses: Vec<(i64, i64)>,
+    /// Début (QPC brut) de la pause en cours.
+    open_pause: Option<i64>,
 }
 
 impl AvClock {
@@ -49,7 +67,54 @@ impl AvClock {
             sample_rate,
             origin: None,
             frames_written: 0,
+            pauses: Vec::new(),
+            open_pause: None,
         }
+    }
+
+    /// Début d'une pause à cet instant QPC ; sans effet si une pause est déjà en cours.
+    pub fn pause(&mut self, qpc: i64) {
+        self.open_pause.get_or_insert(qpc);
+    }
+
+    /// Fin de la pause en cours à cet instant QPC ; sans effet hors pause.
+    pub fn resume(&mut self, qpc: i64) {
+        if let Some(start) = self.open_pause.take() {
+            self.pauses.push((start, qpc.max(start)));
+        }
+    }
+
+    pub fn is_paused(&self) -> bool {
+        self.open_pause.is_some()
+    }
+
+    /// Y a-t-il eu une pause (en cours ou terminée) ? Sans pause, la date d'une image est celle de sa capture.
+    pub fn has_paused(&self) -> bool {
+        self.open_pause.is_some() || !self.pauses.is_empty()
+    }
+
+    /// Instant QPC brut ramené sur la ligne de temps sans pauses ; `None` s'il tombe dans une pause.
+    pub fn timeline_qpc(&self, qpc: i64) -> Option<i64> {
+        let mut removed = 0;
+        for &(start, end) in &self.pauses {
+            if qpc >= end {
+                removed += end - start;
+            } else if qpc >= start {
+                return None;
+            }
+        }
+        if self.open_pause.is_some_and(|start| qpc >= start) {
+            return None;
+        }
+        Some(qpc - removed)
+    }
+
+    /// Place une image capturée à cet instant QPC : sa date sur la ligne de temps sans pauses, qui
+    /// est aussi la date à donner à l'encodeur. `None` dans une pause. La première image fixe l'origine.
+    pub fn place_frame(&mut self, frame_qpc: i64) -> Option<i64> {
+        let timeline = self.timeline_qpc(frame_qpc)?;
+        self.set_origin(timeline);
+        Some(timeline)
     }
 
     /// Fixe l'origine commune à l'instant de capture de la première image ; les appels suivants
@@ -63,9 +128,11 @@ impl AvClock {
         self.origin
     }
 
-    /// Position de cette image dans la vidéo (100 ns depuis l'origine) ; `None` avant l'origine.
+    /// Position de cette image dans la vidéo (100 ns depuis l'origine, pauses retirées) ; `None` avant
+    /// l'origine ou dans une pause.
     pub fn video_position(&self, frame_qpc: i64) -> Option<i64> {
-        self.origin.map(|origin| frame_qpc - origin)
+        let timeline = self.timeline_qpc(frame_qpc)?;
+        self.origin.map(|origin| timeline - origin)
     }
 
     /// Position (100 ns depuis l'origine) du prochain échantillon que l'encodeur datera.
@@ -73,21 +140,27 @@ impl AvClock {
         self.frames_to_ticks(self.frames_written)
     }
 
-    /// Date absolue (QPC) où en est le son déjà écrit : l'origine plus la position du son. `None`
-    /// tant qu'il n'y a pas d'origine. Un paquet daté ici tombe juste après le son écrit.
+    /// Date (sur la ligne de temps sans pauses) où en est le son déjà écrit : l'origine plus la position
+    /// du son. `None` tant qu'il n'y a pas d'origine. Un paquet daté ici tombe juste après le son écrit.
     pub fn current_qpc(&self) -> Option<i64> {
         self.origin.map(|origin| origin + self.audio_position())
     }
 
-    /// Place un paquet de `frames` échantillons capturé à l'instant `packet_qpc`, et compte ce qui
-    /// sera écrit (silence puis paquet amputé). Sans origine, le paquet est entièrement écarté :
-    /// il est antérieur à la première image.
+    /// Place un paquet de `frames` échantillons capturé à l'instant QPC brut `packet_qpc` : écarté
+    /// s'il tombe dans une pause, sinon placé sur la ligne de temps sans pauses.
     pub fn align_packet(&mut self, packet_qpc: i64, frames: usize) -> Alignment {
+        match self.timeline_qpc(packet_qpc) {
+            Some(timeline) => self.align_on_timeline(timeline, frames),
+            None => Alignment::dropped(frames),
+        }
+    }
+
+    /// Place un paquet daté sur la ligne de temps sans pauses, et compte ce qui sera écrit (silence
+    /// puis paquet amputé). Sans origine, le paquet est entièrement écarté : il est antérieur à la
+    /// première image.
+    pub fn align_on_timeline(&mut self, packet_qpc: i64, frames: usize) -> Alignment {
         let Some(origin) = self.origin else {
-            return Alignment {
-                silence_frames: 0,
-                skip_frames: frames,
-            };
+            return Alignment::dropped(frames);
         };
         let gap = (packet_qpc - origin) - self.audio_position();
         // Le tout premier paquet se cale exactement : la tolérance ne sert qu'à la suite.

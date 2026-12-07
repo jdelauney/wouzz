@@ -140,6 +140,21 @@ impl SystemTrack {
             .extend(&samples[alignment.skip_frames * VOICE_CHANNELS..]);
     }
 
+    /// Comme `push`, pour un paquet daté par l'horloge de Windows : `clock` est l'horloge commune de la
+    /// vidéo, qui retire les pauses. Un paquet reçu pendant une pause est écarté, un autre daté après
+    /// elle est ramené de sa durée : le son du PC reste calé sur la voix et l'image.
+    pub fn push_on_clock(&mut self, clock: &AvClock, qpc_start: Option<i64>, samples: &[i16]) {
+        let qpc = match qpc_start {
+            Some(raw) => match clock.timeline_qpc(raw) {
+                Some(timeline) => Some(timeline),
+                None => return,
+            },
+            None if clock.is_paused() => return,
+            None => None,
+        };
+        self.push(clock.origin(), qpc, samples);
+    }
+
     /// Rend les `frames` trames suivantes ; ce qui n'est pas arrivé est du silence, et un paquet qui
     /// arrive trop tard pour cette place est écarté (la ligne de temps ne recule jamais).
     pub fn take(&mut self, frames: usize) -> Vec<i16> {

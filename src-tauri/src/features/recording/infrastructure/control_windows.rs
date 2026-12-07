@@ -29,6 +29,16 @@ pub const EVENT_RECORDING_STARTED: &str = "recording-started";
 pub const EVENT_VOICE_STATE: &str = "voice-state";
 /// Événement envoyé à la barre quand la vidéo porte le son du PC ; sa charge est vraie si elle le porte.
 pub const EVENT_SYSTEM_SOUND_STATE: &str = "system-sound-state";
+/// Événement envoyé à la barre quand l'enregistrement passe en pause ou reprend (`PauseState`).
+pub const EVENT_PAUSE_STATE: &str = "pause-state";
+
+/// Où en est la pause, pour la barre : le chrono se fige ou repart de la durée enregistrée.
+#[derive(Clone, Copy, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct PauseState {
+    is_paused: bool,
+    recorded_milliseconds: u64,
+}
 
 const COUNTDOWN_DURATION: Duration = Duration::from_secs(3);
 /// Temps laissé à une fenêtre pour charger son contenu avant qu'on s'en passe.
@@ -237,6 +247,14 @@ impl RecordingControls for ControlWindows {
         let _ = self
             .app
             .emit_to(BAR_LABEL, EVENT_SYSTEM_SOUND_STATE, is_recorded);
+    }
+
+    fn set_pause(&self, is_paused: bool, recorded: Duration) {
+        let state = PauseState {
+            is_paused,
+            recorded_milliseconds: recorded.as_millis() as u64,
+        };
+        let _ = self.app.emit_to(BAR_LABEL, EVENT_PAUSE_STATE, state);
     }
 }
 

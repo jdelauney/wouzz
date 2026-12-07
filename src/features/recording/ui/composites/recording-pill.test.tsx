@@ -1,14 +1,19 @@
-import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { RecordingPill } from "./recording-pill";
 
-function renderPill(hasVoice: boolean) {
+const noop = () => {};
+
+function renderPill(hasVoice: boolean, isPaused = false) {
   render(
     <RecordingPill
       elapsedSeconds={252}
       hasVoice={hasVoice}
+      isPaused={isPaused}
       isStopping={false}
-      onStop={() => {}}
+      onPause={noop}
+      onResume={noop}
+      onStop={noop}
     />,
   );
 }
@@ -45,8 +50,11 @@ describe("RecordingPill : voyant du son du PC", () => {
         elapsedSeconds={5}
         hasVoice
         hasSystemSound
+        isPaused={false}
         isStopping={false}
-        onStop={() => {}}
+        onPause={noop}
+        onResume={noop}
+        onStop={noop}
       />,
     );
 
@@ -61,5 +69,68 @@ describe("RecordingPill : voyant du son du PC", () => {
     expect(
       screen.queryByRole("img", { name: "Son du PC enregistré" }),
     ).toBeNull();
+  });
+});
+
+describe("RecordingPill : pause", () => {
+  afterEach(cleanup);
+
+  it("en cours : « REC », voyant qui pulse, bouton « Mettre en pause »", () => {
+    renderPill(true);
+
+    expect(screen.getByText("REC")).toBeDefined();
+    expect(screen.queryByText("PAUSE")).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Mettre en pause" }),
+    ).toBeDefined();
+  });
+
+  it("en pause : « PAUSE », voyant ambre fixe, bouton « Reprendre », chrono gardé", () => {
+    renderPill(true, true);
+
+    expect(screen.getByText("PAUSE")).toBeDefined();
+    expect(screen.queryByText("REC")).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Reprendre l'enregistrement" }),
+    ).toBeDefined();
+    expect(screen.getByRole("timer").textContent).toContain("04:12");
+    const light = screen.getByText("PAUSE").previousElementSibling;
+    expect(light?.className).toContain("bg-(--alerte)");
+    // Fixe : aucune animation, avec ou sans « Réduire les animations ».
+    expect(light?.className).not.toContain("animation");
+  });
+
+  it("les boutons demandent la pause, la reprise et l'arrêt", () => {
+    const onPause = vi.fn();
+    const onResume = vi.fn();
+    const onStop = vi.fn();
+    const props = { elapsedSeconds: 1, hasVoice: true, isStopping: false };
+    const { rerender } = render(
+      <RecordingPill
+        {...props}
+        isPaused={false}
+        onPause={onPause}
+        onResume={onResume}
+        onStop={onStop}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Mettre en pause" }));
+    rerender(
+      <RecordingPill
+        {...props}
+        isPaused
+        onPause={onPause}
+        onResume={onResume}
+        onStop={onStop}
+      />,
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Reprendre l'enregistrement" }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Arrêter/ }));
+
+    expect([onPause, onResume, onStop].map((f) => f.mock.calls.length)).toEqual(
+      [1, 1, 1],
+    );
   });
 });

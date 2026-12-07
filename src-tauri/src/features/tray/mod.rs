@@ -168,6 +168,16 @@ pub fn stop_recording_from_bar<R: Runtime>(app: &AppHandle<R>) {
     run_recording_action(app, RecordingService::stop);
 }
 
+/// « Pause » de la barre d'enregistrement : même chemin que « Arrêter », sans jamais démarrer de prise.
+pub fn pause_recording_from_bar<R: Runtime>(app: &AppHandle<R>) {
+    run_recording_action(app, RecordingService::pause);
+}
+
+/// « Reprendre » de la barre d'enregistrement.
+pub fn resume_recording_from_bar<R: Runtime>(app: &AppHandle<R>) {
+    run_recording_action(app, RecordingService::resume);
+}
+
 /// Ctrl + Maj + R : le même chemin que l'entrée du menu (même état, mêmes entrées et infobulle
 /// remises à jour). Un appui pendant un compte à rebours ou un arrêt est ignoré. Sans effet si
 /// l'icône n'est pas encore là.

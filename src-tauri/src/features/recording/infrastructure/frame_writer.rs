@@ -22,10 +22,8 @@ use crate::features::zoom::domain::visible_area::{PixelRect, visible_region};
 
 type BoxError = Box<dyn Error + Send + Sync>;
 
-/// Le lien entre la capture et le fil de la voix : l'horloge commune, et le port où déposer
-/// l'encodeur dès qu'il existe.
+/// Le lien entre la capture et le fil de la voix : le port où déposer l'encodeur dès qu'il existe.
 pub(super) struct VoiceLink {
-    pub(super) clock: SharedClock,
     pub(super) sink_port: SinkPort,
     pub(super) loss: VoiceLoss,
     /// Le son du PC, à mélanger à la voix ; `None` si la case est décochée ou la sortie son absente.
@@ -45,6 +43,9 @@ pub(super) struct CaptureJob {
     pub(super) file: PathBuf,
     pub(super) size: VideoSize,
     pub(super) voice: Option<VoiceLink>,
+    /// L'horloge commune de l'image, de la voix et du son du PC : son origine est la première image,
+    /// et elle retire les pauses.
+    pub(super) clock: SharedClock,
     /// L'écran enregistré (pixels du bureau) et le zoom en direct dont la vidéo reprend la zone.
     pub(super) screen: ScreenRect,
     pub(super) zoom: LiveZoomState,
@@ -58,9 +59,7 @@ pub(super) struct FrameWriter {
     scaled: Vec<u8>,
     screen: ScreenRect,
     zoom: LiveZoomState,
-    /// Horloge commune avec la voix, si la vidéo en a une ; son origine est la première image.
-    clock: Option<SharedClock>,
-    origin_sent: bool,
+    clock: SharedClock,
 }
 
 impl FrameWriter {
@@ -73,20 +72,14 @@ impl FrameWriter {
         }
     }
 
-    /// La première image donne l'origine de l'horloge commune : c'est aussi le zéro de l'encodeur.
-    fn mark_origin(&mut self, frame: &Frame) -> Result<(), BoxError> {
-        if self.origin_sent {
-            return Ok(());
-        }
-        if let Some(clock) = &self.clock {
-            let qpc = frame.timestamp()?.Duration;
-            clock
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .set_origin(qpc);
-        }
-        self.origin_sent = true;
-        Ok(())
+    /// Date de l'image dans la vidéo, ou `None` si elle tombe dans une pause (elle n'entre alors pas
+    /// dans la vidéo). La première image donne l'origine de l'horloge commune : c'est aussi le zéro de
+    /// l'encodeur. Dit aussi si une pause a eu lieu : l'image ne peut plus partir telle quelle.
+    fn place(&self, frame: &Frame) -> Result<(Option<i64>, bool), BoxError> {
+        let qpc = frame.timestamp()?.Duration;
+        let mut clock = self.clock.lock().unwrap_or_else(PoisonError::into_inner);
+        let timestamp = clock.place_frame(qpc);
+        Ok((timestamp, clock.has_paused()))
     }
 
     /// Zone de l'image que le zoom en direct laisse voir à cet instant (l'image entière sans zoom).
@@ -99,8 +92,13 @@ impl FrameWriter {
 
     /// Image d'une autre taille que la vidéo, ou zoomée : recadrée puis réduite sur le processeur
     /// avant l'encodage.
-    fn send_scaled(&mut self, frame: &mut Frame, region: PixelRect) -> Result<(), BoxError> {
-        let timestamp = frame.timestamp()?.Duration;
+    /// `timestamp` est la date de l'image dans la vidéo, pauses retirées.
+    fn send_scaled(
+        &mut self,
+        frame: &mut Frame,
+        region: PixelRect,
+        timestamp: i64,
+    ) -> Result<(), BoxError> {
         let (width, height) = (frame.width(), frame.height());
         let mut buffer = frame.buffer()?;
         let pitch = buffer.row_pitch() as usize;
@@ -127,7 +125,7 @@ impl GraphicsCaptureApiHandler for FrameWriter {
         let job = context.flags;
         let (encoder, voice) = create_encoder_or_silent(&job)?;
         let encoder: SharedEncoder = Arc::new(Mutex::new(Some(encoder)));
-        let clock = voice.map(|link| {
+        if let Some(link) = voice {
             let sink: Box<dyn AudioSink> = Box::new(EncoderSink {
                 encoder: Arc::clone(&encoder),
             });
@@ -138,16 +136,14 @@ impl GraphicsCaptureApiHandler for FrameWriter {
             };
             // Le fil de la voix attend ce dépôt pour commencer à lire le micro.
             let _ = link.sink_port.send(sink);
-            Arc::clone(&link.clock)
-        });
+        }
         Ok(Self {
             encoder,
             size: job.size,
             scaled: Vec::new(),
             screen: job.screen,
             zoom: job.zoom,
-            clock,
-            origin_sent: false,
+            clock: job.clock,
         })
     }
 
@@ -156,15 +152,20 @@ impl GraphicsCaptureApiHandler for FrameWriter {
         frame: &mut Frame,
         _control: InternalCaptureControl,
     ) -> Result<(), Self::Error> {
-        self.mark_origin(frame)?;
+        let (timestamp, has_paused) = self.place(frame)?;
+        let Some(timestamp) = timestamp else {
+            return Ok(());
+        };
         let region = self.zoomed_region(frame.width(), frame.height());
         let is_whole = region == PixelRect::full(frame.width(), frame.height());
-        if is_whole && frame.width() == self.size.width && frame.height() == self.size.height {
+        let is_video_size = frame.width() == self.size.width && frame.height() == self.size.height;
+        // Le chemin direct date l'image par sa capture : après une pause, cette date serait fausse.
+        if is_whole && is_video_size && !has_paused {
             let mut guard = lock_encoder(&self.encoder);
             let encoder = guard.as_mut().ok_or("encodeur déjà fermé")?;
             return Ok(encoder.send_frame(frame)?);
         }
-        self.send_scaled(frame, region)
+        self.send_scaled(frame, region, timestamp)
     }
 }
 

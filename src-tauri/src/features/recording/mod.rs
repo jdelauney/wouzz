@@ -2,12 +2,14 @@
 // de Windows ni du système de fichiers ; la capture et les dossiers sont dans `infrastructure`.
 
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 pub use capture_watch::CaptureWatch;
 pub use disk_guard::{DiskFull, DiskGuard, DiskWatch, OnFull};
 pub use domain::av_clock::AvClock;
 pub use domain::finished_video::{FinishedVideo, VideoState};
 pub use domain::notice::Notice;
+pub use domain::recorded_time::RecordedTime;
 pub use domain::recording_state::{DiskLimits, RecordingState};
 pub use domain::system_sound_option::{SystemSoundOption, SystemSoundState};
 pub use domain::video_naming::LocalMoment;
@@ -25,6 +27,7 @@ pub mod domain {
     pub mod av_clock;
     pub mod finished_video;
     pub mod notice;
+    pub mod recorded_time;
     pub mod recording_state;
     pub mod screen_memory;
     pub mod system_sound_option;
@@ -34,6 +37,7 @@ pub mod domain {
 }
 
 pub mod infrastructure {
+    pub mod audio_start;
     pub mod capture_protection;
     pub mod control_windows;
     pub mod disk_space;
@@ -46,6 +50,7 @@ pub mod infrastructure {
     pub mod microphone;
     pub mod microphone_open_error;
     pub mod microphone_probe;
+    pub mod qpc;
     pub mod screen_recorder;
     pub mod screen_watch;
     pub mod system_context;
@@ -62,6 +67,7 @@ pub mod finish;
 pub mod finish_errors;
 pub mod microphone_gate;
 pub mod mixing_sink;
+mod recording_pause;
 pub mod recording_service;
 mod recording_watches;
 pub mod session;
@@ -122,6 +128,11 @@ pub trait Recorder: Send {
     fn system_sound(&self) -> SystemSoundState {
         SystemSoundState::Off
     }
+    /// Suspend la vidéo : plus aucune image ni aucun son n'y entre, et rien n'est envoyé à l'encodeur
+    /// jusqu'à `resume`. Sans effet par défaut (une doublure de test n'a rien à suspendre).
+    fn pause(&mut self) {}
+    /// Reprend la vidéo là où elle s'était arrêtée : la durée de la pause n'y apparaît pas.
+    fn resume(&mut self) {}
 }
 
 /// Pourquoi la voix ne va pas à la vidéo : le micro a disparu en cours d'enregistrement, ou la voix
@@ -147,6 +158,9 @@ pub trait RecordingControls: Send + Sync {
     fn set_voice(&self, _has_voice: bool) {}
     /// Dit à la barre si la vidéo porte le son du PC (icône de haut-parleur). Sans effet par défaut.
     fn set_system_sound(&self, _is_recorded: bool) {}
+    /// La barre passe en pause (`true`) ou reprend (`false`) ; `recorded` est la durée enregistrée à
+    /// cet instant, d'où le chrono repart exactement. Sans effet par défaut.
+    fn set_pause(&self, _is_paused: bool, _recorded: Duration) {}
     /// L'arrêt commence : ouvre la fenêtre de fin de cette vidéo (« Finalisation… ») sur cet écran,
     /// sans attendre qu'elle s'affiche. Rend le numéro à donner à `video_finalized`. Par défaut,
     /// aucune fenêtre : une doublure de test n'en a pas.

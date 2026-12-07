@@ -118,7 +118,7 @@ Classes et patrons de conception : `RecordingState` (machine à états existante
 
 > US terminée quand : la barre et le menu mettent en pause et reprennent ; la vidéo ne contient rien des pauses, dure le temps enregistré et reste synchronisée ; en pause, « PAUSE » et le chrono figé sont clairs.
 
-- [ ] **T32 – Mettre en pause et reprendre depuis la barre, sans rien de la pause dans la vidéo** · US-015
+- [x] **T32 – Mettre en pause et reprendre depuis la barre, sans rien de la pause dans la vidéo** · US-015
   - Objectif : bouton « Pause » dans la barre ; en pause : voyant ambre fixe, « PAUSE », chrono figé, bouton « Reprendre » ; la vidéo ne contient rien de la pause, dure le temps hors pauses, son calé ; « Arrêter » en pause donne la vidéo jusqu'à la pause
   - Dépend de : T31
   - Fichiers : à créer : `src-tauri/tests/pause.rs` · à modifier : `src-tauri/src/features/recording/domain/recording_state.rs`, `src-tauri/src/features/recording/domain/av_clock.rs`, `src-tauri/src/features/recording/session.rs`, `src-tauri/src/features/recording/mod.rs`, `src/features/recording/ui/composites/recording-pill.tsx`, `src/shared/lib/recording-api.ts`
@@ -147,3 +147,4 @@ Classes et patrons de conception : `RecordingState` (machine à états existante
 | Date | Tâche | Commit | Remarque (écart, limite connue, idée pour plus tard) |
 |---|---|---|---|
 | 2026-12-07 | — | — | plan validé ; avertissement gardé : T32 (7 fichiers dont les tests) |
+| 2026-12-07 | T32 | feat(T32): met l'enregistrement en pause depuis la barre | mode autonome · test reporté · rythme rapide · relecture de l'US à la fin ; écarts : `recorded_time.rs`, `qpc.rs`, `audio_start.rs`, `recording_pause.rs`, `pill-button.tsx` créés, `av_clock_pause.rs` et `pause_stop.rs` en plus de `pause.rs` ; `audio_mix.rs`, `voice_feed.rs`, `frame_writer.rs`, `screen_recorder.rs`, `system_sound.rs`, `control_windows.rs`, `tray/mod.rs`, `lib.rs`, `Cargo.toml` (feature `Win32_System_Performance`) modifiés ; choix à confirmer : disque plein pendant la pause → arrêt aussitôt, vidéo gardée jusqu'à la pause (au lieu d'attendre la reprise) ; limites : image après une pause par le tampon CPU (coût à observer), voix muette calée à 20 ms près après une pause ; 7 tests d'intégration, 5 vitest, suites vertes (lib 152, vitest 46) |

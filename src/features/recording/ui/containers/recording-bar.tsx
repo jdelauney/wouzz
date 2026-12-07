@@ -1,24 +1,35 @@
 import { useEffect, useState } from "react";
 import {
+  listenPauseState,
   listenRecordingStarted,
   listenSystemSoundState,
   listenVoiceState,
   notifyWindowReady,
+  type PauseState,
+  requestPauseRecording,
+  requestResumeRecording,
   requestStopRecording,
 } from "@/shared/lib/recording-api";
 import { RecordingPill } from "../composites/recording-pill";
 
 const TICK_MILLISECONDS = 250;
 
-/** Secondes écoulées depuis `startedAt` (millisecondes depuis 1970), remises à jour en continu. */
-function useElapsedSeconds(startedAt: number | null): number {
+/**
+ * Secondes écoulées depuis `startedAt` (millisecondes depuis 1970), remises à jour en continu, sauf
+ * en pause : le chrono reste alors à `frozenSeconds`.
+ */
+function useElapsedSeconds(
+  startedAt: number | null,
+  frozenSeconds: number | null,
+): number {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    if (startedAt === null) return;
+    if (startedAt === null || frozenSeconds !== null) return;
     setNow(Date.now());
     const timer = setInterval(() => setNow(Date.now()), TICK_MILLISECONDS);
     return () => clearInterval(timer);
-  }, [startedAt]);
+  }, [startedAt, frozenSeconds]);
+  if (frozenSeconds !== null) return frozenSeconds;
   return startedAt === null ? 0 : (now - startedAt) / 1000;
 }
 
@@ -31,7 +42,9 @@ export function RecordingBar() {
   const [hasVoice, setHasVoice] = useState(true);
   // Sans le son du PC tant que le cœur ne dit pas le contraire.
   const [hasSystemSound, setHasSystemSound] = useState(false);
-  const elapsedSeconds = useElapsedSeconds(startedAt);
+  // Durée enregistrée au moment de la pause ; `null` tant que l'enregistrement tourne.
+  const [frozenSeconds, setFrozenSeconds] = useState<number | null>(null);
+  const elapsedSeconds = useElapsedSeconds(startedAt, frozenSeconds);
 
   useEffect(() => {
     let isCancelled = false;
@@ -42,6 +55,15 @@ export function RecordingBar() {
       listenRecordingStarted(setStartedAt),
       listenVoiceState(setHasVoice),
       listenSystemSoundState(setHasSystemSound),
+      // Pause : le chrono se fige. Reprise : il repart de la durée enregistrée, que le cœur donne.
+      listenPauseState(({ isPaused, recordedMilliseconds }: PauseState) => {
+        if (isPaused) {
+          setFrozenSeconds(recordedMilliseconds / 1000);
+          return;
+        }
+        setStartedAt(Date.now() - recordedMilliseconds);
+        setFrozenSeconds(null);
+      }),
     ])
       .then((stopListeners) => {
         if (isCancelled) {
@@ -59,6 +81,12 @@ export function RecordingBar() {
       for (const stopListening of unlisteners) stopListening();
     };
   }, []);
+
+  const sendOrReport = (request: () => Promise<void>, action: string) => {
+    request().catch((error) => {
+      console.error(`barre d'enregistrement : ${action} impossible`, error);
+    });
+  };
 
   const stop = () => {
     setIsStopping(true);
@@ -78,7 +106,10 @@ export function RecordingBar() {
         elapsedSeconds={elapsedSeconds}
         hasVoice={hasVoice}
         hasSystemSound={hasSystemSound}
+        isPaused={frozenSeconds !== null}
         isStopping={isStopping}
+        onPause={() => sendOrReport(requestPauseRecording, "pause")}
+        onResume={() => sendOrReport(requestResumeRecording, "reprise")}
         onStop={stop}
       />
     </main>

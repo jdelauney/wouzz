@@ -1,4 +1,4 @@
-// États d'un enregistrement et leurs transitions : prêt → compte à rebours → en cours → arrêt → prêt.
+// États d'un enregistrement et leurs transitions : prêt → compte à rebours → en cours ⇄ en pause → arrêt → prêt.
 // Contient aussi les seuils d'espace disque : règles pures, sans lecture du disque.
 
 const MEGABYTE: u64 = 1024 * 1024;
@@ -49,6 +49,8 @@ pub enum RecordingState {
     Ready,
     Countdown,
     Recording,
+    /// L'enregistrement est suspendu : ni image ni son n'entrent dans la vidéo.
+    Paused,
     Stopping,
 }
 
@@ -67,8 +69,20 @@ impl RecordingState {
         self.move_from(Self::Countdown, Self::Recording)
     }
 
+    /// On peut arrêter en cours d'enregistrement comme en pause : la vidéo garde ce qui précède.
     pub fn begin_stopping(self) -> Result<Self, InvalidTransition> {
-        self.move_from(Self::Recording, Self::Stopping)
+        match self {
+            Self::Recording | Self::Paused => Ok(Self::Stopping),
+            other => Err(InvalidTransition { from: other }),
+        }
+    }
+
+    pub fn pause(self) -> Result<Self, InvalidTransition> {
+        self.move_from(Self::Recording, Self::Paused)
+    }
+
+    pub fn resume(self) -> Result<Self, InvalidTransition> {
+        self.move_from(Self::Paused, Self::Recording)
     }
 
     pub fn finish(self) -> Result<Self, InvalidTransition> {
@@ -83,8 +97,13 @@ impl RecordingState {
         }
     }
 
+    /// Une prise est en cours : en train d'enregistrer ou en pause.
     pub fn is_recording(self) -> bool {
-        self == Self::Recording
+        matches!(self, Self::Recording | Self::Paused)
+    }
+
+    pub fn is_paused(self) -> bool {
+        self == Self::Paused
     }
 
     fn move_from(self, expected: Self, next: Self) -> Result<Self, InvalidTransition> {
@@ -122,6 +141,28 @@ mod tests {
     #[test]
     fn cannot_stop_when_ready() {
         assert!(RecordingState::Ready.begin_stopping().is_err());
+    }
+
+    #[test]
+    fn pause_and_resume_only_in_their_own_state() {
+        let paused = RecordingState::Recording.pause();
+        assert_eq!(paused, Ok(RecordingState::Paused));
+        assert_eq!(
+            paused.and_then(RecordingState::resume),
+            Ok(RecordingState::Recording)
+        );
+        assert!(RecordingState::Paused.pause().is_err());
+        assert!(RecordingState::Recording.resume().is_err());
+        assert!(RecordingState::Ready.pause().is_err());
+    }
+
+    #[test]
+    fn a_paused_recording_can_be_stopped() {
+        assert_eq!(
+            RecordingState::Paused.begin_stopping(),
+            Ok(RecordingState::Stopping)
+        );
+        assert!(RecordingState::Paused.is_recording());
     }
 
     #[test]

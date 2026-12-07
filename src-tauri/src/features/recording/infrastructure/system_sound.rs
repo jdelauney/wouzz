@@ -102,14 +102,13 @@ fn system_main(job: SystemJob, opened: &mpsc::SyncSender<Result<(), MicrophoneEr
     }
 }
 
-/// Pose un paquet sur la piste, à l'origine commune de la vidéo.
+/// Pose un paquet sur la piste, à l'origine commune de la vidéo et sans les pauses.
 fn deposit(clock: &SharedClock, track: &SharedTrack, packet: &AudioPacket, stamp_known: bool) {
-    let origin = clock
+    let clock = clock
         .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
-        .origin();
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let qpc = stamp_known.then_some(packet.qpc_start);
-    lock_track(track).push(origin, qpc, &packet.samples);
+    lock_track(track).push_on_clock(&clock, qpc, &packet.samples);
 }
 
 /// La sortie son par défaut, ouverte en capture « loopback ».

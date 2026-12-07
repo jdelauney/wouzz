@@ -18,8 +18,10 @@ use windows_capture::settings::{
     MinimumUpdateIntervalSettings, SecondaryWindowSettings, Settings,
 };
 
-use super::frame_writer::{CaptureJob, FrameWriter, VoiceLink, log_failure};
+use super::audio_start::open_audio;
+use super::frame_writer::{CaptureJob, FrameWriter, log_failure};
 use super::microphone::VoiceThread;
+use super::qpc;
 use super::system_sound::SystemSoundThread;
 use crate::features::recording::domain::av_clock::{AvClock, VOICE_SAMPLE_RATE};
 use crate::features::recording::domain::video_format::{FRAME_RATE, VideoFormat};
@@ -48,6 +50,8 @@ pub struct ScreenRecorder {
     system_sound_option: SystemSoundOption,
     /// Ce que la vidéo en cours fait du son du PC (fixé au démarrage).
     system_state: SystemSoundState,
+    /// L'horloge commune de la vidéo en cours : elle porte l'origine et les pauses.
+    clock: Option<SharedClock>,
     /// Faux après « Enregistrer sans voix » : le micro n'est alors pas ouvert.
     is_voice_enabled: bool,
     /// Vrai quand le micro ne s'est pas ouvert alors que la voix était demandée : la voix muette le remplace.
@@ -64,83 +68,12 @@ impl ScreenRecorder {
             system_sound: None,
             system_sound_option,
             system_state: SystemSoundState::Off,
+            clock: None,
             is_voice_enabled: true,
             voice_fallback: false,
             zoom,
         }
     }
-}
-
-/// Le son de la vidéo qui démarre : la voix, le son du PC, et leur lien avec la capture.
-struct AudioStart {
-    voice: Option<VoiceThread>,
-    system: Option<SystemSoundThread>,
-    link: Option<VoiceLink>,
-    system_state: SystemSoundState,
-    /// Le micro ne s'est pas ouvert alors que la voix était demandée : la voix muette le remplace.
-    voice_fallback: bool,
-}
-
-impl AudioStart {
-    /// Vidéo sans aucun son.
-    fn none(system_state: SystemSoundState) -> Self {
-        Self {
-            voice: None,
-            system: None,
-            link: None,
-            system_state,
-            voice_fallback: false,
-        }
-    }
-}
-
-/// Ouvre la sortie son si la case est cochée, puis la voix : le micro par défaut, ou une voix muette
-/// quand le créateur enregistre sans voix ou que le micro ne s'ouvre pas, pour garder le son du PC.
-/// Sans micro ni son du PC, la vidéo part sans voix (le créateur en a été averti avant le compte à
-/// rebours). Sans sortie son, la voix part seule et l'état « indisponible » déclenche la notification.
-fn open_audio(is_voice_enabled: bool, with_system_sound: bool) -> AudioStart {
-    let clock: SharedClock = Arc::new(Mutex::new(AvClock::new(VOICE_SAMPLE_RATE)));
-    let system = with_system_sound
-        .then(|| SystemSoundThread::open(Arc::clone(&clock)).ok())
-        .flatten();
-    let microphone = is_voice_enabled
-        .then(|| VoiceThread::open(Arc::clone(&clock)).ok())
-        .flatten();
-    let voice_fallback = is_voice_enabled && microphone.is_none();
-    let voice = microphone.or_else(|| {
-        system
-            .is_some()
-            .then(|| VoiceThread::open_silent(Arc::clone(&clock)).ok())
-            .flatten()
-    });
-    let system_state = SystemSoundState::of(with_system_sound, system.is_some(), voice.is_some());
-    let Some(voice) = voice else {
-        return AudioStart::none(system_state);
-    };
-    let Some(link) = voice_link(clock, &voice, system.as_ref()) else {
-        return AudioStart::none(SystemSoundState::Off);
-    };
-    AudioStart {
-        voice: Some(voice),
-        system,
-        link: Some(link),
-        system_state,
-        voice_fallback,
-    }
-}
-
-/// Le lien que la capture reçoit : l'horloge, le port de l'encodeur, la perte de voix et le son du PC.
-fn voice_link(
-    clock: SharedClock,
-    voice: &VoiceThread,
-    system: Option<&SystemSoundThread>,
-) -> Option<VoiceLink> {
-    Some(VoiceLink {
-        clock,
-        sink_port: voice.sink_port()?,
-        loss: voice.loss.clone(),
-        system: system.map(SystemSoundThread::track),
-    })
 }
 
 /// L'écran enregistré, en pixels du bureau (même repère que le zoom en direct).
@@ -174,11 +107,14 @@ impl Recorder for ScreenRecorder {
         }
         keep_com_alive();
         let monitor = Monitor::from_raw_hmonitor(screen.handle as *mut c_void);
-        let audio = open_audio(self.is_voice_enabled, self.system_sound_option.is_enabled());
+        let clock: SharedClock = Arc::new(Mutex::new(AvClock::new(VOICE_SAMPLE_RATE)));
+        let sound = self.system_sound_option.is_enabled();
+        let audio = open_audio(&clock, self.is_voice_enabled, sound);
         let job = CaptureJob {
             file,
             size: VideoFormat::output_size(screen.width, screen.height),
             voice: audio.link,
+            clock: Arc::clone(&clock),
             screen: screen_rect(screen),
             zoom: self.zoom.clone(),
         };
@@ -188,6 +124,7 @@ impl Recorder for ScreenRecorder {
             RecorderError::Start
         })?;
         self.capture = Some(capture);
+        self.clock = Some(clock);
         self.voice = audio.voice;
         self.system_sound = audio.system;
         self.system_state = audio.system_state;
@@ -197,6 +134,7 @@ impl Recorder for ScreenRecorder {
 
     fn stop(&mut self) -> Result<(), RecorderError> {
         let capture = self.capture.take().ok_or(RecorderError::NotRunning)?;
+        self.clock = None;
         // La voix s'arrête d'abord : plus aucun son n'arrive quand on clôt l'encodeur.
         if let Some(voice) = self.voice.take() {
             voice.stop();
@@ -229,6 +167,20 @@ impl Recorder for ScreenRecorder {
         self.capture.as_ref().is_some_and(Capture::is_finished)
     }
 
+    /// L'horloge commune écarte dès cet instant les images et les paquets de son : l'encodeur ne
+    /// reçoit plus rien, sur aucune piste, jusqu'à la reprise.
+    fn pause(&mut self) {
+        if let Some(clock) = &self.clock {
+            lock_clock(clock).pause(qpc::now_ticks());
+        }
+    }
+
+    fn resume(&mut self) {
+        if let Some(clock) = &self.clock {
+            lock_clock(clock).resume(qpc::now_ticks());
+        }
+    }
+
     fn use_voice(&mut self, enabled: bool) {
         self.is_voice_enabled = enabled;
     }
@@ -259,6 +211,12 @@ impl Recorder for ScreenRecorder {
             None => None,
         }
     }
+}
+
+fn lock_clock(clock: &SharedClock) -> std::sync::MutexGuard<'_, AvClock> {
+    clock
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 /// L'encodeur de Media Foundation travaille sur des fils que la bibliothèque crée sans les
