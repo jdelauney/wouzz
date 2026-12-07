@@ -1,0 +1,148 @@
+# Plan – Wouzz – US-032 Placer la bulle caméra d'un raccourci
+
+> Produit par `/pulse:plan` le 2026-12-07 à partir de `SPEC-US-032-placer-la-bulle-d-un-raccourci.md` (même dossier, verrouillée) et de `docs/technical.md`.
+> La spec dit **ce que** l'utilisateur obtient ; ce plan décide **comment** le construire (« Conception technique »), puis le découpe en tâches.
+> Un plan par spec, donc par user story. Numéros de tâche uniques dans tout le projet : ce plan reprend après le plus grand `Tn` des autres plans de `aidd_docs/tasks/`.
+> La tâche « Mettre en ligne la première version » figure uniquement dans le plan de la **dernière US Indispensable du parcours** (`docs/user-stories.md`).
+> Statuts : `[ ]` à faire · `[~]` en cours · `[x]` terminé : c'est le tableau de suivi des tâches.
+> Une tâche qui attend une décision de la personne porte la sous-ligne facultative `En pause : Q<n> (votre décision)`.
+> Chaque tâche est petite (une seule chose visible à tester) et livre de la valeur (découpage vertical).
+
+## Vue d'ensemble
+
+- **US** : US-032 – Placer la bulle caméra d'un raccourci · **Groupe** : Caméra et sous-titres · **Priorité** : Essentiel
+- **Tâches** : 2 (T67 à T68)
+- **S'appuie sur** : US-011 (fenêtre `camera-bubble`, place gardée), US-031 (forme, recadrage, marge d'ombre), US-018 (`ShortcutAction`, `ShortcutMap`, fil des raccourcis, rubrique « Raccourcis »)
+- **Statut** : validé le 2026-12-07
+- **Envoi** : local
+- **En parallèle avec** : aucune
+
+## Ordre des tâches
+
+```mermaid
+flowchart LR
+    T67[T67 – Coins par Ctrl + Maj + 1 à 4] --> T68[T68 – Plein écran par Ctrl + Maj + 0]
+```
+
+## Avant de commencer
+
+- rien
+
+## Conception technique
+
+> D'après « Pile retenue », « Organisation des fichiers », « Données et contrôle d'accès » et « Secrets et variables d'environnement » de `docs/technical.md` : y renvoyer plutôt que les recopier.
+
+### Pile et services
+
+| Élément | Choix | Pourquoi (en une phrase) |
+|---|---|---|
+| Pile | Cœur Rust ; cinq actions de plus dans `ShortcutAction` (US-018), posées par le même fil `RegisterHotKey` et listées dans la rubrique « Raccourcis » ; le domaine de placement calcule la place d'un coin (zone de travail de l'écran de la bulle, marge, ombre comprise) ; le plein écran agrandit la fenêtre `camera-bubble` à l'écran entier (région retirée, image recadrée) et garde la place d'avant en mémoire | Aucune bibliothèque de plus ; la capture enregistre la bulle telle qu'elle est affichée. |
+| Données | `settings.json` : la place de la bulle (US-011) et les cinq raccourcis (`shortcuts`, US-018) ; le plein écran n'est jamais écrit | Le plein écran n'est jamais gardé à la relance. |
+| Services externes | aucun | 100 % local. |
+
+### Écrans
+
+| Écran de la spec | Adresse | Public ou réservé | Référencement (écran public) |
+|---|---|---|---|
+| La bulle caméra | fenêtre `camera-bubble` (présentation : bulle ou plein écran) | visible dans la vidéo | sans objet |
+| La rubrique « Raccourcis » | fenêtre `settings`, rubrique de US-018 (présentation : cinq lignes de plus) | réservé | sans objet |
+
+Maquette : aucune · Design : `docs/design.md`
+
+### Données
+
+#### Raccourcis de la bulle
+
+**Stockée** : `settings.json`, `shortcuts` (US-018) : `bubble_top_left`, `bubble_top_right`, `bubble_bottom_left`, `bubble_bottom_right`, `bubble_fullscreen`
+
+| Champ | Type | Obligatoire | Contrainte |
+|---|---|---|---|
+| raccourci d'origine | `Shortcut` | oui | Ctrl + Maj + 1, 2, 3, 4 et Ctrl + Maj + 0 |
+
+**Contrôle d'accès vérifié** : sans objet (PC du créateur)
+
+### Où chaque règle est vérifiée
+
+| Règle de la spec | Où (base / serveur ; navigateur en plus) |
+|---|---|
+| Coin de l'écran où se trouve la bulle, marge, ombre comprise | cœur Rust (domaine `bubble_placement.rs`) |
+| Plein écran ; seul un coin en ramène ; 0 sans effet en plein écran | cœur Rust (état de la bulle) |
+| Bulle masquée : rien | cœur Rust (état de la bulle) |
+| Plein écran jamais gardé ; Échap sans effet | cœur Rust (place écrite seulement hors plein écran ; aucun traitement d'Échap) |
+| Raccourcis réglables, conflits | cœur Rust (`ShortcutMap` de US-018) |
+
+### Sécurité
+
+- **Secrets** : aucun
+- **Formulaires** : comme US-018
+- **Checklist** : S5 (actions d'une énumération fermée)
+
+### Arbitrages
+
+- **Ce que ce changement peut casser** : la place gardée de la bulle (US-011 : une place de coin est écrite comme une place glissée) ; la table des raccourcis (cinq actions de plus, conflits vérifiés avec les quatre existantes) ; le bandeau des sous-titres (US-013), sans bulle visible en plein écran. Les tests de US-018 et de la bulle restent verts.
+- **Autre façon envisagée** : une fenêtre à part pour le plein écran ; écartée : deux flux de webcam ouverts en même temps.
+
+### Fichiers
+
+Organisation générale : voir « Organisation des fichiers » dans `docs/technical.md`.
+
+| Fichier | À créer / à modifier | Rôle |
+|---|---|---|
+| `src-tauri/src/features/camera/domain/bubble_placement.rs` | à modifier | place d'un coin dans la zone de travail, plein écran, place d'avant |
+| `src-tauri/src/features/camera/mod.rs` | à modifier | actions coin et plein écran ; rien si la bulle est masquée |
+| `src-tauri/src/features/camera/infrastructure/bubble_window.rs` | à modifier | déplacement au coin, plein écran (région retirée), retour |
+| `src-tauri/src/features/input/domain/shortcut.rs` | à modifier | cinq actions et leurs raccourcis d'origine |
+| `src/features/settings/ui/sections/shortcuts-section.tsx` | à modifier | libellés des cinq actions |
+| `src-tauri/tests/bubble_shape.rs` | à modifier | places des coins, plein écran et retour |
+
+Classes et patrons de conception : `BubbleCorner` (énumération) · `BubblePlacement` (domaine étendu) · `ShortcutAction` (énumération étendue)
+
+### Cas limites et états à couvrir
+
+| Cas | Ce que vit la personne | Tâche | Preuve |
+|---|---|---|---|
+| Barre des tâches en bas | la bulle du coin 4 reste au-dessus de la barre | T67 | test « coin dans la zone de travail » |
+| Bulle ombrée au coin | ombre entière à l'écran | T67 | test « coin avec ombre » |
+| Deux écrans, bulle sur le second | coin du second écran | T67 | @manuel |
+| Bulle masquée | rien | T67 | test « bulle masquée » |
+| Ctrl + Maj + 0 en plein écran | rien | T68 | test « plein écran : 0 sans effet » |
+| Wouzz quitté en plein écran, relancé | bulle à sa place d'avant | T68 | test « plein écran jamais gardé » |
+| Glisser en plein écran | rien (la fenêtre ne se déplace pas) | T68 | @manuel |
+
+## Tâches
+
+> US terminée quand : Ctrl + Maj + 1 à 4 placent la bulle dans un coin de son écran ; Ctrl + Maj + 0 met la webcam en plein écran, à l'écran et dans la vidéo, et un coin la ramène ; bulle masquée, rien ; le plein écran n'est jamais gardé ; les cinq raccourcis sont réglables.
+
+- [ ] **T67 – Placer la bulle dans un coin par Ctrl + Maj + 1 à 4** · US-032
+  - Objectif : Ctrl + Maj + 1 à 4 placent la bulle (1 en haut à gauche, 2 en haut à droite, 3 en bas à gauche, 4 en bas à droite) sur l'écran où elle se trouve, dans la zone de travail, ombre comprise ; la place est gardée ; bulle masquée, rien ; les quatre raccourcis apparaissent dans la rubrique « Raccourcis » et sont réglables
+  - Dépend de : T61, T66
+  - Fichiers : à modifier : `src-tauri/src/features/camera/domain/bubble_placement.rs`, `src-tauri/src/features/camera/mod.rs`, `src-tauri/src/features/camera/infrastructure/bubble_window.rs`, `src-tauri/src/features/input/domain/shortcut.rs`, `src/features/settings/ui/sections/shortcuts-section.tsx`, `src-tauri/tests/bubble_shape.rs`
+  - Vérification : US-032 critère 1 – bulle en bas à droite, Ctrl + Maj + 1 : en haut à gauche ; relance : même place ; US-032 critère 3 – bulle masquée, Ctrl + Maj + 2 : rien
+  - Tests : intégration : « coin dans la zone de travail », « coin avec ombre », « bulle masquée »
+
+- [ ] **T68 – Mettre la webcam en plein écran par Ctrl + Maj + 0** · US-032
+  - Objectif : Ctrl + Maj + 0 met la webcam sur tout l'écran de la bulle (image recadrée), à l'écran et dans la vidéo ; seul Ctrl + Maj + 1 à 4 la ramène, dans ce coin, à sa taille ; Ctrl + Maj + 0 et Échap n'y font rien ; jamais gardé à la relance ; réglable dans la rubrique « Raccourcis »
+  - Dépend de : T67
+  - Fichiers : à modifier : `src-tauri/src/features/camera/domain/bubble_placement.rs`, `src-tauri/src/features/camera/mod.rs`, `src-tauri/src/features/camera/infrastructure/bubble_window.rs`, `src-tauri/src/features/input/domain/shortcut.rs`, `src-tauri/tests/bubble_shape.rs`
+  - Vérification : US-032 critère 2 – enregistrement, Ctrl + Maj + 0 : la webcam couvre l'écran, la vidéo ne montre qu'elle ; Ctrl + Maj + 4 : bulle en bas à droite, à sa taille ; Wouzz relancé après un plein écran : bulle à sa place
+  - Tests : intégration : « plein écran : 0 sans effet », « plein écran jamais gardé », « retour à la taille d'avant »
+
+## Choix faits par Pulse
+
+- T67 · coins calculés dans la zone de travail (hors barre des tâches) · Autre possibilité : l'écran entier · Raison : la bulle ne passe jamais sous la barre des tâches.
+- T68 · plein écran par agrandissement de la même fenêtre · Autre possibilité : une fenêtre à part · Raison : un seul flux de webcam ouvert.
+
+## Points d'attention
+
+| Risque | Tâche | Ce qu'on prévoit |
+|---|---|---|
+| Ctrl + Maj + chiffre déjà pris par une application montrée | T67 | refus et message de US-018, réglable |
+| Plein écran : le créateur ne voit plus ses applications | T68 | décidé par la personne ; le retour se fait au clavier sans rien voir |
+
+## Journal
+
+> Une ligne par événement (règles de réalisation) : tâche enregistrée, plan validé ou modifié, correction, annulation, test groupé. La remarque est obligatoire pour un mode autonome, un test reporté ou non concluant, une relecture absente ou un constat laissé sans correction.
+
+| Date | Tâche | Commit | Remarque (écart, limite connue, idée pour plus tard) |
+|---|---|---|---|
+| 2026-12-07 | — | — | plan validé ; avertissements gardés : T67 (6 fichiers), T68 (5) |

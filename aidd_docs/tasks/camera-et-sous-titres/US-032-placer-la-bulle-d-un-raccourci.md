@@ -10,18 +10,18 @@
 
 ## Règle(s) métier
 
-- Ctrl + Alt + 1 à 4 placent la bulle dans un coin de l'écran ; Ctrl + Alt + 0 met la webcam en plein écran, sur l'écran du créateur comme dans la vidéo ; un des raccourcis de coin ramène la bulle à sa taille dans ce coin. Ces raccourcis sont réglables avec US-018. — *décidé par vous*
+- Ctrl + Maj + 1 à 4 placent la bulle dans un coin de l'écran ; Ctrl + Maj + 0 met la webcam en plein écran, sur l'écran du créateur comme dans la vidéo ; un des raccourcis de coin ramène la bulle à sa taille dans ce coin. Ces raccourcis sont réglables avec US-018. — *décidé par vous*
 
 ## Exemple concret
 
 - Karim termine sa démonstration et veut conclure face caméra.
-- Il presse Ctrl + Alt + 0 : sa webcam occupe tout l'écran, et la vidéo ne montre plus que lui.
-- Il presse Ctrl + Alt + 3 : la bulle revient à sa taille, dans le coin correspondant.
+- Il presse Ctrl + Maj + 0 : sa webcam occupe tout l'écran, et la vidéo ne montre plus que lui.
+- Il presse Ctrl + Maj + 4 : la bulle revient à sa taille, dans en bas à droite.
 
 ## Critères d'acceptation
 
 1. **Cas nominal** – **Étant donné** la bulle affichée, **lorsque** le créateur presse un raccourci de coin, **alors** la bulle se place dans ce coin de l'écran où elle se trouve.
-2. **Cas alternatif** – **Étant donné** un enregistrement en cours, **lorsque** le créateur presse Ctrl + Alt + 0, **alors** la webcam couvre tout l'écran et la vidéo ne montre qu'elle ; un raccourci de coin la ramène en bulle.
+2. **Cas alternatif** – **Étant donné** un enregistrement en cours, **lorsque** le créateur presse Ctrl + Maj + 0, **alors** la webcam couvre tout l'écran et la vidéo ne montre qu'elle ; un raccourci de coin la ramène en bulle.
 3. **Cas d'erreur** – **Étant donné** la bulle masquée, **lorsque** le créateur presse un de ces raccourcis, **alors** rien ne se passe.
 
 ## Hors périmètre de cette US
@@ -31,7 +31,7 @@
 
 ## Questions ouvertes
 
-- Numérotation des coins (1 à 4) et sort de Ctrl + Alt + 0 pressé en plein écran : à trancher dans la spec.
+- aucune (Ctrl + Maj plutôt que Ctrl + Alt, qui vaut AltGr sur un clavier français : tranché dans la spec)
 
 ## Prête (INVEST et Definition of Ready)
 

@@ -55,6 +55,7 @@ Tâche à reprendre : **T22 – Mettre en ligne la première version** (⬜ à f
 | regler-et-memoriser | US-018 – Personnaliser les raccourcis | Essentiel | 3 | 0/3 | [regler-et-memoriser/US-018-personnaliser-les-raccourcis.md](regler-et-memoriser/US-018-personnaliser-les-raccourcis.md) |
 | montrer-en-direct | US-030 – Choisir la forme d'une annotation | Essentiel | 2 | 0/2 | [montrer-en-direct/US-030-choisir-la-forme-d-une-annotation.md](montrer-en-direct/US-030-choisir-la-forme-d-une-annotation.md) |
 | camera-et-sous-titres | US-031 – Choisir la forme de la bulle caméra | Essentiel | 2 | 0/2 | [camera-et-sous-titres/US-031-choisir-la-forme-de-la-bulle.md](camera-et-sous-titres/US-031-choisir-la-forme-de-la-bulle.md) |
+| camera-et-sous-titres | US-032 – Placer la bulle caméra d'un raccourci | Essentiel | 2 | 0/2 | [camera-et-sous-titres/US-032-placer-la-bulle-d-un-raccourci.md](camera-et-sous-titres/US-032-placer-la-bulle-d-un-raccourci.md) |
 
 ## Conventions
 
