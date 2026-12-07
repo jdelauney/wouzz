@@ -143,3 +143,4 @@ Classes et patrons de conception : `ClickWave` (valeur du domaine : type, positi
 | 2026-12-06 | — | — | plan validé (T4 garde 5 fichiers, dont 2 de branchement : avertissement accepté) |
 | 2026-12-06 | T4 | feat(T4): marque chaque clic gauche d'une onde violette | mode autonome · test reporté · rythme rapide · relecture de l'US à la fin ; écart : une petite fenêtre en couches par onde active (réserve de 8), surface Direct2D extraite dans `pixel_surface.rs` et partagée avec l'anneau ; limite attendue : pas d'onde sur une fenêtre lancée en administrateur |
 | 2026-12-06 | T5 | feat(T5): distingue le clic droit par une onde ambre a double cercle | mode autonome · test reporté · rythme rapide · relecture de l'US à la fin ; écart : type de bouton ajouté à `ClickEvent` ; réserve pleine : la plus ancienne onde est remplacée |
+| 2026-12-07 | — | (ce commit) | test groupé concluant (fiche SMOKE-TEST de l'US, app en développement) |
