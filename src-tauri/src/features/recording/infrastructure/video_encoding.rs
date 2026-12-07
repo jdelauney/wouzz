@@ -47,6 +47,10 @@ impl AudioSink for EncoderSink {
     }
 }
 
+/// Une seule création d'encodeur à la fois dans le processus : plusieurs créations ensemble ont donné
+/// `MF_E_TRANSFORM_TYPE_NOT_SET` (échec intermittent des tests et de la version sous-titrée).
+static CREATION: Mutex<()> = Mutex::new(());
+
 /// Crée l'encodeur, avec la piste de voix si `with_voice` ; sans voix, la piste est désactivée.
 pub fn create_encoder(
     file: &Path,
@@ -63,6 +67,7 @@ pub fn create_encoder(
         .bit_per_sample(16)
         .bitrate(VOICE_BITRATE)
         .disabled(!with_voice);
+    let _creation = CREATION.lock().unwrap_or_else(PoisonError::into_inner);
     VideoEncoder::new(video, audio, ContainerSettingsBuilder::default(), file)
 }
 

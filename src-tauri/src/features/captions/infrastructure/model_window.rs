@@ -9,7 +9,7 @@
 
 use std::borrow::Cow;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{self, Sender};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
 
@@ -47,6 +47,14 @@ enum Phase {
     Failed(DownloadError),
 }
 
+/// D'où vient la demande : la case « Sous-titres » du menu, ou « Créer une version sous-titrée ».
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ModelOrigin {
+    Checkbox,
+    Version,
+}
+
 /// L'état tel que la page le reçoit : une liste fermée de mots, jamais un message brut.
 #[derive(Clone, Serialize, PartialEq, Eq, Debug)]
 #[serde(rename_all = "camelCase")]
@@ -55,10 +63,11 @@ pub struct DialogState {
     percent: u8,
     problem: Option<&'static str>,
     size_megabytes: u64,
+    origin: ModelOrigin,
 }
 
 impl Phase {
-    fn state(self, size_megabytes: u64) -> DialogState {
+    fn state(self, size_megabytes: u64, origin: ModelOrigin) -> DialogState {
         let (phase, percent, problem) = match self {
             Self::Ask => ("ask", 0, None),
             Self::Downloading(percent) => ("downloading", percent, None),
@@ -69,6 +78,7 @@ impl Phase {
             percent,
             problem,
             size_megabytes,
+            origin,
         }
     }
 }
@@ -78,6 +88,7 @@ struct Session {
     phase: Phase,
     cancel: Arc<AtomicBool>,
     answer: Option<Sender<bool>>,
+    origin: ModelOrigin,
 }
 
 /// Adaptateur Tauri de l'accord du créateur. Une copie est gérée par Tauri : les commandes de la
@@ -108,18 +119,18 @@ impl CaptionModelWindow {
     }
 
     /// Ouvre la fenêtre et attend le résultat : `true` si le modèle est maintenant sur le PC.
-    /// Bloque jusqu'à la réponse du créateur : à appeler hors du fil principal.
-    pub fn ask(&self) -> bool {
+    /// `abandon` levé (« Annuler » de la fenêtre de fin) : réponse « non ». Bloque : hors du fil principal.
+    pub fn ask(&self, origin: ModelOrigin, abandon: &AtomicBool) -> bool {
         if self.is_model_present() {
             return true;
         }
         let (sender, receiver) = mpsc::channel();
-        if !self.begin_session(sender) {
+        if !self.begin_session(sender, origin) {
             self.bring_to_front();
             return false;
         }
         let granted = match self.open_dialog() {
-            Ok(()) => receiver.recv().unwrap_or(false),
+            Ok(()) => wait_for_answer(&receiver, abandon),
             Err(reason) => {
                 log_failure(&reason);
                 false
@@ -130,7 +141,7 @@ impl CaptionModelWindow {
     }
 
     /// Une seule fenêtre à la fois : `false` si une est déjà ouverte.
-    fn begin_session(&self, answer: Sender<bool>) -> bool {
+    fn begin_session(&self, answer: Sender<bool>, origin: ModelOrigin) -> bool {
         let mut session = self.session();
         if session.is_some() {
             return false;
@@ -139,6 +150,7 @@ impl CaptionModelWindow {
             phase: Phase::Ask,
             cancel: Arc::new(AtomicBool::new(false)),
             answer: Some(answer),
+            origin,
         });
         true
     }
@@ -189,7 +201,9 @@ impl CaptionModelWindow {
     /// L'état affiché, pour la commande `caption_model_state`.
     pub(super) fn state(&self) -> Option<DialogState> {
         let size = self.downloader.size_megabytes();
-        self.session().as_ref().map(|s| s.phase.state(size))
+        self.session()
+            .as_ref()
+            .map(|s| s.phase.state(size, s.origin))
     }
 
     /// Change la phase de la session identifiée par `cancel`, et prévient la fenêtre. Une session
@@ -201,7 +215,7 @@ impl CaptionModelWindow {
             match guard.as_mut() {
                 Some(session) if Arc::ptr_eq(&session.cancel, cancel) => {
                     session.phase = phase;
-                    phase.state(size)
+                    phase.state(size, session.origin)
                 }
                 _ => return,
             }
@@ -266,6 +280,18 @@ impl CaptionModelWindow {
             None => self.answer(false),
         }
     }
+}
+
+/// Attend la réponse en relisant `abandon` ; sans réponse possible, c'est « non ».
+fn wait_for_answer(receiver: &Receiver<bool>, abandon: &AtomicBool) -> bool {
+    while !abandon.load(Ordering::Relaxed) {
+        match receiver.recv_timeout(std::time::Duration::from_millis(200)) {
+            Ok(granted) => return granted,
+            Err(RecvTimeoutError::Timeout) => {}
+            Err(RecvTimeoutError::Disconnected) => return false,
+        }
+    }
+    false
 }
 
 /// Seule la raison technique va au journal ; le créateur n'en voit que le message de la fenêtre.

@@ -10,7 +10,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use crate::features::captions::CaptionService;
 use crate::features::captions::domain::caption_cues::srt_path_of;
 use crate::features::captions::infrastructure::captions_prompt_window::CaptionsPromptWindow;
-use crate::features::captions::infrastructure::model_window::CaptionModelWindow;
+use crate::features::captions::infrastructure::model_window::{CaptionModelWindow, ModelOrigin};
 use crate::features::captions::jobs::CaptionStatus;
 
 /// Ce qui permet de s'assurer que la vidéo a ses sous-titres.
@@ -35,23 +35,25 @@ pub(super) enum CaptionsReady {
 
 impl CaptionsFirst {
     /// Le `.srt` de `video` existe, ou le créateur le fait générer. `abandon` levé (« Annuler », fenêtre
-    /// de fin fermée) : on s'arrête là.
-    pub fn ensure(&self, video: &Path, abandon: &AtomicBool) -> CaptionsReady {
+    /// de fin fermée) : on s'arrête là. `Err` avec le message pour le créateur quand une autre
+    /// proposition de sous-titres est déjà ouverte.
+    pub fn ensure(&self, video: &Path, abandon: &AtomicBool) -> Result<CaptionsReady, String> {
         if srt_path_of(video).is_file() {
-            return CaptionsReady::Yes;
+            return Ok(CaptionsReady::Yes);
         }
-        if !self.prompt.ask(self.has_pc_sound, abandon) {
-            return CaptionsReady::No;
+        if !self.prompt.ask(self.has_pc_sound, abandon)? {
+            return Ok(CaptionsReady::No);
         }
-        // Le modèle manque : la fenêtre de téléchargement de US-012 s'ouvre (« Annuler » : non).
-        if !self.model.ask() || abandon.load(Ordering::Relaxed) {
-            return CaptionsReady::No;
+        // Le modèle manque : la fenêtre de téléchargement de US-012 s'ouvre (« Annuler » : non), et se
+        // ferme si l'on abandonne pendant qu'elle est ouverte.
+        if !self.model.ask(ModelOrigin::Version, abandon) || abandon.load(Ordering::Relaxed) {
+            return Ok(CaptionsReady::No);
         }
         let status = self.service.generate_from_video(&self.recorded, video);
-        if status == CaptionStatus::Created {
+        Ok(if status == CaptionStatus::Created {
             CaptionsReady::Yes
         } else {
             CaptionsReady::No
-        }
+        })
     }
 }

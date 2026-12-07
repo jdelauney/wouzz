@@ -6,13 +6,15 @@
 // Les images sont en BGRA, ligne du bas d'abord (le sens de l'encodeur) ; la mise en page du domaine
 // (`BurnLayout`) raisonne en lignes depuis le haut, la conversion se fait ici.
 
+use std::ffi::c_void;
+
 use windows::Win32::Foundation::{COLORREF, SIZE};
 use windows::Win32::Graphics::Gdi::{
     ANTIALIASED_QUALITY, BI_RGB, BITMAPINFO, BITMAPINFOHEADER, CLIP_DEFAULT_PRECIS,
     CreateCompatibleDC, CreateDIBSection, CreateFontW, DEFAULT_CHARSET, DEFAULT_PITCH,
     DIB_RGB_COLORS, DeleteDC, DeleteObject, FF_DONTCARE, FW_NORMAL, GdiFlush,
-    GetTextExtentPoint32W, HDC, HFONT, HGDIOBJ, OUT_DEFAULT_PRECIS, SelectObject, SetBkMode,
-    SetTextColor, TRANSPARENT, TextOutW,
+    GetTextExtentPoint32W, HBITMAP, HDC, HFONT, HGDIOBJ, OUT_DEFAULT_PRECIS, SelectObject,
+    SetBkMode, SetTextColor, TRANSPARENT, TextOutW,
 };
 use windows::core::w;
 
@@ -147,46 +149,17 @@ impl CaptionPainter {
     /// Le texte en blanc sur noir dans une image mémoire de la taille du bandeau ; on en garde le blanc.
     fn draw_text(&self, placement: &CuePlacement) -> Option<Vec<u8>> {
         let (width, height) = (placement.band.width as i32, placement.band.height as i32);
-        let header = BITMAPINFOHEADER {
-            biSize: size_of::<BITMAPINFOHEADER>() as u32,
-            biWidth: width,
-            // Hauteur négative : lignes depuis le haut, comme la mise en page.
-            biHeight: -height,
-            biPlanes: 1,
-            biBitCount: 32,
-            biCompression: BI_RGB.0,
-            ..Default::default()
-        };
-        let info = BITMAPINFO {
-            bmiHeader: header,
-            ..Default::default()
-        };
         let length = (width * height) as usize * BYTES_PER_PIXEL;
         let mut bits = std::ptr::null_mut();
-        // SAFETY : la section mémoire est créée, choisie dans le contexte, lue pendant sa vie, puis
-        // défaite ; `bits` pointe `length` octets valides tant que la section existe.
+        let bitmap = create_section(self.font.dc, placement.band, &mut bits)?;
+        // SAFETY : la section mémoire est choisie dans le contexte, lue pendant sa vie, puis défaite ;
+        // `bits` pointe `length` octets valides tant que la section existe.
         unsafe {
-            let bitmap = CreateDIBSection(
-                Some(self.font.dc),
-                &info,
-                DIB_RGB_COLORS,
-                &mut bits,
-                None,
-                0,
-            )
-            .ok()?;
             let previous = SelectObject(self.font.dc, bitmap.into());
             std::ptr::write_bytes(bits.cast::<u8>(), 0, length);
             self.draw_lines(placement);
             let _ = GdiFlush();
-            let drawn = std::slice::from_raw_parts(bits.cast::<u8>(), length);
-            // Texte gris sur gris : n'importe quel canal donne la part de blanc.
-            let coverage = drawn
-                .as_chunks::<BYTES_PER_PIXEL>()
-                .0
-                .iter()
-                .map(|pixel| pixel[1])
-                .collect();
+            let coverage = coverage_of(std::slice::from_raw_parts(bits.cast::<u8>(), length));
             SelectObject(self.font.dc, previous);
             let _ = DeleteObject(bitmap.into());
             Some(coverage)
@@ -207,6 +180,37 @@ impl CaptionPainter {
             let _ = unsafe { TextOutW(self.font.dc, x as i32, y as i32, &units) };
         }
     }
+}
+
+/// Une section DIB de la taille du bandeau, 32 bits, lignes depuis le haut ; `bits` reçoit ses pixels.
+/// Défaite par l'appelant (`DeleteObject`) une fois lue.
+fn create_section(dc: HDC, band: BandRect, bits: &mut *mut c_void) -> Option<HBITMAP> {
+    let header = BITMAPINFOHEADER {
+        biSize: size_of::<BITMAPINFOHEADER>() as u32,
+        biWidth: band.width as i32,
+        // Hauteur négative : lignes depuis le haut, comme la mise en page.
+        biHeight: -(band.height as i32),
+        biPlanes: 1,
+        biBitCount: 32,
+        biCompression: BI_RGB.0,
+        ..Default::default()
+    };
+    let info = BITMAPINFO {
+        bmiHeader: header,
+        ..Default::default()
+    };
+    // SAFETY : `info` vit pendant l'appel ; `bits` reçoit l'adresse des pixels de la section créée.
+    unsafe { CreateDIBSection(Some(dc), &info, DIB_RGB_COLORS, bits, None, 0) }.ok()
+}
+
+/// La part de blanc de chaque pixel. Texte gris sur gris : n'importe quel canal la donne.
+fn coverage_of(drawn: &[u8]) -> Vec<u8> {
+    drawn
+        .as_chunks::<BYTES_PER_PIXEL>()
+        .0
+        .iter()
+        .map(|pixel| pixel[1])
+        .collect()
 }
 
 /// Assombrit le bandeau puis y pose le blanc du texte. `pixels` est en BGRA, ligne du bas d'abord.

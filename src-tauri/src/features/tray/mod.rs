@@ -3,9 +3,11 @@
 // Le menu ne connaît pas le calque : il ne touche qu'à l'état partagé des effets et à l'option
 // « Afficher aussi la frappe » (en mémoire seulement : décochée à chaque lancement).
 
+use std::sync::atomic::AtomicBool;
+
 use crate::features::camera::CameraBubble;
 use crate::features::captions::CaptionOption;
-use crate::features::captions::infrastructure::model_window::CaptionModelWindow;
+use crate::features::captions::infrastructure::model_window::{CaptionModelWindow, ModelOrigin};
 use crate::features::input::TypingOption;
 use crate::features::overlay::EffectsState;
 use crate::features::recording::infrastructure::screen_watch::ScreenWatch;
@@ -238,7 +240,8 @@ fn toggle_captions<R: Runtime>(app: &AppHandle<R>, controls: &MenuControls<R>) {
     // La fenêtre bloque le fil qui l'ouvre (WebView2) : elle s'ouvre sur un fil à part.
     let app = app.clone();
     std::thread::spawn(move || {
-        if !model.ask() {
+        // Le menu n'a pas de fin à abandonner : le drapeau reste levé.
+        if !model.ask(ModelOrigin::Checkbox, &AtomicBool::new(false)) {
             return;
         }
         if let Some(controls) = app.try_state::<MenuControls<R>>() {

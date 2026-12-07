@@ -13,9 +13,13 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use domain::caption_cues::{CaptionCues, Segment, srt_path_of};
 use infrastructure::model_download::delete_leftover_part;
+use infrastructure::subtitled_files::clean_leftover_parts;
 use infrastructure::voice_copy::{VoiceCopy, VoiceCopyWriter};
 use infrastructure::whisper_transcriber::WhisperTranscriber;
 use jobs::{CaptionJobs, CaptionStatus, move_srt};
+
+use crate::features::recording::infrastructure::system_context::videos_folder;
+use crate::features::recording::infrastructure::video_folder::wouzz_folder;
 
 mod generate;
 pub mod jobs;
@@ -38,6 +42,7 @@ pub mod infrastructure {
     pub mod model_download;
     pub mod model_window;
     pub mod sha256;
+    pub mod subtitled_files;
     pub mod subtitled_video;
     pub mod video_reader;
     pub mod video_sound;
@@ -162,6 +167,10 @@ impl CaptionService {
     pub fn clean_leftover_copies(&self) {
         VoiceCopy::delete_leftovers(&self.copy_folder);
         delete_leftover_part(&models_folder());
+        // Les `.part` d'une version sous-titrée interrompue, dans le dossier des vidéos de Wouzz.
+        if let Some(root) = videos_folder() {
+            clean_leftover_parts(&wouzz_folder(&root));
+        }
     }
 
     /// La case « Sous-titres » est cochée (lue au démarrage de chaque enregistrement).

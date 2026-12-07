@@ -39,21 +39,11 @@ pub fn to_image(
     if view.width == 0 || view.height == 0 {
         return None;
     }
-    let scale =
-        |desktop: i64, shown: u32, pixels: u32| desktop * i64::from(pixels) / i64::from(shown);
     let side = i64::from(bubble.diameter);
-    let left = scale(
-        i64::from(bubble.x) - i64::from(view.left),
-        view.width,
-        image.0,
-    );
-    let top = scale(
-        i64::from(bubble.y) - i64::from(view.top),
-        view.height,
-        image.1,
-    );
-    let right = left + scale(side, view.width, image.0);
-    let bottom = top + scale(side, view.height, image.1);
+    let from_left = i64::from(bubble.x) - i64::from(view.left);
+    let from_top = i64::from(bubble.y) - i64::from(view.top);
+    let (left, right) = axis_span(from_left, side, view.width, image.0);
+    let (top, bottom) = axis_span(from_top, side, view.height, image.1);
     let (left, right) = (left.max(0), right.min(i64::from(image.0)));
     let (top, bottom) = (top.max(0), bottom.min(i64::from(image.1)));
     if right <= left || bottom <= top {
@@ -65,6 +55,14 @@ pub fn to_image(
         width: (right - left) as u32,
         height: (bottom - top) as u32,
     })
+}
+
+/// Un axe ramené à l'image : où commence la bulle et où elle finit, en pixels de l'image (`pixels` de
+/// côté). `offset` est le décalage depuis le bord de la vue, `side` la taille de la bulle (pixels du bureau).
+fn axis_span(offset: i64, side: i64, shown: u32, pixels: u32) -> (i64, i64) {
+    let scale = |desktop: i64| desktop * i64::from(pixels) / i64::from(shown);
+    let start = scale(offset);
+    (start, start + scale(side))
 }
 
 /// Les changements de place de la bulle, datés en millisecondes de la vidéo (pauses retirées).

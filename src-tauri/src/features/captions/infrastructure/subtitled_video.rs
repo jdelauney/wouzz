@@ -19,6 +19,7 @@ use windows_capture::encoder::VideoEncoder;
 use super::caption_painter::CaptionPainter;
 use super::file_flags::set_hidden;
 use super::memory_budget::MemoryBudget;
+use super::subtitled_files::disk_or_encoder_error;
 use super::video_reader::{Decoded, VideoReader};
 use crate::features::camera::domain::bubble_trace::BubbleTrace;
 use crate::features::captions::domain::caption_cues::{Cue, srt_path_of};
@@ -28,6 +29,9 @@ use crate::features::recording::domain::av_clock::TICKS_PER_SECOND;
 use crate::features::recording::finish::MoveRefused;
 use crate::features::recording::infrastructure::video_encoding::create_encoder;
 use crate::features::recording::infrastructure::video_move::move_without_replacing;
+
+// Le nettoyage des `.part` est dans `subtitled_files.rs` ; réexporté ici, là où on le cherchait.
+pub use super::subtitled_files::clean_leftover_parts;
 
 const TICKS_PER_MILLISECOND: i64 = TICKS_PER_SECOND / 1_000;
 /// Le renommage final peut buter sur un antivirus ou un indexeur qui regarde le fichier neuf.
@@ -63,7 +67,7 @@ impl SubtitledError {
                 "La version sous-titrée n'a pas pu être créée. La vidéo est intacte."
             }
             Self::CannotWrite => {
-                "La version sous-titrée n'a pas pu être écrite (disque plein ?). La vidéo est intacte."
+                "La version sous-titrée n'a pas pu être écrite (place sur le disque ?). La vidéo est intacte."
             }
             Self::Cancelled => "Création de la version sous-titrée annulée. La vidéo est intacte.",
         }
@@ -110,7 +114,12 @@ pub fn create_subtitled_video_avoiding(
 ) -> Result<PathBuf, SubtitledError> {
     let cues = read_cues(video)?;
     let (target, part) = target_and_part(video)?;
-    let burned = burn_into(video, &part, &cues, bubble, &mut control);
+    let job = Job {
+        part: &part,
+        cues: &cues,
+        bubble,
+    };
+    let burned = burn_into(video, &job, &mut control);
     let published = burned.and_then(|()| publish(&part, &target, &control.cancel));
     if published.is_err() {
         let _ = fs::remove_file(&part);
@@ -141,36 +150,30 @@ fn target_and_part(video: &Path) -> Result<(PathBuf, PathBuf), SubtitledError> {
     Ok((folder.join(name), part))
 }
 
+/// Ce qu'on réencode : le fichier de travail, les répliques et la place de la bulle.
+struct Job<'a> {
+    part: &'a Path,
+    cues: &'a [Cue],
+    bubble: &'a BubbleTrace,
+}
+
 fn burn_into(
     video: &Path,
-    part: &Path,
-    cues: &[Cue],
-    bubble: &BubbleTrace,
+    job: &Job,
     control: &mut SubtitledControl,
 ) -> Result<(), SubtitledError> {
     let mut reader = VideoReader::open(video).map_err(|error| {
         log_failure(&format!("lecture : {}", error.0));
         SubtitledError::CannotRead
     })?;
-    let encoder = create_encoder(part, reader.size, reader.has_sound()).map_err(|error| {
-        log_failure(&format!("encodeur : {error}"));
-        SubtitledError::CannotEncode
-    })?;
-    set_hidden(part, true);
-    let mut burner = Burner {
-        encoder,
-        painter: CaptionPainter::new(reader.size),
-        cues,
-        bubble,
-        budget: MemoryBudget::start(),
-        duration: reader.duration,
-        control,
-    };
+    let mut burner = Burner::start(job, &reader, control)?;
     while let Some(decoded) = reader.read_next().map_err(|error| {
         log_failure(&format!("lecture : {}", error.0));
         SubtitledError::CannotRead
     })? {
-        burner.handle(decoded)?;
+        burner
+            .handle(decoded)
+            .map_err(|error| disk_or_encoder_error(error, job.part))?;
     }
     burner.check_not_cancelled()?;
     burner.encoder.finish().map_err(|error| {
@@ -192,7 +195,30 @@ struct Burner<'a> {
     control: &'a mut SubtitledControl,
 }
 
-impl Burner<'_> {
+impl<'a> Burner<'a> {
+    /// Crée l'encodeur du fichier de travail, caché tant que la création n'est pas finie.
+    fn start(
+        job: &Job<'a>,
+        reader: &VideoReader,
+        control: &'a mut SubtitledControl,
+    ) -> Result<Self, SubtitledError> {
+        let encoder =
+            create_encoder(job.part, reader.size, reader.has_sound()).map_err(|error| {
+                log_failure(&format!("encodeur : {error}"));
+                disk_or_encoder_error(SubtitledError::CannotEncode, job.part)
+            })?;
+        set_hidden(job.part, true);
+        Ok(Self {
+            encoder,
+            painter: CaptionPainter::new(reader.size),
+            cues: job.cues,
+            bubble: job.bubble,
+            budget: MemoryBudget::start(),
+            duration: reader.duration,
+            control,
+        })
+    }
+
     fn handle(&mut self, decoded: Decoded) -> Result<(), SubtitledError> {
         self.check_not_cancelled()?;
         // Le décodage va plus vite que l'encodage : sans frein, les images attendraient en mémoire.

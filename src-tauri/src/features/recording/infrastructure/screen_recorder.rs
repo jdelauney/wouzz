@@ -18,7 +18,7 @@ use windows_capture::settings::{
     MinimumUpdateIntervalSettings, SecondaryWindowSettings, Settings,
 };
 
-use super::audio_start::{AudioStart, open_audio};
+use super::audio_start::open_audio;
 use super::bubble_sampler::{BubbleSampler, SharedTrace};
 use super::frame_writer::{CaptureJob, FrameWriter, log_failure};
 use super::microphone::VoiceThread;
@@ -65,13 +65,13 @@ pub struct ScreenRecorder {
     /// Le zoom en direct, dont la vidéo reprend la zone affichée.
     zoom: LiveZoomState,
     /// Les sous-titres : copie de la voix au démarrage, transcription à l'arrêt.
-    captions: CaptionService,
+    pub(super) captions: CaptionService,
     /// Ce qu'il faut transcrire à l'arrêt : la copie de la voix et la vidéo qu'elle accompagne.
-    pending_captions: Option<(VoiceCopy, PathBuf)>,
+    pub(super) pending_captions: Option<(VoiceCopy, PathBuf)>,
     /// La bulle caméra : sa place du moment, et les traces gardées pour la version sous-titrée.
-    bubble: BubbleTracking,
+    pub(super) bubble: BubbleTracking,
     /// La trace de la vidéo en cours, gardée sous le nom de son fichier à l'arrêt.
-    trace: Option<(PathBuf, SharedTrace)>,
+    pub(super) trace: Option<(PathBuf, SharedTrace)>,
 }
 
 impl ScreenRecorder {
@@ -256,41 +256,6 @@ impl Recorder for ScreenRecorder {
             Some(voice) => voice.loss.kind(),
             None if self.is_voice_enabled => Some(VoiceLossKind::Unavailable),
             None => None,
-        }
-    }
-}
-
-impl ScreenRecorder {
-    /// Case « Sous-titres » cochée : la voix est aussi copiée, avant le mélange avec le son du PC.
-    /// Sans piste de voix (« Enregistrer sans voix »), rien à copier.
-    fn attach_voice_copy(&self, audio: &mut AudioStart) -> Option<VoiceCopy> {
-        let link = audio.link.as_mut()?;
-        let (copy, writer) = self.captions.begin_copy()?;
-        link.copy = Some(writer);
-        Some(copy)
-    }
-
-    /// La vidéo est finalisée : sa trace de la bulle est gardée pour la version sous-titrée.
-    fn keep_bubble_trace(&mut self) {
-        if let Some((video, trace)) = self.trace.take() {
-            let noted = trace
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
-            self.bubble.traces.keep(video, noted.clone());
-        }
-    }
-
-    /// La vidéo est finalisée : la transcription part sur un fil à part, sans la retarder.
-    fn start_captions(&mut self) {
-        if let Some((copy, video)) = self.pending_captions.take() {
-            self.captions.transcribe_in_background(copy, video);
-        }
-    }
-
-    /// La vidéo n'a pas pu être finalisée : pas de sous-titres, et la copie de la voix s'efface.
-    fn drop_captions(&mut self) {
-        if let Some((copy, _)) = self.pending_captions.take() {
-            copy.delete();
         }
     }
 }

@@ -1,6 +1,6 @@
 import {
-  CAPTION_MODEL_MESSAGES,
   type CaptionModelState,
+  captionModelFailureText,
 } from "@/shared/lib/caption-model-api";
 import { Button } from "@/shared/ui/button";
 import "@/features/recording/ui/recording.css";
@@ -19,7 +19,7 @@ function dialogText(state: CaptionModelState): {
   text: string;
 } {
   if (state.phase === "failed" && state.problem !== null) {
-    return CAPTION_MODEL_MESSAGES[state.problem];
+    return captionModelFailureText(state.problem, state.origin);
   }
   if (state.phase === "downloading") {
     return {

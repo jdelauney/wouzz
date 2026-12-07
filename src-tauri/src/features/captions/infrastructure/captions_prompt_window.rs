@@ -21,6 +21,8 @@ use crate::features::recording::infrastructure::control_windows::{
 use crate::features::recording::infrastructure::system_context;
 
 pub const CAPTIONS_PROMPT_LABEL: &str = "captions-prompt";
+/// Le message donné quand une proposition est déjà ouverte pour une autre vidéo.
+pub const ALREADY_OPEN: &str = "Une autre proposition de sous-titres est déjà ouverte.";
 /// Pendant l'attente, le drapeau d'abandon (fenêtre de fin fermée, « Annuler ») est relu à ce rythme.
 const POLL: Duration = Duration::from_millis(200);
 
@@ -66,14 +68,15 @@ impl CaptionsPromptWindow {
         self.session.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Ouvre la fenêtre et attend le choix : `true` si le créateur veut générer les sous-titres.
+    /// Ouvre la fenêtre et attend le choix : `Ok(true)` si le créateur veut générer les sous-titres.
     /// `abandon` levé (fenêtre de fin fermée, « Annuler ») : la fenêtre se ferme, la réponse est « non ».
+    /// Une autre proposition déjà ouverte : `Err` avec le message pour le créateur (rien n'est ouvert).
     /// Bloque jusqu'à la réponse : à appeler hors du fil principal.
-    pub fn ask(&self, has_pc_sound: bool, abandon: &AtomicBool) -> bool {
+    pub fn ask(&self, has_pc_sound: bool, abandon: &AtomicBool) -> Result<bool, String> {
         let (sender, receiver) = mpsc::channel();
-        if !self.begin_session(sender, has_pc_sound) {
+        if !open_session(&mut self.session(), sender, has_pc_sound) {
             self.bring_to_front();
-            return false;
+            return Err(ALREADY_OPEN.to_string());
         }
         let granted = match self.open_dialog() {
             Ok(()) => wait_for_answer(&receiver, abandon),
@@ -83,20 +86,7 @@ impl CaptionsPromptWindow {
             }
         };
         self.end_session();
-        granted
-    }
-
-    /// Une seule fenêtre à la fois : `false` si une est déjà ouverte.
-    fn begin_session(&self, answer: Sender<bool>, has_pc_sound: bool) -> bool {
-        let mut session = self.session();
-        if session.is_some() {
-            return false;
-        }
-        *session = Some(Session {
-            state: PromptState { has_pc_sound },
-            answer: Some(answer),
-        });
-        true
+        Ok(granted)
     }
 
     fn end_session(&self) {
@@ -142,6 +132,18 @@ impl CaptionsPromptWindow {
     }
 }
 
+/// Une seule fenêtre à la fois : `false` si `slot` tient déjà une proposition (celle-ci reste en place).
+fn open_session(slot: &mut Option<Session>, answer: Sender<bool>, has_pc_sound: bool) -> bool {
+    if slot.is_some() {
+        return false;
+    }
+    *slot = Some(Session {
+        state: PromptState { has_pc_sound },
+        answer: Some(answer),
+    });
+    true
+}
+
 /// Attend la réponse, en relisant le drapeau d'abandon ; sans réponse possible, c'est « non ».
 fn wait_for_answer(receiver: &Receiver<bool>, abandon: &AtomicBool) -> bool {
     loop {
@@ -180,5 +182,26 @@ pub fn answer_captions_prompt(
 ) {
     if is_captions_prompt(&window) {
         prompt.answer(generate);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn refuses_a_second_prompt_while_one_is_open() {
+        let mut slot = None;
+        let (first, _first_answer) = mpsc::channel();
+        assert!(open_session(&mut slot, first, false));
+        let (second, _second_answer) = mpsc::channel();
+        assert!(!open_session(&mut slot, second, true));
+        // La première proposition reste en place, avec son propre son du PC.
+        assert_eq!(
+            slot.map(|s| s.state),
+            Some(PromptState {
+                has_pc_sound: false
+            })
+        );
     }
 }

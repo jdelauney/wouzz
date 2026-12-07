@@ -5,11 +5,8 @@
 // Leurs commandes (la page n'y donne jamais de chemin : le cœur connaît la vidéo) sont dans
 // `finish_commands.rs`.
 //
-// Règle du projet : comme les autres fenêtres de contrôle, elle est protégée AVANT d'être montrée
-// (`ControlWindows::open_hidden`) ; la fenêtre de fin n'apparaît jamais dans une vidéo. Elle ne prend
-// pas le focus tant qu'une autre prise est en cours ou démarre : on ne lui donne le focus que si
-// Wouzz est au repos. Elle est en revanche activable dès qu'elle est prête, pour que le clavier
-// (champ du nom, Échap) marche toujours dès que le créateur la clique.
+// Règle du projet : protégée AVANT d'être montrée (`ControlWindows::open_hidden`), jamais dans une vidéo.
+// Focus donné seulement si Wouzz est au repos ; sinon activable dès qu'elle est prête (clavier : nom, Échap).
 
 use std::borrow::Cow;
 use std::path::Path;
@@ -18,15 +15,14 @@ use std::thread;
 use std::time::Duration;
 
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, WebviewWindow, WindowEvent};
-use tauri_plugin_opener::OpenerExt;
 
 use super::control_windows::{Anchor, ControlWindows, WindowSpec};
+use super::finish_folder::SystemVideoFolder;
 use super::pc_sound_notes::PcSoundNotes;
-use super::video_move::move_without_replacing;
 use crate::features::captions::CaptionService;
 use crate::features::captions::jobs::{CaptionJobs, CaptionStatus};
 use crate::features::captions::subtitled_versions::SubtitledVersions;
-use crate::features::recording::finish::{FinishDesk, MoveRefused, OpenRefused, VideoFolder};
+use crate::features::recording::finish::FinishDesk;
 use crate::features::recording::{
     FinishedVideo, RecordingControls, RecordingService, ScreenTarget,
 };
@@ -46,36 +42,6 @@ pub(super) const FINISH_WIDTH: f64 = 480.0;
 const FINISH_HEIGHT: f64 = 480.0;
 /// Espace entre le haut de l'écran et la carte (points logiques).
 const TOP_GAP: f64 = 16.0;
-
-/// L'adaptateur Windows de `VideoFolder` : le lecteur et l'Explorateur de Windows, par le plugin opener.
-pub struct SystemVideoFolder {
-    app: AppHandle,
-}
-
-impl VideoFolder for SystemVideoFolder {
-    fn exists(&self, path: &Path) -> bool {
-        path.exists()
-    }
-
-    fn open(&self, path: &Path) -> Result<(), OpenRefused> {
-        let target = path.to_string_lossy().into_owned();
-        self.app
-            .opener()
-            .open_path(target, None::<&str>)
-            .map_err(|error| refused(&format!("ouverture : {error}")))
-    }
-
-    fn reveal(&self, path: &Path) -> Result<(), OpenRefused> {
-        self.app
-            .opener()
-            .reveal_item_in_dir(path)
-            .map_err(|error| refused(&format!("affichage dans le dossier : {error}")))
-    }
-
-    fn move_without_replacing(&self, from: &Path, to: &Path) -> Result<(), MoveRefused> {
-        move_without_replacing(from, to)
-    }
-}
 
 /// Adaptateur Tauri des fenêtres de fin ; il enveloppe `ControlWindows` (compte à rebours, barre)
 /// pour lequel il ne change rien. Une copie est gérée par Tauri : les commandes y trouvent les vidéos.
@@ -138,12 +104,15 @@ impl FinishWindows {
         let pc_sound = self.pc_sound.clone();
         window.on_window_event(move |event| {
             if matches!(event, WindowEvent::Destroyed) {
-                subtitled.forget(id);
-                pc_sound.forget(id);
-                // Fermer la fenêtre n'arrête pas la transcription : seul son suivi s'efface.
+                // La transcription continue ; celle d'une création (T44) s'arrête avec la fenêtre.
                 if let Some(recorded) = desk.recorded_path(id) {
+                    if subtitled.cancel(id) {
+                        captions.cancel(&recorded);
+                    }
                     captions.release(&recorded);
                 }
+                subtitled.forget(id);
+                pc_sound.forget(id);
                 desk.forget(id);
             }
         });
@@ -293,9 +262,4 @@ fn lower_from_top(window: &WebviewWindow, scale: f64) {
 /// Seule la raison technique va au journal ; le créateur lit un message sans chemin ni erreur brute.
 pub(super) fn log_failure(reason: &str) {
     eprintln!("fenêtre de fin : {reason}");
-}
-
-fn refused(reason: &str) -> OpenRefused {
-    log_failure(reason);
-    OpenRefused
 }

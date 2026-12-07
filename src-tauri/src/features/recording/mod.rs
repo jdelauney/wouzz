@@ -45,6 +45,7 @@ pub mod infrastructure {
     pub mod disk_space;
     pub mod finish_captions_first;
     pub mod finish_commands;
+    pub mod finish_folder;
     pub mod finish_window;
     pub mod frame_scaler;
     pub mod frame_writer;
@@ -56,7 +57,9 @@ pub mod infrastructure {
     pub mod pc_sound_notes;
     pub mod qpc;
     pub mod screen_recorder;
+    pub mod screen_recorder_captions;
     pub mod screen_watch;
+    pub mod subtitled_commands;
     pub mod system_context;
     pub mod system_sound;
     pub mod toast_notifier;

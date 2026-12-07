@@ -1,8 +1,17 @@
-// Une session Media Foundation : COM puis Media Foundation démarrés pour le fil qui lit une vidéo,
-// arrêtés à la fin. Chaque session est appariée à son arrêt, même si la lecture échoue.
+// Une session Media Foundation pour le fil qui lit une vidéo : COM initialisé pour ce fil, et Media
+// Foundation démarré pour tout le processus. Media Foundation et le MTA sont partagés avec l'encodeur de
+// `windows-capture`, qui travaille sur d'autres fils : leur arrêt (`MFShutdown`, fin du dernier fil MTA)
+// fait par une lecture pendant qu'un encodeur se crée peut casser cet encodeur. Aucun `MFShutdown` ici.
 
-use windows::Win32::Media::MediaFoundation::{MF_VERSION, MFSTARTUP_FULL, MFShutdown, MFStartup};
-use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx, CoUninitialize};
+use std::sync::OnceLock;
+
+use windows::Win32::Media::MediaFoundation::{MF_VERSION, MFSTARTUP_FULL, MFStartup};
+use windows::Win32::System::Com::{
+    COINIT_MULTITHREADED, CoIncrementMTAUsage, CoInitializeEx, CoUninitialize,
+};
+
+/// Le démarrage de Media Foundation, fait une seule fois pour le processus (réussi ou non).
+static PROCESS_SESSION: OnceLock<windows::core::Result<()>> = OnceLock::new();
 
 pub struct MediaSession {
     /// COM n'a pas pu s'initialiser dans ce mode (le fil l'était déjà autrement) : rien à défaire.
@@ -11,24 +20,32 @@ pub struct MediaSession {
 
 impl MediaSession {
     pub fn start() -> windows::core::Result<Self> {
-        // SAFETY : initialisation de COM puis de Media Foundation pour le fil appelant ; `Drop` les défait.
+        // SAFETY : initialisation de COM pour le fil appelant ; `Drop` la défait.
         let com_initialized = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) }.is_ok();
-        let started = unsafe { MFStartup(MF_VERSION, MFSTARTUP_FULL) };
         let session = Self { com_initialized };
         // En cas d'échec, `session` se défait en sortant : COM est rendu.
-        started?;
+        process_session()?;
         Ok(session)
     }
 }
 
+/// Démarre Media Foundation une fois pour tout le processus, et garde le MTA vivant.
+fn process_session() -> windows::core::Result<()> {
+    PROCESS_SESSION
+        .get_or_init(|| {
+            // SAFETY : compteur d'usage du MTA, jamais rendu : le MTA reste actif même sans fil MTA.
+            let _kept = unsafe { CoIncrementMTAUsage() };
+            // SAFETY : démarrage de Media Foundation pour le processus ; jamais arrêté ici.
+            unsafe { MFStartup(MF_VERSION, MFSTARTUP_FULL) }
+        })
+        .clone()
+}
+
 impl Drop for MediaSession {
     fn drop(&mut self) {
-        // SAFETY : apparié au démarrage fait dans `start`.
-        unsafe {
-            let _ = MFShutdown();
-            if self.com_initialized {
-                CoUninitialize();
-            }
+        // SAFETY : apparié à l'initialisation faite dans `start` ; Media Foundation reste démarré.
+        if self.com_initialized {
+            unsafe { CoUninitialize() };
         }
     }
 }
