@@ -153,3 +153,4 @@ Classes et patrons de conception : `Spotlight` (domaine : allumé, fondu, opacit
 | 2026-12-07 | — | — | plan validé ; avertissements gardés : T23 (6 fichiers) et T24 (4 fichiers), un découpage plus fin laisserait une tâche sans rien de visible |
 | 2026-12-07 | T23 | feat(T23): allume le projecteur par ctrl + maj + s | mode autonome · test reporté · rythme rapide · relecture de l'US à la fin ; écart : `screen.rs` (bornes complètes de l'écran) |
 | 2026-12-07 | T24 | feat(T24): assombrit tous les écrans en fondu | mode autonome · test reporté · rythme rapide · relecture de l'US à la fin ; écarts : `screen.rs` (liste des écrans), `overlay_window.rs` (fondu à la coupure des effets) |
+| 2026-12-07 | US-008 | fix(US-008): garde le projecteur sous le bandeau et chaque raccourci à part | correction : 6 constats de la relecture de l'US (3 Haute, 1 Moyenne, 2 Basse) ; relecture de contrôle validée ; test groupé à venir |
