@@ -1,7 +1,7 @@
 // Les interrupteurs et boutons du panneau, sous le préréglage, dans l'ordre de lecture : « Effets »,
-// « Enregistrer » ou « Arrêter », « Afficher la frappe », « Son du PC », « Sous-titres », puis « Pause »
-// pendant un enregistrement. Les cinq effets (« Anneau » à « Bulle caméra ») suivent « Effets ». Présentation seule : chaque geste remonte par `onAction`, et
-// le container l'envoie au cœur.
+// « Enregistrer » ou « Arrêter », « Son du PC », « Sous-titres », puis « Pause » pendant un enregistrement.
+// Les effets (« Anneau » à « Bulle caméra », « Afficher la frappe » sous « Affichage des touches ») suivent
+// « Effets ». Présentation seule : chaque geste remonte par `onAction`, et le container l'envoie au cœur.
 
 import { PanelRow } from "@/features/panel/ui/composites/panel-row";
 import {
@@ -53,7 +53,7 @@ function EffectToggles({ snapshot, onAction }: TogglesProps) {
   return (
     <fieldset
       disabled={!snapshot.effectsActive}
-      className="flex min-w-0 flex-col gap-1 disabled:opacity-50"
+      className="flex min-w-0 flex-col gap-1 [&:disabled_span]:text-(--desactive-texte)"
     >
       <PanelRow
         label="Anneau"
@@ -65,11 +65,7 @@ function EffectToggles({ snapshot, onAction }: TogglesProps) {
         isChecked={snapshot.clickEffectsEnabled}
         onToggle={() => onAction("toggle_click_effects")}
       />
-      <PanelRow
-        label="Affichage des touches"
-        isChecked={snapshot.keyDisplayEnabled}
-        onToggle={() => onAction("toggle_key_display")}
-      />
+      <KeyDisplayToggles snapshot={snapshot} onAction={onAction} />
       <PanelRow
         label="Projecteur"
         isChecked={snapshot.spotlightEnabled}
@@ -80,19 +76,39 @@ function EffectToggles({ snapshot, onAction }: TogglesProps) {
   );
 }
 
-/** Les cases de la frappe, du son du PC et des sous-titres. */
+/** « Affichage des touches », et sous lui « Afficher la frappe », grisée quand les touches sont coupées. */
+function KeyDisplayToggles({ snapshot, onAction }: TogglesProps) {
+  // La frappe reste sur sa position ; elle n'a d'effet que si les touches sont affichées.
+  // (PanelRow n'a pas de propriété « disabled » : le fieldset désactive ses interrupteurs.)
+  return (
+    <>
+      <PanelRow
+        label="Affichage des touches"
+        isChecked={snapshot.keyDisplayEnabled}
+        onToggle={() => onAction("toggle_key_display")}
+      />
+      <fieldset
+        disabled={!snapshot.keyDisplayEnabled}
+        className="min-w-0 [&:disabled_span]:text-(--desactive-texte)"
+      >
+        <PanelRow
+          label="Afficher la frappe"
+          help={TYPING_WARNING}
+          isChecked={snapshot.typingEnabled}
+          onToggle={() => onAction("toggle_typing")}
+        />
+      </fieldset>
+    </>
+  );
+}
+
+/** Les cases du son du PC et des sous-titres. */
 function OptionToggles({ snapshot, onAction }: TogglesProps) {
   const soundLabel = snapshot.isRecording
     ? "Son du PC (au prochain enregistrement)"
     : "Son du PC";
   return (
     <div className="flex flex-col gap-1">
-      <PanelRow
-        label="Afficher la frappe"
-        help={TYPING_WARNING}
-        isChecked={snapshot.typingEnabled}
-        onToggle={() => onAction("toggle_typing")}
-      />
       <PanelRow
         label={soundLabel}
         isChecked={snapshot.systemSoundEnabled}
@@ -115,7 +131,7 @@ function CameraToggle({ snapshot, onAction }: TogglesProps) {
     <fieldset disabled={snapshot.cameraBusy} className="min-w-0">
       <PanelRow
         label="Bulle caméra"
-        isChecked={snapshot.cameraChecked}
+        isChecked={snapshot.cameraEnabled}
         onToggle={() => onAction("toggle_camera_bubble")}
       />
     </fieldset>

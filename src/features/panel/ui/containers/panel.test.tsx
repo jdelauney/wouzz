@@ -28,7 +28,7 @@ const IDLE: PanelSnapshot = {
   typingEnabled: false,
   systemSoundEnabled: false,
   captionsEnabled: false,
-  cameraChecked: false,
+  cameraEnabled: false,
   cameraBusy: false,
 };
 
@@ -162,6 +162,27 @@ describe("Panel", () => {
     ).toBe("true");
   });
 
+  it("« Afficher la frappe » est grisée sans « Affichage des touches » ou sans le général, sur sa position", async () => {
+    await showPanel({ ...IDLE, typingEnabled: true });
+    const typing = screen.getByRole("switch", { name: "Afficher la frappe" });
+    expect(typing.closest("fieldset[disabled]")).toBeNull();
+
+    act(() =>
+      pushState({ ...IDLE, keyDisplayEnabled: false, typingEnabled: true }),
+    );
+    expect(typing.closest("fieldset[disabled]")).not.toBeNull();
+    expect(typing.getAttribute("aria-checked")).toBe("true");
+
+    act(() =>
+      pushState({ ...IDLE, effectsActive: false, typingEnabled: true }),
+    );
+    expect(typing.closest("fieldset[disabled]")).not.toBeNull();
+    expect(typing.getAttribute("aria-checked")).toBe("true");
+
+    act(() => pushState({ ...IDLE, typingEnabled: true }));
+    expect(typing.closest("fieldset[disabled]")).toBeNull();
+  });
+
   it("l'avertissement de la frappe est dit avec son interrupteur", async () => {
     await showPanel(IDLE);
     expect(screen.getByText(/mot de passe hors navigateur/)).toBeDefined();
@@ -172,7 +193,7 @@ describe("Panel", () => {
       ...IDLE,
       systemSoundEnabled: true,
       captionsEnabled: false,
-      cameraChecked: true,
+      cameraEnabled: true,
     });
 
     const sound = screen.getByRole("switch", { name: "Son du PC" });
@@ -226,10 +247,10 @@ describe("Panel", () => {
       "Anneau",
       "Effets de clic",
       "Affichage des touches",
+      "Afficher la frappe",
       "Projecteur",
       "Bulle caméra",
       "Arrêter",
-      "Afficher la frappe",
       "Son du PC (au prochain enregistrement)",
       "Sous-titres",
       "Pause",

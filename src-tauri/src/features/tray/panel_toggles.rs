@@ -63,7 +63,7 @@ impl PanelDeps for MenuControls<Wry> {
                 typing_enabled: self.typing.is_enabled(),
                 system_sound_enabled: self.system_sound.is_enabled(),
                 captions_enabled: self.captions.is_enabled(),
-                camera_checked: self.camera.is_checked(),
+                camera_enabled: self.camera.is_switch_on(),
             },
             camera_busy: self.camera.is_busy(),
         }
@@ -172,7 +172,7 @@ impl PanelController {
     }
 
     /// Allume ou éteint la bulle caméra (son interrupteur « Bulle caméra »). Ignorée pendant qu'une ouverture ou fermeture est en cours
-    /// (la case est alors désactivée dans la page).
+    /// (l'interrupteur est alors désactivé dans la page).
     pub(super) fn toggle_camera_bubble(&self) {
         if self.deps.camera_busy() {
             return;
@@ -204,7 +204,7 @@ fn run_camera_action(
     publish();
     thread::spawn(move || {
         // Déclaré en premier, donc rendu en dernier : la publication part après la chute de la marque
-        // « occupée », y compris si l'action panique (sinon la case resterait désactivée).
+        // « occupée », y compris si l'action panique (sinon l'interrupteur resterait désactivé).
         let _published_at_end = PublishAtEnd(publish);
         let _busy = busy;
         action(&worker);
@@ -250,7 +250,7 @@ fn ask_captions_model<R: Runtime>(
     });
 }
 
-/// La bulle s'est fermée d'elle-même (webcam absente, occupée ou refusée) : la case se décoche.
-pub fn refresh_camera_check<R: Runtime>(app: &AppHandle<R>) {
+/// La bulle s'est fermée d'elle-même (webcam absente, occupée ou refusée) : son interrupteur se coupe.
+pub fn refresh_camera_switch<R: Runtime>(app: &AppHandle<R>) {
     panel_state::publish(app);
 }

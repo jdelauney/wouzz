@@ -35,11 +35,11 @@ pub struct PanelSnapshot {
     pub typing_enabled: bool,
     pub system_sound_enabled: bool,
     pub captions_enabled: bool,
-    pub camera_checked: bool,
+    pub camera_enabled: bool,
 }
 
 /// Ce que la page reçoit : l'instantané, plus ce qui ne dure que le temps d'une action de la bulle
-/// caméra (la case est alors désactivée). Le champ s'ajoute à côté de `PanelSnapshot`, qui reste l'état.
+/// caméra (l'interrupteur est alors désactivé). Le champ s'ajoute à côté de `PanelSnapshot`, qui reste l'état.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PanelView {
@@ -247,16 +247,16 @@ mod tests {
             typing_enabled: true,
             system_sound_enabled: true,
             captions_enabled: false,
-            camera_checked: true,
+            camera_enabled: true,
         })
         .unwrap();
         assert_eq!(
             json,
-            r#"{"effectsActive":true,"ringEnabled":true,"clickEffectsEnabled":false,"keyDisplayEnabled":true,"spotlightEnabled":false,"isRecording":false,"isPaused":false,"typingEnabled":true,"systemSoundEnabled":true,"captionsEnabled":false,"cameraChecked":true}"#
+            r#"{"effectsActive":true,"ringEnabled":true,"clickEffectsEnabled":false,"keyDisplayEnabled":true,"spotlightEnabled":false,"isRecording":false,"isPaused":false,"typingEnabled":true,"systemSoundEnabled":true,"captionsEnabled":false,"cameraEnabled":true}"#
         );
     }
 
-    /// La page reçoit l'instantané à plat, avec `cameraBusy` à côté de `cameraChecked`.
+    /// La page reçoit l'instantané à plat, avec `cameraBusy` à côté de `cameraEnabled`.
     #[test]
     fn view_sent_to_the_page_tells_when_the_camera_is_busy() {
         let json = serde_json::to_string(&PanelView {
@@ -271,14 +271,14 @@ mod tests {
                 typing_enabled: false,
                 system_sound_enabled: false,
                 captions_enabled: false,
-                camera_checked: true,
+                camera_enabled: true,
             },
             camera_busy: true,
         })
         .unwrap();
         assert_eq!(
             json,
-            r#"{"effectsActive":true,"ringEnabled":true,"clickEffectsEnabled":true,"keyDisplayEnabled":true,"spotlightEnabled":true,"isRecording":false,"isPaused":false,"typingEnabled":false,"systemSoundEnabled":false,"captionsEnabled":false,"cameraChecked":true,"cameraBusy":true}"#
+            r#"{"effectsActive":true,"ringEnabled":true,"clickEffectsEnabled":true,"keyDisplayEnabled":true,"spotlightEnabled":true,"isRecording":false,"isPaused":false,"typingEnabled":false,"systemSoundEnabled":false,"captionsEnabled":false,"cameraEnabled":true,"cameraBusy":true}"#
         );
     }
 }

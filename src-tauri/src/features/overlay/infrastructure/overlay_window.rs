@@ -22,7 +22,7 @@ use super::frame_pacing::{pump_messages, wait_for_next_frame};
 use super::keys_banner_layer::KeysBannerLayer;
 use super::layered_window::LayeredWindow;
 use super::ring_bitmap::ScaledRing;
-use super::screen::{STANDARD_DPI, cursor_position, is_cursor_visible, monitor_dpi};
+use super::screen::{STANDARD_DPI, cursor_position, monitor_dpi};
 use super::spotlight_layer::SpotlightLayer;
 use super::wave_layer::WaveLayer;
 use crate::features::input::{ClickEvent, KeyEvent, SharedFieldState};
@@ -32,8 +32,6 @@ use crate::features::overlay::{AnnotationsState, Effect, EffectsState};
 
 /// Pause entre deux vérifications quand les effets sont coupés.
 const HIDDEN_POLL_DELAY: Duration = Duration::from_millis(50);
-/// Délai entre deux remises du calque au premier plan.
-const RAISE_INTERVAL: Duration = Duration::from_millis(100);
 
 /// Ce que le calque lit à chaque image : l'état des effets (projecteur compris) et celui des
 /// annotations, les clics à marquer, les touches à montrer, et l'état du champ qui confirme le texte tapé.
@@ -118,20 +116,20 @@ fn run(
 
 /// État de la boucle du calque : la fenêtre, l'anneau à l'échelle courante, et ce qui a été
 /// fait à l'image précédente (affiché ou non, dernière remise au premier plan).
-struct OverlayLoop {
-    base_ring: Ring,
+pub(super) struct OverlayLoop {
+    pub(super) base_ring: Ring,
     // Les autres couches sont déclarées avant la fenêtre de l'anneau : celle-ci retire la
     // classe de fenêtre en dernier.
-    spotlight: SpotlightLayer,
-    annotations: AnnotationLayer,
-    waves: WaveLayer,
-    keys: KeysBannerLayer,
-    window: LayeredWindow,
-    rendering: ScaledRing,
-    is_shown: bool,
-    last_raise: Instant,
+    pub(super) spotlight: SpotlightLayer,
+    pub(super) annotations: AnnotationLayer,
+    pub(super) waves: WaveLayer,
+    pub(super) keys: KeysBannerLayer,
+    pub(super) window: LayeredWindow,
+    pub(super) rendering: ScaledRing,
+    pub(super) is_shown: bool,
+    pub(super) last_raise: Instant,
     /// Remise au premier plan à faire tout de suite (le projecteur vient d'apparaître).
-    raise_now: bool,
+    pub(super) raise_now: bool,
 }
 
 impl OverlayLoop {
@@ -160,32 +158,10 @@ impl OverlayLoop {
         while !stop_requested.load(Ordering::Relaxed) {
             pump_messages();
             if feeds.effects.is_active() {
-                self.draw_spotlight(feeds.effects.shows(Effect::Spotlight));
-                self.draw_annotations();
-                self.start_waves(&feeds.clicks, feeds.effects.shows(Effect::ClickEffects));
-                if feeds.effects.shows(Effect::Ring) {
-                    self.run_frame();
-                } else {
-                    // Anneau coupé : il disparaît, le reste du calque garde son rang au premier plan.
-                    self.hide();
-                    self.raise_if_due();
-                }
-                self.waves.draw_frame(Instant::now());
-                self.draw_keys(&feeds.keys, feeds.effects.shows(Effect::KeyDisplay));
+                self.draw_active_frame(feeds);
                 wait_for_next_frame();
             } else {
-                // Effets coupés : les clics et raccourcis en attente sont jetés, les ondes et le
-                // bandeau en cours disparaissent.
-                while feeds.clicks.try_recv().is_ok() {}
-                while feeds.keys.try_recv().is_ok() {}
-                // Couper les effets cache aussi le projecteur, en fondu (son interrupteur reste tel
-                // quel) : on garde le rythme des images jusqu'à ce que l'écran soit redevenu normal.
-                self.draw_spotlight(false);
-                // La souris est rendue et les traits sont effacés.
-                self.annotations.release();
-                self.waves.clear();
-                self.keys.clear();
-                self.hide();
+                self.draw_idle_frame(feeds);
                 if self.spotlight.is_idle() {
                     thread::sleep(HIDDEN_POLL_DELAY);
                 } else {
@@ -193,6 +169,38 @@ impl OverlayLoop {
                 }
             }
         }
+    }
+
+    /// Une image effets actifs : projecteur, annotations, ondes, anneau et bandeau des touches.
+    fn draw_active_frame(&mut self, feeds: &Feeds) {
+        self.draw_spotlight(feeds.effects.shows(Effect::Spotlight));
+        self.draw_annotations();
+        self.start_waves(&feeds.clicks, feeds.effects.shows(Effect::ClickEffects));
+        if feeds.effects.shows(Effect::Ring) {
+            self.run_frame();
+        } else {
+            // Anneau coupé : il disparaît, le reste du calque garde son rang au premier plan.
+            self.hide();
+            self.raise_if_due();
+        }
+        self.waves.draw_frame(Instant::now());
+        self.draw_keys(&feeds.keys, feeds.effects.shows(Effect::KeyDisplay));
+    }
+
+    /// Une image effets coupés : le calque se vide et l'anneau se cache.
+    fn draw_idle_frame(&mut self, feeds: &Feeds) {
+        // Effets coupés : les clics et raccourcis en attente sont jetés, les ondes et le bandeau en
+        // cours disparaissent.
+        while feeds.clicks.try_recv().is_ok() {}
+        while feeds.keys.try_recv().is_ok() {}
+        // Couper les effets cache aussi le projecteur, en fondu (son interrupteur reste tel
+        // quel) : on garde le rythme des images jusqu'à ce que l'écran soit redevenu normal.
+        self.draw_spotlight(false);
+        // La souris est rendue et les traits sont effacés.
+        self.annotations.release();
+        self.waves.clear();
+        self.keys.clear();
+        self.hide();
     }
 
     /// Fait avancer le fondu du projecteur : tous les écrans assombris sauf le cercle autour du
@@ -241,67 +249,6 @@ impl OverlayLoop {
         // Sans position de curseur (bureau verrouillé) : image sautée, la suivante réessaie.
         if let Some(cursor) = cursor_position() {
             self.keys.draw_frame(Instant::now(), cursor);
-        }
-    }
-
-    /// Place l'anneau sur le curseur, et l'affiche s'il ne l'était pas encore.
-    /// Masqué tant que Windows masque le curseur ; repasse au premier plan à intervalle régulier.
-    fn run_frame(&mut self) {
-        // Échec possible sur un bureau verrouillé : l'image est sautée, la suivante réessaie.
-        let Some(cursor) = cursor_position() else {
-            return;
-        };
-        if !is_cursor_visible() {
-            self.hide();
-            // Le projecteur, lui, reste affiché : il doit continuer à être remis sous les autres.
-            self.raise_if_due();
-            return;
-        }
-        self.rescale_for(monitor_dpi(cursor));
-        let bounds = self.rendering.ring.bounds_around(cursor.x, cursor.y);
-        if self
-            .window
-            .present(self.rendering.bitmap.device_context(), bounds)
-            .is_err()
-        {
-            return;
-        }
-        if !self.is_shown {
-            self.window.show();
-            self.is_shown = true;
-        }
-        self.raise_if_due();
-    }
-
-    /// Le trait se redessine quand l'échelle de l'écran sous le curseur change.
-    fn rescale_for(&mut self, dpi: u32) {
-        if dpi == self.rendering.dpi {
-            return;
-        }
-        // Échec de dessin : on garde l'ancienne image, la suivante réessaie.
-        if let Ok(new_rendering) = ScaledRing::render(&self.base_ring, dpi) {
-            self.rendering = new_rendering;
-        }
-    }
-
-    fn raise_if_due(&mut self) {
-        if self.raise_now || self.last_raise.elapsed() >= RAISE_INTERVAL {
-            // Le projecteur d'abord, puis les annotations : elles restent visibles au-dessus de son
-            // voile, et sous l'anneau, les ondes et le bandeau.
-            self.spotlight.raise();
-            self.annotations.raise();
-            self.window.raise();
-            self.waves.raise();
-            self.keys.raise();
-            self.last_raise = Instant::now();
-            self.raise_now = false;
-        }
-    }
-
-    fn hide(&mut self) {
-        if self.is_shown {
-            self.window.hide();
-            self.is_shown = false;
         }
     }
 }

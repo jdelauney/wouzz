@@ -23,8 +23,8 @@ export type PanelSnapshot = {
   systemSoundEnabled: boolean;
   captionsEnabled: boolean;
   /** Interrupteur « Bulle caméra » : la bulle est montrée quand le général est actif aussi. */
-  cameraChecked: boolean;
-  /** Vrai pendant l'ouverture ou la fermeture de la bulle : la case est alors désactivée. */
+  cameraEnabled: boolean;
+  /** Vrai pendant l'ouverture ou la fermeture de la bulle : l'interrupteur est alors désactivé. */
   cameraBusy: boolean;
 };
 

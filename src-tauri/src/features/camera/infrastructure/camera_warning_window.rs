@@ -125,7 +125,7 @@ pub fn close_camera_warning(window: tauri::Window, warning: State<'_, CameraWarn
 }
 
 /// « Ouvrir les paramètres de la caméra » : ouvre la page de confidentialité de la caméra de
-/// Windows, puis ferme le message (le créateur recoche la case une fois l'accès donné).
+/// Windows, puis ferme le message (le créateur réactive l'interrupteur « Bulle caméra » une fois l'accès donné).
 #[tauri::command]
 pub fn open_camera_settings(window: tauri::Window, warning: State<'_, CameraWarningWindow>) {
     if !is_camera_warning(&window) {

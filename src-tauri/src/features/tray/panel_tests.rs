@@ -22,7 +22,7 @@ struct FakeState {
     typing: bool,
     system_sound: bool,
     captions: bool,
-    camera_checked: bool,
+    camera_enabled: bool,
     camera_busy: bool,
     panel_open: bool,
     recording: bool,
@@ -60,7 +60,7 @@ impl PanelDeps for FakeDeps {
                 typing_enabled: s.typing,
                 system_sound_enabled: s.system_sound,
                 captions_enabled: s.captions,
-                camera_checked: s.camera_checked,
+                camera_enabled: s.camera_enabled,
             },
             camera_busy: s.camera_busy,
         }
@@ -81,7 +81,7 @@ impl PanelDeps for FakeDeps {
             Effect::ClickEffects => flip(&mut s.click_effects),
             Effect::KeyDisplay => flip(&mut s.key_display),
             Effect::Spotlight => flip(&mut s.spotlight),
-            Effect::Camera => flip(&mut s.camera_checked),
+            Effect::Camera => flip(&mut s.camera_enabled),
         }
     }
 
@@ -98,7 +98,7 @@ impl PanelDeps for FakeDeps {
     }
 
     fn toggle_camera(&self, _publish: Publish) {
-        flip(&mut self.state().camera_checked);
+        flip(&mut self.state().camera_enabled);
     }
 
     fn close_panel_for_recording(&self) -> Option<Option<ScreenTarget>> {
@@ -189,7 +189,7 @@ fn each_checkbox_publishes_its_new_state() {
     controller.dispatch(PanelAction::Captions);
     assert!(last_sent(&sink).snapshot.captions_enabled);
     controller.dispatch(PanelAction::CameraBubble);
-    assert!(last_sent(&sink).snapshot.camera_checked);
+    assert!(last_sent(&sink).snapshot.camera_enabled);
 }
 
 /// Chaque interrupteur d'effet publie son état, sans toucher au général ni aux autres.
@@ -228,7 +228,7 @@ fn busy_camera_ignores_the_click_and_publishes_nothing() {
     deps.state().camera_busy = true;
     controller.dispatch(PanelAction::CameraBubble);
     assert_eq!(sent_count(&sink), 0);
-    assert!(!deps.state().camera_checked);
+    assert!(!deps.state().camera_enabled);
 }
 
 /// Ctrl + Maj + R : le chemin commun met à jour le menu, puis publie, et surveille l'arrêt automatique.

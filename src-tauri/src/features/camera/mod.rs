@@ -1,5 +1,5 @@
 // La bulle caméra : le visage du créateur dans un médaillon rond posé sur l'écran, visible dans les
-// vidéos. Ce module garde son état (case cochée ou non, fausse à chaque lancement) ; la fenêtre et
+// vidéos. Ce module garde son état (interrupteur « Bulle caméra » allumé ou non, coupé à chaque lancement) ; la fenêtre et
 // la webcam vivent dans `infrastructure::bubble_window`.
 //
 // Deux choses décident de la fenêtre : l'interrupteur « Bulle caméra » du panneau (le souhait du
@@ -56,7 +56,7 @@ impl BubbleFlags {
 }
 
 /// Une action de la bulle en cours : la marque « occupée » tombe quand ce garde est lâché, même si
-/// l'action échoue (sinon la case resterait désactivée).
+/// l'action échoue (sinon l'interrupteur resterait désactivé).
 pub struct BusyGuard(Arc<BubbleFlags>);
 
 impl Drop for BusyGuard {
@@ -65,7 +65,7 @@ impl Drop for BusyGuard {
     }
 }
 
-/// L'état de la bulle caméra. Géré par Tauri ; le menu de l'icône la coche et la décoche.
+/// L'état de la bulle caméra. Géré par Tauri ; le menu de l'icône l'allume et l'éteint.
 #[derive(Clone)]
 pub struct CameraBubble {
     window: BubbleWindow,
@@ -101,11 +101,11 @@ impl CameraBubble {
 
     /// L'interrupteur « Bulle caméra » est-il actif ? (Il l'est aussi effets coupés.) Atomique, sans le
     /// verrou : le panneau le lit sur le fil principal, qui ne doit pas attendre une ouverture.
-    pub fn is_checked(&self) -> bool {
+    pub fn is_switch_on(&self) -> bool {
         self.effects.is_switch_on(Effect::Camera)
     }
 
-    /// Une ouverture ou une fermeture est-elle en cours ? Lu sans le verrou, comme `is_checked`.
+    /// Une ouverture ou une fermeture est-elle en cours ? Lu sans le verrou, comme `is_switch_on`.
     pub fn is_busy(&self) -> bool {
         self.flags.is_busy()
     }
@@ -131,12 +131,12 @@ impl CameraBubble {
         self.apply(&mut state);
     }
 
-    /// La webcam n'a pas pu s'allumer ou s'est éteinte : la bulle se ferme et la case se décoche.
-    /// Rend `false` si la case était déjà décochée (rapport tardif d'une bulle déjà fermée : rien
-    /// à dire au créateur).
+    /// La webcam n'a pas pu s'allumer ou s'est éteinte : la bulle se ferme et l'interrupteur « Bulle
+    /// caméra » revient sur coupé. Rend `false` s'il était déjà coupé (rapport tardif d'une bulle déjà
+    /// fermée : rien à dire au créateur).
     pub fn give_up(&self) -> bool {
         let mut state = self.state();
-        if !self.is_checked() {
+        if !self.is_switch_on() {
             return false;
         }
         self.effects.set_switch(Effect::Camera, false);
@@ -145,7 +145,7 @@ impl CameraBubble {
     }
 
     fn apply(&self, state: &mut BubbleState) {
-        let wanted = is_bubble_shown(self.is_checked(), self.effects.is_active());
+        let wanted = is_bubble_shown(self.is_switch_on(), self.effects.is_active());
         if wanted == state.is_open {
             return;
         }
@@ -183,7 +183,7 @@ mod tests {
 
     /// Le panneau lit l'interrupteur et « occupée » sur le fil principal : une ouverture qui tient le
     /// verrou de l'état ne doit pas le faire attendre. (La liaison avec `CameraBubble` ne se teste pas
-    /// sans WebView : elle se vérifie à la lecture de `is_checked` et `is_busy`.)
+    /// sans WebView : elle se vérifie à la lecture de `is_switch_on` et `is_busy`.)
     #[test]
     fn reading_the_flags_does_not_wait_for_the_opening_lock() {
         let state = Arc::new(Mutex::new(BubbleState::default()));

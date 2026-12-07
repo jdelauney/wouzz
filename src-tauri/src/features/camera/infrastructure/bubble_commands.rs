@@ -35,8 +35,8 @@ pub fn resize_camera_bubble(
         .map_err(|_| "la bulle n'a pas pu être redimensionnée".to_string())
 }
 
-/// La webcam n'a pas pu s'allumer (ou s'est débranchée) : la bulle se ferme, la case se décoche
-/// et une fenêtre protégée de la capture le dit. Le travail part sur un fil à part : montrer le
+/// La webcam n'a pas pu s'allumer (ou s'est débranchée) : la bulle se ferme, l'interrupteur « Bulle
+/// caméra » revient sur coupé et une fenêtre protégée de la capture le dit. Le travail part sur un fil à part : montrer le
 /// message crée une WebView2, ce qui bloque le fil principal.
 #[tauri::command]
 pub fn report_camera_problem(
@@ -54,7 +54,7 @@ pub fn report_camera_problem(
         if !camera.give_up() {
             return;
         }
-        crate::features::tray::refresh_camera_check(&app);
+        crate::features::tray::refresh_camera_switch(&app);
         if let Err(reason) = warning.show(problem) {
             eprintln!("message de la caméra : {reason}");
         }

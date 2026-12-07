@@ -7,7 +7,8 @@ use std::sync::{Arc, Mutex, PoisonError};
 use serde::{Deserialize, Serialize};
 
 use crate::features::camera::domain::bubble_placement::BubblePlace;
-use domain::presets::{Preset, TUTORIAL_PRESET_NAME};
+pub use domain::presets::Preset;
+use domain::presets::TUTORIAL_PRESET_NAME;
 use infrastructure::settings_store::FileSettingsStore;
 
 pub mod domain {
