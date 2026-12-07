@@ -17,6 +17,19 @@ pub enum SystemSoundState {
     Unavailable,
 }
 
+impl SystemSoundState {
+    /// Ce que la vidéo fait du son du PC : `wanted` la case cochée, `captured` la sortie son ouverte,
+    /// `has_voice` une piste voix où le mélanger. Sans piste voix, rien à mélanger : le fil reste fermé.
+    pub fn of(wanted: bool, captured: bool, has_voice: bool) -> Self {
+        match (wanted, captured, has_voice) {
+            (false, _, _) => Self::Off,
+            (true, false, _) => Self::Unavailable,
+            (true, true, false) => Self::Off,
+            (true, true, true) => Self::Recorded,
+        }
+    }
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct SystemSoundOption {
     is_enabled: Arc<AtomicBool>,
@@ -43,5 +56,38 @@ mod tests {
         assert!(!option.is_enabled());
         assert!(option.toggle());
         assert!(option.is_enabled());
+    }
+
+    #[test]
+    fn unchecked_option_gives_no_system_sound() {
+        assert_eq!(
+            SystemSoundState::of(false, true, true),
+            SystemSoundState::Off
+        );
+    }
+
+    #[test]
+    fn checked_without_output_is_unavailable() {
+        assert_eq!(
+            SystemSoundState::of(true, false, true),
+            SystemSoundState::Unavailable
+        );
+    }
+
+    #[test]
+    fn captured_output_is_recorded_even_when_the_voice_is_silent() {
+        // Micro en échec : la voix muette reçoit le son du PC (spec § 5).
+        assert_eq!(
+            SystemSoundState::of(true, true, true),
+            SystemSoundState::Recorded
+        );
+    }
+
+    #[test]
+    fn captured_output_without_voice_track_is_off() {
+        assert_eq!(
+            SystemSoundState::of(true, true, false),
+            SystemSoundState::Off
+        );
     }
 }

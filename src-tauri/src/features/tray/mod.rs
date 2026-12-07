@@ -119,12 +119,7 @@ fn handle_menu_event<R: Runtime>(
     controls: &MenuControls<R>,
 ) {
     match event.id().as_ref() {
-        ID_TOGGLE_EFFECTS => {
-            let is_active = controls.effects.toggle();
-            if let Err(error) = controls.items.effects.set_text(toggle_label(is_active)) {
-                eprintln!("Mise à jour du menu impossible : {error}");
-            }
-        }
+        ID_TOGGLE_EFFECTS => toggle_effects(controls),
         ID_TOGGLE_TYPING => {
             // La case se coche d'elle-même au clic ; on la recale sur l'état en mémoire, qui fait foi.
             let is_enabled = controls.typing.toggle();
@@ -132,18 +127,7 @@ fn handle_menu_event<R: Runtime>(
                 eprintln!("Mise à jour du menu impossible : {error}");
             }
         }
-        ID_TOGGLE_SYSTEM_SOUND => {
-            // Lue au démarrage de l'enregistrement suivant ; la case se recale sur l'état en mémoire.
-            // Pendant un enregistrement, le libellé le dit : la vidéo en cours n'est pas touchée.
-            let is_enabled = controls.system_sound.toggle();
-            let label = system_sound_label(controls.service.is_recording());
-            let items = &controls.items;
-            if items.system_sound.set_checked(is_enabled).is_err()
-                || items.system_sound.set_text(label).is_err()
-            {
-                eprintln!("Mise à jour du menu impossible");
-            }
-        }
+        ID_TOGGLE_SYSTEM_SOUND => toggle_system_sound(controls),
         ID_TOGGLE_RECORDING => {
             // Le curseur est sur l'icône : l'écran enregistré est celui où le créateur travaillait.
             let screen = app
@@ -153,6 +137,28 @@ fn handle_menu_event<R: Runtime>(
         }
         ID_QUIT => quit_wouzz(app, &controls.service),
         _ => {}
+    }
+}
+
+/// Coupe ou réactive les effets ; le libellé du menu suit l'état.
+fn toggle_effects<R: Runtime>(controls: &MenuControls<R>) {
+    let is_active = controls.effects.toggle();
+    if let Err(error) = controls.items.effects.set_text(toggle_label(is_active)) {
+        eprintln!("Mise à jour du menu impossible : {error}");
+    }
+}
+
+/// Coche ou décoche le son du PC, comme l'entrée du menu.
+fn toggle_system_sound<R: Runtime>(controls: &MenuControls<R>) {
+    // Lue au démarrage de l'enregistrement suivant ; la case se recale sur l'état en mémoire.
+    // Pendant un enregistrement, le libellé le dit : la vidéo en cours n'est pas touchée.
+    let is_enabled = controls.system_sound.toggle();
+    let label = system_sound_label(controls.service.is_recording());
+    let items = &controls.items;
+    if items.system_sound.set_checked(is_enabled).is_err()
+        || items.system_sound.set_text(label).is_err()
+    {
+        eprintln!("Mise à jour du menu impossible");
     }
 }
 

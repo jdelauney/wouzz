@@ -8,15 +8,11 @@ use std::sync::{Arc, mpsc};
 use std::thread;
 use std::time::Duration;
 
-use super::capture_watch::CaptureWatch;
 use super::domain::recording_state::RecordingState;
 use super::infrastructure::system_context;
 use super::session::{RecordingSession, SessionError, StartContext};
 use super::shared_recording::SharedRecording;
-use super::{
-    MicrophoneGate, Notice, Notifier, RecorderError, RecordingControls, ScreenTarget,
-    SystemSoundState, VoiceLossKind, VoicePlan,
-};
+use super::{MicrophoneGate, Notifier, RecorderError, RecordingControls, ScreenTarget, VoicePlan};
 
 /// Mesure de la capture, deux fois par seconde : un écran débranché se voit en moins d'une seconde.
 const CAPTURE_CHECK_INTERVAL: Duration = Duration::from_millis(500);
@@ -39,10 +35,11 @@ pub enum ToggleOutcome {
 
 #[derive(Clone)]
 pub struct RecordingService {
-    shared: SharedRecording,
-    controls: Arc<dyn RecordingControls>,
-    notifier: Arc<dyn Notifier>,
-    capture_check_interval: Duration,
+    // Visibles dans le module voisin `recording_watches.rs`, qui porte les surveillances.
+    pub(super) shared: SharedRecording,
+    pub(super) controls: Arc<dyn RecordingControls>,
+    pub(super) notifier: Arc<dyn Notifier>,
+    pub(super) capture_check_interval: Duration,
     /// Contrôle du micro avant le compte à rebours ; sans lui, la vidéo part toujours avec la voix.
     microphone_gate: Option<Arc<MicrophoneGate>>,
 }
@@ -201,50 +198,6 @@ impl RecordingService {
         session.watch_voice(self.start_voice_watch());
     }
 
-    /// Un micro qui disparaît ne coûte pas la vidéo : l'icône de la barre se barre et une
-    /// notification le dit. Elle ne bloque pas l'enregistrement, qui continue sans voix.
-    fn start_voice_watch(&self) -> CaptureWatch {
-        let shared = self.shared.clone();
-        let announced = self.shared.clone();
-        let controls = Arc::clone(&self.controls);
-        let notifier = Arc::clone(&self.notifier);
-        CaptureWatch::start(
-            self.capture_check_interval,
-            move || shared.has_lost_voice(),
-            move || {
-                controls.set_voice(false);
-                if let Some(kind) = announced.voice_loss_waiting() {
-                    notifier.notify(voice_notice(kind));
-                }
-            },
-        )
-    }
-
-    /// L'icône de haut-parleur de la barre suit le son du PC de la vidéo ; sans sortie son, une
-    /// notification dit que la vidéo part sans lui.
-    fn announce_system_sound(&self, state: SystemSoundState) {
-        self.controls
-            .set_system_sound(state == SystemSoundState::Recorded);
-        if state == SystemSoundState::Unavailable {
-            self.notifier.notify(Notice::SystemSoundUnavailable);
-        }
-    }
-
-    fn start_capture_watch(&self, stop: StopAction) -> CaptureWatch {
-        let shared = self.shared.clone();
-        let notifier = Arc::clone(&self.notifier);
-        CaptureWatch::start(
-            self.capture_check_interval,
-            move || shared.has_capture_ended(),
-            move || {
-                // Le message ne part que si la vidéo est bien gardée : il le promet.
-                if stop() {
-                    notifier.notify(Notice::CaptureStopped);
-                }
-            },
-        )
-    }
-
     fn stop_if_recording(&self, session: &mut RecordingSession) -> ToggleOutcome {
         if !session.state().is_recording() {
             return ToggleOutcome::Busy;
@@ -286,15 +239,6 @@ impl RecordingService {
                 ToggleOutcome::Failed(error)
             }
         }
-    }
-}
-
-/// Le message qui dit pourquoi la voix manque : micro débranché en cours de route, ou voix
-/// indisponible dès le départ (la vidéo part alors sans voix).
-fn voice_notice(kind: VoiceLossKind) -> Notice {
-    match kind {
-        VoiceLossKind::Disappeared => Notice::MicrophoneLost,
-        VoiceLossKind::Unavailable => Notice::VoiceUnavailable,
     }
 }
 

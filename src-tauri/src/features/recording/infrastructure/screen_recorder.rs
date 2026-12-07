@@ -50,6 +50,8 @@ pub struct ScreenRecorder {
     system_state: SystemSoundState,
     /// Faux après « Enregistrer sans voix » : le micro n'est alors pas ouvert.
     is_voice_enabled: bool,
+    /// Vrai quand le micro ne s'est pas ouvert alors que la voix était demandée : la voix muette le remplace.
+    voice_fallback: bool,
     /// Le zoom en direct, dont la vidéo reprend la zone affichée.
     zoom: LiveZoomState,
 }
@@ -63,6 +65,7 @@ impl ScreenRecorder {
             system_sound_option,
             system_state: SystemSoundState::Off,
             is_voice_enabled: true,
+            voice_fallback: false,
             zoom,
         }
     }
@@ -74,6 +77,8 @@ struct AudioStart {
     system: Option<SystemSoundThread>,
     link: Option<VoiceLink>,
     system_state: SystemSoundState,
+    /// Le micro ne s'est pas ouvert alors que la voix était demandée : la voix muette le remplace.
+    voice_fallback: bool,
 }
 
 impl AudioStart {
@@ -84,55 +89,58 @@ impl AudioStart {
             system: None,
             link: None,
             system_state,
+            voice_fallback: false,
         }
     }
 }
 
 /// Ouvre la sortie son si la case est cochée, puis la voix : le micro par défaut, ou une voix muette
-/// quand le créateur enregistre sans voix mais avec le son du PC. Sans micro exploitable, la vidéo
-/// part sans voix (le créateur en a déjà été averti avant le compte à rebours). Sans sortie son, la
-/// voix part seule et l'état « indisponible » déclenche la notification.
+/// quand le créateur enregistre sans voix ou que le micro ne s'ouvre pas, pour garder le son du PC.
+/// Sans micro ni son du PC, la vidéo part sans voix (le créateur en a été averti avant le compte à
+/// rebours). Sans sortie son, la voix part seule et l'état « indisponible » déclenche la notification.
 fn open_audio(is_voice_enabled: bool, with_system_sound: bool) -> AudioStart {
     let clock: SharedClock = Arc::new(Mutex::new(AvClock::new(VOICE_SAMPLE_RATE)));
     let system = with_system_sound
         .then(|| SystemSoundThread::open(Arc::clone(&clock)).ok())
         .flatten();
-    let opened = if is_voice_enabled {
-        VoiceThread::open(Arc::clone(&clock)).ok()
-    } else if system.is_some() {
-        VoiceThread::open_silent(Arc::clone(&clock)).ok()
-    } else {
-        None
+    let microphone = is_voice_enabled
+        .then(|| VoiceThread::open(Arc::clone(&clock)).ok())
+        .flatten();
+    let voice_fallback = is_voice_enabled && microphone.is_none();
+    let voice = microphone.or_else(|| {
+        system
+            .is_some()
+            .then(|| VoiceThread::open_silent(Arc::clone(&clock)).ok())
+            .flatten()
+    });
+    let system_state = SystemSoundState::of(with_system_sound, system.is_some(), voice.is_some());
+    let Some(voice) = voice else {
+        return AudioStart::none(system_state);
     };
-    let system_state = match (with_system_sound, system.is_some()) {
-        (false, _) => SystemSoundState::Off,
-        (true, true) => SystemSoundState::Recorded,
-        (true, false) => SystemSoundState::Unavailable,
-    };
-    let Some(voice) = opened else {
-        // Rien à mélanger sans voix : le son du PC s'arrête avec elle (fil fermé en quittant).
-        let state = if system.is_some() {
-            SystemSoundState::Off
-        } else {
-            system_state
-        };
-        return AudioStart::none(state);
-    };
-    let Some(sink_port) = voice.sink_port() else {
+    let Some(link) = voice_link(clock, &voice, system.as_ref()) else {
         return AudioStart::none(SystemSoundState::Off);
-    };
-    let link = VoiceLink {
-        clock,
-        sink_port,
-        loss: voice.loss.clone(),
-        system: system.as_ref().map(SystemSoundThread::track),
     };
     AudioStart {
         voice: Some(voice),
         system,
         link: Some(link),
         system_state,
+        voice_fallback,
     }
+}
+
+/// Le lien que la capture reçoit : l'horloge, le port de l'encodeur, la perte de voix et le son du PC.
+fn voice_link(
+    clock: SharedClock,
+    voice: &VoiceThread,
+    system: Option<&SystemSoundThread>,
+) -> Option<VoiceLink> {
+    Some(VoiceLink {
+        clock,
+        sink_port: voice.sink_port()?,
+        loss: voice.loss.clone(),
+        system: system.map(SystemSoundThread::track),
+    })
 }
 
 /// L'écran enregistré, en pixels du bureau (même repère que le zoom en direct).
@@ -183,6 +191,7 @@ impl Recorder for ScreenRecorder {
         self.voice = audio.voice;
         self.system_sound = audio.system;
         self.system_state = audio.system_state;
+        self.voice_fallback = audio.voice_fallback;
         Ok(())
     }
 
@@ -224,18 +233,27 @@ impl Recorder for ScreenRecorder {
         self.is_voice_enabled = enabled;
     }
 
-    /// Sans voix demandée, sans micro à la réouverture ou micro disparu : non.
+    /// Sans voix demandée, sans micro à la réouverture, micro disparu ou voix muette de secours : non.
     fn has_voice(&self) -> bool {
-        self.voice.as_ref().is_some_and(|voice| !voice.is_lost())
+        self.voice.as_ref().is_some_and(|voice| !voice.is_lost()) && !self.voice_fallback
     }
 
+    /// Le son du PC n'est dans la vidéo que si l'encodeur a accepté la piste : refusée, la voix est
+    /// marquée « indisponible » à l'ouverture de l'encodeur, et le son du PC part avec elle.
     fn system_sound(&self) -> SystemSoundState {
-        self.system_state
+        let encoder_refused = self.voice.as_ref().and_then(|voice| voice.loss.kind())
+            == Some(VoiceLossKind::Unavailable);
+        match self.system_state {
+            SystemSoundState::Recorded if encoder_refused => SystemSoundState::Off,
+            state => state,
+        }
     }
 
     /// Le micro a disparu, ou il ne s'est pas ouvert alors que la voix était demandée.
     fn voice_loss(&self) -> Option<VoiceLossKind> {
         match &self.voice {
+            // Micro jamais ouvert : la voix muette tient la place, le son du PC reste dans la vidéo.
+            Some(_) if self.voice_fallback => Some(VoiceLossKind::Unavailable),
             Some(voice) => voice.loss.kind(),
             None if self.is_voice_enabled => Some(VoiceLossKind::Unavailable),
             None => None,

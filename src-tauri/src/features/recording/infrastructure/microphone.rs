@@ -3,8 +3,7 @@
 // piste AAC de la vidéo. Un micro mono est dupliqué sur les deux canaux par Windows ; un micro
 // stéréo garde ses deux canaux. Chaque paquet garde l'instant QPC de sa capture, donné par WASAPI, que
 // l'horloge commune (`AvClock`) utilise pour le placer au bon endroit.
-// Les objets COM de WASAPI restent sur le fil qui les a créés : `VoiceThread` ouvre, lit et ferme
-// le micro sur son propre fil, l'image n'attend jamais le son.
+// Les objets COM de WASAPI restent sur le fil qui les crée : `VoiceThread` ouvre et lit le micro.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -18,7 +17,6 @@ use wasapi::{
 };
 
 use super::microphone_open_error::classify_open_error;
-use super::silent_voice::SilentVoice;
 use crate::features::recording::domain::av_clock::{VOICE_CHANNELS, VOICE_SAMPLE_RATE};
 use crate::features::recording::{
     AudioPacket, AudioSink, Microphone, MicrophoneError, MicrophoneRead, SharedClock, VoiceFeed,
@@ -179,8 +177,7 @@ impl VoiceThread {
         Self::open_source(clock, VoiceSource::Microphone)
     }
 
-    /// Une « voix » muette, pour « Enregistrer sans voix » avec le son du PC : la piste son avance
-    /// au rythme de l'horloge, et le son du PC s'y mélange comme à une voix.
+    /// Voix muette (« Enregistrer sans voix » avec le son du PC) : rien à ouvrir, l'horloge la fait avancer.
     pub fn open_silent(clock: SharedClock) -> Result<Self, MicrophoneError> {
         Self::open_source(clock, VoiceSource::Silent)
     }
@@ -258,10 +255,10 @@ enum VoiceSource {
     Silent,
 }
 
-fn open_source(job: &VoiceJob) -> Result<Box<dyn Microphone>, MicrophoneError> {
+fn open_source(job: &VoiceJob) -> Result<Option<Box<dyn Microphone>>, MicrophoneError> {
     match job.source {
-        VoiceSource::Microphone => Ok(Box::new(WasapiMicrophone::open()?)),
-        VoiceSource::Silent => Ok(Box::new(SilentVoice::new(Arc::clone(&job.clock)))),
+        VoiceSource::Microphone => Ok(Some(Box::new(WasapiMicrophone::open()?))),
+        VoiceSource::Silent => Ok(None),
     }
 }
 
@@ -287,7 +284,11 @@ fn voice_main(
         return;
     };
     let mut feed = VoiceFeed::new(job.clock, sink).with_loss(job.loss);
-    if let Err(error) = feed.run(microphone.as_mut(), &job.stop) {
+    let result = match microphone.as_deref_mut() {
+        Some(microphone) => feed.run(microphone, &job.stop),
+        None => feed.run_silent(&job.stop),
+    };
+    if let Err(error) = result {
         log_failure(&format!("la voix s'arrête ({error:?})"));
     }
 }

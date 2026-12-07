@@ -48,7 +48,6 @@ pub mod infrastructure {
     pub mod microphone_probe;
     pub mod screen_recorder;
     pub mod screen_watch;
-    pub mod silent_voice;
     pub mod system_context;
     pub mod system_sound;
     pub mod toast_notifier;
@@ -64,6 +63,7 @@ pub mod finish_errors;
 pub mod microphone_gate;
 pub mod mixing_sink;
 pub mod recording_service;
+mod recording_watches;
 pub mod session;
 pub mod shared_recording;
 pub mod voice_feed;

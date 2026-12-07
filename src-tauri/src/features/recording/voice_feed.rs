@@ -28,6 +28,8 @@ const SILENCE_CHUNK_SAMPLES: usize = SILENCE_CHUNK_FRAMES * VOICE_CHANNELS;
 const MAX_SILENCE_PER_PACKET: i64 = 2 * TICKS_PER_SECOND;
 /// Attente de l'encodeur par tranches, pour voir l'arrêt ou la perte de la voix.
 const SINK_POLL: Duration = Duration::from_millis(100);
+/// Pas d'attente avant de revoir si l'horloge a son origine (voix muette).
+const ORIGIN_POLL: Duration = Duration::from_millis(5);
 
 /// « La voix ne va plus à la vidéo », avec sa raison : posé par le fil de la voix quand le micro
 /// disparaît, ou par la capture quand l'encodeur refuse la piste. Les copies partagent la même case.
@@ -124,19 +126,38 @@ impl VoiceFeed {
         self.sink.write(kept)
     }
 
-    /// Le micro a disparu : la piste son continue, muette, au rythme de l'horloge (et non d'un
-    /// compte d'échantillons) jusqu'à l'arrêt, pour que la vidéo reste complète et synchronisée.
+    /// Le micro a disparu : la voix est marquée « disparue », puis la piste son continue en silence
+    /// jusqu'à l'arrêt, pour que la vidéo reste complète et synchronisée.
     fn continue_in_silence(&mut self, stop: &AtomicBool) -> Result<(), MicrophoneError> {
         self.loss.mark(VoiceLossKind::Disappeared);
-        let lost_at = Instant::now();
+        self.write_silence_on_clock(stop)
+    }
+
+    /// Voix muette (« Enregistrer sans voix » avec le son du PC) : attend l'origine de l'horloge, puis
+    /// écrit le silence au rythme de l'horloge jusqu'à `stop`, sans jamais marquer de perte.
+    pub fn run_silent(&mut self, stop: &AtomicBool) -> Result<(), MicrophoneError> {
+        self.wait_for_origin(stop);
+        self.write_silence_on_clock(stop)
+    }
+
+    /// Écrit le silence au rythme de l'horloge (et non d'un compte d'échantillons) jusqu'à `stop`.
+    fn write_silence_on_clock(&mut self, stop: &AtomicBool) -> Result<(), MicrophoneError> {
+        let started = Instant::now();
         let base = self.lock_clock().audio_position();
         while !stop.load(Ordering::Acquire) {
             thread::sleep(SILENCE_STEP);
-            let wanted = base + duration_ticks(lost_at.elapsed());
+            let wanted = base + duration_ticks(started.elapsed());
             let frames = self.lock_clock().fill_silence_to(wanted);
             self.write_silence(frames)?;
         }
         Ok(())
+    }
+
+    /// Rend la main dès que l'horloge a son origine (la première image), ou à l'arrêt.
+    fn wait_for_origin(&self, stop: &AtomicBool) {
+        while !stop.load(Ordering::Acquire) && self.lock_clock().origin().is_none() {
+            thread::sleep(ORIGIN_POLL);
+        }
     }
 
     /// Écrit `frames` trames de silence (sur tous les canaux), par tranches de 20 ms.
@@ -246,5 +267,23 @@ mod tests {
             480 * VOICE_CHANNELS + silence + 480 * VOICE_CHANNELS
         );
         assert!(spy.largest_write <= SILENCE_CHUNK_SAMPLES);
+    }
+
+    #[test]
+    fn silent_voice_writes_silence_on_the_clock_without_marking_a_loss() {
+        let (mut feed, spy) = feed_from(0);
+        let stop = AtomicBool::new(false);
+        thread::scope(|scope| {
+            scope.spawn(|| {
+                thread::sleep(Duration::from_millis(100));
+                stop.store(true, Ordering::Release);
+            });
+            feed.run_silent(&stop).expect("voix muette");
+        });
+        assert!(!feed.loss.is_lost());
+        let spy = spy.lock().expect("espion");
+        assert!(spy.samples.iter().all(|&sample| sample == 0));
+        // Calé sur l'horloge : au moins 50 ms de silence après 100 ms d'attente.
+        assert!(feed.lock_clock().audio_position() >= TICKS_PER_SECOND / 20);
     }
 }
