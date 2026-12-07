@@ -123,7 +123,7 @@ fn handle_menu_event<R: Runtime>(
     controls: &MenuControls<R>,
 ) {
     match event.id().as_ref() {
-        ID_TOGGLE_EFFECTS => toggle_effects(controls),
+        ID_TOGGLE_EFFECTS => toggle_effects(app, controls),
         ID_TOGGLE_CAMERA_BUBBLE => toggle_camera_bubble(app, controls),
         ID_TOGGLE_TYPING => {
             // La case se coche d'elle-même au clic ; on la recale sur l'état en mémoire, qui fait foi.
@@ -146,29 +146,56 @@ fn handle_menu_event<R: Runtime>(
     }
 }
 
-/// Coupe ou réactive les effets ; le libellé du menu suit l'état.
-fn toggle_effects<R: Runtime>(controls: &MenuControls<R>) {
+/// Coupe ou réactive les effets ; le libellé du menu suit l'état. La bulle caméra suit aussi :
+/// effets coupés, elle disparaît (la webcam s'éteint) ; rétablis, elle revient si la case est cochée.
+fn toggle_effects<R: Runtime>(app: &AppHandle<R>, controls: &MenuControls<R>) {
     let is_active = controls.effects.toggle();
     if let Err(error) = controls.items.effects.set_text(toggle_label(is_active)) {
         eprintln!("Mise à jour du menu impossible : {error}");
     }
+    run_camera_action(app, controls, CameraBubble::sync_with_effects);
 }
 
-/// Allume ou éteint la bulle caméra. Créer sa WebView2 bloque le fil qui la crée (et se bloque
-/// elle-même sur le fil principal, où tourne ce menu) : le travail part sur un fil à part, puis la
-/// case se recale sur l'état réel (elle se décoche si la bulle n'a pas pu s'ouvrir).
+/// Allume ou éteint la bulle caméra (case du menu).
 fn toggle_camera_bubble<R: Runtime>(app: &AppHandle<R>, controls: &MenuControls<R>) {
+    run_camera_action(app, controls, |camera| {
+        camera.toggle();
+    });
+}
+
+/// Créer la WebView2 de la bulle bloque le fil qui la crée (et se bloque elle-même sur le fil
+/// principal, où tourne ce menu) : le travail part sur un fil à part, puis la case se recale sur
+/// l'état réel (elle se décoche si la bulle n'a pas pu s'ouvrir).
+fn run_camera_action<R: Runtime>(
+    app: &AppHandle<R>,
+    controls: &MenuControls<R>,
+    action: impl FnOnce(&CameraBubble) + Send + 'static,
+) {
     let camera = controls.camera.clone();
     let app = app.clone();
     std::thread::spawn(move || {
-        camera.toggle();
-        let Some(controls) = app.try_state::<MenuControls<R>>() else {
-            return;
-        };
-        if let Err(error) = controls.items.camera_bubble.set_checked(camera.is_active()) {
-            eprintln!("Mise à jour du menu impossible : {error}");
-        }
+        action(&camera);
+        set_camera_check(&app, &camera);
     });
+}
+
+fn set_camera_check<R: Runtime>(app: &AppHandle<R>, camera: &CameraBubble) {
+    let Some(controls) = app.try_state::<MenuControls<R>>() else {
+        return;
+    };
+    if let Err(error) = controls
+        .items
+        .camera_bubble
+        .set_checked(camera.is_checked())
+    {
+        eprintln!("Mise à jour du menu impossible : {error}");
+    }
+}
+
+/// La bulle s'est fermée d'elle-même (webcam absente, occupée ou refusée) : la case se décoche.
+pub fn refresh_camera_check<R: Runtime>(app: &AppHandle<R>) {
+    let camera = app.state::<CameraBubble>().inner().clone();
+    set_camera_check(app, &camera);
 }
 
 /// Coche ou décoche le son du PC, comme l'entrée du menu.

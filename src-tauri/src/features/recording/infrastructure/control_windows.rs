@@ -153,7 +153,7 @@ impl ControlWindows {
     }
 
     /// Montre la fenêtre une fois son contenu chargé.
-    pub(super) fn show_when_ready(
+    pub(crate) fn show_when_ready(
         &self,
         window: &WebviewWindow,
         label: &str,
@@ -174,7 +174,7 @@ impl ControlWindows {
     }
 
     /// L'écran choisi au démarrage (le même que la capture), sinon l'écran principal.
-    pub(super) fn target_monitor(&self, screen: ScreenTarget) -> Option<Monitor> {
+    pub(crate) fn target_monitor(&self, screen: ScreenTarget) -> Option<Monitor> {
         let chosen = self.app.available_monitors().ok().and_then(|monitors| {
             monitors.into_iter().find(|monitor| {
                 monitor.position() == &PhysicalPosition::new(screen.left, screen.top)

@@ -24,6 +24,12 @@
       "permissions": ["core:window:allow-start-dragging"]
     },
     {
+      "identifier": "camera-warning",
+      "description": "Fenêtre du message d'erreur de la caméra : elle n'écoute aucun événement et ne se déplace pas ; ses commandes (texte, fermer, ouvrir les paramètres de la caméra) sont celles de l'app, sans permission Tauri",
+      "windows": ["camera-warning"],
+      "permissions": []
+    },
+    {
       "identifier": "finish",
       "description": "Fenêtres de fin d'enregistrement (une par vidéo) : écouter « vidéo prête », rien d'autre ; ses commandes (ouvrir, afficher dans le dossier, renommer, ajuster la hauteur, fermer) sont celles de l'app, sans permission Tauri",
       "windows": ["finish-*"],

@@ -191,13 +191,19 @@ pub fn open_microphone_settings(window: tauri::Window, warning: State<'_, MicWar
 
 /// Ouvre `ms-settings:privacy-microphone` par le shell de Windows : adresse fixe, rien ne vient de la page.
 pub fn open_privacy_settings() -> Result<(), String> {
-    // SAFETY : les chaînes sont des littéraux UTF-16 terminés par zéro, valides pendant l'appel ;
+    open_settings_page(w!("ms-settings:privacy-microphone"))
+}
+
+/// Ouvre une page des paramètres de Windows (`ms-settings:…`) par le shell. L'adresse est un
+/// littéral du code (`w!`), jamais une valeur venue d'une page. Sert aussi à la caméra.
+pub fn open_settings_page(address: PCWSTR) -> Result<(), String> {
+    // SAFETY : `address` est un littéral UTF-16 terminé par zéro, valide pendant l'appel ;
     // aucune fenêtre parente ni paramètre, le shell lance seul la page des paramètres.
     let result = unsafe {
         ShellExecuteW(
             None,
             w!("open"),
-            w!("ms-settings:privacy-microphone"),
+            address,
             PCWSTR::null(),
             PCWSTR::null(),
             SW_SHOWNORMAL,
@@ -206,7 +212,7 @@ pub fn open_privacy_settings() -> Result<(), String> {
     if result.0 as isize > SHELL_EXECUTE_MIN_SUCCESS {
         Ok(())
     } else {
-        Err("ouverture des paramètres du micro refusée par Windows".to_string())
+        Err("ouverture des paramètres de Windows refusée par le shell".to_string())
     }
 }
 

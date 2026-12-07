@@ -2,16 +2,31 @@
 // découpée en disque par le cœur ; cette page remplit ce disque. Elle est visible dans les vidéos.
 
 import { useEffect, useRef } from "react";
-import { resizeCameraBubble, wheelDirection } from "@/shared/lib/camera-api";
+import {
+  type CameraProblem,
+  cameraProblemFrom,
+  reportCameraProblem,
+  resizeCameraBubble,
+  wheelDirection,
+} from "@/shared/lib/camera-api";
 
-// Une fenêtre qui ne reçoit pas le « oui » de Windows à la caméra n'a rien à montrer : le fond
-// sombre reste, sans image (les messages d'erreur viennent avec T36).
 const WEBCAM_CONSTRAINTS: MediaStreamConstraints = {
   video: true,
   audio: false,
 };
 
-/** Allume la webcam par défaut ; elle s'éteint quand la page se ferme ou se recharge. */
+/** Prévient le cœur : il ferme la bulle, décoche la case et montre le message (fenêtre protégée). */
+function reportProblem(problem: CameraProblem) {
+  reportCameraProblem(problem).catch((error: unknown) => {
+    console.error("rapport de la caméra impossible", error);
+  });
+}
+
+/**
+ * Allume la webcam par défaut ; elle s'éteint quand la page se ferme ou se recharge. Une webcam
+ * absente, occupée, refusée, ou débranchée pendant que la bulle est active (piste `ended`), est
+ * rapportée au cœur.
+ */
 function useWebcam(video: React.RefObject<HTMLVideoElement | null>) {
   useEffect(() => {
     let stream: MediaStream | undefined;
@@ -26,9 +41,15 @@ function useWebcam(video: React.RefObject<HTMLVideoElement | null>) {
         }
         stream = opened;
         video.current.srcObject = opened;
+        // Webcam débranchée : la piste se termine ; même message qu'une webcam absente.
+        for (const track of opened.getVideoTracks()) {
+          track.addEventListener("ended", () => reportProblem("not-found"));
+        }
       })
       .catch((error: unknown) => {
+        if (isCancelled) return;
         console.error("webcam indisponible", error);
+        reportProblem(cameraProblemFrom(error));
       });
     return () => {
       isCancelled = true;

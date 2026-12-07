@@ -14,8 +14,13 @@ pub mod features {
 mod startup;
 
 use features::camera::CameraBubble;
-use features::camera::infrastructure::bubble_commands::resize_camera_bubble;
+use features::camera::infrastructure::bubble_commands::{
+    report_camera_problem, resize_camera_bubble,
+};
 use features::camera::infrastructure::bubble_window::BubbleWindow;
+use features::camera::infrastructure::camera_warning_window::{
+    CameraWarningWindow, camera_warning_problem, close_camera_warning, open_camera_settings,
+};
 use features::input::infrastructure::focus_watcher::UiaFocusWatcher;
 use features::input::infrastructure::hotkey::GlobalHotkeys;
 use features::input::infrastructure::keyboard_hook::KeyboardHook;
@@ -114,7 +119,14 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let notifier: Arc<dyn Notifier> = Arc::new(ToastNotifier::new(app.handle().clone()));
     manage_recording(app, &notifier);
     // Éteinte à chaque lancement : le menu de l'icône (créé plus bas) l'allume.
-    app.manage(CameraBubble::new(BubbleWindow::new(app.handle().clone())));
+    // Le message d'erreur de la webcam est une fenêtre de contrôle : protégée de la capture.
+    let controls = app.state::<ControlWindows>().inner().clone();
+    app.manage(CameraWarningWindow::new(controls));
+    let effects = app.state::<EffectsState>().inner().clone();
+    app.manage(CameraBubble::new(
+        BubbleWindow::new(app.handle().clone()),
+        effects,
+    ));
     start_menu_protection(app);
     let hotkey = start_hotkey(app, notifier.as_ref());
     // L'accueil (premier lancement) montre l'icône à « Terminer » ; sinon elle est là tout de suite.
@@ -218,7 +230,11 @@ pub fn run() {
             mic::start_mic_check,
             mic::stop_mic_check,
             mic::open_mic_settings,
-            resize_camera_bubble
+            resize_camera_bubble,
+            report_camera_problem,
+            camera_warning_problem,
+            close_camera_warning,
+            open_camera_settings
         ])
         .setup(setup)
         .build(tauri::generate_context!())
