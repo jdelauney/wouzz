@@ -2,6 +2,8 @@
 // fin. Chaque fichier de test n'en utilise qu'une partie.
 #![allow(dead_code)]
 
+pub mod finish_support;
+
 use std::fs;
 use std::path::PathBuf;
 use std::process;

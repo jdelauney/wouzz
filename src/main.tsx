@@ -7,6 +7,7 @@ import { MicWarningWindow } from "@/app/mic-warning/mic-warning";
 import { OnboardingWindow } from "@/app/onboarding/onboarding";
 import { CountdownWindow } from "@/app/recording-bar/countdown-window";
 import { RecordingBarWindow } from "@/app/recording-bar/recording-bar-window";
+import { FINISH_WINDOW_PREFIX } from "@/shared/lib/finish-api";
 import "@/styles/theme.css";
 
 // Une même page sert toutes les fenêtres de Wouzz : le cœur nomme chaque fenêtre qu'il crée,
@@ -22,7 +23,7 @@ const CONTROL_SCREENS: Record<string, React.ComponentType> = {
 const windowLabel =
   "__TAURI_INTERNALS__" in window ? getCurrentWindow().label : "";
 // Une fenêtre de fin par vidéo : `finish-1`, `finish-2`…
-const Screen = windowLabel.startsWith("finish-")
+const Screen = windowLabel.startsWith(FINISH_WINDOW_PREFIX)
   ? FinishWindow
   : (CONTROL_SCREENS[windowLabel] ?? App);
 

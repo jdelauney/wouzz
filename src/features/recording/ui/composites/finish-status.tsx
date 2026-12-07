@@ -1,12 +1,31 @@
+import type { FinishedVideo } from "@/shared/lib/finish-api";
 import { FinishGlyph } from "../elements/finish-glyph";
 
 const DETAIL_VALUE = "font-mono text-sm font-medium text-(--texte)";
+
+interface FinishStatusProps {
+  video: FinishedVideo;
+}
+
+// Ce que la vidéo dit d'elle-même sous le nom : la finalisation en cours, ou sa durée et son
+// dossier, et par-dessus « introuvable » quand elle a disparu (la durée et le dossier restent).
+export function FinishStatus({ video }: FinishStatusProps) {
+  if (video.state === "finalizing") {
+    return <FinalizingNotice duration={video.duration} />;
+  }
+  return (
+    <>
+      <FinishDetails duration={video.duration} />
+      {video.state === "missing" && <MissingNotice fileName={video.fileName} />}
+    </>
+  );
+}
 
 interface FinishDetailsProps {
   duration: string;
 }
 
-// La durée et le dossier, en petit sous le nom (la vidéo est prête).
+// La durée et le dossier, en petit sous le nom (la vidéo est prête, ou introuvable).
 export function FinishDetails({ duration }: FinishDetailsProps) {
   return (
     <ul className="mt-4 flex flex-wrap gap-x-4 gap-y-1 p-0 text-sm text-(--texte-secondaire)">

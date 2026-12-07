@@ -6,36 +6,27 @@ import {
   listenVideoReady,
   openFinishedVideo,
   openVideosFolder,
-  renameFinishedVideo,
   revealFinishedVideo,
 } from "@/shared/lib/finish-api";
-import { notifyWindowReady } from "@/shared/lib/recording-api";
-import type { NameFeedback } from "../composites/rename-field";
+import { useVideoRename, type VideoRename } from "./use-video-rename";
 
 /** Ce que la fenêtre de fin sait faire de sa vidéo, et ce qu'elle en voit. */
-export interface FinishedVideoController {
+export interface FinishedVideoController extends VideoRename {
   /** `null` tant que le cœur n'a pas répondu. */
   video: FinishedVideo | null;
   /** Le message du cœur après une action refusée (pas de chemin du système, pas d'erreur brute). */
   message: string | null;
+  /** Une action (ouvrir, afficher) est en cours : ses boutons attendent pour qu'elle ne parte qu'une fois. */
   isBusy: boolean;
-  /** Le retour du cœur au dernier renommage : le refus et sa raison, ou « renommée ». */
-  nameFeedback: NameFeedback | null;
-  /** Renomme la vidéo (nom tapé, sans extension) ; `true` si elle porte le nouveau nom. */
-  rename: (name: string) => Promise<boolean>;
   open: () => void;
   reveal: () => void;
   openFolder: () => void;
   close: () => void;
 }
 
-// Orchestration : lit la vidéo auprès du cœur, la relit quand il dit « prête », prévient le cœur quand
-// le contenu est affiché (il montre alors la fenêtre), et transmet les actions du créateur.
-export function useFinishedVideo(): FinishedVideoController {
+// Lit la vidéo auprès du cœur et la relit quand il dit « prête ».
+function useVideoFromCore() {
   const [video, setVideo] = useState<FinishedVideo | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
-  const [isBusy, setIsBusy] = useState(false);
-  const [nameFeedback, setNameFeedback] = useState<NameFeedback | null>(null);
 
   const refresh = useCallback(() => {
     return fetchFinishedVideo()
@@ -65,19 +56,31 @@ export function useFinishedVideo(): FinishedVideoController {
     };
   }, [refresh]);
 
-  // Le cœur montre la fenêtre une fois le contenu affiché : jamais de fenêtre vide.
-  const hasVideo = video !== null;
-  useEffect(() => {
-    if (!hasVideo) return;
-    notifyWindowReady().catch((error) => {
-      console.error("fenêtre de fin : le cœur n'a pas été prévenu", error);
-    });
-  }, [hasVideo]);
+  return { video, setVideo, refresh };
+}
 
+// Orchestration : lit la vidéo auprès du cœur et transmet les actions du créateur. Le cœur montre la
+// fenêtre une fois sa carte mesurée (`use-finish-window-fit.ts`).
+export function useFinishedVideo(): FinishedVideoController {
+  const { video, setVideo, refresh } = useVideoFromCore();
+  const [message, setMessage] = useState<string | null>(null);
+  const [isBusy, setIsBusy] = useState(false);
+  const renaming = useVideoRename({
+    video,
+    onRenamed: (renamed) => {
+      setVideo(renamed);
+      setMessage(null);
+    },
+    onRefused: refresh,
+  });
+
+  // L'action attend le renommage en cours : elle vise la vidéo sous son nom d'alors.
   const run = (action: () => Promise<void>) => {
     setIsBusy(true);
     setMessage(null);
-    action()
+    renaming
+      .whenSettled()
+      .then(action)
       .catch((error) => {
         // Le cœur écrit un message pour le créateur ; on relit aussi l'état (vidéo devenue introuvable).
         setMessage(typeof error === "string" ? error : null);
@@ -86,42 +89,17 @@ export function useFinishedVideo(): FinishedVideoController {
       .finally(() => setIsBusy(false));
   };
 
-  // Un nom inchangé ne fait rien. Un refus laisse la vidéo comme elle est (le cœur le garantit) et
-  // ne montre que sa raison ; on relit aussi l'état, la vidéo a pu devenir introuvable.
-  const rename = async (name: string): Promise<boolean> => {
-    if (video === null || name.trim() === video.name) return false;
-    setIsBusy(true);
-    try {
-      const renamed = await renameFinishedVideo(name);
-      setVideo(renamed);
-      setMessage(null);
-      setNameFeedback({ kind: "renamed", fileName: renamed.fileName });
-      return true;
-    } catch (error) {
-      const text =
-        typeof error === "string"
-          ? error
-          : "La vidéo n'a pas pu être renommée.";
-      setNameFeedback({ kind: "error", text });
-      await refresh();
-      return false;
-    } finally {
-      setIsBusy(false);
-    }
-  };
-
-  const close = () => {
+  const close = useCallback(() => {
     closeFinish().catch((error) => {
       console.error("fenêtre de fin : fermeture impossible", error);
     });
-  };
+  }, []);
 
   return {
+    ...renaming,
     video,
     message,
     isBusy,
-    nameFeedback,
-    rename,
     open: () => run(openFinishedVideo),
     reveal: () => run(revealFinishedVideo),
     openFolder: () => run(openVideosFolder),

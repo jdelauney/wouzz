@@ -8,6 +8,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FinishedVideo } from "@/shared/lib/finish-api";
 import * as api from "@/shared/lib/finish-api";
+import { notifyWindowReady } from "@/shared/lib/recording-api";
 import { Finish } from "./finish";
 
 vi.mock("@/shared/lib/finish-api", () => ({
@@ -18,10 +19,21 @@ vi.mock("@/shared/lib/finish-api", () => ({
   openVideosFolder: vi.fn(() => Promise.resolve()),
   renameFinishedVideo: vi.fn(),
   closeFinish: vi.fn(() => Promise.resolve()),
+  fitFinishWindow: vi.fn(() => Promise.resolve()),
 }));
 vi.mock("@/shared/lib/recording-api", () => ({
   notifyWindowReady: vi.fn(() => Promise.resolve()),
 }));
+
+// jsdom ne mesure rien : l'observateur de taille de la carte annonce une mesure dès qu'on l'observe.
+class FakeResizeObserver {
+  constructor(private readonly onResize: () => void) {}
+  observe() {
+    this.onResize();
+  }
+  disconnect() {}
+}
+vi.stubGlobal("ResizeObserver", FakeResizeObserver);
 
 const READY: FinishedVideo = {
   name: "2026-12-06 14-32",
@@ -46,7 +58,7 @@ describe("Finish", () => {
     expect(screen.getByDisplayValue("2026-12-06 14-32")).toBeDefined();
     expect(screen.getByText("4 min 12 s")).toBeDefined();
     fireEvent.click(screen.getByRole("button", { name: "Ouvrir" }));
-    expect(api.openFinishedVideo).toHaveBeenCalledOnce();
+    await waitFor(() => expect(api.openFinishedVideo).toHaveBeenCalledOnce());
     // Les boutons attendent la fin de l'action en cours avant de repartir.
     const reveal = screen.getByRole("button", {
       name: "Afficher dans le dossier",
@@ -55,7 +67,7 @@ describe("Finish", () => {
       expect((reveal as HTMLButtonElement).disabled).toBe(false),
     );
     fireEvent.click(reveal);
-    expect(api.revealFinishedVideo).toHaveBeenCalledOnce();
+    await waitFor(() => expect(api.revealFinishedVideo).toHaveBeenCalledOnce());
   });
 
   it("finalisation : le message est là, les boutons d'action sont inactifs", async () => {
@@ -72,9 +84,41 @@ describe("Finish", () => {
     await showVideo({ ...READY, state: "missing" });
 
     expect(screen.getByText("Vidéo introuvable")).toBeDefined();
+    // La durée et le dossier restent visibles (maquette).
+    expect(screen.getByText("4 min 12 s")).toBeDefined();
+    expect(screen.getByText("Vidéos\\Wouzz")).toBeDefined();
     expect(screen.queryByRole("button", { name: "Ouvrir" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /^Ouvrir le dossier/ }));
-    expect(api.openVideosFolder).toHaveBeenCalledOnce();
+    await waitFor(() => expect(api.openVideosFolder).toHaveBeenCalledOnce());
+  });
+
+  it("la fenêtre prend la hauteur de la carte, puis prévient le cœur qu'elle est prête", async () => {
+    await showVideo(READY);
+
+    await waitFor(() => expect(notifyWindowReady).toHaveBeenCalledOnce());
+    expect(api.fitFinishWindow).toHaveBeenCalled();
+    const [fitOrder] = vi.mocked(api.fitFinishWindow).mock.invocationCallOrder;
+    const [readyOrder] = vi.mocked(notifyWindowReady).mock.invocationCallOrder;
+    expect(fitOrder).toBeLessThan(readyOrder);
+  });
+
+  it("« Ouvrir » cliqué pendant un renommage attend son résultat et ne se perd pas", async () => {
+    await showVideo(READY);
+    let finishRename: (video: FinishedVideo) => void = () => {};
+    vi.mocked(api.renameFinishedVideo).mockReturnValue(
+      new Promise((resolve) => {
+        finishRename = resolve;
+      }),
+    );
+    const field = screen.getByLabelText("Nom de la vidéo");
+    fireEvent.change(field, { target: { value: "Autre" } });
+    fireEvent.blur(field);
+
+    fireEvent.click(screen.getByRole("button", { name: "Ouvrir" }));
+    expect(api.openFinishedVideo).not.toHaveBeenCalled();
+    finishRename({ ...READY, name: "Autre", fileName: "Autre.mp4" });
+
+    await waitFor(() => expect(api.openFinishedVideo).toHaveBeenCalledOnce());
   });
 
   it("Échap ferme la fenêtre", async () => {

@@ -1,9 +1,12 @@
 import { invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
+import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 
 // Seul point de passage entre la fenêtre de fin d'enregistrement et le cœur Rust : les composants
 // n'appellent jamais `invoke` ni `listen` directement. La fenêtre ne donne jamais de chemin : le
 // cœur connaît la vidéo qu'il vient de créer, et reconnaît la fenêtre à son nom.
+
+/** Début du nom des fenêtres de fin (`finish-1`, `finish-2`…), une par vidéo : voir `finish_window.rs`. */
+export const FINISH_WINDOW_PREFIX = "finish-";
 
 /** Où en est la vidéo : son fichier se finalise, elle est prête, ou elle a disparu du dossier. */
 export type FinishedVideoState = "finalizing" | "ready" | "missing";
@@ -27,9 +30,14 @@ export function fetchFinishedVideo(): Promise<FinishedVideo | null> {
   return invoke<FinishedVideo | null>("finish_video");
 }
 
-/** Écoute « la vidéo est prête ». Renvoie la fonction qui arrête l'écoute. */
+/**
+ * Écoute « la vidéo est prête », sur cette fenêtre seulement : l'événement d'une autre fenêtre de
+ * fin ne la concerne pas. Renvoie la fonction qui arrête l'écoute.
+ */
 export function listenVideoReady(onReady: () => void): Promise<() => void> {
-  return listen<number>(VIDEO_READY_EVENT, () => onReady());
+  return getCurrentWebviewWindow().listen<number>(VIDEO_READY_EVENT, () =>
+    onReady(),
+  );
 }
 
 /** « Ouvrir » : lecteur par défaut de Windows. Échoue avec un message lisible par le créateur. */
@@ -59,4 +67,12 @@ export function openVideosFolder(): Promise<void> {
 /** Ferme cette fenêtre de fin ; la vidéo reste dans son dossier. */
 export function closeFinish(): Promise<void> {
   return invoke<void>("close_finish");
+}
+
+/**
+ * La fenêtre épouse sa carte : `height` est la hauteur de la carte en pixels CSS. Le cœur la borne à
+ * l'écran ; la largeur ne change pas.
+ */
+export function fitFinishWindow(height: number): Promise<void> {
+  return invoke<void>("fit_finish_window", { height });
 }

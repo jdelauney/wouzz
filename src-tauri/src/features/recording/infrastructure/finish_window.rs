@@ -1,39 +1,42 @@
 // Les fenêtres « finish-<n> » : la fin d'un enregistrement, une fenêtre par vidéo. Elle s'ouvre à
 // l'arrêt (« Finalisation de la vidéo… »), passe à « prête » quand l'encodeur a fermé le fichier, puis
 // laisse « Ouvrir » (lecteur par défaut de Windows) et « Afficher dans le dossier » (Explorateur).
-// Son contenu est en React (`src/app/finish/`) ; ce fichier les crée, les protège de la capture, et
-// porte les commandes, que la page appelle sans jamais donner de chemin : le cœur connaît la vidéo.
+// Son contenu est en React (`src/app/finish/`) ; ce fichier les crée et les protège de la capture.
+// Leurs commandes (la page n'y donne jamais de chemin : le cœur connaît la vidéo) sont dans
+// `finish_commands.rs`.
 //
 // Règle du projet : comme les autres fenêtres de contrôle, elle est protégée AVANT d'être montrée
 // (`ControlWindows::open_hidden`) ; la fenêtre de fin n'apparaît jamais dans une vidéo. Elle ne prend
-// pas le focus tant qu'une autre prise est en cours ou démarre : on ne la rend active que si Wouzz
-// est au repos.
+// pas le focus tant qu'une autre prise est en cours ou démarre : on ne lui donne le focus que si
+// Wouzz est au repos. Elle est en revanche activable dès qu'elle est prête, pour que le clavier
+// (champ du nom, Échap) marche toujours dès que le créateur la clique.
 
 use std::borrow::Cow;
 use std::path::Path;
 use std::sync::Arc;
 use std::thread;
 
-use tauri::{AppHandle, Emitter, Manager, State, WindowEvent};
+use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, WebviewWindow, WindowEvent};
 use tauri_plugin_opener::OpenerExt;
 
 use super::control_windows::{Anchor, ControlWindows, WindowSpec};
 use super::video_move::move_without_replacing;
-use crate::features::recording::finish::{
-    FinishDesk, MoveRefused, OpenRefused, VideoFolder, VideoView,
-};
+use crate::features::recording::finish::{FinishDesk, MoveRefused, OpenRefused, VideoFolder};
 use crate::features::recording::{
     FinishedVideo, RecordingControls, RecordingService, ScreenTarget,
 };
 
-const FINISH_PREFIX: &str = "finish-";
+pub(super) const FINISH_PREFIX: &str = "finish-";
 /// Événement envoyé à la fenêtre quand l'encodeur a fermé le fichier : la vidéo est prête.
 pub const EVENT_VIDEO_READY: &str = "video-ready";
 
-// La carte de la maquette fait 30 rem (480 px) de large ; 16 px de marge transparente de chaque côté
-// laissent respirer l'ombre. La hauteur contient l'état le plus haut (vidéo introuvable).
-const FINISH_WIDTH: f64 = 512.0;
+// La fenêtre épouse la carte de la maquette : 30 rem (480 px) de large, sans marge transparente (une
+// marge bloquerait les clics sur ce qu'elle recouvre). La hauteur de départ contient l'état le plus
+// haut (vidéo introuvable) ; la page mesure sa carte et la ramène à sa hauteur (`fit_finish_window`).
+pub(super) const FINISH_WIDTH: f64 = 480.0;
 const FINISH_HEIGHT: f64 = 480.0;
+/// Espace entre le haut de l'écran et la carte (points logiques).
+const TOP_GAP: f64 = 16.0;
 
 /// L'adaptateur Windows de `VideoFolder` : le lecteur et l'Explorateur de Windows, par le plugin opener.
 pub struct SystemVideoFolder {
@@ -70,8 +73,8 @@ impl VideoFolder for SystemVideoFolder {
 #[derive(Clone)]
 pub struct FinishWindows {
     controls: ControlWindows,
-    desk: Arc<FinishDesk>,
-    folder: Arc<SystemVideoFolder>,
+    pub(super) desk: Arc<FinishDesk>,
+    pub(super) folder: Arc<SystemVideoFolder>,
 }
 
 impl FinishWindows {
@@ -100,6 +103,7 @@ impl FinishWindows {
             is_interactive: true,
         };
         let window = self.controls.open_hidden(&spec, &monitor)?;
+        lower_from_top(&window, monitor.scale_factor());
         // Une fenêtre qui ne s'active pas : un nouvel enregistrement garde le focus de l'écran filmé.
         window
             .set_focusable(false)
@@ -120,24 +124,37 @@ impl FinishWindows {
         Ok(())
     }
 
-    /// Rend la fenêtre active si la vidéo est prête, la fenêtre montrée et Wouzz au repos. Attend
-    /// la fin d'un arrêt ou d'un démarrage : à lancer hors du fil principal.
+    /// Quand la vidéo est prête et la fenêtre montrée : la rend activable, puis lui donne le focus
+    /// si Wouzz est au repos. Pendant un arrêt ou un démarrage, elle reste sans focus (jamais de vol
+    /// de focus à l'écran filmé) mais activable. Attend la fin d'un arrêt ou d'un démarrage : à
+    /// lancer hors du fil principal.
     fn claim_focus(&self, id: u32) {
-        let app = &self.controls.app;
-        let Some(window) = app.get_webview_window(&window_label(id)) else {
+        let Some(window) = self.controls.app.get_webview_window(&window_label(id)) else {
             return;
         };
         if !self.desk.is_ready(id) || !window.is_visible().unwrap_or(false) {
             return;
         }
-        if app
-            .try_state::<RecordingService>()
-            .is_some_and(|service| service.is_busy_waiting())
-        {
-            return;
-        }
         let _ = window.set_focusable(true);
-        let _ = window.set_focus();
+        let is_busy = self
+            .controls
+            .app
+            .try_state::<RecordingService>()
+            .is_some_and(|service| service.is_busy_waiting());
+        if !is_busy {
+            let _ = window.set_focus();
+        }
+    }
+
+    /// Fin d'un arrêt : toutes les fenêtres de fin encore ouvertes et prêtes deviennent activables
+    /// (celle de la vidéo qui vient de finir, mais aussi une plus ancienne restée sans focus).
+    fn make_ready_windows_activable(&self) {
+        for (label, window) in self.controls.app.webview_windows() {
+            let is_ready = video_id_of(&label).is_some_and(|id| self.desk.is_ready(id));
+            if is_ready && window.is_visible().unwrap_or(false) {
+                let _ = window.set_focusable(true);
+            }
+        }
     }
 }
 
@@ -189,96 +206,32 @@ impl RecordingControls for FinishWindows {
             .app
             .emit_to(label.as_str(), EVENT_VIDEO_READY, id);
         let this = self.clone();
-        thread::spawn(move || this.claim_focus(id));
+        thread::spawn(move || {
+            this.claim_focus(id);
+            this.make_ready_windows_activable();
+        });
     }
 }
 
-fn window_label(id: u32) -> String {
+pub(super) fn window_label(id: u32) -> String {
     format!("{FINISH_PREFIX}{id}")
 }
 
-/// Le numéro de la vidéo de la fenêtre. Il vient du nom que Tauri a donné à la fenêtre, jamais de
-/// ce que la page envoie : une autre fenêtre ne peut pas agir sur une vidéo.
-fn video_id(window: &tauri::Window) -> Option<u32> {
-    window.label().strip_prefix(FINISH_PREFIX)?.parse().ok()
+/// Le numéro d'une vidéo d'après le nom de sa fenêtre (`finish-3` donne 3).
+pub(super) fn video_id_of(label: &str) -> Option<u32> {
+    label.strip_prefix(FINISH_PREFIX)?.parse().ok()
 }
 
-/// Ce que la fenêtre affiche : nom, durée, état. `None` hors d'une fenêtre de fin.
-#[tauri::command]
-pub fn finish_video(window: tauri::Window, finish: State<'_, FinishWindows>) -> Option<VideoView> {
-    let id = video_id(&window)?;
-    finish.desk.view(id, finish.folder.as_ref())
-}
-
-/// « Ouvrir » : la vidéo se lit dans le lecteur par défaut. L'erreur est un message pour le créateur.
-#[tauri::command]
-pub async fn open_finished_video(
-    window: tauri::Window,
-    finish: State<'_, FinishWindows>,
-) -> Result<(), String> {
-    let id = video_id(&window).ok_or_else(not_a_finish_window)?;
-    finish
-        .desk
-        .open(id, finish.folder.as_ref())
-        .map_err(|error| error.message())
-}
-
-/// « Renommer » : le nom tapé par le créateur (sans extension). Le cœur le revérifie et construit
-/// lui-même le fichier visé ; la page ne donne jamais de chemin. Rend la vidéo à jour, ou la raison
-/// du refus en français : la vidéo garde alors son ancien nom.
-#[tauri::command]
-pub async fn rename_finished_video(
-    window: tauri::Window,
-    finish: State<'_, FinishWindows>,
-    name: String,
-) -> Result<VideoView, String> {
-    let id = video_id(&window).ok_or_else(not_a_finish_window)?;
-    finish
-        .desk
-        .rename(id, &name, finish.folder.as_ref())
-        .map_err(|error| error.message())
-}
-
-/// « Afficher dans le dossier » : l'Explorateur s'ouvre sur la vidéo, sélectionnée.
-#[tauri::command]
-pub async fn reveal_finished_video(
-    window: tauri::Window,
-    finish: State<'_, FinishWindows>,
-) -> Result<(), String> {
-    let id = video_id(&window).ok_or_else(not_a_finish_window)?;
-    finish
-        .desk
-        .reveal(id, finish.folder.as_ref())
-        .map_err(|error| error.message())
-}
-
-/// « Ouvrir le dossier Vidéos\Wouzz » : ce qui reste quand la vidéo a disparu.
-#[tauri::command]
-pub async fn open_videos_folder(
-    window: tauri::Window,
-    finish: State<'_, FinishWindows>,
-) -> Result<(), String> {
-    let id = video_id(&window).ok_or_else(not_a_finish_window)?;
-    finish
-        .desk
-        .open_folder(id, finish.folder.as_ref())
-        .map_err(|error| error.message())
-}
-
-/// « Fermer », la croix ou Échap : la fenêtre se ferme, la vidéo reste dans son dossier.
-#[tauri::command]
-pub fn close_finish(window: tauri::Window) {
-    if video_id(&window).is_some() {
-        let _ = window.destroy();
+/// Descend la fenêtre de `TOP_GAP` sous le bord haut de l'écran : la carte ne colle pas au bord.
+fn lower_from_top(window: &WebviewWindow, scale: f64) {
+    if let Ok(position) = window.outer_position() {
+        let gap = (TOP_GAP * scale).round() as i32;
+        let _ = window.set_position(PhysicalPosition::new(position.x, position.y + gap));
     }
 }
 
-fn not_a_finish_window() -> String {
-    "Cette fenêtre ne correspond pas à une vidéo.".to_string()
-}
-
 /// Seule la raison technique va au journal ; le créateur lit un message sans chemin ni erreur brute.
-fn log_failure(reason: &str) {
+pub(super) fn log_failure(reason: &str) {
     eprintln!("fenêtre de fin : {reason}");
 }
 

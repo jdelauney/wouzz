@@ -13,26 +13,10 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use serde::Serialize;
 
 use super::domain::finished_video::{FinishedVideo, VideoState};
-use super::domain::video_rename::{NameRefusal, VideoName};
-
-/// Le dossier des vidéos, tel qu'on le dit au créateur (jamais le chemin complet du système).
-const FOLDER_LABEL: &str = "Vidéos\\Wouzz";
-
-/// Windows (ou le dossier d'essai) a refusé l'ouverture ; la raison technique est déjà au journal.
-#[derive(Debug, PartialEq, Eq)]
-pub struct OpenRefused;
-
-/// Pourquoi le système n'a pas déplacé un fichier ; la raison technique est déjà au journal.
-#[derive(Debug, PartialEq, Eq)]
-pub enum MoveRefused {
-    /// Un fichier porte déjà le nom visé (casse ignorée) : il n'a pas été touché.
-    AlreadyExists,
-    /// Le fichier est ouvert ailleurs (lecteur vidéo) ou protégé.
-    InUse,
-    /// Le fichier à renommer n'est plus là.
-    NotFound,
-    Other,
-}
+use super::domain::video_rename::VideoName;
+pub use super::finish_errors::{
+    MoveRefused, OpenRefused, RenameError, TakenName, VideoAccessError,
+};
 
 /// Ce que Windows fait pour nous : dire si un fichier existe, l'ouvrir avec le programme par défaut,
 /// l'afficher dans l'Explorateur. L'adaptateur est `SystemVideoFolder`, les tests utilisent une doublure.
@@ -45,65 +29,6 @@ pub trait VideoFolder: Send + Sync {
     /// Renomme un fichier, et ÉCHOUE si la cible existe déjà (jamais d'écrasement, ni de contrôle
     /// « existe ? » séparé : le contrôle et le renommage sont une seule opération du système).
     fn move_without_replacing(&self, from: &Path, to: &Path) -> Result<(), MoveRefused>;
-}
-
-/// Pourquoi une action sur la vidéo n'a pas eu lieu. Le message est fait pour le créateur : en
-/// français, sans chemin du système ni erreur brute.
-#[derive(Debug, PartialEq, Eq)]
-pub enum VideoAccessError {
-    /// Aucune vidéo pour ce numéro (fenêtre restée ouverte après un redémarrage de Wouzz).
-    Unknown,
-    /// L'encodeur n'a pas fini : la vidéo n'est pas encore lisible.
-    NotReady,
-    /// Le fichier n'est plus dans le dossier ; porte son nom.
-    Missing(String),
-    /// Windows a refusé ; porte ce qu'il fallait faire.
-    Refused(&'static str),
-}
-
-impl VideoAccessError {
-    pub fn message(&self) -> String {
-        match self {
-            Self::Unknown => "Cette fenêtre ne correspond plus à une vidéo.".to_string(),
-            Self::NotReady => "La vidéo se finalise encore : patientez un instant.".to_string(),
-            Self::Missing(name) => format!(
-                "« {name} » est introuvable dans {FOLDER_LABEL} : elle a été déplacée ou supprimée."
-            ),
-            Self::Refused(action) => (*action).to_string(),
-        }
-    }
-}
-
-/// Pourquoi un renommage n'a pas eu lieu ; la vidéo garde alors son ancien nom.
-#[derive(Debug, PartialEq, Eq)]
-pub enum RenameError {
-    /// La vidéo elle-même est inaccessible (inconnue, en finalisation, introuvable).
-    Video(VideoAccessError),
-    /// Le nom tapé est refusé par les règles du nom.
-    Name(NameRefusal),
-    /// Une autre vidéo porte déjà ce nom (casse ignorée) ; porte le nom du fichier visé.
-    Taken(String),
-    /// Le fichier est ouvert dans un autre programme, ou protégé.
-    InUse,
-    /// Windows a refusé pour une autre raison.
-    Refused,
-}
-
-impl RenameError {
-    pub fn message(&self) -> String {
-        match self {
-            Self::Video(error) => error.message(),
-            Self::Name(refusal) => refusal.message(),
-            Self::Taken(file_name) => {
-                format!("« {file_name} » existe déjà dans {FOLDER_LABEL}. Choisissez un autre nom.")
-            }
-            Self::InUse => {
-                "La vidéo est ouverte dans un autre programme : fermez-la, puis renommez-la."
-                    .to_string()
-            }
-            Self::Refused => "Windows n'a pas pu renommer la vidéo.".to_string(),
-        }
-    }
 }
 
 /// Ce que la fenêtre de fin affiche d'une vidéo.
@@ -185,19 +110,8 @@ impl FinishDesk {
         if video.state() != VideoState::Ready {
             return Err(RenameError::Video(VideoAccessError::NotReady));
         }
-        let target_name = name.file_name();
-        if target_name != video.file_name() {
-            let from = video.path().to_path_buf();
-            let to = from.with_file_name(&target_name);
-            if !folder.exists(&from) {
-                return Err(RenameError::Video(VideoAccessError::Missing(
-                    video.file_name(),
-                )));
-            }
-            folder
-                .move_without_replacing(&from, &to)
-                .map_err(|refused| rename_error(refused, &target_name, video))?;
-            video.move_to(to);
+        if name.file_name() != video.file_name() {
+            move_video(video, &name, folder)?;
         }
         Ok(view_of(video))
     }
@@ -271,11 +185,52 @@ fn view_of(video: &FinishedVideo) -> VideoView {
     }
 }
 
-fn rename_error(refused: MoveRefused, target_name: &str, video: &FinishedVideo) -> RenameError {
+/// Déplace le fichier de la vidéo sous le nom demandé, dans son dossier ; la vidéo suit son fichier.
+fn move_video(
+    video: &mut FinishedVideo,
+    name: &VideoName,
+    folder: &dyn VideoFolder,
+) -> Result<(), RenameError> {
+    let from = video.path().to_path_buf();
+    if !folder.exists(&from) {
+        return Err(missing(video));
+    }
+    let to = from.with_file_name(name.file_name());
+    folder
+        .move_without_replacing(&from, &to)
+        .map_err(|refused| rename_error(refused, name, video, folder))?;
+    video.move_to(to);
+    Ok(())
+}
+
+fn missing(video: &FinishedVideo) -> RenameError {
+    RenameError::Video(VideoAccessError::Missing(video.file_name()))
+}
+
+fn rename_error(
+    refused: MoveRefused,
+    name: &VideoName,
+    video: &FinishedVideo,
+    folder: &dyn VideoFolder,
+) -> RenameError {
     match refused {
-        MoveRefused::AlreadyExists => RenameError::Taken(target_name.to_string()),
+        MoveRefused::AlreadyExists => RenameError::Taken(TakenName {
+            file_name: name.file_name(),
+            suggestion: free_suggestion(name, video, folder),
+        }),
         MoveRefused::InUse => RenameError::InUse,
-        MoveRefused::NotFound => RenameError::Video(VideoAccessError::Missing(video.file_name())),
+        MoveRefused::NotFound => missing(video),
         MoveRefused::Other => RenameError::Refused,
     }
+}
+
+/// Un nom libre proche de celui qui est pris, pour que le créateur n'ait pas à le chercher.
+fn free_suggestion(
+    name: &VideoName,
+    video: &FinishedVideo,
+    folder: &dyn VideoFolder,
+) -> Option<String> {
+    let path = video.path();
+    name.free_variant(|candidate| folder.exists(&path.with_file_name(candidate.file_name())))
+        .map(|variant| variant.as_str().to_string())
 }

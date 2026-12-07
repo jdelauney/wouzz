@@ -20,10 +20,11 @@ use features::overlay::infrastructure::overlay_window::OverlayWindow;
 use features::recording::infrastructure::capture_protection::warn_if_lifted;
 use features::recording::infrastructure::control_windows::{ControlWindows, window_ready};
 use features::recording::infrastructure::disk_space::{VolumeDiskSpace, configured_limits};
-use features::recording::infrastructure::finish_window::{
-    FinishWindows, close_finish, finish_video, open_finished_video, open_videos_folder,
+use features::recording::infrastructure::finish_commands::{
+    close_finish, finish_video, fit_finish_window, open_finished_video, open_videos_folder,
     rename_finished_video, reveal_finished_video,
 };
+use features::recording::infrastructure::finish_window::FinishWindows;
 use features::recording::infrastructure::mic_warning_window::{
     MicWarningWindow, answer_mic_warning, mic_warning_kind, open_microphone_settings,
 };
@@ -170,6 +171,7 @@ pub fn run() {
             reveal_finished_video,
             open_videos_folder,
             close_finish,
+            fit_finish_window,
             mic_warning_kind,
             answer_mic_warning,
             open_microphone_settings,

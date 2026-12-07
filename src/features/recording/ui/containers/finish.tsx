@@ -1,22 +1,15 @@
 import { useEffect } from "react";
 import { FinishCard } from "../composites/finish-card";
+import { useFinishWindowFit } from "./use-finish-window-fit";
 import { useFinishedVideo } from "./use-finished-video";
 
 // La fenêtre de fin d'enregistrement : le nom et la durée de la vidéo, « Renommer », « Ouvrir » et
 // « Afficher dans le dossier ». Échap la ferme, comme « Fermer ». Fenêtre de contrôle : le cœur la protège de la
 // capture avant de la montrer, elle n'apparaît jamais dans une vidéo.
 export function Finish() {
-  const {
-    video,
-    message,
-    isBusy,
-    nameFeedback,
-    rename,
-    open,
-    reveal,
-    openFolder,
-    close,
-  } = useFinishedVideo();
+  const controller = useFinishedVideo();
+  const { video, close } = controller;
+  const cardRef = useFinishWindowFit(video !== null);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -24,21 +17,22 @@ export function Finish() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  });
+  }, [close]);
 
   if (video === null) return null;
 
   return (
-    <main className="grid h-screen w-screen content-start p-4">
+    <main ref={cardRef} className="w-screen">
       <FinishCard
         video={video}
-        message={message}
-        isBusy={isBusy}
-        nameFeedback={nameFeedback}
-        onRename={rename}
-        onOpen={open}
-        onReveal={reveal}
-        onOpenFolder={openFolder}
+        message={controller.message}
+        isBusy={controller.isBusy}
+        isRenaming={controller.isRenaming}
+        nameFeedback={controller.nameFeedback}
+        onRename={controller.rename}
+        onOpen={controller.open}
+        onReveal={controller.reveal}
+        onOpenFolder={controller.openFolder}
         onClose={close}
       />
     </main>

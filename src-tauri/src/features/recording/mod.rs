@@ -32,6 +32,7 @@ pub mod infrastructure {
     pub mod capture_protection;
     pub mod control_windows;
     pub mod disk_space;
+    pub mod finish_commands;
     pub mod finish_window;
     pub mod frame_scaler;
     pub mod mic_level;
@@ -50,6 +51,7 @@ pub mod infrastructure {
 pub mod capture_watch;
 pub mod disk_guard;
 pub mod finish;
+pub mod finish_errors;
 pub mod microphone_gate;
 pub mod recording_service;
 pub mod session;

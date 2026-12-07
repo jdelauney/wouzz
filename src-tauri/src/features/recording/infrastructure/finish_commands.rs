@@ -1,0 +1,145 @@
+// Les commandes de la fenêtre de fin, que sa page appelle : ce qu'elle affiche, « Ouvrir »,
+// « Renommer », « Afficher dans le dossier », « Fermer », et la hauteur de sa carte. La page ne donne
+// jamais de chemin : le cœur connaît la vidéo, et reconnaît la fenêtre à son nom (`finish-<n>`).
+
+use tauri::{LogicalSize, State};
+
+use super::finish_window::{FINISH_WIDTH, FinishWindows, video_id_of};
+use crate::features::recording::finish::VideoView;
+
+/// Hauteur logique minimale de la fenêtre : en dessous, la carte serait illisible.
+const MIN_HEIGHT: f64 = 120.0;
+/// Espace gardé sous la fenêtre, sur l'écran (points logiques) : la carte ne dépasse jamais l'écran.
+const SCREEN_MARGIN: f64 = 48.0;
+
+/// Le numéro de la vidéo de la fenêtre. Il vient du nom que Tauri a donné à la fenêtre, jamais de
+/// ce que la page envoie : une autre fenêtre ne peut pas agir sur une vidéo.
+fn video_id(window: &tauri::Window) -> Option<u32> {
+    video_id_of(window.label())
+}
+
+/// Ce que la fenêtre affiche : nom, durée, état. `None` hors d'une fenêtre de fin.
+#[tauri::command]
+pub fn finish_video(window: tauri::Window, finish: State<'_, FinishWindows>) -> Option<VideoView> {
+    let id = video_id(&window)?;
+    finish.desk.view(id, finish.folder.as_ref())
+}
+
+/// « Ouvrir » : la vidéo se lit dans le lecteur par défaut. L'erreur est un message pour le créateur.
+#[tauri::command]
+pub async fn open_finished_video(
+    window: tauri::Window,
+    finish: State<'_, FinishWindows>,
+) -> Result<(), String> {
+    let id = video_id(&window).ok_or_else(not_a_finish_window)?;
+    finish
+        .desk
+        .open(id, finish.folder.as_ref())
+        .map_err(|error| error.message())
+}
+
+/// « Renommer » : le nom tapé par le créateur (sans extension). Le cœur le revérifie et construit
+/// lui-même le fichier visé ; la page ne donne jamais de chemin. Rend la vidéo à jour, ou la raison
+/// du refus en français : la vidéo garde alors son ancien nom.
+#[tauri::command]
+pub async fn rename_finished_video(
+    window: tauri::Window,
+    finish: State<'_, FinishWindows>,
+    name: String,
+) -> Result<VideoView, String> {
+    let id = video_id(&window).ok_or_else(not_a_finish_window)?;
+    finish
+        .desk
+        .rename(id, &name, finish.folder.as_ref())
+        .map_err(|error| error.message())
+}
+
+/// « Afficher dans le dossier » : l'Explorateur s'ouvre sur la vidéo, sélectionnée.
+#[tauri::command]
+pub async fn reveal_finished_video(
+    window: tauri::Window,
+    finish: State<'_, FinishWindows>,
+) -> Result<(), String> {
+    let id = video_id(&window).ok_or_else(not_a_finish_window)?;
+    finish
+        .desk
+        .reveal(id, finish.folder.as_ref())
+        .map_err(|error| error.message())
+}
+
+/// « Ouvrir le dossier Vidéos\Wouzz » : ce qui reste quand la vidéo a disparu.
+#[tauri::command]
+pub async fn open_videos_folder(
+    window: tauri::Window,
+    finish: State<'_, FinishWindows>,
+) -> Result<(), String> {
+    let id = video_id(&window).ok_or_else(not_a_finish_window)?;
+    finish
+        .desk
+        .open_folder(id, finish.folder.as_ref())
+        .map_err(|error| error.message())
+}
+
+/// « Fermer », la croix ou Échap : la fenêtre se ferme, la vidéo reste dans son dossier.
+#[tauri::command]
+pub fn close_finish(window: tauri::Window) {
+    if video_id(&window).is_some() {
+        let _ = window.destroy();
+    }
+}
+
+/// La fenêtre épouse sa carte : la page mesure la carte et donne sa hauteur (points logiques). La
+/// largeur ne change pas ; la hauteur est bornée à l'écran, quoi que la page envoie.
+#[tauri::command]
+pub fn fit_finish_window(window: tauri::Window, height: f64) -> Result<(), String> {
+    if video_id(&window).is_none() {
+        return Err(not_a_finish_window());
+    }
+    let screen_height = window
+        .current_monitor()
+        .ok()
+        .flatten()
+        .map_or(f64::MAX, |monitor| {
+            f64::from(monitor.size().height) / monitor.scale_factor()
+        });
+    window
+        .set_size(LogicalSize::new(
+            FINISH_WIDTH,
+            fitted_height(height, screen_height),
+        ))
+        .map_err(|error| format!("taille de la fenêtre de fin : {error}"))
+}
+
+/// La hauteur demandée, ramenée entre `MIN_HEIGHT` et la hauteur de l'écran moins sa marge ; une
+/// valeur qui n'est pas un nombre fini donne la hauteur minimale.
+pub(super) fn fitted_height(requested: f64, screen_height: f64) -> f64 {
+    let requested = if requested.is_finite() {
+        requested
+    } else {
+        MIN_HEIGHT
+    };
+    let max_height = (screen_height - SCREEN_MARGIN).max(MIN_HEIGHT);
+    requested.clamp(MIN_HEIGHT, max_height)
+}
+
+fn not_a_finish_window() -> String {
+    "Cette fenêtre ne correspond pas à une vidéo. Fermez cette fenêtre.".to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn keeps_a_height_that_fits_on_the_screen() {
+        assert_eq!(fitted_height(330.0, 1080.0), 330.0);
+    }
+
+    #[test]
+    fn never_exceeds_the_screen_nor_goes_under_the_minimum() {
+        assert_eq!(fitted_height(5000.0, 720.0), 720.0 - SCREEN_MARGIN);
+        assert_eq!(fitted_height(-10.0, 720.0), MIN_HEIGHT);
+        assert_eq!(fitted_height(f64::NAN, 720.0), MIN_HEIGHT);
+        assert_eq!(fitted_height(f64::INFINITY, 720.0), MIN_HEIGHT);
+    }
+}
