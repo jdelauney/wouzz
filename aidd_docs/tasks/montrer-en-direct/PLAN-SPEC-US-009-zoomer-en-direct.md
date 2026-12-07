@@ -1,0 +1,166 @@
+# Plan – Wouzz – US-009 Zoomer en direct
+
+> Produit par `/pulse:plan` le 2026-12-07 à partir de `SPEC-US-009-zoomer-en-direct.md` (même dossier, verrouillée) et de `docs/technical.md`.
+> La spec dit **ce que** l'utilisateur obtient ; ce plan décide **comment** le construire (« Conception technique »), puis le découpe en tâches.
+> Un plan par spec, donc par user story. Numéros de tâche uniques dans tout le projet : ce plan reprend après le plus grand `Tn` des autres plans de `aidd_docs/tasks/`.
+> La tâche « Mettre en ligne la première version » figure uniquement dans le plan de la **dernière US Indispensable du parcours** (`docs/user-stories.md`).
+> Statuts : `[ ]` à faire · `[~]` en cours · `[x]` terminé : c'est le tableau de suivi des tâches.
+> Une tâche qui attend une décision de la personne porte la sous-ligne facultative `En pause : Q<n> (votre décision)`.
+> Chaque tâche est petite (une seule chose visible à tester) et livre de la valeur (découpage vertical).
+
+## Vue d'ensemble
+
+- **US** : US-009 – Zoomer en direct · **Groupe** : Montrer en direct · **Priorité** : Essentiel
+- **Tâches** : 3 (T25 à T27)
+- **S'appuie sur** : US-008 (T23 : fil des raccourcis à plusieurs combinaisons), US-004 (capture de l'écran du curseur, image réduite par Wouzz)
+- **Statut** : validé le 2026-12-07
+- **Envoi** : local
+- **En parallèle avec** : aucune
+
+## Ordre des tâches
+
+```mermaid
+flowchart LR
+    T25[T25 – Zoom par Ctrl + Maj + G, clics justes] --> T26[T26 – Molette 1,5 à 4 fois]
+    T26 --> T27[T27 – Zoom dans la vidéo, écrans, effets]
+```
+
+## Avant de commencer
+
+- rien
+
+## Conception technique
+
+> D'après « Pile retenue », « Organisation des fichiers », « Données et contrôle d'accès » et « Secrets et variables d'environnement » de `docs/technical.md` : y renvoyer plutôt que les recopier.
+
+### Pile et services
+
+| Élément | Choix | Pourquoi (en une phrase) |
+|---|---|---|
+| Pile | Cœur Rust ; grossissement de l'écran par l'API Magnification de Windows (`windows` 0.101, plein écran : `MagSetFullscreenTransform`), piloté par un fil à 60 i/s ; molette lue par le hook souris existant ; raccourci par le fil des raccourcis de T23 | L'API grossit tout l'affichage (applications, anneau, effets), sans bibliothèque de plus. |
+| Vidéo | Wouzz applique lui-même le même recadrage à chaque image capturée (centre et grossissement lus dans l'état partagé du zoom), avant la réduction à 1080 px qu'il fait déjà | La vidéo montre le zoom tel qu'à l'écran, que la capture voie ou non le grossissement de Windows. |
+| Données | aucune donnée gardée : l'état du zoom vit en mémoire (dernier grossissement gardé jusqu'à la fermeture) | — |
+| Services externes | aucun | 100 % local. |
+
+### Écrans
+
+| Écran de la spec | Adresse | Public ou réservé | Référencement (écran public) |
+|---|---|---|---|
+| Le zoom en direct | tout l'écran du curseur (présentation : sans objet) | réservé (PC du créateur) | sans objet |
+
+Maquette : aucune · Design : `docs/design.md` (§ 10 : durées d'animation)
+
+### Données
+
+#### Zoom en direct
+
+**Stockée** : en mémoire seulement
+
+| Champ | Type | Obligatoire | Contrainte |
+|---|---|---|---|
+| actif | booléen partagé | oui | inactif au lancement |
+| grossissement visé | nombre | oui | de 1,5 à 4, par pas de 0,5 ; 2 au premier usage |
+| grossissement affiché | nombre | oui | rejoint le visé en douceur (environ 0,3 s) ; 1 quand le zoom s'arrête |
+| centre | point de l'écran du curseur | oui | ramené pour que la zone grossie reste dans l'écran (aucune bande noire) |
+
+**Contrôle d'accès vérifié** : sans objet (données sur le PC du créateur seulement)
+
+### Où chaque règle est vérifiée
+
+| Règle de la spec | Où (base / serveur ; navigateur en plus) |
+|---|---|
+| Grossissement entre 1,5 et 4, par pas de 0,5 | cœur Rust (domaine `LiveZoom`) |
+| Zone grossie dans l'écran, sans bande noire | cœur Rust (domaine `LiveZoom`, centre ramené dans les limites de l'écran) |
+| Clic sur l'écran grossi | Windows (transformation des entrées de l'API Magnification) — à prouver en T25 |
+| Molette avec Ctrl + Maj non transmise, seulement zoom actif | cœur Rust (hook souris : l'événement est retenu) |
+| Effets coupés : zoom arrêté, raccourci sans effet | cœur Rust (lit `EffectsState`) |
+| Vidéo identique à l'écran | cœur Rust (recadrage des images capturées) |
+
+### Sécurité
+
+- **Secrets** : aucun
+- **Formulaires** : aucun
+- **Checklist** : S8 (aucune nouvelle bibliothèque) ; S9 (la position du curseur n'est pas gardée) ; S11 (notification sans code d'erreur)
+
+### Arbitrages
+
+- **Ce que ce changement peut casser** : le hook souris (il retient désormais un événement : seulement la molette avec Ctrl + Maj, seulement zoom actif) ; la capture et la réduction des images (recadrage ajouté avant la réduction) ; Ctrl + Maj + R et Ctrl + Maj + S (même fil de raccourcis). T26 vérifie que la molette seule fait défiler ; T27 qu'une vidéo sans zoom reste identique.
+- **Autre façon envisagée** : une fenêtre plein écran qui affiche une copie grossie de l'écran ; écartée : il faudrait capturer l'écran en permanence, et les clics tomberaient sous la copie, à côté de ce que le créateur vise.
+
+### Fichiers
+
+Organisation générale : voir « Organisation des fichiers » dans `docs/technical.md`.
+
+| Fichier | À créer / à modifier | Rôle |
+|---|---|---|
+| `src-tauri/src/features/zoom/domain/live_zoom.rs` | à créer | règles du zoom : grossissement borné par pas, douceur, centre ramené dans l'écran, rectangle visible |
+| `src-tauri/src/features/zoom/infrastructure/magnifier.rs` | à créer | fil du grossissement : `MagInitialize`, transformation plein écran à chaque image, transformation des entrées, remise à 1 à l'arrêt |
+| `src-tauri/src/features/zoom/mod.rs` | à créer | état partagé du zoom (`LiveZoomState`), lu par le fil du grossissement, le hook souris et l'enregistrement |
+| `src-tauri/src/lib.rs` | à modifier | déclare la fonctionnalité `zoom` ; arrêt du fil à la sortie |
+| `src-tauri/src/startup.rs` | à modifier | raccourci Ctrl + Maj + G ; notification s'il est pris |
+| `src-tauri/src/features/input/infrastructure/mouse_hook.rs` | à modifier | molette avec Ctrl + Maj, zoom actif : change le grossissement et n'est pas transmise |
+| `src-tauri/src/features/recording/infrastructure/screen_recorder.rs` | à modifier | recadre chaque image selon l'état du zoom avant la réduction |
+| `src-tauri/src/features/recording/infrastructure/frame_scaler.rs` | à modifier | réduction depuis un rectangle de l'image (recadrage) |
+| `src-tauri/src/features/recording/domain/notice.rs` | à modifier | texte « raccourci du zoom déjà pris » |
+
+Classes et patrons de conception : `LiveZoom` (domaine, valeurs pures : niveau, centre, rectangle visible à un instant) · `LiveZoomState` (état partagé, comme `EffectsState`) · `Magnifier` (infrastructure, son propre fil)
+
+### Cas limites et états à couvrir
+
+| Cas | Ce que vit la personne | Tâche | Preuve |
+|---|---|---|---|
+| Clic sur un élément grossi | l'élément visé reçoit le clic | T25 | @manuel |
+| Curseur dans un coin, zoom à 3 fois | pas de bande noire | T25 | @manuel |
+| Ctrl + Maj + G pressé deux fois très vite | le zoom repart dans l'autre sens, sans à-coup | T25 | @manuel |
+| Molette à 4 fois vers l'avant, à 1,5 vers l'arrière | rien ne change | T26 | @manuel |
+| Molette sans Ctrl + Maj pendant le zoom | la page défile normalement | T26 | @manuel |
+| Molette avec Ctrl + Maj, zoom inactif | l'application la reçoit (Wouzz ne retient rien) | T26 | @manuel |
+| Zoom pendant un enregistrement | la vidéo montre le zoom comme à l'écran | T27 | @manuel |
+| Curseur passé sur un autre écran | le zoom suit le curseur | T27 | @manuel |
+| Effets coupés zoom actif | retour à la normale ; Ctrl + Maj + G sans effet | T27 | @manuel |
+| Wouzz quitté zoom actif | l'écran revient à la normale | T25 | @manuel |
+| Raccourci déjà pris | notification au lancement | T27 | @manuel |
+
+## Tâches
+
+> US terminée quand : Ctrl + Maj + G grossit l'écran du curseur en douceur, la zone grossie suit la souris et reste cliquable, la molette règle le grossissement de 1,5 à 4 fois, et la vidéo montre le zoom comme à l'écran.
+
+- [ ] **T25 – Zoomer par Ctrl + Maj + G autour du curseur, et cliquer dans l'écran grossi** · US-009
+  - Objectif : Ctrl + Maj + G grossit l'écran 2 fois autour du curseur, en douceur ; la zone suit la souris sans bande noire aux bords ; un clic atteint l'élément grossi visé ; un second appui revient à la normale
+  - Dépend de : T23
+  - Fichiers : à créer : `src-tauri/src/features/zoom/domain/live_zoom.rs`, `src-tauri/src/features/zoom/infrastructure/magnifier.rs`, `src-tauri/src/features/zoom/mod.rs` · à modifier : `src-tauri/src/lib.rs`, `src-tauri/src/startup.rs`
+  - Vérification : US-009 critère 1 – Ctrl + Maj + G dans les options de Word : l'écran grossit 2 fois autour du curseur, suit la souris ; un clic sur une case grossie la coche ; coin de l'écran : pas de bande noire ; nouvel appui : retour en douceur ; Wouzz quitté pendant le zoom : écran normal
+  - Tests : aucun (rythme rapide : comportement visible, scénarios `@manuel`)
+  - Attention : **à prouver d'abord** : un clic sur l'écran grossi doit atteindre l'élément visé (`MagSetInputTransform`, qui peut exiger une application signée avec `uiAccess`). Si ce n'est pas possible sans signature, s'arrêter et rendre la main : c'est une décision de la personne (Q possible : « un clic arrête d'abord le zoom »). Toujours remettre la transformation à 1 à l'arrêt et à la sortie
+
+- [ ] **T26 – Régler le grossissement à la molette, Ctrl + Maj maintenus** · US-009
+  - Objectif : zoom actif, la molette avec Ctrl + Maj fait passer de 1,5 à 4 fois par pas de 0,5, sans faire défiler l'application ; le dernier grossissement est repris au zoom suivant
+  - Dépend de : T25
+  - Fichiers : à modifier : `src-tauri/src/features/input/infrastructure/mouse_hook.rs`, `src-tauri/src/features/zoom/domain/live_zoom.rs`, `src-tauri/src/features/zoom/mod.rs`
+  - Vérification : US-009 critère 2 – un cran vers l'avant à 2 fois : 2,5 fois ; à 4 fois : reste 4 ; à 1,5 vers l'arrière : reste 1,5 ; page web : ne défile pas ; molette seule : la page défile ; zoom relancé : même grossissement
+  - Tests : aucun (rythme rapide : comportement visible, scénarios `@manuel`)
+  - Attention : le hook retient seulement la molette avec Ctrl + Maj enfoncés **et** zoom actif ; tout le reste passe par `CallNextHookEx`, sans délai (le hook bas niveau a un délai maximal imposé par Windows)
+
+- [ ] **T27 – Voir le zoom dans la vidéo, sur l'écran du curseur, selon l'état des effets** · US-009
+  - Objectif : pendant un enregistrement, la vidéo montre le zoom comme à l'écran ; le zoom suit le curseur d'un écran à l'autre ; effets coupés, il s'arrête et Ctrl + Maj + G n'a pas d'effet ; notification si le raccourci est pris
+  - Dépend de : T26
+  - Fichiers : à modifier : `src-tauri/src/features/recording/infrastructure/screen_recorder.rs`, `src-tauri/src/features/recording/infrastructure/frame_scaler.rs`, `src-tauri/src/features/recording/domain/notice.rs`, `src-tauri/src/features/zoom/infrastructure/magnifier.rs`
+  - Vérification : US-009 critère 3 – enregistrer en zoomant sur une case, arrêter le zoom : la vidéo montre la case grossie puis l'écran normal, sans double grossissement ; deux écrans : le zoom suit le curseur ; effets coupés : retour à la normale, raccourci sans effet
+  - Tests : aucun (rythme rapide : comportement visible, scénarios `@manuel`)
+  - Attention : si la capture voit déjà le grossissement de Windows, ne pas recadrer une seconde fois (vérifier sur une vidéo, et le noter dans la mémoire technique) ; une vidéo enregistrée sans zoom doit rester identique
+
+## Points d'attention
+
+| Risque | Tâche | Ce qu'on prévoit |
+|---|---|---|
+| Clics sur l'écran grossi impossibles sans signature (`uiAccess`) | T25 | prouvé d'abord ; sinon arrêt et décision de la personne (question en attente) |
+| Écran laissé grossi après un arrêt brutal de Wouzz | T25 | remise à 1 à l'arrêt, à la sortie et au lancement suivant |
+| Double grossissement dans la vidéo | T27 | vérifié sur une vidéo, recadrage seulement si la capture ne voit pas le zoom |
+
+## Journal
+
+> Une ligne par événement (règles de réalisation) : tâche enregistrée, plan validé ou modifié, correction, annulation, test groupé. La remarque est obligatoire pour un mode autonome, un test reporté ou non concluant, une relecture absente ou un constat laissé sans correction.
+
+| Date | Tâche | Commit | Remarque (écart, limite connue, idée pour plus tard) |
+|---|---|---|---|
+| 2026-12-07 | — | — | plan validé ; avertissements gardés : T25 (5 fichiers) et T27 (4 fichiers) |
