@@ -9,7 +9,7 @@ pub use disk_guard::{DiskFull, DiskGuard, DiskWatch, OnFull};
 pub use domain::av_clock::AvClock;
 pub use domain::finished_video::{FinishedVideo, VideoState};
 pub use domain::microphone_choice::{
-    ChoiceRefused, MicrophoneChoice, MicrophoneEntry, MicrophoneOption,
+    ChoiceRefused, MicrophoneChoice, MicrophoneEntry, MicrophoneOption, MicrophoneState,
 };
 pub use domain::notice::Notice;
 pub use domain::recorded_time::RecordedTime;
@@ -136,6 +136,11 @@ pub trait Recorder: Send {
     /// Pourquoi la voix ne va pas à la vidéo, s'il y a une raison. Par défaut : le micro a disparu.
     fn voice_loss(&self) -> Option<VoiceLossKind> {
         (!self.has_voice()).then_some(VoiceLossKind::Disappeared)
+    }
+    /// Le nom du micro choisi quand il manquait au démarrage et que le micro par défaut a pris sa
+    /// place. Par défaut : rien à dire (une doublure de test n'a pas de micro choisi).
+    fn missing_microphone(&self) -> Option<String> {
+        None
     }
     /// Ce que la vidéo en cours fait du son du PC. Par défaut : rien (une doublure de test n'en capte pas).
     fn system_sound(&self) -> SystemSoundState {

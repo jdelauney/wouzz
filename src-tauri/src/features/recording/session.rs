@@ -125,6 +125,15 @@ impl RecordingSession {
         self.voice_loss().is_some()
     }
 
+    /// Le micro choisi manquait au démarrage de la vidéo en cours : son nom, pour le dire au créateur.
+    pub fn missing_microphone(&self) -> Option<String> {
+        if self.state.is_recording() && self.has_voice {
+            self.recorder.missing_microphone()
+        } else {
+            None
+        }
+    }
+
     /// Ce que la vidéo en cours fait du son du PC (rien hors enregistrement).
     pub fn system_sound(&self) -> SystemSoundState {
         if self.state.is_recording() {

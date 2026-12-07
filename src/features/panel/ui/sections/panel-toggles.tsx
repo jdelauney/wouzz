@@ -52,7 +52,10 @@ export function PanelToggles({
       <OptionToggles snapshot={snapshot} onAction={onAction} />
       <MicSelect
         microphones={snapshot.microphones}
+        isLoaded={snapshot.microphonesLoaded}
         selectedId={snapshot.microphoneId}
+        selectedName={snapshot.microphoneName}
+        isMissing={snapshot.microphoneMissing}
         isRecording={snapshot.isRecording}
         onChoose={onChooseMicrophone}
       />

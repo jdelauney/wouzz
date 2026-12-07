@@ -1,8 +1,10 @@
 // Les messages que Wouzz adresse au créateur par une notification Windows. Ils ne montrent que
-// le dossier `Vidéos\Wouzz`, jamais un chemin du système ni une erreur brute (S11).
+// le dossier `Vidéos\Wouzz` et le nom du micro choisi, jamais un chemin du système ni une erreur brute (S11).
+
+use std::borrow::Cow;
 
 /// Ce que Wouzz a à dire par notification.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Notice {
     /// L'espace libre est déjà insuffisant : l'enregistrement n'a pas démarré.
     DiskFullAtStart,
@@ -26,10 +28,13 @@ pub enum Notice {
     SystemSoundUnavailable,
     /// Windows refuse le zoom (grossissement de l'écran) : il ne s'allume pas.
     ZoomUnavailable,
+    /// Le micro choisi dans le panneau est introuvable (débranché, identifiant changé) : la voix est
+    /// enregistrée avec le micro par défaut de Windows. `name` est le nom que le créateur avait choisi.
+    ChosenMicrophoneMissing { name: String },
 }
 
 impl Notice {
-    pub fn title(self) -> &'static str {
+    pub fn title(&self) -> &'static str {
         match self {
             Self::DiskFullAtStart | Self::DiskFullStopped => "Disque plein",
             Self::HotkeyTaken
@@ -41,11 +46,17 @@ impl Notice {
             Self::VoiceUnavailable => "Enregistrement sans voix",
             Self::SystemSoundUnavailable => "Son du PC indisponible",
             Self::ZoomUnavailable => "Zoom indisponible",
+            Self::ChosenMicrophoneMissing { .. } => "Micro introuvable",
         }
     }
 
-    pub fn body(self) -> &'static str {
-        match self {
+    pub fn body(&self) -> Cow<'static, str> {
+        let text = match self {
+            Self::ChosenMicrophoneMissing { name } => {
+                return Cow::Owned(format!(
+                    "« {name} » est introuvable : la voix est enregistrée avec le micro par défaut de Windows."
+                ));
+            }
             Self::DiskFullAtStart => {
                 "L'enregistrement n'a pas démarré : il reste trop peu de place sur le disque. Libérez de l'espace, puis réessayez. Vos vidéos se trouvent dans Vidéos\\Wouzz."
             }
@@ -79,7 +90,8 @@ impl Notice {
             Self::ZoomUnavailable => {
                 "Windows ne permet pas de grossir l'écran pour le moment. Le zoom ne s'est pas allumé ; le reste de Wouzz continue."
             }
-        }
+        };
+        Cow::Borrowed(text)
     }
 }
 
@@ -87,19 +99,38 @@ impl Notice {
 mod tests {
     use super::*;
 
-    const ALL: [Notice; 11] = [
-        Notice::DiskFullAtStart,
-        Notice::DiskFullStopped,
-        Notice::HotkeyTaken,
-        Notice::SpotlightHotkeyTaken,
-        Notice::AnnotationHotkeyTaken,
-        Notice::ZoomHotkeyTaken,
-        Notice::CaptureStopped,
-        Notice::MicrophoneLost,
-        Notice::VoiceUnavailable,
-        Notice::SystemSoundUnavailable,
-        Notice::ZoomUnavailable,
-    ];
+    fn all() -> [Notice; 12] {
+        [
+            Notice::DiskFullAtStart,
+            Notice::DiskFullStopped,
+            Notice::HotkeyTaken,
+            Notice::SpotlightHotkeyTaken,
+            Notice::AnnotationHotkeyTaken,
+            Notice::ZoomHotkeyTaken,
+            Notice::CaptureStopped,
+            Notice::MicrophoneLost,
+            Notice::VoiceUnavailable,
+            Notice::SystemSoundUnavailable,
+            Notice::ZoomUnavailable,
+            missing_microphone("Rode NT-USB"),
+        ]
+    }
+
+    fn missing_microphone(name: &str) -> Notice {
+        Notice::ChosenMicrophoneMissing {
+            name: name.to_string(),
+        }
+    }
+
+    #[test]
+    fn missing_microphone_names_the_choice_and_the_default_microphone() {
+        let notice = missing_microphone("Rode NT-USB");
+        assert_eq!(
+            notice.body(),
+            "« Rode NT-USB » est introuvable : la voix est enregistrée avec le micro par défaut de Windows."
+        );
+        assert_eq!(notice.title(), "Micro introuvable");
+    }
 
     #[test]
     fn voice_unavailable_says_the_recording_goes_on_without_voice() {
@@ -117,7 +148,7 @@ mod tests {
 
     #[test]
     fn messages_never_show_a_system_path() {
-        for notice in ALL {
+        for notice in all() {
             let text = format!("{} {}", notice.title(), notice.body());
             assert!(!text.contains(":\\"), "{notice:?}");
             assert!(!text.contains("AppData"), "{notice:?}");

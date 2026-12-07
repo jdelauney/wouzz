@@ -21,6 +21,9 @@ use crate::features::recording::MicrophoneEntry;
 
 /// Événement reçu par la fenêtre `panel` : la charge est un `PanelView`.
 const EVENT_PANEL_STATE: &str = "panel-state";
+/// Événement léger de la jauge du micro : la charge est un nombre de 0 à 1. Il ne passe jamais par
+/// l'instantané, qu'il faudrait sinon republier en entier 20 fois par seconde.
+pub(super) const EVENT_MIC_LEVEL: &str = "panel-mic-level";
 
 /// Ce que le panneau affiche, en un seul objet (traduit en JSON pour la page).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -50,7 +53,13 @@ pub struct PanelView {
     /// Les micros branchés (copie lue sans attente, rafraîchie sur un fil à part) et l'identifiant du
     /// micro choisi ; `None` : le micro par défaut de Windows.
     pub microphones: Vec<MicrophoneEntry>,
+    /// La liste a été lue : avant, « aucun micro » veut dire « pas encore lue ».
+    pub microphones_loaded: bool,
     pub microphone_id: Option<String>,
+    /// Le nom du micro choisi, gardé même s'il est débranché (le panneau le montre « absent »).
+    pub microphone_name: Option<String>,
+    /// Le micro choisi n'est plus dans la liste : la voix ira au micro par défaut.
+    pub microphone_missing: bool,
 }
 
 /// Les seules actions que la page peut demander ; son nom vient de la page, donc inconnu par défaut.
@@ -168,10 +177,17 @@ impl PanelController {
     }
 }
 
-/// Relit la liste des micros sur un fil à part, puis republie ; appelé à l'ouverture du panneau.
-pub fn refresh_microphones<R: Runtime>(app: &AppHandle<R>) {
+/// Panneau ouvert : lance la jauge et la relecture de la liste (fil à part, une seule fois à la fois).
+pub fn start_microphone_watch<R: Runtime>(app: &AppHandle<R>) {
     if let Some(controller) = app.try_state::<PanelController>() {
-        controller.refresh_microphones();
+        controller.start_microphone_watch();
+    }
+}
+
+/// Panneau caché : jauge et relecture s'arrêtent. Ne bloque jamais (appelé par le gestionnaire de fenêtre).
+pub fn stop_microphone_watch<R: Runtime>(app: &AppHandle<R>) {
+    if let Some(controller) = app.try_state::<PanelController>() {
+        controller.stop_microphone_watch();
     }
 }
 
@@ -308,12 +324,15 @@ mod tests {
                 id: "usb-1".to_string(),
                 name: "Rode NT-USB".to_string(),
             }],
+            microphones_loaded: true,
             microphone_id: Some("usb-1".to_string()),
+            microphone_name: Some("Rode NT-USB".to_string()),
+            microphone_missing: false,
         })
         .unwrap();
         assert_eq!(
             json,
-            r#"{"effectsActive":true,"ringEnabled":true,"clickEffectsEnabled":true,"keyDisplayEnabled":true,"spotlightEnabled":true,"isRecording":false,"isPaused":false,"typingEnabled":false,"systemSoundEnabled":false,"captionsEnabled":false,"cameraEnabled":true,"cameraBusy":true,"microphones":[{"id":"usb-1","name":"Rode NT-USB"}],"microphoneId":"usb-1"}"#
+            r#"{"effectsActive":true,"ringEnabled":true,"clickEffectsEnabled":true,"keyDisplayEnabled":true,"spotlightEnabled":true,"isRecording":false,"isPaused":false,"typingEnabled":false,"systemSoundEnabled":false,"captionsEnabled":false,"cameraEnabled":true,"cameraBusy":true,"microphones":[{"id":"usb-1","name":"Rode NT-USB"}],"microphonesLoaded":true,"microphoneId":"usb-1","microphoneName":"Rode NT-USB","microphoneMissing":false}"#
         );
     }
 }

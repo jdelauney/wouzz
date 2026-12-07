@@ -29,10 +29,16 @@ export type PanelSnapshot = {
   cameraEnabled: boolean;
   /** Vrai pendant l'ouverture ou la fermeture de la bulle : l'interrupteur est alors désactivé. */
   cameraBusy: boolean;
-  /** Les micros branchés, relus par le cœur à l'ouverture du panneau. */
+  /** Les micros branchés, relus par le cœur chaque seconde tant que le panneau est ouvert. */
   microphones: MicrophoneEntry[];
+  /** La liste a été lue : avant, une liste vide veut dire « pas encore lue », pas « aucun micro ». */
+  microphonesLoaded: boolean;
   /** L'identifiant du micro choisi ; `null` : le micro par défaut de Windows. */
   microphoneId: string | null;
+  /** Le nom du micro choisi, gardé même s'il est débranché. */
+  microphoneName: string | null;
+  /** Le micro choisi n'est plus branché : la voix ira au micro par défaut de Windows. */
+  microphoneMissing: boolean;
 };
 
 /** Les seules actions que le cœur accepte du panneau ; toute autre est refusée. */
@@ -51,6 +57,8 @@ export type PanelAction =
 
 // Nom de l'événement envoyé par le cœur à chaque changement d'état (voir `panel_state.rs`).
 const PANEL_STATE_EVENT = "panel-state";
+// Niveau du micro choisi (un nombre de 0 à 1, 20 fois par seconde, panneau ouvert seulement).
+const MIC_LEVEL_EVENT = "panel-mic-level";
 
 /** L'état actuel ; `null` si le cœur ne répond pas comme prévu. */
 export function fetchPanelSnapshot(): Promise<PanelSnapshot | null> {
@@ -64,6 +72,13 @@ export function listenPanelState(
   return listen<PanelSnapshot>(PANEL_STATE_EVENT, (event) =>
     onChange(event.payload),
   );
+}
+
+/** Écoute le niveau du micro choisi ; renvoie la fonction qui arrête l'écoute. */
+export function listenMicLevel(
+  onLevel: (level: number) => void,
+): Promise<() => void> {
+  return listen<number>(MIC_LEVEL_EVENT, (event) => onLevel(event.payload));
 }
 
 /** Demande une action au cœur ; l'état qui en résulte revient par `listenPanelState`. */

@@ -64,6 +64,8 @@ pub struct ScreenRecorder {
     is_voice_enabled: bool,
     /// Vrai quand le micro ne s'est pas ouvert alors que la voix était demandée : la voix muette le remplace.
     voice_fallback: bool,
+    /// Le nom du micro choisi quand il manquait au démarrage : la voix vient du micro par défaut.
+    missing_microphone: Option<String>,
     /// Le zoom en direct, dont la vidéo reprend la zone affichée.
     zoom: LiveZoomState,
     /// Les sous-titres : copie de la voix au démarrage, transcription à l'arrêt.
@@ -94,6 +96,7 @@ impl ScreenRecorder {
             clock: None,
             is_voice_enabled: true,
             voice_fallback: false,
+            missing_microphone: None,
             zoom,
             captions,
             pending_captions: None,
@@ -178,6 +181,7 @@ impl Recorder for ScreenRecorder {
         self.system_sound = audio.system;
         self.system_state = audio.system_state;
         self.voice_fallback = audio.voice_fallback;
+        self.missing_microphone = audio.missing_microphone;
         Ok(())
     }
 
@@ -232,6 +236,10 @@ impl Recorder for ScreenRecorder {
         if let Some(clock) = &self.clock {
             lock_clock(clock).resume(qpc::now_ticks());
         }
+    }
+
+    fn missing_microphone(&self) -> Option<String> {
+        self.missing_microphone.clone()
     }
 
     fn use_voice(&mut self, enabled: bool) {

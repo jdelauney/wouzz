@@ -13,7 +13,9 @@ use super::domain::recording_state::RecordingState;
 use super::infrastructure::system_context;
 use super::session::{RecordingSession, SessionError, StartContext};
 use super::shared_recording::SharedRecording;
-use super::{MicrophoneGate, Notifier, RecorderError, RecordingControls, ScreenTarget, VoicePlan};
+use super::{
+    MicrophoneGate, Notice, Notifier, RecorderError, RecordingControls, ScreenTarget, VoicePlan,
+};
 
 /// Mesure de la capture, deux fois par seconde : un écran débranché se voit en moins d'une seconde.
 const CAPTURE_CHECK_INTERVAL: Duration = Duration::from_millis(500);
@@ -119,6 +121,9 @@ impl RecordingService {
         if session.state().is_recording() {
             return self.stop_session(&mut session);
         }
+        // Dès ici et jusqu'à la fin du démarrage (avertissement, compte à rebours), le micro est pris :
+        // la jauge du panneau le lâche.
+        let _starting = self.shared.mark_starting();
         let Some(gate) = self.microphone_gate.clone() else {
             return self.start_with_voice(&mut session, context, true);
         };
@@ -240,6 +245,10 @@ impl RecordingService {
                 self.controls.show_bar();
                 self.controls.set_voice(session.has_voice());
                 self.announce_system_sound(session.system_sound());
+                if let Some(name) = session.missing_microphone() {
+                    self.notifier
+                        .notify(Notice::ChosenMicrophoneMissing { name });
+                }
                 ToggleOutcome::Started
             }
             Err(error) => {

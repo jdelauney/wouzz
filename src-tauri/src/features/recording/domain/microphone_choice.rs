@@ -100,6 +100,28 @@ pub fn distinguish_names(devices: Vec<MicrophoneEntry>) -> Vec<MicrophoneEntry> 
 struct State {
     choice: MicrophoneChoice,
     devices: Vec<MicrophoneEntry>,
+    /// Vrai dès qu'une liste a été déposée : avant, « liste vide » veut dire « pas encore lue ».
+    is_loaded: bool,
+}
+
+/// Ce que le panneau montre des micros, lu d'un seul coup (une seule prise du verrou).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MicrophoneState {
+    pub devices: Vec<MicrophoneEntry>,
+    pub is_loaded: bool,
+    pub choice: MicrophoneChoice,
+}
+
+impl MicrophoneState {
+    /// Le micro choisi n'est plus dans la liste (débranché) : la voix ira au micro par défaut.
+    /// Faux tant que la liste n'a pas été lue, pour ne pas le déclarer absent à tort.
+    pub fn is_choice_missing(&self) -> bool {
+        self.is_loaded
+            && self
+                .choice
+                .id()
+                .is_some_and(|id| !self.devices.iter().any(|device| device.id == id))
+    }
 }
 
 /// Le choix du micro et la copie de la liste, partagés entre le panneau, les réglages et l'enregistreur.
@@ -114,7 +136,7 @@ impl MicrophoneOption {
     pub fn with_choice(choice: MicrophoneChoice) -> Self {
         let state = State {
             choice,
-            devices: Vec::new(),
+            ..State::default()
         };
         Self {
             state: Arc::new(Mutex::new(state)),
@@ -129,9 +151,25 @@ impl MicrophoneOption {
         self.lock().devices.clone()
     }
 
-    /// Dépose la liste fraîchement énumérée (noms distingués, identifiants bornés).
-    pub fn replace_devices(&self, devices: Vec<MicrophoneEntry>) {
-        self.lock().devices = distinguish_names(devices);
+    /// Le choix et la liste, lus ensemble.
+    pub fn state(&self) -> MicrophoneState {
+        let state = self.lock();
+        MicrophoneState {
+            devices: state.devices.clone(),
+            is_loaded: state.is_loaded,
+            choice: state.choice.clone(),
+        }
+    }
+
+    /// Dépose la liste fraîchement énumérée (noms distingués, identifiants bornés). Rend `true` si
+    /// elle diffère de la précédente (ou si c'est la première) : seul ce cas vaut une republication.
+    pub fn replace_devices(&self, devices: Vec<MicrophoneEntry>) -> bool {
+        let devices = distinguish_names(devices);
+        let mut state = self.lock();
+        let has_changed = !state.is_loaded || state.devices != devices;
+        state.devices = devices;
+        state.is_loaded = true;
+        has_changed
     }
 
     /// Applique le choix du panneau : `None` pour le micro par défaut, sinon un identifiant de la
@@ -198,6 +236,28 @@ mod tests {
         assert_eq!(option.choose(Some("inconnu")), Err(ChoiceRefused::Unknown));
         // Un choix refusé ne change rien.
         assert_eq!(option.choice().id(), Some("usb-1"));
+    }
+
+    #[test]
+    fn choice_missing_from_the_list_is_only_reported_once_the_list_is_read() {
+        let option =
+            MicrophoneOption::with_choice(MicrophoneChoice::Device(entry("usb-1", "Rode NT-USB")));
+        assert!(!option.state().is_choice_missing());
+        assert!(option.replace_devices(vec![entry("cam-1", "Webcam")]));
+        assert!(option.state().is_choice_missing());
+        // Rebranché : il redevient le micro de la vidéo suivante, sans le rechoisir.
+        assert!(option.replace_devices(vec![entry("cam-1", "Webcam"), entry("usb-1", "Rode")]));
+        assert!(!option.state().is_choice_missing());
+        // Une liste identique ne vaut pas de republication.
+        assert!(!option.replace_devices(vec![entry("cam-1", "Webcam"), entry("usb-1", "Rode")]));
+    }
+
+    #[test]
+    fn default_choice_is_never_missing() {
+        let option = MicrophoneOption::default();
+        option.replace_devices(Vec::new());
+        assert!(!option.state().is_choice_missing());
+        assert!(option.state().is_loaded);
     }
 
     #[test]

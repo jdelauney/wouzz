@@ -53,6 +53,7 @@ fn flip(flag: &mut bool) {
 impl PanelDeps for FakeDeps {
     fn view(&self) -> PanelView {
         let s = self.state();
+        let microphone = s.microphone.state();
         PanelView {
             snapshot: PanelSnapshot {
                 effects_active: s.effects,
@@ -68,8 +69,11 @@ impl PanelDeps for FakeDeps {
                 camera_enabled: s.camera_enabled,
             },
             camera_busy: s.camera_busy,
-            microphones: s.microphone.devices(),
-            microphone_id: s.microphone.choice().id().map(str::to_owned),
+            microphones: microphone.devices.clone(),
+            microphones_loaded: microphone.is_loaded,
+            microphone_id: microphone.choice.id().map(str::to_owned),
+            microphone_name: microphone.choice.entry().map(|entry| entry.name.clone()),
+            microphone_missing: microphone.is_choice_missing(),
         }
     }
 
@@ -124,6 +128,13 @@ impl PanelDeps for FakeDeps {
         drop(state);
         publish();
     }
+
+    fn start_microphone_watch(&self, publish: Publish) {
+        // La doublure ne lance pas de fil : la liste arrive comme à une relecture.
+        self.refresh_microphones(publish);
+    }
+
+    fn stop_microphone_watch(&self) {}
 
     fn close_panel_for_recording(&self) -> Option<Option<ScreenTarget>> {
         let mut s = self.state();
@@ -327,7 +338,7 @@ fn plug_microphones(deps: &FakeDeps) {
 fn chosen_microphone_is_published_and_kept() {
     let (deps, sink, controller) = setup();
     plug_microphones(&deps);
-    controller.refresh_microphones();
+    controller.start_microphone_watch();
     let sent = last_sent(&sink);
     assert_eq!(sent.microphones.len(), 2);
     assert_eq!(sent.microphone_id, None);
@@ -345,7 +356,7 @@ fn chosen_microphone_is_published_and_kept() {
 fn unknown_microphone_is_refused_and_the_real_state_comes_back() {
     let (deps, sink, controller) = setup();
     plug_microphones(&deps);
-    controller.refresh_microphones();
+    controller.start_microphone_watch();
     controller.choose_microphone(Some("cam-1"));
     controller.choose_microphone(Some("micro-debranche"));
     assert_eq!(last_sent(&sink).microphone_id.as_deref(), Some("cam-1"));
@@ -357,11 +368,45 @@ fn unknown_microphone_is_refused_and_the_real_state_comes_back() {
 fn microphone_chosen_while_recording_leaves_the_recording_alone() {
     let (deps, sink, controller) = setup();
     plug_microphones(&deps);
-    controller.refresh_microphones();
+    controller.start_microphone_watch();
     controller.recording(RecordingOp::Toggle);
     controller.choose_microphone(Some("usb-1"));
     let sent = last_sent(&sink);
     assert!(sent.snapshot.is_recording);
     assert_eq!(sent.microphone_id.as_deref(), Some("usb-1"));
     assert_eq!(deps.state().ops.len(), 1);
+}
+
+/// Micro choisi puis débranché, panneau ouvert : la page le voit « absent » (son nom reste affiché) ;
+/// rebranché, il redevient le micro de la vidéo suivante sans être rechoisi. Avant la première
+/// lecture de la liste, il n'est jamais déclaré absent.
+#[test]
+fn chosen_microphone_unplugged_is_shown_missing_then_found_again() {
+    let (deps, sink, controller) = setup();
+    plug_microphones(&deps);
+    controller.start_microphone_watch();
+    controller.choose_microphone(Some("usb-1"));
+    assert!(!last_sent(&sink).microphone_missing);
+
+    let usb = deps.state().plugged_microphones.remove(0);
+    controller.start_microphone_watch();
+    let sent = last_sent(&sink);
+    assert!(sent.microphone_missing);
+    assert_eq!(sent.microphone_id.as_deref(), Some("usb-1"));
+    assert_eq!(sent.microphone_name.as_deref(), Some("Rode NT-USB"));
+
+    deps.state().plugged_microphones.push(usb);
+    controller.start_microphone_watch();
+    assert!(!last_sent(&sink).microphone_missing);
+}
+
+/// Aucun micro branché : la liste lue est vide (et la page le dit), sans choix déclaré absent.
+#[test]
+fn no_microphone_is_a_loaded_empty_list() {
+    let (_deps, sink, controller) = setup();
+    controller.start_microphone_watch();
+    let sent = last_sent(&sink);
+    assert!(sent.microphones_loaded);
+    assert!(sent.microphones.is_empty());
+    assert!(!sent.microphone_missing);
 }

@@ -54,6 +54,18 @@ impl LastKnown {
 pub struct SharedRecording {
     session: Arc<Mutex<RecordingSession>>,
     last_known: Arc<LastKnown>,
+    /// Vrai de l'appui sur « Enregistrer » à la fin du démarrage. Le verrou de la session est tenu
+    /// pendant le compte à rebours : seul ce drapeau dit alors que le micro va être pris.
+    is_starting: Arc<AtomicBool>,
+}
+
+/// Baisse « démarrage en cours » en tombant, y compris si le démarrage s'interrompt.
+pub struct StartingMark(Arc<AtomicBool>);
+
+impl Drop for StartingMark {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::Release);
+    }
 }
 
 impl SharedRecording {
@@ -80,7 +92,21 @@ impl SharedRecording {
         Self {
             session: Arc::new(Mutex::new(session)),
             last_known: Arc::default(),
+            is_starting: Arc::default(),
         }
+    }
+
+    /// Marque « un démarrage est en cours » jusqu'à la chute de la marque rendue.
+    pub(super) fn mark_starting(&self) -> StartingMark {
+        self.is_starting.store(true, Ordering::Release);
+        StartingMark(Arc::clone(&self.is_starting))
+    }
+
+    /// Le micro est-il pris, ou sur le point de l'être (démarrage, enregistrement, pause) ? Sans
+    /// attendre : sert la jauge du panneau, qui ne doit jamais garder le micro ouvert alors.
+    pub fn is_using_microphone(&self) -> bool {
+        let flags = self.recording_flags_now();
+        self.is_starting.load(Ordering::Acquire) || flags.is_recording || flags.is_paused
     }
 
     /// Un enregistrement est-il en cours ? Attend la session : pendant un démarrage ou un arrêt, la
@@ -168,6 +194,11 @@ impl RecordingService {
     /// L'état pour le panneau, lu sans attendre (voir `SharedRecording::recording_flags_now`).
     pub fn recording_flags_now(&self) -> RecordingFlags {
         self.shared.recording_flags_now()
+    }
+
+    /// Le micro est-il pris, ou sur le point de l'être ? Lu sans attendre (voir `SharedRecording`).
+    pub fn is_using_microphone(&self) -> bool {
+        self.shared.is_using_microphone()
     }
 }
 

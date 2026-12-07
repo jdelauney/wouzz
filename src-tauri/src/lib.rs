@@ -123,11 +123,20 @@ fn manage_recording(app: &tauri::App, notifier: &Arc<dyn Notifier>, bubble: Bubb
     // La fenêtre de fin génère elle-même les sous-titres d'une vidéo qui n'en a pas (US-013).
     let caption_service = captions.clone();
     app.manage(CaptionsPromptWindow::new(windows.clone()));
-    let shared =
-        SharedRecording::for_screen(guard, zoom, system_sound, microphone, captions, bubble);
+    let shared = SharedRecording::for_screen(
+        guard,
+        zoom,
+        system_sound,
+        microphone.clone(),
+        captions,
+        bubble,
+    );
     // Avant le compte à rebours, un micro absent ou refusé par Windows s'annonce dans la fenêtre « mic-warning ».
     let warning = MicWarningWindow::new(windows.clone());
-    let gate = MicrophoneGate::new(Arc::new(WasapiProbe), Arc::new(warning.clone()));
+    let gate = MicrophoneGate::new(
+        Arc::new(WasapiProbe::new(microphone.clone())),
+        Arc::new(warning.clone()),
+    );
     // À l'arrêt, la fenêtre de fin s'ouvre : le service passe par `FinishWindows`, qui enveloppe les
     // fenêtres de contrôle. La commande `window_ready` les lit dans l'état de l'app ; le service en tient une copie.
     let finish = FinishWindows::new(windows.clone(), caption_service);

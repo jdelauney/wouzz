@@ -7,10 +7,11 @@ use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 use std::thread;
 
-use tauri::{AppHandle, Manager, Runtime, Wry};
+use tauri::{AppHandle, Emitter, Manager, Runtime, Wry};
 
 use super::MenuControls;
-use super::panel_state::{self, PanelController, PanelSnapshot, PanelView};
+use super::panel_mic_watch::MicWatchParts;
+use super::panel_state::{self, EVENT_MIC_LEVEL, PanelController, PanelSnapshot, PanelView};
 use super::panel_window::PANEL_LABEL;
 use super::recording_actions::{RecordingOp, quit_wouzz, run_op, update_tray};
 use crate::features::camera::CameraBubble;
@@ -43,6 +44,10 @@ pub(super) trait PanelDeps: Send + Sync {
     fn choose_microphone(&self, id: Option<&str>) -> bool;
     /// Relit la liste des micros sur un fil à part ; `publish` part quand elle est à jour.
     fn refresh_microphones(&self, publish: Publish);
+    /// Panneau ouvert : la jauge du micro choisi et la liste relue chaque seconde, sur un fil à part.
+    fn start_microphone_watch(&self, publish: Publish);
+    /// Panneau caché : jauge et relecture s'arrêtent (ne bloque jamais).
+    fn stop_microphone_watch(&self);
     /// Si le panneau est ouvert, il se ferme et rend l'écran retenu à l'ouverture ; sinon `None`.
     fn close_panel_for_recording(&self) -> Option<Option<ScreenTarget>>;
     fn run_recording(&self, op: RecordingOp) -> ToggleOutcome;
@@ -56,6 +61,7 @@ impl PanelDeps for MenuControls<Wry> {
     fn view(&self) -> PanelView {
         // Lecture sans attente : ce fil ne doit pas attendre un démarrage ou un arrêt en cours.
         let recording = self.service.recording_flags_now();
+        let state = self.microphone.state();
         PanelView {
             snapshot: PanelSnapshot {
                 effects_active: self.effects.is_active(),
@@ -72,8 +78,11 @@ impl PanelDeps for MenuControls<Wry> {
             },
             camera_busy: self.camera.is_busy(),
             // Copies : la liste est énumérée ailleurs, ce fil ne parle jamais à WASAPI.
-            microphones: self.microphone.devices(),
-            microphone_id: self.microphone.choice().id().map(str::to_owned),
+            microphones: state.devices.clone(),
+            microphones_loaded: state.is_loaded,
+            microphone_id: state.choice.id().map(str::to_owned),
+            microphone_name: state.choice.entry().map(|entry| entry.name.clone()),
+            microphone_missing: state.is_choice_missing(),
         }
     }
 
@@ -142,6 +151,25 @@ impl PanelDeps for MenuControls<Wry> {
             option.replace_devices(list.list());
             publish();
         });
+    }
+
+    fn start_microphone_watch(&self, publish: Publish) {
+        let app = self.app.clone();
+        let service = self.service.clone();
+        self.mic_watch.start(MicWatchParts {
+            option: self.microphone.clone(),
+            list: Arc::clone(&self.microphone_list),
+            publish,
+            is_microphone_in_use: Arc::new(move || service.is_using_microphone()),
+            // Un événement léger vers la seule fenêtre du panneau (20 par seconde, un nombre).
+            send_level: Arc::new(move |level| {
+                let _ = app.emit_to(PANEL_LABEL, EVENT_MIC_LEVEL, level);
+            }),
+        });
+    }
+
+    fn stop_microphone_watch(&self) {
+        self.mic_watch.stop();
     }
 
     fn close_panel_for_recording(&self) -> Option<Option<ScreenTarget>> {
@@ -222,9 +250,14 @@ impl PanelController {
         self.publish();
     }
 
-    /// Relit la liste des micros branchés (panneau qui s'ouvre) ; elle se republie à la fin.
-    pub(super) fn refresh_microphones(&self) {
-        self.deps.refresh_microphones(self.publisher());
+    /// Le panneau s'ouvre : jauge et liste à jour tant qu'il reste ouvert.
+    pub(super) fn start_microphone_watch(&self) {
+        self.deps.start_microphone_watch(self.publisher());
+    }
+
+    /// Le panneau se cache : tout s'arrête.
+    pub(super) fn stop_microphone_watch(&self) {
+        self.deps.stop_microphone_watch();
     }
 
     /// « Enregistrer » ou « Arrêter » : le panneau se ferme aussitôt. Un second clic parti avant la

@@ -40,6 +40,8 @@ pub struct WasapiMicrophone {
     started: bool,
     /// Le nom du micro, pour l'accueil seulement : jamais écrit ni journalisé.
     device_name: String,
+    /// Vrai quand le micro choisi ne s'est pas ouvert et que le micro par défaut l'a remplacé.
+    is_replacement: bool,
 }
 
 impl WasapiMicrophone {
@@ -77,7 +79,9 @@ impl WasapiMicrophone {
             .or_else(|_| {
                 enumerator.get_default_device_for_role(Direction::Capture, Role::Console)
             })?;
-        Self::open_on(&device)
+        let mut microphone = Self::open_on(&device)?;
+        microphone.is_replacement = choice.id().is_some();
+        Ok(microphone)
     }
 
     /// Ouvre ce périphérique en capture 48 kHz stéréo 16 bits. Sur une sortie son (périphérique de
@@ -107,11 +111,17 @@ impl WasapiMicrophone {
             event,
             started: false,
             device_name,
+            is_replacement: false,
         })
     }
 
     pub fn device_name(&self) -> &str {
         &self.device_name
+    }
+
+    /// Le micro choisi manquait : celui-ci est le micro par défaut de Windows, pris à sa place.
+    pub fn is_replacement(&self) -> bool {
+        self.is_replacement
     }
 
     /// Lit le paquet prêt, s'il y en a un. Un `timestamp_error` de Windows rend son heure douteuse.
@@ -183,6 +193,8 @@ pub struct VoiceThread {
     pub loss: VoiceLoss,
     sink_port: Option<SinkPort>,
     handle: Option<JoinHandle<()>>,
+    /// Le micro choisi manquait à l'ouverture : la voix vient du micro par défaut.
+    is_chosen_missing: bool,
 }
 
 impl VoiceThread {
@@ -214,9 +226,13 @@ impl VoiceThread {
             loss,
             sink_port: Some(sink_port),
             handle: Some(handle),
+            is_chosen_missing: false,
         };
         match opened_rx.recv_timeout(OPEN_TIMEOUT) {
-            Ok(Ok(())) => Ok(thread),
+            Ok(Ok(is_chosen_missing)) => {
+                thread.is_chosen_missing = is_chosen_missing;
+                Ok(thread)
+            }
             Ok(Err(error)) => Err(error),
             Err(_) => {
                 // Le fil reste bloqué à l'ouverture : on le détache sans l'attendre. Il s'arrêtera
@@ -226,6 +242,11 @@ impl VoiceThread {
                 Err(MicrophoneError::Open)
             }
         }
+    }
+
+    /// Le micro choisi n'a pas pu s'ouvrir : le micro par défaut de Windows enregistre à sa place.
+    pub fn is_chosen_missing(&self) -> bool {
+        self.is_chosen_missing
     }
 
     /// Le port à donner à la capture : elle y dépose l'encodeur dès qu'il existe.
@@ -270,32 +291,48 @@ enum VoiceSource {
     Silent,
 }
 
-fn open_source(job: &VoiceJob) -> Result<Option<Box<dyn Microphone>>, MicrophoneError> {
+/// Le micro ouvert (ou la voix muette), et si le micro par défaut a remplacé le micro choisi.
+struct OpenedSource {
+    microphone: Option<Box<dyn Microphone>>,
+    is_chosen_missing: bool,
+}
+
+fn open_source(job: &VoiceJob) -> Result<OpenedSource, MicrophoneError> {
     match &job.source {
         VoiceSource::Microphone(choice) => {
-            Ok(Some(Box::new(WasapiMicrophone::open_choice(choice)?)))
+            let microphone = WasapiMicrophone::open_choice(choice)?;
+            Ok(OpenedSource {
+                is_chosen_missing: microphone.is_replacement(),
+                microphone: Some(Box::new(microphone)),
+            })
         }
-        VoiceSource::Silent => Ok(None),
+        VoiceSource::Silent => Ok(OpenedSource {
+            microphone: None,
+            is_chosen_missing: false,
+        }),
     }
 }
 
 fn voice_main(
     job: VoiceJob,
-    opened: &mpsc::SyncSender<Result<(), MicrophoneError>>,
+    opened: &mpsc::SyncSender<Result<bool, MicrophoneError>>,
     sinks: &Receiver<Box<dyn AudioSink>>,
 ) {
     if initialize_mta().is_err() {
         let _ = opened.send(Err(MicrophoneError::Open));
         return;
     }
-    let mut microphone = match open_source(&job) {
-        Ok(microphone) => microphone,
+    let OpenedSource {
+        mut microphone,
+        is_chosen_missing,
+    } = match open_source(&job) {
+        Ok(source) => source,
         Err(error) => {
             let _ = opened.send(Err(error));
             return;
         }
     };
-    let _ = opened.send(Ok(()));
+    let _ = opened.send(Ok(is_chosen_missing));
     // Sans encodeur (démarrage échoué, voix refusée, arrêt), le fil s'arrête ici.
     let Some(sink) = wait_for_sink(sinks, &job.stop, &job.loss) else {
         return;

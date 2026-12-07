@@ -1,4 +1,4 @@
-// La jauge du micro de l'accueil : ouvre le micro par défaut avec le même code que l'enregistrement
+// La jauge du micro (accueil, panneau) : ouvre le micro donné (par défaut : celui de Windows) avec le même code que l'enregistrement
 // (`WasapiMicrophone`), lit son niveau de crête et le rend 20 fois par seconde à `on_event`.
 // Rien n'est gardé : aucun son n'est écrit, chaque paquet est réduit à un nombre puis oublié.
 // Les objets COM de WASAPI restent sur le fil qui les a créés : le fil de la jauge ouvre, lit et
@@ -14,7 +14,7 @@ use serde::Serialize;
 use wasapi::initialize_mta;
 
 use super::microphone::WasapiMicrophone;
-use crate::features::recording::{Microphone, MicrophoneError, MicrophoneRead};
+use crate::features::recording::{Microphone, MicrophoneChoice, MicrophoneError, MicrophoneRead};
 
 /// 20 envois par seconde : assez fluide pour une voix, peu d'événements entre le cœur et la fenêtre.
 const LEVEL_INTERVAL: Duration = Duration::from_millis(50);
@@ -67,8 +67,18 @@ pub struct MicLevelMeter {
 }
 
 impl MicLevelMeter {
-    /// Démarre le fil de la jauge ; `on_event` est appelé depuis ce fil, au plus un événement après `stop`.
+    /// La jauge du micro par défaut de Windows (accueil).
     pub fn start<F>(on_event: F) -> Result<Self, String>
+    where
+        F: Fn(MicCheckEvent) + Send + 'static,
+    {
+        Self::start_for(MicrophoneChoice::Default, on_event)
+    }
+
+    /// Démarre le fil de la jauge sur ce micro ; `on_event` est appelé depuis ce fil, au plus un
+    /// événement après `stop`. Si le micro choisi manque, le micro par défaut le remplace (comme
+    /// à l'enregistrement).
+    pub fn start_for<F>(choice: MicrophoneChoice, on_event: F) -> Result<Self, String>
     where
         F: Fn(MicCheckEvent) + Send + 'static,
     {
@@ -76,7 +86,7 @@ impl MicLevelMeter {
         let thread_stop = Arc::clone(&stop);
         thread::Builder::new()
             .name("mic-level".to_string())
-            .spawn(move || run_meter(&Emitter::new(&on_event, &thread_stop)))
+            .spawn(move || run_meter(&choice, &Emitter::new(&on_event, &thread_stop)))
             .map_err(|error| format!("fil de la jauge du micro : {error}"))?;
         Ok(Self { stop })
     }
@@ -115,12 +125,12 @@ impl<'a> Emitter<'a> {
     }
 }
 
-fn run_meter(emitter: &Emitter) {
+fn run_meter(choice: &MicrophoneChoice, emitter: &Emitter) {
     if initialize_mta().is_err() {
         emitter.send(MicCheckEvent::NoMicrophone);
         return;
     }
-    match WasapiMicrophone::open() {
+    match WasapiMicrophone::open_choice(choice) {
         Ok(mut microphone) => {
             emitter.send(MicCheckEvent::Ready {
                 name: microphone.device_name().to_string(),

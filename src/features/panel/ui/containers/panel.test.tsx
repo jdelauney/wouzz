@@ -8,6 +8,7 @@ vi.mock("@/shared/lib/panel-api", () => ({
   fetchPanelPreset: vi.fn(() => Promise.resolve("Tutoriel")),
   fetchPanelSnapshot: vi.fn(),
   listenPanelState: vi.fn(),
+  listenMicLevel: vi.fn(() => Promise.resolve(() => {})),
   sendPanelAction: vi.fn(() => Promise.resolve()),
   closePanel: vi.fn(() => Promise.resolve()),
   quitFromPanel: vi.fn(() => Promise.resolve()),
@@ -34,7 +35,10 @@ const IDLE: PanelSnapshot = {
     { id: "usb-1", name: "Rode NT-USB" },
     { id: "cam-1", name: "Micro de la webcam" },
   ],
+  microphonesLoaded: true,
   microphoneId: null,
+  microphoneName: null,
+  microphoneMissing: false,
 };
 
 let pushState: (snapshot: PanelSnapshot) => void;
@@ -282,6 +286,43 @@ describe("Panel", () => {
     expect(
       screen.getByRole("combobox", { name: "Micro" }).textContent,
     ).toContain("Rode NT-USB");
+  });
+
+  it("sans aucun micro branché, la ligne « Micro » dit « Aucun micro trouvé »", async () => {
+    await showPanel(IDLE);
+    act(() => pushState({ ...IDLE, microphones: [] }));
+
+    expect(screen.getByText("Aucun micro trouvé")).toBeDefined();
+    expect(screen.queryByRole("combobox", { name: "Micro" })).toBeNull();
+  });
+
+  it("la liste vide pas encore lue n'annonce pas « Aucun micro trouvé »", async () => {
+    await showPanel(IDLE);
+    act(() =>
+      pushState({ ...IDLE, microphones: [], microphonesLoaded: false }),
+    );
+
+    expect(screen.queryByText("Aucun micro trouvé")).toBeNull();
+  });
+
+  it("un micro choisi puis débranché garde son nom, marqué « absent »", async () => {
+    await showPanel(IDLE);
+    act(() =>
+      pushState({
+        ...IDLE,
+        microphones: [{ id: "cam-1", name: "Micro de la webcam" }],
+        microphoneId: "usb-1",
+        microphoneName: "Rode NT-USB",
+        microphoneMissing: true,
+      }),
+    );
+
+    expect(
+      screen.getByRole("combobox", { name: "Micro" }).textContent,
+    ).toContain("Rode NT-USB (absent)");
+    expect(
+      screen.getByText(/micro par défaut de Windows sera utilisé/),
+    ).toBeDefined();
   });
 
   it("« au prochain enregistrement » n'apparaît que pendant un enregistrement", async () => {

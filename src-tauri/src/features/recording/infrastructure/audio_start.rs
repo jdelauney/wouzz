@@ -16,6 +16,8 @@ pub(super) struct AudioStart {
     pub(super) system_state: SystemSoundState,
     /// Le micro ne s'est pas ouvert alors que la voix était demandée : la voix muette le remplace.
     pub(super) voice_fallback: bool,
+    /// Le nom du micro choisi quand il manquait et que le micro par défaut a pris sa place.
+    pub(super) missing_microphone: Option<String>,
 }
 
 impl AudioStart {
@@ -27,6 +29,7 @@ impl AudioStart {
             link: None,
             system_state,
             voice_fallback: false,
+            missing_microphone: None,
         }
     }
 }
@@ -44,9 +47,14 @@ pub(super) fn open_audio(
     let system = with_system_sound
         .then(|| SystemSoundThread::open(Arc::clone(clock)).ok())
         .flatten();
+    let chosen_name = choice.entry().map(|entry| entry.name.clone());
     let microphone = is_voice_enabled
         .then(|| VoiceThread::open(Arc::clone(clock), choice).ok())
         .flatten();
+    let missing_microphone = microphone
+        .as_ref()
+        .filter(|voice| voice.is_chosen_missing())
+        .and(chosen_name);
     let voice_fallback = is_voice_enabled && microphone.is_none();
     let voice = pick_voice(clock, microphone, system.as_ref());
     let system_state = SystemSoundState::of(with_system_sound, system.is_some(), voice.is_some());
@@ -62,6 +70,7 @@ pub(super) fn open_audio(
         link: Some(link),
         system_state,
         voice_fallback,
+        missing_microphone,
     }
 }
 

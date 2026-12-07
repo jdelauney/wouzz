@@ -16,6 +16,7 @@ use crate::features::recording::infrastructure::microphone_list::{
 use crate::features::recording::infrastructure::screen_watch::ScreenWatch;
 use crate::features::recording::{MicrophoneOption, RecordingService, SystemSoundOption};
 use menu_items::{ID_QUIT, ID_TOGGLE_RECORDING, MenuItems};
+use panel_mic_watch::PanelMicWatch;
 use panel_placement::{PixelRect, panel_position};
 use panel_state::{AppPanelSink, PanelController};
 use panel_window::PANEL_WIDTH;
@@ -33,6 +34,7 @@ pub use panel_window::{PanelWindow, close_panel, panel_preset, panel_resize, qui
 
 mod menu_items;
 mod menu_protection;
+mod panel_mic_watch;
 mod panel_placement;
 mod panel_state;
 #[cfg(test)]
@@ -85,6 +87,8 @@ struct MenuControls<R: Runtime> {
     system_sound: SystemSoundOption,
     microphone: MicrophoneOption,
     microphone_list: Arc<dyn MicrophoneList>,
+    /// La jauge et la relecture de la liste, tant que le panneau est ouvert.
+    mic_watch: PanelMicWatch,
     captions: CaptionOption,
     captions_model: CaptionModelWindow,
     camera: CameraBubble,
@@ -106,6 +110,7 @@ pub fn start(app: &AppHandle, status: StartupStatus) -> tauri::Result<()> {
         system_sound: app.state::<SystemSoundOption>().inner().clone(),
         microphone: app.state::<MicrophoneOption>().inner().clone(),
         microphone_list: Arc::new(WasapiMicrophoneList),
+        mic_watch: PanelMicWatch::default(),
         captions: app.state::<CaptionOption>().inner().clone(),
         captions_model: app.state::<CaptionModelWindow>().inner().clone(),
         camera: app.state::<CameraBubble>().inner().clone(),

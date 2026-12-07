@@ -151,8 +151,8 @@ impl PanelWindow {
             self.remember_opened_screen();
             // L'état est à jour avant que le panneau n'apparaisse.
             super::panel_state::publish(&self.controls.app);
-            // La liste des micros se relit sur un fil à part et se republie à son arrivée.
-            super::panel_state::refresh_microphones(&self.controls.app);
+            // Jauge et liste des micros : sur un fil à part, tant que le panneau reste ouvert.
+            super::panel_state::start_microphone_watch(&self.controls.app);
             if let Err(reason) = self.show_above(&window, icon) {
                 log_failure(&reason);
             }
@@ -166,6 +166,8 @@ impl PanelWindow {
             .lock()
             .unwrap_or_else(PoisonError::into_inner) = Some(Instant::now());
         let _ = window.hide();
+        // Panneau caché : plus de jauge ni de relecture (le micro se ferme seul, sans attente ici).
+        super::panel_state::stop_microphone_watch(&self.controls.app);
     }
 
     fn was_hidden_just_now(&self) -> bool {
