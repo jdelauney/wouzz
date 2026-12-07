@@ -70,7 +70,7 @@ Le cœur Rust fait tout le travail lourd et garde toutes les données sur le PC.
 ├── src/                               fenêtres de contrôle (React)
 │   ├── app/                           une entrée par fenêtre : onboarding/, settings/, recording-bar/, finish/
 │   ├── features/<nom>/ui/             containers/, sections/, composites/, elements/
-│   ├── shared/ui/                     composants shadcn/ui (alias `@/shared/ui`)
+│   ├── shared/ui/                     composants shadcn/ui et éléments d'interface partagés (alias `@/shared/ui`)
 │   ├── shared/lib/                    appels au cœur (`invoke`), utilitaires partagés
 │   └── styles/theme.css               thème : nuances, rôles de `docs/design.md`, variables shadcn/Tailwind
 ├── public/                            fichiers servis tels quels (icônes)

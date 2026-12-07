@@ -136,7 +136,12 @@ export function MicSelect(props: MicSelectProps) {
       <MicDropdown
         labelId={labelId}
         describedBy={props.isRecording ? noteId : undefined}
-        options={props}
+        options={{
+          microphones: props.microphones,
+          isMissing: props.isMissing,
+          selectedId: props.selectedId,
+          selectedName: props.selectedName,
+        }}
         onChoose={props.onChoose}
       />
       {props.isMissing ? <MicNote>{MISSING_NOTE}</MicNote> : null}
