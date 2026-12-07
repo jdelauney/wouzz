@@ -60,7 +60,9 @@ use features::settings::infrastructure::mic_check as mic;
 use features::settings::infrastructure::onboarding_window::{
     finish_onboarding, onboarding_ready, quit_onboarding,
 };
-use features::tray::{MenuCaptureGuard, StartupStatus};
+use features::tray::{
+    MenuCaptureGuard, PanelWindow, StartupStatus, close_panel, panel_preset, quit_from_panel,
+};
 use features::zoom::LiveZoomState;
 use features::zoom::infrastructure::magnifier::Magnifier;
 use startup::{start_hotkey, start_inputs_and_overlay, start_menu_protection};
@@ -149,7 +151,9 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     manage_recording(app, &notifier, bubble.clone());
     // Le message d'erreur de la webcam est une fenêtre de contrôle : protégée de la capture.
     let controls = app.state::<ControlWindows>().inner().clone();
-    let warning = CameraWarningWindow::new(controls);
+    let warning = CameraWarningWindow::new(controls.clone());
+    // Le panneau de l'icône (clic gauche) : fenêtre de contrôle, protégée de la capture.
+    app.manage(PanelWindow::new(controls));
     app.manage(warning.clone());
     // Éteinte à chaque lancement : le menu de l'icône (créé plus bas) l'allume.
     let effects = app.state::<EffectsState>().inner().clone();
@@ -279,7 +283,10 @@ pub fn run() {
             report_camera_problem,
             camera_warning_problem,
             close_camera_warning,
-            open_camera_settings
+            open_camera_settings,
+            close_panel,
+            quit_from_panel,
+            panel_preset
         ])
         .setup(setup)
         .build(tauri::generate_context!())

@@ -128,7 +128,7 @@ Classes et patrons de conception : `PanelSnapshot` (valeur) · `PanelAction` (é
 
 > US terminée quand : un clic gauche sur l'icône ouvre au-dessus d'elle un panneau, préréglage actif en tête, qui pilote en direct effets, enregistrement, pause, frappe, son du PC, sous-titres et bulle caméra, se ferme d'un clic ailleurs, par Échap ou d'un second clic, et n'apparaît jamais dans la vidéo ; le clic droit garde un menu de secours.
 
-- [ ] **T45 – Ouvrir le panneau d'un clic gauche, au-dessus de l'icône, et le fermer** · US-027
+- [x] **T45 – Ouvrir le panneau d'un clic gauche, au-dessus de l'icône, et le fermer** · US-027
   - Objectif : clic gauche sur l'icône : le panneau s'ouvre au-dessus d'elle, entièrement visible, « Tutoriel » en tête, « Quitter » en bas ; il se ferme d'un clic ailleurs, par Échap ou d'un second clic sur l'icône ; il n'apparaît jamais dans la vidéo ; clic droit : menu de secours « Enregistrer » ou « Arrêter », « Quitter »
   - Dépend de : T44 (dernière US réalisée avant celle-ci), T31, T33, T36, T37 (cases du menu à reprendre)
   - Fichiers : à créer : `src-tauri/src/features/tray/panel_window.rs`, `src/app/panel/panel.tsx`, `src/features/panel/ui/containers/panel.tsx` · à modifier : `src-tauri/src/features/tray/mod.rs`, `src-tauri/src/features/tray/menu_items.rs`, `src-tauri/src/lib.rs`, `src-tauri/capabilities/default.json`, `src/main.tsx`
@@ -169,3 +169,4 @@ Classes et patrons de conception : `PanelSnapshot` (valeur) · `PanelAction` (é
 | Date | Tâche | Commit | Remarque (écart, limite connue, idée pour plus tard) |
 |---|---|---|---|
 | 2026-12-07 | — | — | plan validé ; avertissements gardés : T45 (8 fichiers), T46 (7), T47 (4) |
+| 2026-12-07 | T45 | feat(T45): ouvre le panneau d'un clic gauche sur l'icône | mode autonome · test reporté · rythme rapide · relecture de l'US à la fin ; écarts : créés en plus `panel_placement.rs` (calcul testable) et `panel-api.ts` (prévu en T46), modifié `control_windows.rs` (`wait_until_ready`), `menu_items.rs` intact ; choix à confirmer : le clic droit garde tout le menu (cases et pause) jusqu'à T47, panneau centré au-dessus de l'icône ou dessous si la barre des tâches est en haut, borné à la zone de travail de l'écran de l'icône, panneau préchargé caché au lancement (une WebView de plus en mémoire, prévu), hauteur fixe 200 pt à agrandir en T46/T47 ; limites : ouverture, fermeture et focus jamais essayés à l'écran, rectangle d'une icône du menu de débordement non garanti par Tauri ; 6 tests unitaires, suites vertes (lib 188, vitest 68) |

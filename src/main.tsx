@@ -9,6 +9,7 @@ import { CaptionsPromptWindow } from "@/app/captions-prompt/captions-prompt";
 import { FinishWindow } from "@/app/finish/finish";
 import { MicWarningWindow } from "@/app/mic-warning/mic-warning";
 import { OnboardingWindow } from "@/app/onboarding/onboarding";
+import { PanelWindow } from "@/app/panel/panel";
 import { CountdownWindow } from "@/app/recording-bar/countdown-window";
 import { RecordingBarWindow } from "@/app/recording-bar/recording-bar-window";
 import { FINISH_WINDOW_PREFIX } from "@/shared/lib/finish-api";
@@ -26,6 +27,7 @@ const CONTROL_SCREENS: Record<string, React.ComponentType> = {
   "caption-model": CaptionModelWindow,
   "captions-prompt": CaptionsPromptWindow,
   onboarding: OnboardingWindow,
+  panel: PanelWindow,
 };
 
 // Hors de Wouzz (page ouverte dans un navigateur), il n'y a pas de fenêtre Tauri : écran par défaut.

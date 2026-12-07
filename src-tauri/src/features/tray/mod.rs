@@ -1,5 +1,7 @@
-// Icône de Wouzz près de l'horloge et son menu : démarrer ou arrêter l'enregistrement, couper ou
-// réactiver les effets, quitter.
+// Icône de Wouzz près de l'horloge : le clic gauche ouvre le panneau (`panel_window`), le clic droit
+// ouvre le menu de secours : démarrer ou arrêter l'enregistrement, quitter.
+// Provisoire jusqu'à T47 : les cases du menu (effets, bulle caméra, frappe, son du PC, sous-titres)
+// y restent, le temps qu'elles passent au panneau.
 // Le menu ne connaît pas le calque : il ne touche qu'à l'état partagé des effets et à l'option
 // « Afficher aussi la frappe » (en mémoire seulement : décochée à chaque lancement).
 
@@ -20,13 +22,16 @@ use menu_items::{
 };
 use recording_actions::{quit_wouzz, run_recording_action};
 use tauri::menu::{Menu, MenuEvent};
-use tauri::tray::TrayIconBuilder;
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager, Runtime};
 
 pub use menu_protection::MenuCaptureGuard;
+pub use panel_window::{PanelWindow, close_panel, panel_preset, quit_from_panel};
 
 mod menu_items;
 mod menu_protection;
+mod panel_placement;
+mod panel_window;
 mod recording_actions;
 
 const TRAY_ID: &str = "wouzz";
@@ -105,7 +110,12 @@ pub fn start<R: Runtime>(app: &AppHandle<R>, status: StartupStatus) -> tauri::Re
         base_tooltip: tooltip(status),
         items,
     });
-    build_tray_icon(app, &menu, status)
+    build_tray_icon(app, &menu, status)?;
+    // Le panneau se charge caché dès maintenant : le premier clic l'ouvre sans attendre.
+    if let Some(panel) = app.try_state::<PanelWindow>() {
+        panel.preload();
+    }
+    Ok(())
 }
 
 fn build_tray_icon<R: Runtime>(
@@ -116,15 +126,34 @@ fn build_tray_icon<R: Runtime>(
     let mut builder = TrayIconBuilder::with_id(TRAY_ID)
         .tooltip(tooltip(status))
         .menu(menu)
+        // Le menu ne s'ouvre qu'au clic droit : le clic gauche ouvre le panneau.
+        .show_menu_on_left_click(false)
         .on_menu_event(|app, event| {
             let controls = app.state::<MenuControls<R>>();
             handle_menu_event(app, &event, &controls);
-        });
+        })
+        .on_tray_icon_event(|tray, event| open_panel_on_left_click(tray.app_handle(), &event));
     if let Some(icon) = app.default_window_icon() {
         builder = builder.icon(icon.clone());
     }
     builder.build(app)?;
     Ok(())
+}
+
+/// Clic gauche relâché sur l'icône : le panneau s'ouvre au-dessus d'elle (ou se ferme).
+fn open_panel_on_left_click<R: Runtime>(app: &AppHandle<R>, event: &TrayIconEvent) {
+    let TrayIconEvent::Click {
+        rect,
+        button: MouseButton::Left,
+        button_state: MouseButtonState::Up,
+        ..
+    } = event
+    else {
+        return;
+    };
+    if let Some(panel) = app.try_state::<PanelWindow>() {
+        panel.on_icon_click(panel_window::icon_rect(rect));
+    }
 }
 
 /// Les événements du menu arrivent l'un après l'autre sur le fil principal : deux choix rapides
@@ -262,6 +291,13 @@ fn apply_captions<R: Runtime>(app: &AppHandle<R>, controls: &MenuControls<R>, is
         .is_err()
     {
         eprintln!("Réglages : la case « Sous-titres » n'a pas pu être gardée");
+    }
+}
+
+/// « Quitter Wouzz » du panneau : le même chemin que l'entrée du menu (vidéo finalisée d'abord).
+fn quit_wouzz_from_panel<R: Runtime>(app: &AppHandle<R>) {
+    if let Some(controls) = app.try_state::<MenuControls<R>>() {
+        quit_wouzz(app, &controls.service);
     }
 }
 

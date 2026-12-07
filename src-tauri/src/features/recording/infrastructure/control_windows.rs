@@ -152,6 +152,11 @@ impl ControlWindows {
         Ok(window)
     }
 
+    /// Attend que la fenêtre ait chargé son contenu, sans la montrer (fenêtre préchargée cachée).
+    pub(crate) fn wait_until_ready(&self, label: &str) -> bool {
+        self.signals.wait(label, READY_TIMEOUT)
+    }
+
     /// Montre la fenêtre une fois son contenu chargé.
     pub(crate) fn show_when_ready(
         &self,
