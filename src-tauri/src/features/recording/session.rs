@@ -189,6 +189,11 @@ impl RecordingSession {
         Some(time.elapsed(Instant::now()))
     }
 
+    /// L'écran de la prise en cours (celui du compte à rebours de reprise) ; `None` hors enregistrement.
+    pub fn screen(&self) -> Option<ScreenTarget> {
+        self.capture.as_ref().map(|(_, screen)| *screen)
+    }
+
     /// Met l'enregistrement en pause : rien de ce qui suit n'entre dans la vidéo.
     pub fn pause(&mut self) -> Result<(), SessionError> {
         let paused = self.state.pause().map_err(|_| SessionError::NotRecording)?;

@@ -8,8 +8,8 @@ use crate::features::overlay::EffectsState;
 use crate::features::recording::infrastructure::screen_watch::ScreenWatch;
 use crate::features::recording::{RecordingService, SystemSoundOption};
 use menu_items::{
-    ID_QUIT, ID_TOGGLE_EFFECTS, ID_TOGGLE_RECORDING, ID_TOGGLE_SYSTEM_SOUND, ID_TOGGLE_TYPING,
-    MenuItems, system_sound_label, toggle_label,
+    ID_QUIT, ID_TOGGLE_EFFECTS, ID_TOGGLE_PAUSE, ID_TOGGLE_RECORDING, ID_TOGGLE_SYSTEM_SOUND,
+    ID_TOGGLE_TYPING, MenuItems, system_sound_label, toggle_label,
 };
 use recording_actions::{quit_wouzz, run_recording_action};
 use tauri::menu::{Menu, MenuEvent};
@@ -135,6 +135,7 @@ fn handle_menu_event<R: Runtime>(
                 .and_then(|watch| watch.working_screen());
             run_recording_action(app, move |service| service.toggle_on(screen));
         }
+        ID_TOGGLE_PAUSE => run_recording_action(app, RecordingService::toggle_pause),
         ID_QUIT => quit_wouzz(app, &controls.service),
         _ => {}
     }
@@ -173,9 +174,9 @@ pub fn pause_recording_from_bar<R: Runtime>(app: &AppHandle<R>) {
     run_recording_action(app, RecordingService::pause);
 }
 
-/// « Reprendre » de la barre d'enregistrement.
+/// « Reprendre » de la barre d'enregistrement : compte à rebours de 3 secondes, puis la reprise.
 pub fn resume_recording_from_bar<R: Runtime>(app: &AppHandle<R>) {
-    run_recording_action(app, RecordingService::resume);
+    run_recording_action(app, RecordingService::resume_after_countdown);
 }
 
 /// Ctrl + Maj + R : le même chemin que l'entrée du menu (même état, mêmes entrées et infobulle

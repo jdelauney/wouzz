@@ -40,6 +40,13 @@ impl SharedRecording {
             .is_ok_and(|session| session.state().is_recording())
     }
 
+    /// L'enregistrement est-il en pause ? (Reste vrai pendant le compte à rebours de reprise.)
+    pub fn is_paused(&self) -> bool {
+        self.0
+            .lock()
+            .is_ok_and(|session| session.state().is_paused())
+    }
+
     /// La capture s'est-elle arrêtée seule ? Sans attendre : pendant un démarrage ou un arrêt, la
     /// réponse est « non » (la mesure suivante répondra).
     pub fn has_capture_ended(&self) -> bool {

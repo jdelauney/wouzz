@@ -161,6 +161,9 @@ pub trait RecordingControls: Send + Sync {
     /// La barre passe en pause (`true`) ou reprend (`false`) ; `recorded` est la durée enregistrée à
     /// cet instant, d'où le chrono repart exactement. Sans effet par défaut.
     fn set_pause(&self, _is_paused: bool, _recorded: Duration) {}
+    /// Affiche « 3, 2, 1 » au centre de cet écran avant une reprise, et rend la main à la fin : la
+    /// vidéo est en pause pendant ce temps, rien du compte à rebours n'y entre. Sans effet par défaut.
+    fn run_resume_countdown(&self, _screen: ScreenTarget) {}
     /// L'arrêt commence : ouvre la fenêtre de fin de cette vidéo (« Finalisation… ») sur cet écran,
     /// sans attendre qu'elle s'affiche. Rend le numéro à donner à `video_finalized`. Par défaut,
     /// aucune fenêtre : une doublure de test n'en a pas.

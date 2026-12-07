@@ -15,6 +15,7 @@ use std::borrow::Cow;
 use std::path::Path;
 use std::sync::Arc;
 use std::thread;
+use std::time::Duration;
 
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, WebviewWindow, WindowEvent};
 use tauri_plugin_opener::OpenerExt;
@@ -177,6 +178,14 @@ impl RecordingControls for FinishWindows {
 
     fn set_system_sound(&self, is_recorded: bool) {
         self.controls.set_system_sound(is_recorded);
+    }
+
+    fn set_pause(&self, is_paused: bool, recorded: Duration) {
+        self.controls.set_pause(is_paused, recorded);
+    }
+
+    fn run_resume_countdown(&self, screen: ScreenTarget) {
+        self.controls.run_resume_countdown(screen);
     }
 
     /// L'ouverture d'une fenêtre se fait sur un fil à part : l'arrêt n'attend pas son affichage.

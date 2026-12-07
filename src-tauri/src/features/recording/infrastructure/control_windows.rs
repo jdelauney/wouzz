@@ -178,6 +178,16 @@ impl ControlWindows {
         self.show_when_ready(&window, COUNTDOWN_LABEL)
     }
 
+    /// Le « 3, 2, 1 » du démarrage et de la reprise : même fenêtre, même durée.
+    fn count_down(&self, monitor: &Monitor) {
+        match self.show_countdown(monitor) {
+            Ok(()) => thread::sleep(COUNTDOWN_DURATION),
+            // Sans compte à rebours visible, on ne fait pas attendre le créateur pour rien.
+            Err(reason) => log_failure(&reason),
+        }
+        self.destroy(COUNTDOWN_LABEL);
+    }
+
     fn destroy(&self, label: &str) {
         if let Some(window) = self.app.get_webview_window(label) {
             let _ = window.destroy();
@@ -218,12 +228,14 @@ impl RecordingControls for ControlWindows {
         if let Err(reason) = self.open_hidden(&BAR_WINDOW, &monitor) {
             log_failure(&reason);
         }
-        match self.show_countdown(&monitor) {
-            Ok(()) => thread::sleep(COUNTDOWN_DURATION),
-            // Sans compte à rebours visible, on ne fait pas attendre le créateur pour rien.
-            Err(reason) => log_failure(&reason),
+        self.count_down(&monitor);
+    }
+
+    fn run_resume_countdown(&self, screen: ScreenTarget) {
+        match self.target_monitor(screen) {
+            Some(monitor) => self.count_down(&monitor),
+            None => log_failure("aucun écran trouvé pour le compte à rebours de reprise"),
         }
-        self.destroy(COUNTDOWN_LABEL);
     }
 
     fn show_bar(&self) {

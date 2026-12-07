@@ -4,12 +4,15 @@ use tauri::menu::{CheckMenuItem, Menu, MenuItem};
 use tauri::{AppHandle, Runtime};
 
 pub(super) const ID_TOGGLE_RECORDING: &str = "toggle_recording";
+pub(super) const ID_TOGGLE_PAUSE: &str = "toggle_pause";
 pub(super) const ID_TOGGLE_EFFECTS: &str = "toggle_effects";
 pub(super) const ID_TOGGLE_TYPING: &str = "toggle_typing";
 pub(super) const ID_TOGGLE_SYSTEM_SOUND: &str = "toggle_system_sound";
 pub(super) const ID_QUIT: &str = "quit";
 const LABEL_START_RECORDING: &str = "Démarrer l'enregistrement";
 const LABEL_STOP_RECORDING: &str = "Arrêter l'enregistrement";
+const LABEL_PAUSE_RECORDING: &str = "Mettre en pause";
+const LABEL_RESUME_RECORDING: &str = "Reprendre";
 const LABEL_CUT_EFFECTS: &str = "Couper les effets";
 const LABEL_ENABLE_EFFECTS: &str = "Activer les effets";
 const LABEL_SYSTEM_SOUND: &str = "Son du PC";
@@ -49,9 +52,21 @@ pub(super) fn recording_label(is_recording: bool) -> &'static str {
     }
 }
 
-/// Les entrées du menu ; les quatre premières changent de libellé ou de case pendant la vie de l'app.
+/// Libellé de l'entrée de pause : « Reprendre » quand la prise est en pause (compte à rebours de
+/// reprise compris), « Mettre en pause » sinon.
+pub(super) fn pause_label(is_paused: bool) -> &'static str {
+    if is_paused {
+        LABEL_RESUME_RECORDING
+    } else {
+        LABEL_PAUSE_RECORDING
+    }
+}
+
+/// Les entrées du menu ; les premières changent de libellé ou de case pendant la vie de l'app.
 pub(super) struct MenuItems<R: Runtime> {
     pub record: MenuItem<R>,
+    /// Grisée hors enregistrement : il n'y a rien à mettre en pause.
+    pub pause: MenuItem<R>,
     pub effects: MenuItem<R>,
     pub typing: CheckMenuItem<R>,
     pub system_sound: CheckMenuItem<R>,
@@ -72,6 +87,13 @@ impl<R: Runtime> MenuItems<R> {
                 ID_TOGGLE_RECORDING,
                 LABEL_START_RECORDING,
                 true,
+                None::<&str>,
+            )?,
+            pause: MenuItem::with_id(
+                app,
+                ID_TOGGLE_PAUSE,
+                LABEL_PAUSE_RECORDING,
+                false,
                 None::<&str>,
             )?,
             effects: MenuItem::with_id(
@@ -113,6 +135,7 @@ impl<R: Runtime> MenuItems<R> {
             app,
             &[
                 &self.record,
+                &self.pause,
                 &self.effects,
                 &self.typing,
                 &self.typing_warning,
@@ -120,5 +143,16 @@ impl<R: Runtime> MenuItems<R> {
                 &self.quit,
             ],
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::pause_label;
+
+    #[test]
+    fn pause_entry_offers_resume_only_when_paused() {
+        assert_eq!(pause_label(false), "Mettre en pause");
+        assert_eq!(pause_label(true), "Reprendre");
     }
 }

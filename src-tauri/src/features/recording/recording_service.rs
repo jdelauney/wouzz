@@ -4,6 +4,7 @@
 // être appelé hors du fil de l'interface.
 
 use std::io;
+use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, mpsc};
 use std::thread;
 use std::time::Duration;
@@ -46,6 +47,8 @@ pub struct RecordingService {
     pub(super) capture_check_interval: Duration,
     /// Contrôle du micro avant le compte à rebours ; sans lui, la vidéo part toujours avec la voix.
     microphone_gate: Option<Arc<MicrophoneGate>>,
+    /// Un compte à rebours de reprise est en cours : un second « Reprendre » ne relance rien.
+    pub(super) is_resuming: Arc<AtomicBool>,
 }
 
 impl RecordingService {
@@ -60,6 +63,7 @@ impl RecordingService {
             notifier,
             capture_check_interval: CAPTURE_CHECK_INTERVAL,
             microphone_gate: None,
+            is_resuming: Arc::new(AtomicBool::new(false)),
         }
     }
 
