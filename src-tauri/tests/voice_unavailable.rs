@@ -134,7 +134,7 @@ fn voice_unavailable_from_the_start_says_so_and_keeps_the_video() {
     assert!(setup.notices.recv_timeout(QUIET).is_err());
 
     let stopped = setup.service.stop();
-    assert!(matches!(stopped, ToggleOutcome::Stopped));
+    assert!(matches!(stopped, ToggleOutcome::Stopped), "{stopped:?}");
     let video = setup.videos.join("Wouzz").join("2026-12-06 14-32.mp4");
     assert_eq!(fs::read(video).expect("vidéo gardée"), b"video finalisee");
     // La barre est barrée dès le départ, et le reste.

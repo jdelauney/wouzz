@@ -154,9 +154,9 @@ impl RecordingService {
 
     /// Arrête l'enregistrement s'il est en cours ; ne démarre jamais. Sert la barre d'enregistrement :
     /// un double clic sur « Arrêter » ne doit pas relancer une prise. Un démarrage ou un arrêt en
-    /// cours fait ignorer l'appui.
+    /// cours fait ignorer l'appui ; un simple coup d'œil d'une surveillance ne le fait pas.
     pub fn stop(&self) -> ToggleOutcome {
-        match self.shared.try_lock() {
+        match self.shared.try_lock_briefly() {
             Some(mut session) => self.stop_if_recording(&mut session),
             None => ToggleOutcome::Busy,
         }
