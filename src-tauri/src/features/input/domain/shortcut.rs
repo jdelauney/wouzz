@@ -3,10 +3,12 @@
 // fichier de réglages est contrôlé ici (liste blanche) : la page ne fait que répéter le message.
 
 use std::collections::BTreeMap;
-use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
 
 use serde::{Deserialize, Deserializer, Serialize};
+
+use super::reserved_shortcuts::is_reserved;
+
+pub use super::held_shortcut::HeldShortcut;
 
 const KEY_0: u32 = 0x30;
 const KEY_9: u32 = 0x39;
@@ -67,6 +69,8 @@ pub enum ShortcutError {
     KeyNotAllowed,
     /// Une lettre, un chiffre ou une touche F sans Ctrl ni Alt (hors F5 à F12 seule).
     NeedsCtrlOrAlt,
+    /// Une combinaison que Windows garde pour lui (Win + L, Alt + Tab, F12 seule…).
+    ReservedByWindows,
     /// Déjà attribué à une autre action de Wouzz.
     TakenBy(ShortcutAction),
 }
@@ -76,6 +80,7 @@ impl ShortcutError {
         match self {
             Self::KeyNotAllowed => "Cette touche ne peut pas servir de raccourci. Choisissez une lettre, un chiffre ou une touche F.".to_string(),
             Self::NeedsCtrlOrAlt => "Ajoutez Ctrl ou Alt à cette touche.".to_string(),
+            Self::ReservedByWindows => "Ce raccourci est réservé par Windows.".to_string(),
             Self::TakenBy(action) => {
                 format!("Ce raccourci est déjà pris par « {} ».", action.title())
             }
@@ -99,8 +104,12 @@ pub struct Shortcut {
 
 impl Shortcut {
     /// Le raccourci s'il est accepté : une lettre, un chiffre ou une touche F, avec au moins Ctrl ou Alt ;
-    /// ou une touche F5 à F12 seule. Échap, Entrée, Tab, Suppr et toute autre touche sont refusés.
+    /// ou une touche F5 à F12 seule, hors combinaisons réservées par Windows. Échap, Entrée, Tab, Suppr et toute autre touche sont refusés.
     pub fn checked(self) -> Result<Self, ShortcutError> {
+        // Les réservées d'abord : Win + L ou Alt + Tab doivent dire « réservé », pas « touche non permise ».
+        if is_reserved(self) {
+            return Err(ShortcutError::ReservedByWindows);
+        }
         if !is_allowed_key(self.key) {
             return Err(ShortcutError::KeyNotAllowed);
         }
@@ -128,24 +137,6 @@ impl Shortcut {
         }
         parts.push(key_name(self.key));
         parts.join(" + ")
-    }
-
-    fn to_bits(self) -> u64 {
-        u64::from(self.ctrl)
-            | u64::from(self.alt) << 1
-            | u64::from(self.shift) << 2
-            | u64::from(self.win) << 3
-            | u64::from(self.key) << 8
-    }
-
-    fn from_bits(bits: u64) -> Self {
-        Self {
-            ctrl: bits & 1 != 0,
-            alt: bits & 2 != 0,
-            shift: bits & 4 != 0,
-            win: bits & 8 != 0,
-            key: (bits >> 8) as u32,
-        }
     }
 }
 
@@ -210,6 +201,12 @@ impl ShortcutMap {
         Ok(next)
     }
 
+    /// « Rétablir » : la table avec le raccourci d'origine de l'action, ou le refus si une autre action de
+    /// Wouzz le porte maintenant (table inchangée).
+    pub fn restore(&self, action: ShortcutAction) -> Result<Self, ShortcutError> {
+        self.with(action, action.origin())
+    }
+
     /// Lecture sans confiance : chaque action est lue seule ; un raccourci absent, mal formé, refusé
     /// ou en double fait reprendre l'origine pour cette action, sans toucher aux autres.
     pub fn from_untrusted(value: &serde_json::Value) -> Self {
@@ -243,56 +240,5 @@ impl<'de> Deserialize<'de> for ShortcutMap {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let value = serde_json::Value::deserialize(deserializer)?;
         Ok(Self::from_untrusted(&value))
-    }
-}
-
-/// Le raccourci qu'on maintient (les annotations), lisible sans verrou par le calque à chaque image :
-/// la table change sur un autre fil que celui qui lit les touches.
-#[derive(Clone, Debug)]
-pub struct HeldShortcut(Arc<AtomicU64>);
-
-impl HeldShortcut {
-    pub fn new(shortcut: Shortcut) -> Self {
-        Self(Arc::new(AtomicU64::new(shortcut.to_bits())))
-    }
-
-    pub fn get(&self) -> Shortcut {
-        Shortcut::from_bits(self.0.load(Ordering::Relaxed))
-    }
-
-    pub fn set(&self, shortcut: Shortcut) {
-        self.0.store(shortcut.to_bits(), Ordering::Relaxed);
-    }
-}
-
-impl Default for HeldShortcut {
-    /// Avant la lecture des réglages : le raccourci d'origine des annotations.
-    fn default() -> Self {
-        Self::new(ShortcutAction::Annotate.origin())
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn bits_keep_every_modifier_and_the_key() {
-        let shortcut = Shortcut {
-            ctrl: true,
-            alt: true,
-            shift: false,
-            win: true,
-            key: 0x87,
-        };
-        assert_eq!(Shortcut::from_bits(shortcut.to_bits()), shortcut);
-    }
-
-    #[test]
-    fn held_shortcut_starts_on_the_annotation_origin() {
-        assert_eq!(
-            HeldShortcut::default().get(),
-            ShortcutAction::Annotate.origin()
-        );
     }
 }

@@ -15,6 +15,7 @@ import {
   beginShortcutCapture,
   endShortcutCapture,
   fetchShortcuts,
+  restoreShortcut,
   type ShortcutActionId,
   type ShortcutKeys,
   type ShortcutRow,
@@ -119,12 +120,22 @@ function useShortcutCapture(setRows: (rows: ShortcutRow[]) => void) {
       });
   };
 
+  const restore = (action: ShortcutActionId) => {
+    setProblem(null);
+    restoreShortcut(action)
+      .then(setRows)
+      .catch((error: unknown) => {
+        console.error("réglages : raccourci non rétabli", error);
+        setProblem({ action, message: messageOf(error) });
+      });
+  };
+
   // Quitter la rubrique en pleine capture : les raccourcis reviennent.
   // biome-ignore lint/correctness/useExhaustiveDependencies: nettoyage de fin de vie seulement.
   useEffect(() => stop, []);
 
   useCaptureKeys(capturing !== null, assign, stop);
-  return { capturing, problem, start };
+  return { capturing, problem, start, restore };
 }
 
 export function ShortcutsPane() {
@@ -143,6 +154,7 @@ export function ShortcutsPane() {
       capturing={capture.capturing}
       problem={capture.problem}
       onStart={capture.start}
+      onRestore={capture.restore}
     />
   );
 }

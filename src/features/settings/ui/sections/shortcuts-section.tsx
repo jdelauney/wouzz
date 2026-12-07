@@ -20,6 +20,7 @@ type ShortcutsSectionProps = {
   capturing: ShortcutActionId | null;
   problem: ShortcutProblem | null;
   onStart: (action: ShortcutActionId) => void;
+  onRestore: (action: ShortcutActionId) => void;
 };
 
 function ShortcutLine({
@@ -27,30 +28,44 @@ function ShortcutLine({
   isCapturing,
   problem,
   onStart,
+  onRestore,
 }: {
   row: ShortcutRow;
   isCapturing: boolean;
   problem: string | null;
   onStart: () => void;
+  onRestore: () => void;
 }) {
   return (
     <li className="flex flex-col gap-1">
       <div className={ROW_CLASSES}>
         <span>{row.title}</span>
-        <Button
-          type="button"
-          variant="outline"
-          onClick={onStart}
-          aria-label={
-            isCapturing
-              ? `${WAITING_TEXT} (${row.title})`
-              : `Enregistrer un raccourci : ${row.title}, actuellement ${row.label}`
-          }
-          aria-describedby={problem ? `${row.action}-problem` : undefined}
-          className={`${CAPSULE_CLASSES} ${isCapturing ? "border-(--accent) text-(--accent)" : ""}`}
-        >
-          {isCapturing ? WAITING_TEXT : row.label}
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={onStart}
+            aria-label={
+              isCapturing
+                ? `${WAITING_TEXT} (${row.title})`
+                : `Enregistrer un raccourci : ${row.title}, actuellement ${row.label}`
+            }
+            aria-describedby={problem ? `${row.action}-problem` : undefined}
+            className={`${CAPSULE_CLASSES} ${isCapturing ? "border-(--accent) text-(--accent)" : ""}`}
+          >
+            {isCapturing ? WAITING_TEXT : row.label}
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={onRestore}
+            disabled={row.isDefault || isCapturing}
+            aria-label={`Rétablir le raccourci d'origine : ${row.title}`}
+            className="h-(--cible) cursor-pointer rounded-full px-3 text-[0.8125rem]"
+          >
+            Rétablir
+          </Button>
+        </div>
       </div>
       {problem && (
         <p
@@ -70,6 +85,7 @@ export function ShortcutsSection({
   capturing,
   problem,
   onStart,
+  onRestore,
 }: ShortcutsSectionProps) {
   return (
     <div className="flex flex-col gap-3">
@@ -81,6 +97,7 @@ export function ShortcutsSection({
             isCapturing={capturing === row.action}
             problem={problem?.action === row.action ? problem.message : null}
             onStart={() => onStart(row.action)}
+            onRestore={() => onRestore(row.action)}
           />
         ))}
       </ul>

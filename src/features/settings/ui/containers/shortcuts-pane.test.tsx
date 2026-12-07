@@ -15,6 +15,7 @@ vi.mock("@/shared/lib/settings-api", () => ({
   beginShortcutCapture: vi.fn(),
   endShortcutCapture: vi.fn(),
   assignShortcut: vi.fn(),
+  restoreShortcut: vi.fn(),
 }));
 
 const ROWS: api.ShortcutRow[] = [
@@ -115,6 +116,49 @@ describe("ShortcutsPane", () => {
 
     expect(screen.getByText("Pressez votre raccourci…")).toBeDefined();
     expect(api.assignShortcut).not.toHaveBeenCalled();
+  });
+
+  it("Rétablir est désactivé à l'origine et ramène l'origine sinon", async () => {
+    const changed: api.ShortcutRow[] = [
+      ROWS[0],
+      { ...ROWS[1], label: "Ctrl + Alt + Z", isDefault: false },
+    ];
+    vi.mocked(api.fetchShortcuts).mockResolvedValue(changed);
+    vi.mocked(api.restoreShortcut).mockResolvedValue(ROWS);
+    render(<ShortcutsPane />);
+    const restoreZoom = await screen.findByRole("button", {
+      name: "Rétablir le raccourci d'origine : Zoom en direct",
+    });
+    const restoreRecord = screen.getByRole("button", {
+      name: "Rétablir le raccourci d'origine : Enregistrer ou arrêter",
+    });
+    expect((restoreRecord as HTMLButtonElement).disabled).toBe(true);
+
+    fireEvent.click(restoreZoom);
+
+    expect(await screen.findByText("Ctrl + Maj + G")).toBeDefined();
+    expect(api.restoreShortcut).toHaveBeenCalledWith("zoom");
+  });
+
+  it("Rétablir refusé montre le message et garde le raccourci actuel", async () => {
+    vi.mocked(api.fetchShortcuts).mockResolvedValue([
+      { ...ROWS[1], label: "Ctrl + Alt + Z", isDefault: false },
+    ]);
+    vi.mocked(api.restoreShortcut).mockRejectedValue(
+      "Ce raccourci est déjà pris par « Projecteur ».",
+    );
+    render(<ShortcutsPane />);
+
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "Rétablir le raccourci d'origine : Zoom en direct",
+      }),
+    );
+
+    expect(
+      await screen.findByText("Ce raccourci est déjà pris par « Projecteur »."),
+    ).toBeDefined();
+    expect(screen.getByText("Ctrl + Alt + Z")).toBeDefined();
   });
 
   it("quitter la rubrique en pleine capture repose les raccourcis", async () => {

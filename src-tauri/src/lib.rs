@@ -76,7 +76,8 @@ use features::settings::infrastructure::settings_window::{
     SettingsWindow, close_settings, settings_state,
 };
 use features::settings::infrastructure::shortcut_commands::{
-    assign_shortcut, begin_shortcut_capture, end_shortcut_capture, shortcut_label, shortcuts_view,
+    assign_shortcut, begin_shortcut_capture, end_shortcut_capture, restore_shortcut,
+    shortcut_label, shortcuts_view,
 };
 use features::settings::preset_live::LiveSettings;
 use features::settings::preset_service::PresetService;
@@ -380,6 +381,7 @@ pub fn run() {
             begin_shortcut_capture,
             end_shortcut_capture,
             assign_shortcut,
+            restore_shortcut,
             panel_choose_preset,
             commit_appearance,
             reset_section,

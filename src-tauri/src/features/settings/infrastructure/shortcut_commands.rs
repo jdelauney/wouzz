@@ -34,7 +34,7 @@ pub struct ShortcutRow {
     pub action: ShortcutAction,
     pub title: &'static str,
     pub label: String,
-    /// Le raccourci d'origine est en vigueur (utile au « Rétablir » de la tâche suivante).
+    /// Le raccourci d'origine est en vigueur : « Rétablir » n'a rien à faire.
     pub is_default: bool,
 }
 
@@ -113,6 +113,22 @@ pub async fn assign_shortcut(
     ensure_allowed(&window, &recording)?;
     // La pose attend le fil des raccourcis et l'écriture du fichier : hors du fil des commandes.
     tauri::async_runtime::spawn_blocking(move || assign(&app, action, shortcut))
+        .await
+        .map_err(|_| NOT_SET.to_string())?
+}
+
+/// « Rétablir » : ramène le raccourci d'origine de l'action. Même chemin que l'attribution : si l'origine est
+/// prise par une autre action de Wouzz (nommée) ou par une autre application, le message le dit et le
+/// raccourci actuel reste en vigueur.
+#[tauri::command]
+pub async fn restore_shortcut(
+    window: tauri::Window,
+    app: AppHandle,
+    action: ShortcutAction,
+    recording: State<'_, RecordingService>,
+) -> Result<Vec<ShortcutRow>, String> {
+    ensure_allowed(&window, &recording)?;
+    tauri::async_runtime::spawn_blocking(move || assign(&app, action, action.origin()))
         .await
         .map_err(|_| NOT_SET.to_string())?
 }

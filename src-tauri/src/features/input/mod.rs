@@ -10,7 +10,9 @@ pub use domain::typing_option::TypingOption;
 
 pub mod domain {
     pub mod field_state;
+    mod held_shortcut;
     pub mod key_display_rules;
+    pub mod reserved_shortcuts;
     pub mod shortcut;
     pub mod typing_option;
 }

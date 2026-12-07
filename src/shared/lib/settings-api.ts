@@ -286,6 +286,16 @@ export function assignShortcut(
   return invoke<ShortcutRow[]>("assign_shortcut", { action, shortcut });
 }
 
+/**
+ * « Rétablir » : ramène le raccourci d'origine de l'action. Rend la liste à jour, ou refuse avec un message en
+ * clair (l'origine est prise par une autre action ou une autre application) : le raccourci actuel est gardé.
+ */
+export function restoreShortcut(
+  action: ShortcutActionId,
+): Promise<ShortcutRow[]> {
+  return invoke<ShortcutRow[]>("restore_shortcut", { action });
+}
+
 /** Le raccourci en vigueur d'une action, écrit en clair : lu par toute fenêtre de Wouzz (barre, accueil). */
 export function fetchShortcutLabel(action: ShortcutActionId): Promise<string> {
   return invoke<string>("shortcut_label", { action });
