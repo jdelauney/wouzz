@@ -9,6 +9,8 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 use std::time::Duration;
 
@@ -42,6 +44,8 @@ pub enum SubtitledError {
     CannotEncode,
     /// Le fichier n'a pas pu s'écrire (disque plein, dossier refusé).
     CannotWrite,
+    /// Le créateur a annulé (bouton « Annuler » ou fenêtre de fin fermée).
+    Cancelled,
 }
 
 impl SubtitledError {
@@ -60,6 +64,23 @@ impl SubtitledError {
             Self::CannotWrite => {
                 "La version sous-titrée n'a pas pu être écrite (disque plein ?). La vidéo est intacte."
             }
+            Self::Cancelled => "Création de la version sous-titrée annulée. La vidéo est intacte.",
+        }
+    }
+}
+
+/// Ce qu'on donne à la création : de quoi demander l'arrêt, et où dire l'avancement (0 à 100).
+pub struct SubtitledControl {
+    pub cancel: Arc<AtomicBool>,
+    pub progress: Box<dyn FnMut(u8) + Send>,
+}
+
+impl SubtitledControl {
+    /// Sans suivi ni arrêt : pour un appelant qui n'en a pas besoin.
+    pub fn none() -> Self {
+        Self {
+            cancel: Arc::new(AtomicBool::new(false)),
+            progress: Box::new(|_| {}),
         }
     }
 }
@@ -67,10 +88,19 @@ impl SubtitledError {
 /// Crée `<nom> (sous-titres).mp4` à côté de `video`, avec le `.srt` qui est sur le disque. Rend le
 /// fichier créé.
 pub fn create_subtitled_video(video: &Path) -> Result<PathBuf, SubtitledError> {
+    create_subtitled_video_with(video, SubtitledControl::none())
+}
+
+/// Comme `create_subtitled_video`, avec l'avancement et l'arrêt. Annulée ou en échec, la création
+/// efface son fichier de travail : aucun fichier à moitié écrit, l'original n'est jamais touché.
+pub fn create_subtitled_video_with(
+    video: &Path,
+    mut control: SubtitledControl,
+) -> Result<PathBuf, SubtitledError> {
     let cues = read_cues(video)?;
     let (target, part) = target_and_part(video)?;
-    let burned = burn_into(video, &part, &cues);
-    let published = burned.and_then(|()| publish(&part, &target));
+    let burned = burn_into(video, &part, &cues, &mut control);
+    let published = burned.and_then(|()| publish(&part, &target, &control.cancel));
     if published.is_err() {
         let _ = fs::remove_file(&part);
     }
@@ -100,7 +130,12 @@ fn target_and_part(video: &Path) -> Result<(PathBuf, PathBuf), SubtitledError> {
     Ok((folder.join(name), part))
 }
 
-fn burn_into(video: &Path, part: &Path, cues: &[Cue]) -> Result<(), SubtitledError> {
+fn burn_into(
+    video: &Path,
+    part: &Path,
+    cues: &[Cue],
+    control: &mut SubtitledControl,
+) -> Result<(), SubtitledError> {
     let mut reader = VideoReader::open(video).map_err(|error| {
         log_failure(&format!("lecture : {}", error.0));
         SubtitledError::CannotRead
@@ -115,6 +150,8 @@ fn burn_into(video: &Path, part: &Path, cues: &[Cue]) -> Result<(), SubtitledErr
         painter: CaptionPainter::new(reader.size),
         cues,
         budget: MemoryBudget::start(),
+        duration: reader.duration,
+        control,
     };
     while let Some(decoded) = reader.read_next().map_err(|error| {
         log_failure(&format!("lecture : {}", error.0));
@@ -122,6 +159,7 @@ fn burn_into(video: &Path, part: &Path, cues: &[Cue]) -> Result<(), SubtitledErr
     })? {
         burner.handle(decoded)?;
     }
+    burner.check_not_cancelled()?;
     burner.encoder.finish().map_err(|error| {
         log_failure(&format!("fin du fichier : {error}"));
         SubtitledError::CannotWrite
@@ -134,10 +172,14 @@ struct Burner<'a> {
     painter: CaptionPainter,
     cues: &'a [Cue],
     budget: MemoryBudget,
+    /// Durée de la vidéo (centaines de nanosecondes) ; 0 si le fichier ne l'annonce pas.
+    duration: i64,
+    control: &'a mut SubtitledControl,
 }
 
 impl Burner<'_> {
     fn handle(&mut self, decoded: Decoded) -> Result<(), SubtitledError> {
+        self.check_not_cancelled()?;
         // Le décodage va plus vite que l'encodage : sans frein, les images attendraient en mémoire.
         if !self.budget.wait_for_room() {
             log_failure("l'encodeur ne suit plus");
@@ -148,6 +190,7 @@ impl Burner<'_> {
                 timestamp,
                 mut pixels,
             } => {
+                (self.control.progress)(percent_of(timestamp, self.duration));
                 self.burn(&mut pixels, timestamp);
                 self.encoder.send_frame_buffer(&pixels, timestamp)
             }
@@ -159,6 +202,13 @@ impl Burner<'_> {
         })
     }
 
+    fn check_not_cancelled(&self) -> Result<(), SubtitledError> {
+        if self.control.cancel.load(Ordering::Relaxed) {
+            return Err(SubtitledError::Cancelled);
+        }
+        Ok(())
+    }
+
     /// Écrit la réplique de cet instant, s'il y en a une.
     fn burn(&mut self, pixels: &mut [u8], timestamp: i64) {
         let milliseconds = timestamp / TICKS_PER_MILLISECOND;
@@ -168,8 +218,20 @@ impl Burner<'_> {
     }
 }
 
-/// Le fichier de travail devient la version sous-titrée, sans écraser personne.
-fn publish(part: &Path, target: &Path) -> Result<(), SubtitledError> {
+/// Où en est la lecture (0 à 99) : 100 n'est dit que par la fin de la création. Durée inconnue : 0.
+fn percent_of(timestamp: i64, duration: i64) -> u8 {
+    if duration <= 0 {
+        return 0;
+    }
+    (timestamp.max(0).saturating_mul(100) / duration).clamp(0, 99) as u8
+}
+
+/// Le fichier de travail devient la version sous-titrée, sans écraser personne. Annulée à la dernière
+/// seconde, elle ne publie rien.
+fn publish(part: &Path, target: &Path, cancel: &AtomicBool) -> Result<(), SubtitledError> {
+    if cancel.load(Ordering::Relaxed) {
+        return Err(SubtitledError::Cancelled);
+    }
     set_hidden(part, false);
     for attempt in 1..=RENAME_ATTEMPTS {
         match move_without_replacing(part, target) {

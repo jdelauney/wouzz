@@ -2,11 +2,11 @@
 // « Renommer », « Afficher dans le dossier », « Fermer », et la hauteur de sa carte. La page ne donne
 // jamais de chemin : le cœur connaît la vidéo, et reconnaît la fenêtre à son nom (`finish-<n>`).
 
-use tauri::{LogicalSize, State};
+use tauri::{Emitter, LogicalSize, State};
 
-use super::finish_window::{FINISH_WIDTH, FinishWindows, video_id_of};
+use super::finish_window::{EVENT_SUBTITLED_PROGRESS, FINISH_WIDTH, FinishWindows, video_id_of};
 use crate::features::captions::infrastructure::subtitled_video::{
-    SubtitledError, create_subtitled_video as create_video_with_captions,
+    SubtitledControl, SubtitledError, create_subtitled_video_with,
 };
 use crate::features::captions::jobs::CaptionStatus;
 use crate::features::recording::finish::{VideoFolder, VideoView};
@@ -63,8 +63,9 @@ pub async fn open_finished_video(
 }
 
 /// « Créer une version sous-titrée » : `<nom> (sous-titres).mp4` à côté de la vidéo, avec le `.srt` qui
-/// est sur le disque. Rend la main une fois le fichier créé, ou avec un message pour le créateur. Le
-/// travail est long : il tourne sur un fil à part, la fenêtre reste libre.
+/// est sur le disque. Rend la main une fois le fichier créé, ou avec un message pour le créateur
+/// (annulée, fenêtre fermée, échec). L'avancement part vers la fenêtre à chaque pourcent. Le travail
+/// est long : il tourne sur un fil à part, la fenêtre reste libre.
 #[tauri::command]
 pub async fn create_subtitled_video(
     window: tauri::Window,
@@ -76,16 +77,34 @@ pub async fn create_subtitled_video(
         .current_path(id)
         .filter(|path| finish.desk.is_ready(id) && path.is_file())
         .ok_or("La vidéo est introuvable : Wouzz ne peut pas créer sa version sous-titrée.")?;
-    if !finish.subtitled.begin(id) {
-        return Err("La version sous-titrée est déjà créée ou en cours de création.".to_string());
-    }
-    let created = tauri::async_runtime::spawn_blocking(move || create_video_with_captions(&video))
-        .await
-        .unwrap_or(Err(SubtitledError::CannotEncode));
+    let cancel = finish
+        .subtitled
+        .begin(id)
+        .ok_or("La version sous-titrée est déjà créée ou en cours de création.")?;
+    let versions = finish.subtitled.clone();
+    let progress = Box::new(move |percent| {
+        if versions.progress(id, percent) {
+            let _ = window.emit_to(window.label(), EVENT_SUBTITLED_PROGRESS, percent);
+        }
+    });
+    let control = SubtitledControl { cancel, progress };
+    let created =
+        tauri::async_runtime::spawn_blocking(move || create_subtitled_video_with(&video, control))
+            .await
+            .unwrap_or(Err(SubtitledError::CannotEncode));
     finish.subtitled.finish(id, created.as_ref().ok().cloned());
     created
         .map(|_| ())
         .map_err(|error| error.message().to_string())
+}
+
+/// « Annuler » la création de la version sous-titrée : elle s'arrête, son fichier de travail est
+/// effacé, la vidéo reste intacte. La page ne désigne rien : le cœur retrouve la fenêtre.
+#[tauri::command]
+pub fn cancel_subtitled_video(window: tauri::Window, finish: State<'_, FinishWindows>) {
+    if let Some(id) = video_id(&window) {
+        finish.subtitled.cancel(id);
+    }
 }
 
 /// « Ouvrir » la version sous-titrée créée depuis cette fenêtre, dans le lecteur par défaut.

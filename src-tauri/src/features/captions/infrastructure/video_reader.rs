@@ -13,7 +13,8 @@ use windows::Win32::Media::MediaFoundation::{
     IMFAttributes, IMFMediaType, IMFSample, IMFSourceReader, MF_MT_AUDIO_AVG_BYTES_PER_SECOND,
     MF_MT_AUDIO_BITS_PER_SAMPLE, MF_MT_AUDIO_BLOCK_ALIGNMENT, MF_MT_AUDIO_NUM_CHANNELS,
     MF_MT_AUDIO_SAMPLES_PER_SECOND, MF_MT_DEFAULT_STRIDE, MF_MT_FRAME_SIZE, MF_MT_MAJOR_TYPE,
-    MF_MT_SUBTYPE, MF_SOURCE_READER_ANY_STREAM, MF_SOURCE_READER_ENABLE_VIDEO_PROCESSING,
+    MF_MT_SUBTYPE, MF_PD_DURATION, MF_SOURCE_READER_ANY_STREAM,
+    MF_SOURCE_READER_ENABLE_VIDEO_PROCESSING, MF_SOURCE_READER_MEDIASOURCE,
     MF_SOURCE_READERF_ENDOFSTREAM, MFAudioFormat_PCM, MFCreateAttributes, MFCreateMediaType,
     MFCreateSourceReaderFromURL, MFMediaType_Audio, MFMediaType_Video, MFVideoFormat_RGB32,
 };
@@ -55,6 +56,8 @@ pub struct VideoReader {
     reader: IMFSourceReader,
     streams: Streams,
     pub size: VideoSize,
+    /// Durée de la vidéo en centaines de nanosecondes ; 0 si le fichier ne l'annonce pas.
+    pub duration: i64,
     /// Octets d'une ligne d'image dans la mémoire de Media Foundation (valeur absolue du pas).
     pitch: usize,
     is_bottom_up: bool,
@@ -79,10 +82,12 @@ impl VideoReader {
             }
         }
         let (size, pitch, is_bottom_up) = video_geometry(&reader, streams.video)?;
+        let duration = duration_of(&reader);
         Ok(Self {
             reader,
             streams,
             size,
+            duration,
             pitch,
             is_bottom_up,
             ended_streams: 0,
@@ -223,6 +228,18 @@ fn pcm_type() -> Result<IMFMediaType, ReadError> {
         )?;
         Ok(media_type)
     }
+}
+
+/// La durée annoncée par le fichier ; 0 si elle manque (l'avancement reste alors à 0 %).
+fn duration_of(reader: &IMFSourceReader) -> i64 {
+    // SAFETY : appel COM sur un lecteur valide ; la valeur rendue est possédée par ce code.
+    let value = unsafe {
+        reader.GetPresentationAttribute(MF_SOURCE_READER_MEDIASOURCE.0 as u32, &MF_PD_DURATION)
+    };
+    value
+        .ok()
+        .and_then(|duration| u64::try_from(&duration).ok())
+        .map_or(0, |ticks| i64::try_from(ticks).unwrap_or(0))
 }
 
 /// Taille de l'image, octets par ligne, et sens des lignes, d'après le type réellement négocié.

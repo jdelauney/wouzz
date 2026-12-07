@@ -1,6 +1,8 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import {
+  cancelSubtitledVideo,
   createSubtitledVideo,
+  listenSubtitledProgress,
   openSubtitledVideo,
 } from "@/shared/lib/finish-api";
 import type { SubtitledVersion } from "../composites/subtitled-version";
@@ -8,6 +10,7 @@ import type { SubtitledVersion } from "../composites/subtitled-version";
 export interface SubtitledVersionController {
   version: SubtitledVersion;
   create: () => void;
+  cancel: () => void;
   open: () => void;
 }
 
@@ -18,18 +21,46 @@ function messageOf(error: unknown): string {
     : "La version sous-titrée n'a pas pu être créée. La vidéo est intacte.";
 }
 
-// Crée la version sous-titrée (une seule fois à la fois) puis l'ouvre. Le cœur garde le chemin du
-// fichier : la fenêtre ne le connaît pas.
+// Crée la version sous-titrée (une seule fois à la fois) en suivant son avancement, puis l'ouvre. Le
+// cœur garde le chemin du fichier : la fenêtre ne le connaît pas. L'écoute se pose avant le départ :
+// un avancement annoncé tout de suite n'est pas manqué.
 export function useSubtitledVersion(): SubtitledVersionController {
   const [version, setVersion] = useState<SubtitledVersion>({ kind: "idle" });
+  const isCancelling = useRef(false);
 
   const create = useCallback(() => {
-    setVersion({ kind: "creating" });
-    createSubtitledVideo()
-      .then(() => setVersion({ kind: "created", openError: null }))
-      .catch((error) =>
-        setVersion({ kind: "failed", message: messageOf(error) }),
+    isCancelling.current = false;
+    setVersion({ kind: "creating", percent: 0 });
+    // Un avancement qui arrive après la fin n'efface pas le résultat.
+    listenSubtitledProgress((percent) =>
+      setVersion((now) =>
+        now.kind === "creating" ? { kind: "creating", percent } : now,
+      ),
+    )
+      .catch((error) => {
+        console.error("fenêtre de fin : avancement illisible", error);
+        return () => {};
+      })
+      .then((stopListening) =>
+        createSubtitledVideo()
+          .then(() => setVersion({ kind: "created", openError: null }))
+          .catch((error) =>
+            // Annulée par le créateur : le refus du cœur n'est pas un échec à montrer en rouge.
+            setVersion(
+              isCancelling.current
+                ? { kind: "cancelled" }
+                : { kind: "failed", message: messageOf(error) },
+            ),
+          )
+          .finally(stopListening),
       );
+  }, []);
+
+  const cancel = useCallback(() => {
+    isCancelling.current = true;
+    cancelSubtitledVideo().catch((error) => {
+      console.error("fenêtre de fin : annulation impossible", error);
+    });
   }, []);
 
   const open = useCallback(() => {
@@ -38,5 +69,5 @@ export function useSubtitledVersion(): SubtitledVersionController {
     );
   }, []);
 
-  return { version, create, open };
+  return { version, create, cancel, open };
 }

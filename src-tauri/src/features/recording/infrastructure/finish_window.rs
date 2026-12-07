@@ -34,6 +34,8 @@ pub(super) const FINISH_PREFIX: &str = "finish-";
 pub const EVENT_VIDEO_READY: &str = "video-ready";
 /// Événement envoyé à la fenêtre quand l'état des sous-titres de sa vidéo change.
 pub const EVENT_CAPTIONS: &str = "captions-changed";
+/// L'avancement de la version sous-titrée (0 à 100), annoncé à la fenêtre qui la crée.
+pub const EVENT_SUBTITLED_PROGRESS: &str = "subtitled-progress";
 
 // La fenêtre épouse la carte de la maquette : 30 rem (480 px) de large, sans marge transparente (une
 // marge bloquerait les clics sur ce qu'elle recouvre). La hauteur de départ contient l'état le plus

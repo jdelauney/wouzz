@@ -37,8 +37,8 @@ use features::recording::infrastructure::capture_protection::warn_if_lifted;
 use features::recording::infrastructure::control_windows::{ControlWindows, window_ready};
 use features::recording::infrastructure::disk_space::{VolumeDiskSpace, configured_limits};
 use features::recording::infrastructure::finish_commands::{
-    cancel_captions, close_finish, create_subtitled_video, finish_captions, finish_video,
-    fit_finish_window, open_finished_video, open_subtitled_video, open_videos_folder,
+    cancel_captions, cancel_subtitled_video, close_finish, create_subtitled_video, finish_captions,
+    finish_video, fit_finish_window, open_finished_video, open_subtitled_video, open_videos_folder,
     rename_finished_video, reveal_finished_video,
 };
 use features::recording::infrastructure::finish_window::FinishWindows;
@@ -243,6 +243,7 @@ pub fn run() {
             finish_captions,
             cancel_captions,
             create_subtitled_video,
+            cancel_subtitled_video,
             open_subtitled_video,
             open_finished_video,
             rename_finished_video,

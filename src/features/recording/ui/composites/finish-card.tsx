@@ -31,6 +31,7 @@ interface FinishCardProps {
   /** Où en est la version sous-titrée de la vidéo. */
   subtitled: SubtitledVersion;
   onCreateSubtitled: () => void;
+  onCancelSubtitled: () => void;
   onOpenSubtitled: () => void;
   onOpen: () => void;
   onReveal: () => void;
@@ -52,6 +53,7 @@ export function FinishCard({
   onCancelCaptions,
   subtitled,
   onCreateSubtitled,
+  onCancelSubtitled,
   onOpenSubtitled,
   onOpen,
   onReveal,
@@ -98,7 +100,7 @@ export function FinishCard({
           onCreateSubtitled={onCreateSubtitled}
           onOpenSubtitled={onOpenSubtitled}
         />
-        <SubtitledNotice version={subtitled} />
+        <SubtitledNotice version={subtitled} onCancel={onCancelSubtitled} />
         {message !== null && !isMissing && <ActionError message={message} />}
         <CloseAction onClose={onClose} />
       </div>

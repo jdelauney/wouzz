@@ -136,36 +136,60 @@ function TranscribingNotice({ percent, onCancel }: TranscribingNoticeProps) {
 
 interface SubtitledNoticeProps {
   version: SubtitledVersion;
+  onCancel: () => void;
 }
 
-// La version sous-titrée sous les sous-titres : la création en cours, puis le résultat (ou le refus du
-// cœur, en rouge, avec sa piste). La vidéo d'origine reste intacte dans tous les cas.
-export function SubtitledNotice({ version }: SubtitledNoticeProps) {
+// La version sous-titrée sous les sous-titres : « Version sous-titrée… 45 % » avec « Annuler », puis le
+// résultat (ou le refus du cœur, en rouge, avec sa piste). La vidéo d'origine reste intacte dans tous les cas.
+export function SubtitledNotice({ version, onCancel }: SubtitledNoticeProps) {
   switch (version.kind) {
     case "creating":
-      return (
-        <p
-          role="status"
-          className="mt-4 flex items-center gap-3 rounded-(--rayon-controle) bg-(--surface-relevee) px-4 py-3"
-        >
-          <span
-            aria-hidden="true"
-            className="size-5 shrink-0 rounded-full border-2 border-(--filet) border-t-(--accent) [animation:finish-spin_800ms_linear_infinite]"
-          />
-          Version sous-titrée en cours de création…
-        </p>
-      );
+      return <CreatingNotice percent={version.percent} onCancel={onCancel} />;
     case "created":
       return version.openError === null ? (
         <CaptionsResult text="Version sous-titrée créée" hasCheck />
       ) : (
         <CaptionsResult text={version.openError} isProblem />
       );
+    case "cancelled":
+      return (
+        <CaptionsResult text="Création de la version sous-titrée annulée. La vidéo est intacte." />
+      );
     case "failed":
       return <CaptionsResult text={version.message} isProblem />;
     default:
       return null;
   }
+}
+
+interface CreatingNoticeProps {
+  percent: number;
+  onCancel: () => void;
+}
+
+// Comme la transcription : une barre de progression sans annonce à chaque pourcent, et « Annuler ».
+function CreatingNotice({ percent, onCancel }: CreatingNoticeProps) {
+  return (
+    <div className="mt-4 flex items-center gap-3 rounded-(--rayon-controle) bg-(--surface-relevee) py-2 pr-2 pl-4">
+      <span
+        aria-hidden="true"
+        className="size-5 shrink-0 rounded-full border-2 border-(--filet) border-t-(--accent) [animation:finish-spin_800ms_linear_infinite]"
+      />
+      <p
+        role="progressbar"
+        aria-label="Version sous-titrée"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={percent}
+        className="flex-1 text-base text-(--texte)"
+      >
+        Version sous-titrée… {percent} %
+      </p>
+      <FinishButton variant="secondary" onClick={onCancel}>
+        Annuler
+      </FinishButton>
+    </div>
+  );
 }
 
 interface CaptionsResultProps {

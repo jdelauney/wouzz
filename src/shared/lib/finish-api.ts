@@ -36,6 +36,7 @@ export type CaptionStatus =
 // Noms des événements envoyés par le cœur (voir `finish_window.rs`) : fichier fermé, sous-titres.
 const VIDEO_READY_EVENT = "video-ready";
 const CAPTIONS_EVENT = "captions-changed";
+const SUBTITLED_PROGRESS_EVENT = "subtitled-progress";
 
 /** La vidéo de cette fenêtre ; `null` si le cœur ne la connaît pas (fenêtre ouverte à tort). */
 export function fetchFinishedVideo(): Promise<FinishedVideo | null> {
@@ -78,6 +79,21 @@ export function cancelCaptions(): Promise<void> {
  */
 export function createSubtitledVideo(): Promise<void> {
   return invoke<void>("create_subtitled_video");
+}
+
+/** Écoute l'avancement de la création de la version sous-titrée (0 à 100), sur cette fenêtre seulement. */
+export function listenSubtitledProgress(
+  onChange: (percent: number) => void,
+): Promise<() => void> {
+  return getCurrentWebviewWindow().listen<number>(
+    SUBTITLED_PROGRESS_EVENT,
+    (event) => onChange(event.payload),
+  );
+}
+
+/** « Annuler » la création : le cœur l'arrête et efface le fichier de travail ; la vidéo reste intacte. */
+export function cancelSubtitledVideo(): Promise<void> {
+  return invoke<void>("cancel_subtitled_video");
 }
 
 /** « Ouvrir » la version sous-titrée créée depuis cette fenêtre, dans le lecteur par défaut. */
