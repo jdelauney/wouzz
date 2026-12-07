@@ -240,7 +240,7 @@ fn toggle_captions<R: Runtime>(app: &AppHandle<R>, controls: &MenuControls<R>) {
     // La fenêtre bloque le fil qui l'ouvre (WebView2) : elle s'ouvre sur un fil à part.
     let app = app.clone();
     std::thread::spawn(move || {
-        // Le menu n'a pas de fin à abandonner : le drapeau reste levé.
+        // Le menu n'a pas de fin à abandonner : le drapeau reste baissé, rien ne l'abandonne.
         if !model.ask(ModelOrigin::Checkbox, &AtomicBool::new(false)) {
             return;
         }

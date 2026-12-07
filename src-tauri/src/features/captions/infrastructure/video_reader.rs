@@ -21,8 +21,8 @@ use self::media_types::{major_type, pcm_type, rgb32_type, video_geometry};
 use super::media_session::MediaSession;
 use crate::features::recording::domain::video_format::VideoSize;
 
-// Les types de média sont dans leur propre fichier, à côté de celui-ci. Déclaré ici : le module
-// `captions` (qui liste les fichiers d'infrastructure) est hors de ce lot.
+// Les types de média sont dans leur propre fichier, à côté de celui-ci. Déclaré ici : `media_types`
+// est un sous-module propre au lecteur (il utilise `BYTES_PER_PIXEL` et `ReadError` du lecteur).
 #[path = "media_types.rs"]
 mod media_types;
 
@@ -65,7 +65,7 @@ pub struct VideoReader {
     /// Les images sont lues (sinon seul le son l'est, sans décoder l'image).
     with_images: bool,
     ended_streams: usize,
-    // Dernier champ : Media Foundation s'arrête après la fermeture du lecteur.
+    // Dernier champ : la fermeture du lecteur rend COM du fil ; Media Foundation, lui, reste démarré.
     _session: MediaSession,
 }
 

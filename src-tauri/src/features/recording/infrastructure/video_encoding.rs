@@ -48,7 +48,8 @@ impl AudioSink for EncoderSink {
 }
 
 /// Une seule création d'encodeur à la fois dans le processus : plusieurs créations ensemble ont donné
-/// `MF_E_TRANSFORM_TYPE_NOT_SET` (échec intermittent des tests et de la version sous-titrée).
+/// `MF_E_TRANSFORM_TYPE_NOT_SET` (`0xC00D6D60`, échec intermittent des tests et de la version sous-titrée).
+/// Cause supposée, non démontrée (voir `media_session.rs`) ; ce verrou est la protection principale.
 static CREATION: Mutex<()> = Mutex::new(());
 
 /// Crée l'encodeur, avec la piste de voix si `with_voice` ; sans voix, la piste est désactivée.

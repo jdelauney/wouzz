@@ -1,7 +1,10 @@
 // Une session Media Foundation pour le fil qui lit une vidéo : COM initialisé pour ce fil, et Media
 // Foundation démarré pour tout le processus. Media Foundation et le MTA sont partagés avec l'encodeur de
-// `windows-capture`, qui travaille sur d'autres fils : leur arrêt (`MFShutdown`, fin du dernier fil MTA)
-// fait par une lecture pendant qu'un encodeur se crée peut casser cet encodeur. Aucun `MFShutdown` ici.
+// `windows-capture`, qui travaille sur d'autres fils. Un arrêt (`MFShutdown`, fin du dernier fil MTA)
+// fait par une lecture pendant qu'un encodeur se crée pourrait être la cause de l'échec `0xC00D6D60` :
+// cause supposée, non démontrée. L'encodeur passe par le MediaTranscoder de WinRT, et MFStartup et
+// MFShutdown sont comptés. Le verrou autour de `VideoEncoder::new` (`CREATION`) est la protection
+// principale ; MFStartup reste fait une fois par processus, par précaution. Aucun `MFShutdown` ici.
 
 use std::sync::OnceLock;
 
