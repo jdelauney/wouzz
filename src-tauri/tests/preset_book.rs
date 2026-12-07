@@ -439,3 +439,151 @@ fn existing_active_preset_is_kept_at_launch() {
         "Formation en salle"
     );
 }
+
+// US-017-3 – Renommer en un nom pris est refusé et l'ancien nom reste ; renommer l'actif le garde actif
+#[test]
+fn rename_is_refused_when_the_name_is_taken_and_keeps_the_active_preset() {
+    let folder = TempFolder::new();
+    let settings = folder.service();
+    let presets = service_in(&folder);
+    presets
+        .create("Formation en salle", content())
+        .expect("création");
+    presets.create("Atelier", content()).expect("création");
+    presets.choose("Formation en salle", &settings, &live_tutorial(), true);
+
+    assert_eq!(
+        presets.rename("Formation en salle", "  ATELIER ", &settings),
+        refused(PresetError::NameTaken)
+    );
+    assert_eq!(
+        presets.rename("Formation en salle", "tutoriel", &settings),
+        refused(PresetError::NameTaken)
+    );
+    assert_eq!(
+        presets.rename("Formation en salle", "   ", &settings),
+        refused(PresetError::EmptyName)
+    );
+    assert_eq!(
+        presets.rename("Disparu", "Autre", &settings),
+        refused(PresetError::NotFound)
+    );
+    assert_eq!(
+        presets.names(),
+        vec!["Tutoriel", "Formation en salle", "Atelier"]
+    );
+    assert_eq!(settings.active_preset_name(), "Formation en salle");
+
+    // Seules les majuscules changent : c'est le même préréglage, pas un nom pris.
+    presets
+        .rename("Atelier", "atelier", &settings)
+        .expect("majuscules");
+    // Le préréglage actif renommé reste actif, sous son nouveau nom, aussi dans settings.json.
+    presets
+        .rename("Formation en salle", "  Formation ", &settings)
+        .expect("renommage");
+
+    assert_eq!(presets.names(), vec!["Tutoriel", "Formation", "atelier"]);
+    assert_eq!(settings.active_preset_name(), "Formation");
+    assert_eq!(folder.service().active_preset_name(), "Formation");
+    assert_eq!(service_in(&folder).content_of("Formation"), Some(content()));
+    assert_eq!(service_in(&folder).content_of("Formation en salle"), None);
+}
+
+// US-017-3 – Supprimer l'actif rend « Tutoriel » actif, sans « modifié » ; supprimer un autre ne change rien
+#[test]
+fn deleting_the_active_preset_gives_tutorial_back() {
+    let folder = TempFolder::new();
+    let settings = folder.service();
+    let presets = service_in(&folder);
+    presets
+        .create("Formation en salle", content())
+        .expect("création");
+    presets.create("Atelier", content()).expect("création");
+    let live = live_tutorial();
+    presets.choose("Formation en salle", &settings, &live, true);
+
+    assert_eq!(presets.delete("Atelier", &settings), Ok(false));
+    assert_eq!(settings.active_preset_name(), "Formation en salle");
+
+    // Le cœur dit que l'actif a disparu ; l'appelant choisit alors « Tutoriel ».
+    assert_eq!(presets.delete("Formation en salle", &settings), Ok(true));
+    presets.choose("Tutoriel", &settings, &live, true);
+
+    assert_eq!(presets.names(), vec!["Tutoriel"]);
+    assert_eq!(settings.active_preset_name(), "Tutoriel");
+    assert_eq!(live.read(), Preset::tutorial().content());
+    assert!(!presets.is_modified(&live));
+    assert_eq!(folder.service().active_preset_name(), "Tutoriel");
+    assert!(
+        service_in(&folder)
+            .content_of("Formation en salle")
+            .is_none()
+    );
+    assert_eq!(
+        presets.delete("Formation en salle", &settings),
+        refused_with(PresetError::NotFound)
+    );
+}
+
+// US-017-3 – « Tutoriel » ne se renomme ni ne se supprime ; rien n'est écrit
+#[test]
+fn tutorial_can_neither_be_renamed_nor_deleted() {
+    let folder = TempFolder::new();
+    let settings = folder.service();
+    let presets = service_in(&folder);
+
+    assert_eq!(
+        presets.rename("Tutoriel", "Autre", &settings),
+        refused(PresetError::Protected)
+    );
+    assert_eq!(
+        presets.delete("Tutoriel", &settings),
+        refused_with(PresetError::Protected)
+    );
+    assert_eq!(presets.names(), vec!["Tutoriel"]);
+    assert_eq!(settings.active_preset_name(), "Tutoriel");
+    assert!(!presets_file(&folder).exists());
+}
+
+/// Une doublure qui garde une liste d'un préréglage mais dont l'écriture échoue toujours.
+struct FullDiskWithOnePreset;
+
+impl PresetsStore for FullDiskWithOnePreset {
+    fn load(&self) -> LoadedPresets {
+        let mut book = PresetBook::default();
+        book.create("Formation en salle", content())
+            .expect("création");
+        LoadedPresets {
+            book,
+            has_discarded: false,
+        }
+    }
+    fn save(&self, _book: &PresetBook) -> io::Result<()> {
+        Err(io::Error::other("disque plein"))
+    }
+}
+
+// US-017 – Écriture impossible : ni renommage ni suppression, l'ancien nom reste (actif compris)
+#[test]
+fn rename_and_delete_change_nothing_when_the_file_cannot_be_written() {
+    let folder = TempFolder::new();
+    let settings = folder.service();
+    let presets = PresetService::load(Arc::new(FullDiskWithOnePreset));
+    presets.choose("Formation en salle", &settings, &live_tutorial(), true);
+
+    assert_eq!(
+        presets.rename("Formation en salle", "Formation", &settings),
+        Err(CreateError::NotSaved)
+    );
+    assert_eq!(
+        presets.delete("Formation en salle", &settings),
+        Err(CreateError::NotSaved)
+    );
+    assert_eq!(presets.names(), vec!["Tutoriel", "Formation en salle"]);
+    assert_eq!(settings.active_preset_name(), "Formation en salle");
+}
+
+fn refused_with<T>(error: PresetError) -> Result<T, CreateError> {
+    Err(CreateError::Refused(error))
+}

@@ -204,6 +204,54 @@ impl PresetService {
         Ok(())
     }
 
+    /// Renomme un préréglage du créateur. Renommer le préréglage actif le garde actif sous son nouveau
+    /// nom, dans `settings.json` aussi. Rien ne change si la règle ou le fichier refuse : l'ancien nom reste.
+    pub fn rename(
+        &self,
+        name: &str,
+        raw_new_name: &str,
+        settings: &SettingsService,
+    ) -> Result<(), CreateError> {
+        let _writing = self.writing.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut updated = self.snapshot();
+        let new_name = updated
+            .rename(name, raw_new_name)
+            .map_err(CreateError::Refused)?;
+        let is_active = settings.active_preset_name() == name;
+        // Le nom actif d'abord : s'il ne s'écrit pas, rien n'a changé ; si la liste ne s'écrit pas
+        // ensuite, le nom actif revient à l'ancien.
+        if is_active {
+            Self::keep_active_name(settings, &new_name).map_err(|_| CreateError::NotSaved)?;
+        }
+        if let Err(error) = self.store.save(&updated) {
+            eprintln!("préréglages : écriture impossible : {error}");
+            if is_active {
+                let _ = Self::keep_active_name(settings, name);
+            }
+            return Err(CreateError::NotSaved);
+        }
+        *self.book.lock().unwrap_or_else(PoisonError::into_inner) = updated;
+        Ok(())
+    }
+
+    /// Supprime un préréglage du créateur. Rend `true` si c'était le préréglage actif : l'appelant choisit
+    /// alors « Tutoriel » (`choose`, qui suit aussi la bulle caméra). « Tutoriel » est refusé.
+    pub fn delete(&self, name: &str, settings: &SettingsService) -> Result<bool, CreateError> {
+        let _writing = self.writing.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut updated = self.snapshot();
+        updated.delete(name).map_err(CreateError::Refused)?;
+        if let Err(error) = self.store.save(&updated) {
+            eprintln!("préréglages : écriture impossible : {error}");
+            return Err(CreateError::NotSaved);
+        }
+        *self.book.lock().unwrap_or_else(PoisonError::into_inner) = updated;
+        Ok(settings.active_preset_name() == name)
+    }
+
+    fn keep_active_name(settings: &SettingsService, name: &str) -> std::io::Result<()> {
+        settings.update(|current| current.active_preset = name.to_string())
+    }
+
     /// Garde dans `settings.json` le drapeau « modifié » tel qu'il est en vie : appelé à la fin d'un geste
     /// de réglage (curseur relâché, « Rétablir », fermeture des Réglages). N'écrit que si le drapeau change.
     pub fn keep_modified_flag(&self, settings: &SettingsService, live: &LiveSettings) {

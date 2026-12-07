@@ -14,6 +14,7 @@ use crate::features::overlay::EffectsState;
 use crate::features::recording::{RecordingService, SystemSoundOption};
 use crate::features::settings::SettingsService;
 use crate::features::settings::domain::preset_book::MAX_PRESETS;
+use crate::features::settings::domain::presets::TUTORIAL_PRESET_NAME;
 use crate::features::settings::preset_live::LiveSettings;
 use crate::features::settings::preset_service::PresetService;
 use crate::features::tray::{choose_preset as choose_preset_in_app, publish_panel};
@@ -114,6 +115,50 @@ pub async fn update_preset(
     presets
         .update_active(&settings, &live_settings(&app))
         .map_err(|error| error.message().to_string())?;
+    publish_panel(&app);
+    Ok(view_of(&app))
+}
+
+/// Renomme un préréglage du créateur (mêmes règles de nom qu'à la création), puis prévient le panneau.
+/// Refusé pour « Tutoriel » et pendant un enregistrement. Le préréglage actif renommé reste actif.
+#[tauri::command]
+pub async fn rename_preset(
+    window: tauri::Window,
+    app: AppHandle,
+    name: String,
+    new_name: String,
+    presets: State<'_, PresetService>,
+    settings: State<'_, SettingsService>,
+    recording: State<'_, RecordingService>,
+) -> Result<PresetsView, String> {
+    ensure_allowed(&window, &recording)?;
+    presets
+        .rename(&name, &new_name, &settings)
+        .map_err(|error| error.message().to_string())?;
+    publish_panel(&app);
+    Ok(view_of(&app))
+}
+
+/// Supprime un préréglage du créateur (la page demande la confirmation avant). Supprimer le préréglage
+/// actif rend « Tutoriel » actif, par le même chemin que son choix : ses valeurs sont posées, sans
+/// « (modifié) ». Refusé pour « Tutoriel » et pendant un enregistrement (comme la création : supprimer
+/// l'actif changerait les effets de la vidéo en cours).
+#[tauri::command]
+pub async fn delete_preset(
+    window: tauri::Window,
+    app: AppHandle,
+    name: String,
+    presets: State<'_, PresetService>,
+    settings: State<'_, SettingsService>,
+    recording: State<'_, RecordingService>,
+) -> Result<PresetsView, String> {
+    ensure_allowed(&window, &recording)?;
+    let was_active = presets
+        .delete(&name, &settings)
+        .map_err(|error| error.message().to_string())?;
+    if was_active {
+        choose_preset_in_app(&app, TUTORIAL_PRESET_NAME);
+    }
     publish_panel(&app);
     Ok(view_of(&app))
 }

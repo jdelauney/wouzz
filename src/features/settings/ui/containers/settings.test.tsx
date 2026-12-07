@@ -35,6 +35,8 @@ vi.mock("@/shared/lib/settings-api", () => ({
   saveCurrentAsPreset: vi.fn(),
   choosePreset: vi.fn(),
   updatePreset: vi.fn(),
+  renamePreset: vi.fn(),
+  deletePreset: vi.fn(),
   listenPresetsChanged: vi.fn(() => Promise.resolve(() => {})),
 }));
 vi.mock("@/shared/lib/recording-api", () => ({
@@ -425,7 +427,14 @@ describe("Settings", () => {
       expect(api.choosePreset).toHaveBeenCalledWith("Formation en salle");
       expect(
         (await screen.findByRole("list", { name: "Préréglages" })).textContent,
-      ).toBe("Tutoriel" + "Choisir" + "Formation en salle" + "Actif");
+      ).toBe(
+        "Tutoriel" +
+          "Choisir" +
+          "Formation en salle" +
+          "Actif" +
+          "Renommer" +
+          "Supprimer",
+      );
     });
 
     it("un préréglage du créateur modifié montre « (modifié) » et « Mettre à jour », qui l'enregistre", async () => {
@@ -457,6 +466,93 @@ describe("Settings", () => {
       expect(
         screen.queryByRole("button", { name: /Mettre à jour/ }),
       ).toBeNull();
+    });
+
+    it("« Tutoriel » n'a ni bouton « Renommer » ni bouton « Supprimer »", async () => {
+      await showSettings(false);
+      await screen.findByRole("list", { name: "Préréglages" });
+
+      expect(screen.queryByRole("button", { name: /Renommer/ })).toBeNull();
+      expect(screen.queryByRole("button", { name: /Supprimer/ })).toBeNull();
+    });
+
+    it("la confirmation nomme le préréglage ; « Supprimer » ne part qu'après elle, « Annuler » ne supprime rien", async () => {
+      vi.mocked(api.fetchPresets).mockResolvedValueOnce(WITH_ONE);
+      vi.mocked(api.deletePreset).mockResolvedValue({
+        ...WITH_ONE,
+        names: ["Tutoriel"],
+      });
+      await showSettings(false);
+
+      fireEvent.click(
+        await screen.findByRole("button", {
+          name: "Supprimer le préréglage Formation en salle",
+        }),
+      );
+      expect(
+        screen.getByText("Supprimer le préréglage Formation en salle ?"),
+      ).toBeDefined();
+      expect(api.deletePreset).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole("button", { name: "Annuler" }));
+      expect(api.deletePreset).not.toHaveBeenCalled();
+
+      fireEvent.click(
+        screen.getByRole("button", {
+          name: "Supprimer le préréglage Formation en salle",
+        }),
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Supprimer" }));
+
+      await vi.waitFor(() =>
+        expect(api.deletePreset).toHaveBeenCalledWith("Formation en salle"),
+      );
+      await vi.waitFor(() =>
+        expect(
+          screen.getByRole("list", { name: "Préréglages" }).textContent,
+        ).toBe("TutorielActif"),
+      );
+    });
+
+    it("renommer envoie le nouveau nom ; un nom pris montre le message du cœur et garde l'ancien nom", async () => {
+      vi.mocked(api.fetchPresets).mockResolvedValueOnce(WITH_ONE);
+      vi.mocked(api.renamePreset).mockRejectedValueOnce(
+        "Ce nom est déjà pris. Choisissez-en un autre.",
+      );
+      await showSettings(false);
+      fireEvent.click(
+        await screen.findByRole("button", {
+          name: "Renommer le préréglage Formation en salle",
+        }),
+      );
+      const field = screen.getByRole("textbox", {
+        name: "Nouveau nom du préréglage Formation en salle",
+      });
+      fireEvent.change(field, { target: { value: "Tutoriel" } });
+      fireEvent.click(screen.getByRole("button", { name: "Renommer" }));
+
+      expect((await screen.findByRole("alert")).textContent).toBe(
+        "Ce nom est déjà pris. Choisissez-en un autre.",
+      );
+      expect(api.renamePreset).toHaveBeenCalledWith(
+        "Formation en salle",
+        "Tutoriel",
+      );
+
+      vi.mocked(api.renamePreset).mockResolvedValueOnce({
+        ...WITH_ONE,
+        names: ["Tutoriel", "Formation"],
+      });
+      fireEvent.change(field, { target: { value: "Formation" } });
+      fireEvent.click(screen.getByRole("button", { name: "Renommer" }));
+
+      await vi.waitFor(() =>
+        expect(
+          screen.queryByRole("textbox", { name: /Nouveau nom/ }),
+        ).toBeNull(),
+      );
+      expect(
+        screen.getByRole("list", { name: "Préréglages" }).textContent,
+      ).not.toContain("Formation en salle");
     });
 
     it("« Tutoriel » modifié montre « (modifié) » mais aucun bouton « Mettre à jour »", async () => {

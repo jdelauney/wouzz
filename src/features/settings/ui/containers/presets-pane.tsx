@@ -1,5 +1,5 @@
 // La rubrique « Préréglages » avec ses données : la liste lue à l'ouverture (et relue quand un préréglage est
-// choisi ailleurs, par le panneau), le choix d'un préréglage, « Mettre à jour », et l'enregistrement des
+// choisi ailleurs, par le panneau), le choix d'un préréglage, « Mettre à jour », « Renommer », « Supprimer » (confirmé dans la ligne), et l'enregistrement des
 // réglages du moment sous un nom. Le cœur contrôle le nom et lit lui-même les réglages : la page n'envoie
 // que le nom. Un refus arrive en message, la saisie reste dans le champ.
 
@@ -7,9 +7,11 @@ import { useCallback, useEffect, useState } from "react";
 import { PresetsSection } from "@/features/settings/ui/sections/presets-section";
 import {
   choosePreset,
+  deletePreset,
   fetchPresets,
   listenPresetsChanged,
   type PresetsView,
+  renamePreset,
   saveCurrentAsPreset,
   updatePreset,
 } from "@/shared/lib/settings-api";
@@ -78,6 +80,34 @@ function usePresets() {
   );
   const update = useCallback(() => run(updatePreset), [run]);
 
+  /** Renommer ou supprimer : la liste à jour remplace l'ancienne ; un refus revient en message pour la ligne. */
+  const runRow = useCallback(
+    (action: () => Promise<PresetsView>): Promise<string | null> => {
+      setProblem(null);
+      setIsSaving(true);
+      return action()
+        .then((fresh) => {
+          setView(fresh);
+          return null;
+        })
+        .catch((error: unknown) => {
+          console.error("réglages : préréglage refusé", error);
+          return messageOf(error);
+        })
+        .finally(() => setIsSaving(false));
+    },
+    [],
+  );
+  const rename = useCallback(
+    (preset: string, newName: string) =>
+      runRow(() => renamePreset(preset, newName)),
+    [runRow],
+  );
+  const remove = useCallback(
+    (preset: string) => runRow(() => deletePreset(preset)),
+    [runRow],
+  );
+
   const save = useCallback(() => {
     setProblem(null);
     setIsSaving(true);
@@ -98,7 +128,18 @@ function usePresets() {
     setProblem(null);
   }, []);
 
-  return { view, name, isSaving, problem, save, changeName, choose, update };
+  return {
+    view,
+    name,
+    isSaving,
+    problem,
+    save,
+    changeName,
+    choose,
+    update,
+    rename,
+    remove,
+  };
 }
 
 export function PresetsPane() {
@@ -123,6 +164,8 @@ export function PresetsPane() {
       onSave={presets.save}
       onChoose={presets.choose}
       onUpdate={presets.update}
+      onRename={presets.rename}
+      onDelete={presets.remove}
     />
   );
 }

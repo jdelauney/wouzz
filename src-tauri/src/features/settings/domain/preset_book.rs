@@ -186,13 +186,53 @@ impl PresetBook {
         Ok(())
     }
 
+    /// Renomme un préréglage du créateur, avec les mêmes règles de nom qu'à la création. Le nouveau nom
+    /// peut ne différer de l'ancien que par les majuscules ; un nom pris par un autre est refusé et
+    /// l'ancien nom reste. « Tutoriel » est refusé. Rend le nom retenu (espaces retirés).
+    pub fn rename(&mut self, name: &str, raw_new_name: &str) -> Result<String, PresetError> {
+        if name == TUTORIAL_PRESET_NAME {
+            return Err(PresetError::Protected);
+        }
+        let new_name = PresetName::parse(raw_new_name)?;
+        let index = self
+            .customs
+            .iter()
+            .position(|preset| preset.name == name)
+            .ok_or(PresetError::NotFound)?;
+        if self.is_taken_by_other(&new_name, index) {
+            return Err(PresetError::NameTaken);
+        }
+        self.customs[index].name = new_name.0.clone();
+        Ok(new_name.0)
+    }
+
+    /// Retire un préréglage du créateur. « Tutoriel » est refusé.
+    pub fn delete(&mut self, name: &str) -> Result<(), PresetError> {
+        if name == TUTORIAL_PRESET_NAME {
+            return Err(PresetError::Protected);
+        }
+        let index = self
+            .customs
+            .iter()
+            .position(|preset| preset.name == name)
+            .ok_or(PresetError::NotFound)?;
+        self.customs.remove(index);
+        Ok(())
+    }
+
     fn is_taken(&self, name: &PresetName) -> bool {
+        self.is_taken_by_other(name, usize::MAX)
+    }
+
+    /// Pris par « Tutoriel » ou par un préréglage autre que celui de cet indice.
+    fn is_taken_by_other(&self, name: &PresetName, own_index: usize) -> bool {
         let key = name.key();
         key == TUTORIAL_PRESET_NAME.to_lowercase()
             || self
                 .customs
                 .iter()
-                .any(|preset| preset.name.to_lowercase() == key)
+                .enumerate()
+                .any(|(index, preset)| index != own_index && preset.name.to_lowercase() == key)
     }
 }
 

@@ -226,3 +226,16 @@ export function choosePreset(name: string): Promise<PresetsView> {
 export function updatePreset(): Promise<PresetsView> {
   return invoke<PresetsView>("update_preset");
 }
+
+/** Renomme un préréglage du créateur (mêmes règles de nom que l'enregistrement) ; refusé pour « Tutoriel ». */
+export function renamePreset(
+  name: string,
+  newName: string,
+): Promise<PresetsView> {
+  return invoke<PresetsView>("rename_preset", { name, newName });
+}
+
+/** Supprime un préréglage du créateur, après la confirmation de la page ; supprimer l'actif rend « Tutoriel » actif. */
+export function deletePreset(name: string): Promise<PresetsView> {
+  return invoke<PresetsView>("delete_preset", { name });
+}

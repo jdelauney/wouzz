@@ -70,7 +70,7 @@ use features::settings::infrastructure::onboarding_window::{
     finish_onboarding, onboarding_ready, quit_onboarding,
 };
 use features::settings::infrastructure::preset_commands::{
-    choose_preset, presets_view, save_preset, update_preset,
+    choose_preset, delete_preset, presets_view, rename_preset, save_preset, update_preset,
 };
 use features::settings::infrastructure::settings_window::{
     SettingsWindow, close_settings, settings_state,
@@ -370,6 +370,8 @@ pub fn run() {
             save_preset,
             choose_preset,
             update_preset,
+            rename_preset,
+            delete_preset,
             panel_choose_preset,
             commit_appearance,
             reset_section,
