@@ -55,6 +55,11 @@ impl SpotlightLayer {
         })
     }
 
+    /// Le rayon et l'assombrissement réglés : repris à la prochaine image dessinée, fondu en cours compris.
+    pub fn set_spotlight(&mut self, spotlight: Spotlight) {
+        self.spotlight = spotlight;
+    }
+
     /// Avance le fondu d'une image : assombrit tous les écrans (cercle clair sur celui du curseur)
     /// quand `is_on`, les rend à la normale sinon, et masque les fenêtres une fois le fondu fini.
     /// Renvoie `true` quand une fenêtre vient d'apparaître (elle doit alors repasser sous l'anneau).

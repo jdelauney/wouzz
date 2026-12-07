@@ -3,6 +3,7 @@
 // `OverlayLoop` (`overlay_window`), rangées ici pour garder `overlay_window` court.
 
 use super::overlay_window::OverlayLoop;
+use crate::features::overlay::domain::spotlight::Spotlight;
 use crate::features::settings::AppearanceState;
 use crate::features::settings::domain::appearance::ClicksAppearance;
 
@@ -31,5 +32,7 @@ impl OverlayLoop {
         let current = appearance.current();
         self.look = EffectsLook::new(version, current.clicks);
         self.keys.apply(current.keys);
+        self.spotlight
+            .set_spotlight(Spotlight::from_appearance(&current.spotlight));
     }
 }

@@ -53,7 +53,7 @@ impl AnnotationCanvas {
         // SAFETY : la cible vient d'être créée ; sa fabrique reste valide tant qu'on la garde.
         let factory = unsafe { target.GetFactory()? };
         let style = round_style(&factory)?;
-        // Les couleurs ne dépendent pas de l'échelle de l'écran : seules les largeurs en dépendent.
+        // Les pinceaux ne dépendent pas de l'échelle de l'écran ; la couleur du trait est posée à chaque trait.
         let colors = StrokeLook::scaled(1.0);
         let brushes = Brushes::create(&target, &colors)?;
         Ok(Self {
@@ -92,7 +92,7 @@ impl AnnotationCanvas {
     ) -> Result<()> {
         let geometries = annotations
             .drawable_on(self.area)
-            .map(|stroke| self.path_of(stroke))
+            .map(|stroke| Ok((self.path_of(stroke)?, stroke.pen())))
             .collect::<Result<Vec<_>>>()?;
         let background = if is_catching_mouse {
             &MOUSE_CATCHING_BACKGROUND
@@ -104,26 +104,26 @@ impl AnnotationCanvas {
             self.target.BeginDraw();
             self.target.Clear(Some(background));
         }
-        let outline_width = look.thickness + 2.0 * look.outline_width;
-        self.stroke_all(&geometries, &self.brushes.outline, outline_width);
-        self.stroke_all(&geometries, &self.brushes.stroke, look.thickness);
+        for (geometry, pen) in &geometries {
+            let outline_width = look.thickness(pen) + 2.0 * look.outline_width;
+            self.stroke(geometry, &self.brushes.outline, outline_width);
+        }
+        for (geometry, pen) in &geometries {
+            // Un seul pinceau : sa couleur est posée juste avant chaque trait, selon son crayon.
+            // SAFETY : le pinceau est valide ; la couleur vit jusqu'au retour de l'appel.
+            unsafe { self.brushes.stroke.SetColor(&to_d2d_color(pen.color)) };
+            self.stroke(geometry, &self.brushes.stroke, look.thickness(pen));
+        }
         // SAFETY : le dessin commencé par `BeginDraw` ci-dessus se termine ici.
         unsafe { self.target.EndDraw(None, None) }
     }
 
-    fn stroke_all(
-        &self,
-        geometries: &[ID2D1PathGeometry],
-        brush: &ID2D1SolidColorBrush,
-        width: f32,
-    ) {
-        for geometry in geometries {
-            // SAFETY : la cible, la géométrie et le pinceau sont valides pendant le dessin ouvert.
-            unsafe {
-                self.target
-                    .DrawGeometry(geometry, brush, width, &self.style)
-            };
-        }
+    fn stroke(&self, geometry: &ID2D1PathGeometry, brush: &ID2D1SolidColorBrush, width: f32) {
+        // SAFETY : la cible, la géométrie et le pinceau sont valides pendant le dessin ouvert.
+        unsafe {
+            self.target
+                .DrawGeometry(geometry, brush, width, &self.style)
+        };
     }
 
     /// Ligne brisée du trait, en pixels de cet écran.
@@ -153,7 +153,7 @@ impl Brushes {
         unsafe {
             Ok(Self {
                 outline: target.CreateSolidColorBrush(&to_d2d_color(look.outline_color), None)?,
-                stroke: target.CreateSolidColorBrush(&to_d2d_color(look.color), None)?,
+                stroke: target.CreateSolidColorBrush(&to_d2d_color(look.outline_color), None)?,
             })
         }
     }

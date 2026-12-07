@@ -15,7 +15,8 @@ use super::physical_input::{is_chord_down, is_pointer_pressed};
 use super::screen::{all_monitor_bounds, cursor_position, monitor_bounds};
 use super::screen_annotations::ScreenAnnotations;
 use crate::features::overlay::AnnotationsState;
-use crate::features::overlay::domain::annotation::{Annotations, ScreenArea, StrokePoint};
+use crate::features::overlay::domain::annotation::{Annotations, Pen, ScreenArea, StrokePoint};
+use crate::features::settings::AppearanceState;
 
 /// Délai entre deux relevés des écrans branchés (comme le projecteur).
 const SCREENS_REFRESH_INTERVAL: Duration = Duration::from_millis(500);
@@ -23,6 +24,11 @@ const SCREENS_REFRESH_INTERVAL: Duration = Duration::from_millis(500);
 pub struct AnnotationLayer {
     annotations: Annotations,
     state: AnnotationsState,
+    /// Les réglages de couleur et d'épaisseur, relus seulement au début d'un trait.
+    appearance: AppearanceState,
+    pen: Pen,
+    /// Version des réglages dont `pen` est tiré.
+    pen_version: u64,
     screens: Vec<ScreenAnnotations>,
     last_screens_refresh: Option<Instant>,
     /// Ctrl + Maj + D est maintenu : la souris dessine.
@@ -35,10 +41,16 @@ pub struct AnnotationLayer {
 
 impl AnnotationLayer {
     /// Enregistre la classe des fenêtres ; les fenêtres, une par écran, se créent au premier maintien.
-    pub fn create(state: AnnotationsState) -> Result<Self> {
+    pub fn create(state: AnnotationsState, appearance: AppearanceState) -> Result<Self> {
+        // Le numéro d'abord, les valeurs ensuite : un changement entre les deux est relu au 1er trait.
+        let pen_version = appearance.version();
+        let pen = Pen::from_appearance(&appearance.current().annotations);
         Ok(Self {
             annotations: Annotations::default(),
             state,
+            appearance,
+            pen,
+            pen_version,
             screens: Vec::new(),
             last_screens_refresh: None,
             is_holding: false,
@@ -172,7 +184,19 @@ impl AnnotationLayer {
 
     fn begin_stroke(&mut self, cursor: POINT, point: StrokePoint) {
         if let Some(screen) = monitor_bounds(cursor) {
-            self.annotations.begin_stroke(to_area(screen), point);
+            self.refresh_pen();
+            self.annotations
+                .begin_stroke(to_area(screen), point, self.pen);
+        }
+    }
+
+    /// Reprend la couleur et l'épaisseur réglées si les Réglages ont changé (numéro lu sans verrou) :
+    /// le trait qui commence les prend, ceux déjà tracés gardent les leurs.
+    fn refresh_pen(&mut self) {
+        let version = self.appearance.version();
+        if version != self.pen_version {
+            self.pen_version = version;
+            self.pen = Pen::from_appearance(&self.appearance.current().annotations);
         }
     }
 

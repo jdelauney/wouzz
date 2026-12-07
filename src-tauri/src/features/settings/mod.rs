@@ -21,6 +21,7 @@ pub mod domain {
     pub mod effects_appearance;
     pub mod onboarding_session;
     pub mod presets;
+    pub mod tools_appearance;
 }
 
 pub mod infrastructure {

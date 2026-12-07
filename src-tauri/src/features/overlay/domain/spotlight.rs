@@ -5,12 +5,10 @@
 
 use std::time::Instant;
 
-/// Rayon du cercle clair, en pixels à 100 % d'échelle.
-const DEFAULT_RADIUS: f32 = 160.0;
+use crate::features::settings::domain::appearance::SpotlightAppearance;
+
 /// Durée d'un fondu complet, de l'écran normal à l'écran assombri (ou l'inverse).
 const FADE_DURATION_SECS: f32 = 0.2;
-/// Part de noir posée sur l'écran assombri : le reste du bureau reste lisible.
-const DEFAULT_OPACITY: f32 = 0.6;
 
 /// Rectangle englobant le cercle clair, en pixels, relatif au coin haut gauche de l'écran.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -30,10 +28,18 @@ pub struct Spotlight {
 }
 
 impl Default for Spotlight {
+    /// Le projecteur du préréglage « Tutoriel » (160 px, 60 %).
     fn default() -> Self {
+        Self::from_appearance(&SpotlightAppearance::tutorial())
+    }
+}
+
+impl Spotlight {
+    /// Le projecteur réglé dans les Réglages : rayon en pixels, assombrissement en pour cent.
+    pub fn from_appearance(appearance: &SpotlightAppearance) -> Self {
         Self {
-            radius: DEFAULT_RADIUS,
-            opacity: DEFAULT_OPACITY,
+            radius: f32::from(appearance.radius),
+            opacity: f32::from(appearance.darkness) / 100.0,
         }
     }
 }
@@ -134,6 +140,22 @@ mod tests {
         assert_eq!(fade.progress(), 0.0);
         fade.advance(true, start + std::time::Duration::from_millis(100));
         assert!((fade.progress() - 0.5).abs() < 1e-3);
+    }
+
+    #[test]
+    fn the_tutorial_spotlight_is_the_one_from_before_the_settings() {
+        let spotlight = Spotlight::default();
+        assert_eq!((spotlight.radius, spotlight.opacity), (160.0, 0.6));
+    }
+
+    #[test]
+    fn the_spotlight_follows_its_settings() {
+        let spotlight = Spotlight::from_appearance(&SpotlightAppearance {
+            radius: 300,
+            darkness: 80,
+        });
+        assert_eq!((spotlight.radius, spotlight.opacity), (300.0, 0.8));
+        assert_eq!(spotlight.alpha_at(1.0), 204);
     }
 
     #[test]

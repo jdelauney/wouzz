@@ -26,7 +26,8 @@ pub(crate) fn start_inputs_and_overlay(app: &tauri::App, effects: &EffectsState)
     let (click_sender, click_receiver) = mpsc::channel();
     let (key_sender, key_receiver) = mpsc::channel();
     let annotations = AnnotationsState::default();
-    let zoom = LiveZoomState::default();
+    let zoom =
+        LiveZoomState::default().with_settings(app.state::<SettingsService>().appearance_state());
     let clicks = start_mouse_hook(app, click_sender, annotations.clone(), zoom.clone());
     start_magnifier(app, zoom.clone(), effects.clone());
     let field = SharedFieldState::new();

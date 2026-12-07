@@ -157,8 +157,11 @@ impl OverlayLoop {
             base_ring,
             ring_version: version,
             look: EffectsLook::new(version, appearance.clicks),
-            spotlight: SpotlightLayer::create(Spotlight::default())?,
-            annotations: AnnotationLayer::create(feeds.annotations.clone())?,
+            spotlight: SpotlightLayer::create(Spotlight::from_appearance(&appearance.spotlight))?,
+            annotations: AnnotationLayer::create(
+                feeds.annotations.clone(),
+                feeds.appearance.clone(),
+            )?,
             waves: WaveLayer::default(),
             keys,
             window,

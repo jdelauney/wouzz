@@ -39,6 +39,9 @@ const TUTORIAL_APPEARANCE: api.Appearance = {
     duration_ms: 600,
   },
   keys: { position: "bottom_center", text_size: 26, duration_ms: 2000 },
+  spotlight: { radius: 160, darkness: 60 },
+  zoom: { start_tenths: 20 },
+  annotations: { color: "rouge", thickness: 4 },
 };
 
 // Radix mesure la poignée du curseur avec ResizeObserver, absent de jsdom.

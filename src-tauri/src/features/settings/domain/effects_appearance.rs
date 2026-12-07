@@ -126,7 +126,7 @@ impl Default for KeysAppearance {
     }
 }
 
-fn clamp_to(value: u16, range: &RangeInclusive<u16>) -> u16 {
+pub(super) fn clamp_to(value: u16, range: &RangeInclusive<u16>) -> u16 {
     value.clamp(*range.start(), *range.end())
 }
 

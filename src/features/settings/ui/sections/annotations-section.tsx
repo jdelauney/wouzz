@@ -1,0 +1,68 @@
+// La rubrique « Annotations » : couleur du trait (pastilles), épaisseur (curseur avec sa valeur à
+// droite), et « Rétablir » qui ramène le trait du préréglage « Tutoriel ». Les bornes sont celles du
+// cœur (`tools_appearance.rs`), qui les revérifie. Le réglage vaut pour le prochain trait.
+// Présentation seule : les valeurs et les callbacks viennent du container.
+
+import { ColorSwatches } from "@/features/settings/ui/composites/color-swatches";
+import { ValueSlider } from "@/features/settings/ui/composites/value-slider";
+import type {
+  AnnotationsAppearance,
+  PaletteEntry,
+  SettingId,
+  SettingValue,
+} from "@/shared/lib/settings-api";
+import { Button } from "@/shared/ui/button";
+
+const THICKNESS_RANGE = { min: 2, max: 12 };
+const BUTTON_CLASSES = "h-(--cible) cursor-pointer px-4 text-sm";
+
+type AnnotationsSectionProps = {
+  annotations: AnnotationsAppearance;
+  palette: readonly PaletteEntry[];
+  onChange: (setting: SettingId, value: SettingValue) => void;
+  onCommit: () => void;
+  onReset: () => void;
+};
+
+export function AnnotationsSection({
+  annotations,
+  palette,
+  onChange,
+  onCommit,
+  onReset,
+}: AnnotationsSectionProps) {
+  return (
+    <div className="flex flex-col gap-2">
+      <ColorSwatches
+        label="Couleur"
+        palette={palette}
+        selectedId={annotations.color}
+        onSelect={(id) => {
+          onChange("annotations_color", id);
+          onCommit();
+        }}
+      />
+      <ValueSlider
+        label="Épaisseur"
+        value={annotations.thickness}
+        {...THICKNESS_RANGE}
+        unit="px"
+        onChange={(value) => onChange("annotations_thickness", value)}
+        onCommit={onCommit}
+      />
+      <p className="text-xs text-(--texte-secondaire)">
+        S'applique au prochain trait.
+      </p>
+      <div className="mt-4">
+        <Button
+          type="button"
+          variant="outline"
+          onClick={onReset}
+          className={BUTTON_CLASSES}
+        >
+          Rétablir
+        </Button>
+      </div>
+    </div>
+  );
+}

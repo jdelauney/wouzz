@@ -8,8 +8,8 @@ use std::thread;
 
 use common::TempFolder;
 use wouzz_lib::features::settings::domain::appearance::{
-    Appearance, ClicksAppearance, KeysAppearance, KeysPosition, PaletteColor, Section, Setting,
-    SettingValue,
+    AnnotationsAppearance, Appearance, ClicksAppearance, KeysAppearance, KeysPosition,
+    PaletteColor, Section, Setting, SettingValue, SpotlightAppearance, ZoomAppearance,
 };
 use wouzz_lib::features::settings::domain::presets::Preset;
 
@@ -49,6 +49,11 @@ fn reset_touches_only_one_section() {
     state.apply(Setting::RingSize, &number(32)).unwrap();
     state.apply(Setting::ClicksSize, &number(120)).unwrap();
     state.apply(Setting::KeysTextSize, &number(40)).unwrap();
+    state.apply(Setting::SpotlightRadius, &number(300)).unwrap();
+    state.apply(Setting::ZoomStart, &number(30)).unwrap();
+    state
+        .apply(Setting::AnnotationsThickness, &number(8))
+        .unwrap();
     service.save_appearance().expect("écriture");
 
     let restored = state.reset(Section::Ring);
@@ -59,6 +64,15 @@ fn reset_touches_only_one_section() {
         (restored.clicks.size, restored.keys.text_size),
         (120, 40),
         "les rubriques Effets de clic et Affichage des touches ne bougent pas"
+    );
+    assert_eq!(
+        (
+            restored.spotlight.radius,
+            restored.zoom.start_tenths,
+            restored.annotations.thickness
+        ),
+        (300, 30, 8),
+        "les rubriques Projecteur, Zoom et Annotations ne bougent pas"
     );
     let relaunched = folder.service();
     assert_eq!(relaunched.appearance_state().current(), restored);
@@ -105,6 +119,11 @@ fn value_out_of_bounds_in_the_file_is_refused() {
         r#""ring":{"color":"rouge","size":999,"thickness":3,"opacity":100}"#,
         r#""clicks":{"duration_ms":5000}"#,
         r#""keys":{"text_size":3}"#,
+        r#""spotlight":{"radius":900}"#,
+        r#""spotlight":{"darkness":10}"#,
+        r#""zoom":{"start_tenths":60}"#,
+        r#""zoom":{"start_tenths":22}"#,
+        r#""annotations":{"thickness":40}"#,
     ];
     for wild in wild_files {
         let folder = TempFolder::new();
@@ -300,4 +319,147 @@ fn simultaneous_saves_do_not_overwrite_each_other() {
         assert!(relaunched.captions_enabled());
         assert_eq!(relaunched.appearance_state().current().ring.size, 40);
     }
+}
+
+// US-016 – Projecteur, zoom, annotations : chaque réglage reste dans ses bornes, hors bornes reçu
+#[test]
+fn spotlight_zoom_and_annotations_are_bounded() {
+    let folder = TempFolder::new();
+    let state = folder.service().appearance_state();
+
+    let low = [
+        (Setting::SpotlightRadius, 0),
+        (Setting::SpotlightDarkness, 0),
+        (Setting::ZoomStart, -4),
+        (Setting::AnnotationsThickness, 0),
+    ];
+    for (setting, value) in low {
+        state.apply(setting, &number(value)).unwrap();
+    }
+    let at_minimum = state.current();
+    assert_eq!(
+        (at_minimum.spotlight.radius, at_minimum.spotlight.darkness),
+        (100, 30)
+    );
+    assert_eq!(at_minimum.zoom.start_tenths, 15);
+    assert_eq!(at_minimum.annotations.thickness, 2);
+
+    let high = [
+        (Setting::SpotlightRadius, 9999),
+        (Setting::SpotlightDarkness, 9999),
+        (Setting::ZoomStart, 9999),
+        (Setting::AnnotationsThickness, 9999),
+    ];
+    for (setting, value) in high {
+        state.apply(setting, &number(value)).unwrap();
+    }
+    let at_maximum = state.current();
+    assert_eq!(
+        (at_maximum.spotlight.radius, at_maximum.spotlight.darkness),
+        (400, 90)
+    );
+    assert_eq!(at_maximum.zoom.start_tenths, 40);
+    assert_eq!(at_maximum.annotations.thickness, 12);
+}
+
+// US-016 – Le zoom ne garde que les demis (1,5 à 4), comme le zoom en direct : 2,2 devient 2
+#[test]
+fn zoom_start_follows_the_half_step_grid() {
+    let folder = TempFolder::new();
+    let state = folder.service().appearance_state();
+
+    let snapped = state.apply(Setting::ZoomStart, &number(22)).unwrap();
+
+    assert_eq!(snapped.zoom.start_tenths, 20);
+}
+
+// US-016 – Couleur des annotations : une pastille de la palette seulement
+#[test]
+fn annotation_color_accepts_palette_colors_only() {
+    let folder = TempFolder::new();
+    let state = folder.service().appearance_state();
+
+    assert!(
+        state
+            .apply(
+                Setting::AnnotationsColor,
+                &SettingValue::Choice("kaki".into())
+            )
+            .is_err()
+    );
+    let applied = state.apply(Setting::AnnotationsColor, &blue()).unwrap();
+    assert_eq!(applied.annotations.color, PaletteColor::Bleu);
+}
+
+// US-016-2 – Projecteur, zoom et annotations réglés : relus à la relance
+#[test]
+fn spotlight_zoom_and_annotations_are_kept_at_relaunch() {
+    let folder = TempFolder::new();
+    let service = folder.service();
+    let state = service.appearance_state();
+    state
+        .apply(Setting::SpotlightDarkness, &number(70))
+        .unwrap();
+    state.apply(Setting::ZoomStart, &number(30)).unwrap();
+    state.apply(Setting::AnnotationsColor, &blue()).unwrap();
+    state
+        .apply(Setting::AnnotationsThickness, &number(8))
+        .unwrap();
+    service.save_appearance().expect("écriture");
+
+    let read = folder.service().appearance_state().current();
+
+    assert_eq!(read.spotlight.darkness, 70);
+    assert_eq!(read.zoom.start_level(), 3.0);
+    assert_eq!(
+        read.annotations,
+        AnnotationsAppearance {
+            color: PaletteColor::Bleu,
+            thickness: 8
+        }
+    );
+}
+
+// US-016-4 – « Rétablir » une de ces rubriques ne touche pas les deux autres
+#[test]
+fn reset_of_one_tool_section_leaves_the_other_two() {
+    let folder = TempFolder::new();
+    let state = folder.service().appearance_state();
+    state.apply(Setting::SpotlightRadius, &number(300)).unwrap();
+    state.apply(Setting::ZoomStart, &number(30)).unwrap();
+    state
+        .apply(Setting::AnnotationsThickness, &number(8))
+        .unwrap();
+
+    let after_zoom = state.reset(Section::Zoom);
+    assert_eq!(after_zoom.zoom, ZoomAppearance::tutorial());
+    assert_eq!(
+        (
+            after_zoom.spotlight.radius,
+            after_zoom.annotations.thickness
+        ),
+        (300, 8)
+    );
+
+    let after_spotlight = state.reset(Section::Spotlight);
+    assert_eq!(after_spotlight.spotlight, SpotlightAppearance::tutorial());
+    assert_eq!(after_spotlight.annotations.thickness, 8);
+
+    let after_annotations = state.reset(Section::Annotations);
+    assert_eq!(after_annotations, Appearance::tutorial());
+}
+
+// US-016 – Les valeurs d'origine de ces rubriques sont celles du rendu d'avant les Réglages
+#[test]
+fn tool_sections_tutorial_values_are_the_original_rendering() {
+    let tutorial = Preset::tutorial().appearance();
+    assert_eq!(
+        (tutorial.spotlight.radius, tutorial.spotlight.darkness),
+        (160, 60)
+    );
+    assert_eq!(tutorial.zoom.start_level(), 2.0);
+    assert_eq!(
+        (tutorial.annotations.color, tutorial.annotations.thickness),
+        (PaletteColor::Rouge, 4)
+    );
 }

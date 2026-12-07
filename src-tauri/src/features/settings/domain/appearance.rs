@@ -11,6 +11,11 @@ use super::effects_appearance::{
     CLICK_DURATION_RANGE, CLICK_SIZE_RANGE, KEYS_DURATION_RANGE, KEYS_TEXT_SIZE_RANGE,
 };
 pub use super::effects_appearance::{ClicksAppearance, KeysAppearance, KeysPosition};
+use super::tools_appearance::{
+    ANNOTATION_THICKNESS_RANGE, SPOTLIGHT_DARKNESS_RANGE, SPOTLIGHT_RADIUS_RANGE, ZOOM_START_RANGE,
+    snap_zoom_start,
+};
+pub use super::tools_appearance::{AnnotationsAppearance, SpotlightAppearance, ZoomAppearance};
 
 /// Taille de l'anneau (diamètre au milieu du trait), en pixels.
 pub const RING_SIZE_RANGE: RangeInclusive<u16> = 24..=96;
@@ -181,6 +186,9 @@ pub struct Appearance {
     pub ring: RingAppearance,
     pub clicks: ClicksAppearance,
     pub keys: KeysAppearance,
+    pub spotlight: SpotlightAppearance,
+    pub zoom: ZoomAppearance,
+    pub annotations: AnnotationsAppearance,
 }
 
 impl Appearance {
@@ -190,6 +198,9 @@ impl Appearance {
             ring: RingAppearance::tutorial(),
             clicks: ClicksAppearance::tutorial(),
             keys: KeysAppearance::tutorial(),
+            spotlight: SpotlightAppearance::tutorial(),
+            zoom: ZoomAppearance::tutorial(),
+            annotations: AnnotationsAppearance::tutorial(),
         }
     }
 
@@ -199,6 +210,9 @@ impl Appearance {
             ring: self.ring.clamped(),
             clicks: self.clicks.clamped(),
             keys: self.keys.clamped(),
+            spotlight: self.spotlight.clamped(),
+            zoom: self.zoom.clamped(),
+            annotations: self.annotations.clamped(),
         }
     }
 
@@ -214,6 +228,9 @@ impl Appearance {
             Section::Ring => self.ring = RingAppearance::tutorial(),
             Section::Clicks => self.clicks = ClicksAppearance::tutorial(),
             Section::Keys => self.keys = KeysAppearance::tutorial(),
+            Section::Spotlight => self.spotlight = SpotlightAppearance::tutorial(),
+            Section::Zoom => self.zoom = ZoomAppearance::tutorial(),
+            Section::Annotations => self.annotations = AnnotationsAppearance::tutorial(),
         }
     }
 }
@@ -225,6 +242,9 @@ pub enum Section {
     Ring,
     Clicks,
     Keys,
+    Spotlight,
+    Zoom,
+    Annotations,
 }
 
 /// Les réglages que la page peut changer : une liste fermée, rien d'autre ne s'écrit.
@@ -242,6 +262,11 @@ pub enum Setting {
     KeysPosition,
     KeysTextSize,
     KeysDuration,
+    SpotlightRadius,
+    SpotlightDarkness,
+    ZoomStart,
+    AnnotationsColor,
+    AnnotationsThickness,
 }
 
 /// La valeur reçue de la page : un nombre (curseur) ou le nom d'une pastille.
@@ -269,6 +294,32 @@ impl Setting {
         appearance: &mut Appearance,
         value: &SettingValue,
     ) -> Result<(), SettingRefused> {
+        match self {
+            Self::SpotlightRadius => {
+                appearance.spotlight.radius = number_in(value, &SPOTLIGHT_RADIUS_RANGE)?;
+            }
+            Self::SpotlightDarkness => {
+                appearance.spotlight.darkness = number_in(value, &SPOTLIGHT_DARKNESS_RANGE)?;
+            }
+            Self::ZoomStart => {
+                let tenths = number_in(value, &ZOOM_START_RANGE)?;
+                appearance.zoom.start_tenths = snap_zoom_start(tenths);
+            }
+            Self::AnnotationsColor => appearance.annotations.color = color_from(value)?,
+            Self::AnnotationsThickness => {
+                appearance.annotations.thickness = number_in(value, &ANNOTATION_THICKNESS_RANGE)?;
+            }
+            _ => self.apply_effect(appearance, value)?,
+        }
+        Ok(())
+    }
+
+    /// Les réglages de l'anneau, des clics et des touches.
+    fn apply_effect(
+        self,
+        appearance: &mut Appearance,
+        value: &SettingValue,
+    ) -> Result<(), SettingRefused> {
         let (ring, clicks, keys) = (
             &mut appearance.ring,
             &mut appearance.clicks,
@@ -286,6 +337,11 @@ impl Setting {
             Self::KeysPosition => keys.position = position_from(value)?,
             Self::KeysTextSize => keys.text_size = number_in(value, &KEYS_TEXT_SIZE_RANGE)?,
             Self::KeysDuration => keys.duration_ms = number_in(value, &KEYS_DURATION_RANGE)?,
+            Self::SpotlightRadius
+            | Self::SpotlightDarkness
+            | Self::ZoomStart
+            | Self::AnnotationsColor
+            | Self::AnnotationsThickness => {}
         }
         Ok(())
     }
@@ -393,6 +449,33 @@ mod tests {
             (appearance.keys.text_size, appearance.keys.duration_ms),
             (48, 1000)
         );
+    }
+
+    #[test]
+    fn projector_zoom_and_annotation_numbers_are_bounded_when_received() {
+        let mut appearance = Appearance::tutorial();
+        let numbers = [
+            (Setting::SpotlightRadius, 5),
+            (Setting::SpotlightDarkness, 100),
+            (Setting::ZoomStart, 17),
+            (Setting::AnnotationsThickness, 99),
+        ];
+        for (setting, value) in numbers {
+            setting.apply(&mut appearance, &number(value)).unwrap();
+        }
+        assert_eq!(
+            (appearance.spotlight.radius, appearance.spotlight.darkness),
+            (100, 90)
+        );
+        assert_eq!(
+            appearance.zoom.start_tenths, 15,
+            "17 tombe sur la grille : 1,5"
+        );
+        assert_eq!(appearance.annotations.thickness, 12);
+        Setting::ZoomStart
+            .apply(&mut appearance, &number(1000))
+            .unwrap();
+        assert_eq!(appearance.zoom.start_tenths, 40);
     }
 
     fn number(value: i64) -> SettingValue {

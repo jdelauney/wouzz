@@ -7,6 +7,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use super::appearance::{Appearance, Section, Setting, SettingRefused, SettingValue};
 
+#[derive(Debug)]
 struct Shared {
     /// Augmente à chaque changement réel de valeur, jamais quand une valeur est redite à l'identique.
     version: AtomicU64,
@@ -14,7 +15,7 @@ struct Shared {
 }
 
 /// Une copie est gardée par le service des réglages, une autre par le calque : toutes montrent les mêmes valeurs.
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub struct AppearanceState {
     shared: Arc<Shared>,
 }

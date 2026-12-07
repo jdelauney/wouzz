@@ -62,11 +62,23 @@ export type KeysAppearance = {
   duration_ms: number;
 };
 
+/** Les réglages de la rubrique « Projecteur ». */
+export type SpotlightAppearance = { radius: number; darkness: number };
+
+/** Les réglages de la rubrique « Zoom » : le grossissement de départ, en dixièmes (25 pour 2,5×). */
+export type ZoomAppearance = { start_tenths: number };
+
+/** Les réglages de la rubrique « Annotations ». */
+export type AnnotationsAppearance = { color: string; thickness: number };
+
 /** Tous les réglages d'apparence ; une rubrique de plus s'ajoute ici avec sa sous-structure. */
 export type Appearance = {
   ring: RingAppearance;
   clicks: ClicksAppearance;
   keys: KeysAppearance;
+  spotlight: SpotlightAppearance;
+  zoom: ZoomAppearance;
+  annotations: AnnotationsAppearance;
 };
 
 export type AppearanceView = {
@@ -86,10 +98,21 @@ export type SettingId =
   | "clicks_duration"
   | "keys_position"
   | "keys_text_size"
-  | "keys_duration";
+  | "keys_duration"
+  | "spotlight_radius"
+  | "spotlight_darkness"
+  | "zoom_start"
+  | "annotations_color"
+  | "annotations_thickness";
 
 /** Les rubriques que « Rétablir » sait ramener (`Section` côté Rust). */
-export type SectionId = "ring" | "clicks" | "keys";
+export type SectionId =
+  | "ring"
+  | "clicks"
+  | "keys"
+  | "spotlight"
+  | "zoom"
+  | "annotations";
 
 export type SettingValue = number | string;
 

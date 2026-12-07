@@ -31,6 +31,9 @@ function withSetting(
   const ring = { ...appearance.ring };
   const clicks = { ...appearance.clicks };
   const keys = { ...appearance.keys };
+  const spotlight = { ...appearance.spotlight };
+  const zoom = { ...appearance.zoom };
+  const annotations = { ...appearance.annotations };
   if (setting === "ring_color") ring.color = String(value);
   if (setting === "ring_size") ring.size = Number(value);
   if (setting === "ring_thickness") ring.thickness = Number(value);
@@ -43,7 +46,13 @@ function withSetting(
     keys.position = String(value) as KeysPosition;
   if (setting === "keys_text_size") keys.text_size = Number(value);
   if (setting === "keys_duration") keys.duration_ms = Number(value);
-  return { ...appearance, ring, clicks, keys };
+  if (setting === "spotlight_radius") spotlight.radius = Number(value);
+  if (setting === "spotlight_darkness") spotlight.darkness = Number(value);
+  if (setting === "zoom_start") zoom.start_tenths = Number(value);
+  if (setting === "annotations_color") annotations.color = String(value);
+  if (setting === "annotations_thickness")
+    annotations.thickness = Number(value);
+  return { ...appearance, ring, clicks, keys, spotlight, zoom, annotations };
 }
 
 export function useAppearance() {

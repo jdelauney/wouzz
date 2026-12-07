@@ -2,12 +2,14 @@
 // Windows). Le domaine (grossissement, fondu, décalage) ne dépend pas de Windows ; le fil qui
 // applique la transformation est dans `infrastructure`.
 
-use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU8, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU8, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use domain::live_zoom::{DEFAULT_LEVEL, snap_level};
 use domain::visible_area::ZoomView;
 use domain::wheel::{level_after_notches, wheel_notches};
+
+use crate::features::settings::AppearanceState;
 
 pub mod domain {
     pub mod live_zoom;
@@ -55,11 +57,17 @@ pub struct LiveZoomState {
     /// Ce que le fil du grossissement affiche à cet instant (`None` : écran normal), pour que
     /// l'enregistrement montre la même zone. Un petit verrou, tenu le temps d'une copie.
     shown: Arc<Mutex<Option<ZoomView>>>,
+    /// Les Réglages, d'où vient le grossissement de départ (rubrique Zoom). Absent dans les tests.
+    settings: Option<AppearanceState>,
+    /// Version des Réglages dont le grossissement de départ a déjà été repris (aucune au départ).
+    adopted_version: Arc<AtomicU64>,
 }
 
 impl Default for LiveZoomState {
     fn default() -> Self {
         Self {
+            settings: None,
+            adopted_version: Arc::new(AtomicU64::new(u64::MAX)),
             is_on: Arc::default(),
             is_magnified: Arc::default(),
             held_buttons: Arc::default(),
@@ -75,12 +83,37 @@ impl LiveZoomState {
         self.is_on.load(Ordering::Relaxed)
     }
 
+    /// Le grossissement de départ vient des Réglages (rubrique Zoom).
+    pub fn with_settings(mut self, settings: AppearanceState) -> Self {
+        self.settings = Some(settings);
+        self
+    }
+
     /// Règle du raccourci : effets coupés, il n'allume rien. Renvoie le nouvel état du zoom.
+    /// Un zoom qui démarre reprend le grossissement de départ des Réglages s'ils ont changé depuis
+    /// le zoom d'avant : un réglage ne touche jamais un zoom en cours, et la molette garde la main
+    /// tant que le réglage ne bouge pas.
     pub fn toggle_if(&self, effects_active: bool) -> bool {
-        if effects_active {
-            !self.is_on.fetch_xor(true, Ordering::Relaxed)
-        } else {
-            self.is_on()
+        if !effects_active {
+            return self.is_on();
+        }
+        let is_starting = !self.is_on.fetch_xor(true, Ordering::Relaxed);
+        if is_starting {
+            self.adopt_start_level();
+        }
+        is_starting
+    }
+
+    /// Prend le grossissement de départ réglé si le numéro de version des Réglages a changé depuis
+    /// la dernière reprise. Lecture sans attente du numéro ; la copie des valeurs, brève, n'a lieu que
+    /// si le numéro a changé.
+    fn adopt_start_level(&self) {
+        let Some(settings) = &self.settings else {
+            return;
+        };
+        let version = settings.version();
+        if self.adopted_version.swap(version, Ordering::Relaxed) != version {
+            self.set_target_level(settings.current().zoom.start_level());
         }
     }
 
@@ -278,6 +311,36 @@ mod tests {
         assert_eq!(state.shown_view(), Some(view));
         state.publish_shown(None);
         assert_eq!(state.shown_view(), None);
+    }
+
+    #[test]
+    fn a_new_zoom_starts_at_the_level_set_in_the_settings_and_the_wheel_keeps_the_hand() {
+        use crate::features::settings::domain::appearance::{Appearance, Setting, SettingValue};
+        let settings = AppearanceState::new(Appearance::tutorial());
+        let state = LiveZoomState::default().with_settings(settings.clone());
+        state.toggle_if(true);
+        assert_eq!(state.target_level(), 2.0);
+
+        settings
+            .apply(Setting::ZoomStart, &SettingValue::Number(30))
+            .unwrap();
+        assert_eq!(
+            state.target_level(),
+            2.0,
+            "le zoom en cours n'est pas touché"
+        );
+        state.toggle_if(true);
+        state.toggle_if(true);
+        assert_eq!(state.target_level(), 3.0, "le zoom suivant part à 3×");
+
+        state.apply_wheel(120);
+        state.toggle_if(true);
+        state.toggle_if(true);
+        assert_eq!(
+            state.target_level(),
+            3.5,
+            "réglage inchangé : la molette garde la main"
+        );
     }
 
     #[test]
