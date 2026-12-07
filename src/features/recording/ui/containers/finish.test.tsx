@@ -14,6 +14,9 @@ import { Finish } from "./finish";
 vi.mock("@/shared/lib/finish-api", () => ({
   fetchFinishedVideo: vi.fn(),
   listenVideoReady: vi.fn(() => Promise.resolve(() => {})),
+  fetchCaptionStatus: vi.fn(() => Promise.resolve(null)),
+  listenCaptionStatus: vi.fn(() => Promise.resolve(() => {})),
+  cancelCaptions: vi.fn(() => Promise.resolve()),
   openFinishedVideo: vi.fn(() => Promise.resolve()),
   revealFinishedVideo: vi.fn(() => Promise.resolve()),
   openVideosFolder: vi.fn(() => Promise.resolve()),

@@ -27,6 +27,8 @@ export function Finish() {
         video={video}
         message={controller.message}
         isBusy={controller.isBusy}
+        captions={controller.captions.status}
+        onCancelCaptions={controller.captions.cancel}
         isRenaming={controller.isRenaming}
         nameFeedback={controller.nameFeedback}
         onRename={controller.rename}

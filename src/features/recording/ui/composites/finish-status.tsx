@@ -1,4 +1,5 @@
-import type { FinishedVideo } from "@/shared/lib/finish-api";
+import type { CaptionStatus, FinishedVideo } from "@/shared/lib/finish-api";
+import { FinishButton } from "../elements/finish-button";
 import { FinishGlyph } from "../elements/finish-glyph";
 
 const DETAIL_VALUE = "font-mono text-sm font-medium text-(--texte)";
@@ -61,6 +62,76 @@ export function FinalizingNotice({ duration }: FinalizingNoticeProps) {
         </small>
       </p>
     </div>
+  );
+}
+
+interface CaptionsNoticeProps {
+  status: CaptionStatus | null;
+  onCancel: () => void;
+}
+
+// Les sous-titres de la vidéo, sous son nom : « Transcription… 45 % » avec « Annuler », puis le résultat.
+// « Aucune parole » et l'échec n'ont pas encore leur texte (la tâche suivante) : rien n'est montré.
+export function CaptionsNotice({ status, onCancel }: CaptionsNoticeProps) {
+  switch (status?.kind) {
+    case "transcribing":
+      return (
+        <TranscribingNotice percent={status.percent} onCancel={onCancel} />
+      );
+    case "created":
+      return <CaptionsResult text="Sous-titres créés" hasCheck />;
+    case "cancelled":
+      return <CaptionsResult text="Transcription annulée" />;
+    default:
+      return null;
+  }
+}
+
+interface TranscribingNoticeProps {
+  percent: number;
+  onCancel: () => void;
+}
+
+// L'avancement se lit comme une barre de progression, sans annonce à chaque pourcent.
+function TranscribingNotice({ percent, onCancel }: TranscribingNoticeProps) {
+  return (
+    <div className="mt-4 flex items-center gap-3 rounded-(--rayon-controle) bg-(--surface-relevee) py-2 pr-2 pl-4">
+      <span
+        aria-hidden="true"
+        className="size-5 shrink-0 rounded-full border-2 border-(--filet) border-t-(--accent) [animation:finish-spin_800ms_linear_infinite]"
+      />
+      <p
+        role="progressbar"
+        aria-label="Transcription"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={percent}
+        className="flex-1 text-base text-(--texte)"
+      >
+        Transcription… {percent} %
+      </p>
+      <FinishButton variant="secondary" onClick={onCancel}>
+        Annuler
+      </FinishButton>
+    </div>
+  );
+}
+
+interface CaptionsResultProps {
+  text: string;
+  /** Une coche devant le texte : le `.srt` est là. */
+  hasCheck?: boolean;
+}
+
+function CaptionsResult({ text, hasCheck = false }: CaptionsResultProps) {
+  return (
+    <p
+      role="status"
+      className="mt-4 flex items-center gap-2 text-sm text-(--texte-secondaire)"
+    >
+      {hasCheck && <FinishGlyph name="check" className="size-4" />}
+      {text}
+    </p>
   );
 }
 

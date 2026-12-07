@@ -22,6 +22,7 @@ use tauri_plugin_opener::OpenerExt;
 
 use super::control_windows::{Anchor, ControlWindows, WindowSpec};
 use super::video_move::move_without_replacing;
+use crate::features::captions::jobs::{CaptionJobs, CaptionStatus};
 use crate::features::recording::finish::{FinishDesk, MoveRefused, OpenRefused, VideoFolder};
 use crate::features::recording::{
     FinishedVideo, RecordingControls, RecordingService, ScreenTarget,
@@ -30,6 +31,8 @@ use crate::features::recording::{
 pub(super) const FINISH_PREFIX: &str = "finish-";
 /// Événement envoyé à la fenêtre quand l'encodeur a fermé le fichier : la vidéo est prête.
 pub const EVENT_VIDEO_READY: &str = "video-ready";
+/// Événement envoyé à la fenêtre quand l'état des sous-titres de sa vidéo change.
+pub const EVENT_CAPTIONS: &str = "captions-changed";
 
 // La fenêtre épouse la carte de la maquette : 30 rem (480 px) de large, sans marge transparente (une
 // marge bloquerait les clics sur ce qu'elle recouvre). La hauteur de départ contient l'état le plus
@@ -76,17 +79,22 @@ pub struct FinishWindows {
     controls: ControlWindows,
     pub(super) desk: Arc<FinishDesk>,
     pub(super) folder: Arc<SystemVideoFolder>,
+    /// Les transcriptions : la fenêtre en lit l'état et peut les annuler.
+    pub(super) captions: CaptionJobs,
 }
 
 impl FinishWindows {
-    pub fn new(controls: ControlWindows) -> Self {
+    pub fn new(controls: ControlWindows, captions: CaptionJobs) -> Self {
         let folder = SystemVideoFolder {
             app: controls.app.clone(),
         };
+        let desk = Arc::new(FinishDesk::default());
+        captions.set_listener(captions_listener(controls.app.clone(), Arc::clone(&desk)));
         Self {
             controls,
-            desk: Arc::new(FinishDesk::default()),
+            desk,
             folder: Arc::new(folder),
+            captions,
         }
     }
 
@@ -110,8 +118,13 @@ impl FinishWindows {
             .set_focusable(false)
             .map_err(|error| format!("fenêtre de fin : {error}"))?;
         let desk = Arc::clone(&self.desk);
+        let captions = self.captions.clone();
         window.on_window_event(move |event| {
             if matches!(event, WindowEvent::Destroyed) {
+                // Fermer la fenêtre n'arrête pas la transcription : seul son suivi s'efface.
+                if let Some(recorded) = desk.recorded_path(id) {
+                    captions.release(&recorded);
+                }
                 desk.forget(id);
             }
         });
@@ -224,6 +237,19 @@ impl RecordingControls for FinishWindows {
             this.make_ready_windows_activable();
         });
     }
+}
+
+/// Le rappel du registre des transcriptions : l'état part vers la fenêtre de la vidéo, s'il y en a une
+/// (sinon elle le lira à son ouverture).
+fn captions_listener(
+    app: AppHandle,
+    desk: Arc<FinishDesk>,
+) -> crate::features::captions::jobs::Listener {
+    Box::new(move |video: &Path, status: &CaptionStatus| {
+        if let Some(id) = desk.id_of_recorded(video) {
+            let _ = app.emit_to(window_label(id).as_str(), EVENT_CAPTIONS, *status);
+        }
+    })
 }
 
 pub(super) fn window_label(id: u32) -> String {

@@ -5,6 +5,7 @@
 use tauri::{LogicalSize, State};
 
 use super::finish_window::{FINISH_WIDTH, FinishWindows, video_id_of};
+use crate::features::captions::jobs::CaptionStatus;
 use crate::features::recording::finish::VideoView;
 
 /// Hauteur logique minimale de la fenêtre : en dessous, la carte serait illisible.
@@ -23,6 +24,26 @@ fn video_id(window: &tauri::Window) -> Option<u32> {
 pub fn finish_video(window: tauri::Window, finish: State<'_, FinishWindows>) -> Option<VideoView> {
     let id = video_id(&window)?;
     finish.desk.view(id, finish.folder.as_ref())
+}
+
+/// L'état des sous-titres de la vidéo de la fenêtre ; `None` s'ils ne sont pas demandés.
+#[tauri::command]
+pub fn finish_captions(
+    window: tauri::Window,
+    finish: State<'_, FinishWindows>,
+) -> Option<CaptionStatus> {
+    let recorded = finish.desk.recorded_path(video_id(&window)?)?;
+    finish.captions.status(&recorded)
+}
+
+/// « Annuler » la transcription : elle s'arrête, aucun `.srt`, la vidéo reste intacte. La page ne
+/// désigne rien : le cœur retrouve la vidéo par le nom de la fenêtre.
+#[tauri::command]
+pub fn cancel_captions(window: tauri::Window, finish: State<'_, FinishWindows>) {
+    let recorded = video_id(&window).and_then(|id| finish.desk.recorded_path(id));
+    if let Some(recorded) = recorded {
+        finish.captions.cancel(&recorded);
+    }
 }
 
 /// « Ouvrir » : la vidéo se lit dans le lecteur par défaut. L'erreur est un message pour le créateur.

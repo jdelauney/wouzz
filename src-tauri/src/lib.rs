@@ -33,8 +33,8 @@ use features::recording::infrastructure::capture_protection::warn_if_lifted;
 use features::recording::infrastructure::control_windows::{ControlWindows, window_ready};
 use features::recording::infrastructure::disk_space::{VolumeDiskSpace, configured_limits};
 use features::recording::infrastructure::finish_commands::{
-    close_finish, finish_video, fit_finish_window, open_finished_video, open_videos_folder,
-    rename_finished_video, reveal_finished_video,
+    cancel_captions, close_finish, finish_captions, finish_video, fit_finish_window,
+    open_finished_video, open_videos_folder, rename_finished_video, reveal_finished_video,
 };
 use features::recording::infrastructure::finish_window::FinishWindows;
 use features::recording::infrastructure::mic_warning_window::{
@@ -94,13 +94,16 @@ fn manage_recording(app: &tauri::App, notifier: &Arc<dyn Notifier>) {
     let captions_option = CaptionOption::new(app.state::<SettingsService>().captions_enabled());
     app.manage(captions_option.clone());
     let captions = CaptionService::for_app(captions_option);
+    // Une copie de voix laissée par un arrêt brutal ne reste pas sur le disque.
+    captions.clean_leftover_copies();
+    let caption_jobs = captions.jobs().clone();
     let shared = SharedRecording::for_screen(guard, zoom, system_sound, captions);
     // Avant le compte à rebours, un micro absent ou refusé par Windows s'annonce dans la fenêtre « mic-warning ».
     let warning = MicWarningWindow::new(windows.clone());
     let gate = MicrophoneGate::new(Arc::new(WasapiProbe), Arc::new(warning.clone()));
     // À l'arrêt, la fenêtre de fin s'ouvre : le service passe par `FinishWindows`, qui enveloppe les
     // fenêtres de contrôle. La commande `window_ready` les lit dans l'état de l'app ; le service en tient une copie.
-    let finish = FinishWindows::new(windows.clone());
+    let finish = FinishWindows::new(windows.clone(), caption_jobs);
     app.manage(
         RecordingService::new(shared, Arc::new(finish.clone()), Arc::clone(notifier))
             .with_microphone_gate(Arc::new(gate)),
@@ -227,6 +230,8 @@ pub fn run() {
             pause_recording,
             resume_recording,
             finish_video,
+            finish_captions,
+            cancel_captions,
             open_finished_video,
             rename_finished_video,
             reveal_finished_video,

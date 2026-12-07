@@ -5,6 +5,7 @@ import {
   fetchFinishedVideo,
   listenVideoReady,
 } from "@/shared/lib/finish-api";
+import { type Captions, useCaptions } from "./use-captions";
 import { useVideoActions } from "./use-video-actions";
 import { useVideoRename, type VideoRename } from "./use-video-rename";
 
@@ -16,6 +17,8 @@ export interface FinishedVideoController extends VideoRename {
   message: string | null;
   /** Une action (ouvrir, afficher) est en cours : ses boutons attendent pour qu'elle ne parte qu'une fois. */
   isBusy: boolean;
+  /** Les sous-titres de la vidéo : avancement, résultat, « Annuler ». */
+  captions: Captions;
   open: () => void;
   reveal: () => void;
   openFolder: () => void;
@@ -82,5 +85,14 @@ export function useFinishedVideo(): FinishedVideoController {
     setMessage,
   });
 
-  return { ...renaming, ...actions, video, message, close: closeFinishWindow };
+  const captions = useCaptions();
+
+  return {
+    ...renaming,
+    ...actions,
+    video,
+    message,
+    captions,
+    close: closeFinishWindow,
+  };
 }

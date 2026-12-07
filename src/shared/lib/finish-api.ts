@@ -22,8 +22,20 @@ export interface FinishedVideo {
   state: FinishedVideoState;
 }
 
-// Nom de l'événement envoyé par le cœur quand l'encodeur a fermé le fichier (voir `finish_window.rs`).
+/**
+ * Où en sont les sous-titres de la vidéo (voir `CaptionStatus` dans `captions/jobs.rs`). « Aucune
+ * parole » et « échec » sont annoncés par le cœur ; leur texte vient avec T40.
+ */
+export type CaptionStatus =
+  | { kind: "transcribing"; percent: number }
+  | { kind: "created" }
+  | { kind: "cancelled" }
+  | { kind: "no-speech" }
+  | { kind: "failed" };
+
+// Noms des événements envoyés par le cœur (voir `finish_window.rs`) : fichier fermé, sous-titres.
 const VIDEO_READY_EVENT = "video-ready";
+const CAPTIONS_EVENT = "captions-changed";
 
 /** La vidéo de cette fenêtre ; `null` si le cœur ne la connaît pas (fenêtre ouverte à tort). */
 export function fetchFinishedVideo(): Promise<FinishedVideo | null> {
@@ -38,6 +50,26 @@ export function listenVideoReady(onReady: () => void): Promise<() => void> {
   return getCurrentWebviewWindow().listen<number>(VIDEO_READY_EVENT, () =>
     onReady(),
   );
+}
+
+/** L'état des sous-titres de la vidéo ; `null` si la case « Sous-titres » n'était pas cochée. */
+export function fetchCaptionStatus(): Promise<CaptionStatus | null> {
+  return invoke<CaptionStatus | null>("finish_captions");
+}
+
+/** Écoute les changements d'état des sous-titres, sur cette fenêtre seulement. */
+export function listenCaptionStatus(
+  onChange: (status: CaptionStatus) => void,
+): Promise<() => void> {
+  return getCurrentWebviewWindow().listen<CaptionStatus>(
+    CAPTIONS_EVENT,
+    (event) => onChange(event.payload),
+  );
+}
+
+/** « Annuler » la transcription : le cœur l'arrête, aucun `.srt`, la vidéo reste intacte. */
+export function cancelCaptions(): Promise<void> {
+  return invoke<void>("cancel_captions");
 }
 
 /** « Ouvrir » : lecteur par défaut de Windows. Échoue avec un message lisible par le créateur. */

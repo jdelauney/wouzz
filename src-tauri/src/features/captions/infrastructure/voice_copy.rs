@@ -78,6 +78,20 @@ impl VoiceCopy {
             .collect())
     }
 
+    /// Efface les copies `.pcm` d'un dossier : celles qu'un arrêt brutal de Wouzz a laissées. Les
+    /// autres fichiers du dossier ne sont jamais touchés.
+    pub fn delete_leftovers(folder: &Path) {
+        let Ok(entries) = fs::read_dir(folder) else {
+            return;
+        };
+        for path in entries.flatten().map(|entry| entry.path()) {
+            let is_copy = path.extension().is_some_and(|ext| ext == COPY_EXTENSION);
+            if is_copy && path.is_file() && fs::remove_file(&path).is_err() {
+                eprintln!("sous-titres : copie de la voix restante non effacée");
+            }
+        }
+    }
+
     /// Efface la copie ; un fichier déjà parti n'est pas une erreur.
     pub fn delete(&self) {
         if let Err(error) = fs::remove_file(&self.path)

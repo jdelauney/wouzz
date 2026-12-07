@@ -14,6 +14,9 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use domain::caption_cues::{CaptionCues, Segment};
 use infrastructure::voice_copy::{VoiceCopy, VoiceCopyWriter};
 use infrastructure::whisper_transcriber::WhisperTranscriber;
+use jobs::{CaptionJobs, CaptionStatus};
+
+pub mod jobs;
 
 pub mod domain {
     pub mod caption_cues;
@@ -102,6 +105,8 @@ pub struct CaptionService {
     transcriber: Arc<dyn Transcriber>,
     /// Une transcription à la fois : la suivante attend son tour.
     queue: Arc<Mutex<()>>,
+    /// L'état de chaque transcription, lu par la fenêtre de fin.
+    jobs: CaptionJobs,
 }
 
 impl CaptionService {
@@ -117,7 +122,19 @@ impl CaptionService {
             copy_folder,
             transcriber,
             queue: Arc::new(Mutex::new(())),
+            jobs: CaptionJobs::default(),
         }
+    }
+
+    /// Les transcriptions en cours et leur état.
+    pub fn jobs(&self) -> &CaptionJobs {
+        &self.jobs
+    }
+
+    /// Au lancement : efface les copies de voix laissées par un arrêt brutal de Wouzz (une seule
+    /// instance tourne à la fois, aucune n'est en cours d'écriture).
+    pub fn clean_leftover_copies(&self) {
+        VoiceCopy::delete_leftovers(&self.copy_folder);
     }
 
     /// Le service de Wouzz : whisper, le modèle dans `%LOCALAPPDATA%\Wouzz\models\`.
@@ -142,43 +159,80 @@ impl CaptionService {
     }
 
     /// L'enregistrement est arrêté et la vidéo finalisée : la transcription part sur un fil à part.
+    /// La fenêtre de fin voit tout de suite « Transcription… 0 % » ; une autre transcription en
+    /// cours fait attendre celle-ci.
     pub fn transcribe_in_background(&self, copy: VoiceCopy, video: PathBuf) {
         let service = self.clone();
+        let cancel = self.jobs.begin(&video);
         thread::spawn(move || {
             let _turn = service.queue.lock().unwrap_or_else(PoisonError::into_inner);
-            let control = TranscriptionControl::none();
-            if write_captions(service.transcriber.as_ref(), &copy, &video, control).is_err() {
-                eprintln!("sous-titres : transcription sans résultat");
-            }
+            let control = service.control(&video, cancel);
+            let outcome = write_captions(service.transcriber.as_ref(), &copy, &video, control);
+            service.jobs.finish(&video, status_of(&outcome));
         });
+    }
+
+    /// Les rappels donnés au transcripteur : l'avancement va au registre, l'arrêt vient de lui.
+    fn control(&self, video: &Path, cancel: Arc<AtomicBool>) -> TranscriptionControl {
+        let (jobs, video) = (self.jobs.clone(), video.to_path_buf());
+        TranscriptionControl {
+            cancel,
+            progress: Box::new(move |percent| jobs.progress(&video, percent)),
+        }
+    }
+}
+
+/// L'état final montré au créateur. Le détail d'un échec est déjà au journal.
+fn status_of(outcome: &Result<CaptionOutcome, TranscribeError>) -> CaptionStatus {
+    match outcome {
+        Ok(CaptionOutcome::Written(_)) => CaptionStatus::Created,
+        Ok(CaptionOutcome::NoSpeech) => CaptionStatus::NoSpeech,
+        Err(TranscribeError::Cancelled) => CaptionStatus::Cancelled,
+        Err(TranscribeError::Failed) => CaptionStatus::Failed,
     }
 }
 
 /// Transcrit la copie de la voix et écrit `<vidéo>.srt` à côté de la vidéo. La copie est effacée
-/// dans tous les cas (réussite, silence, échec). Sans réplique, aucun fichier.
+/// dans tous les cas (réussite, silence, échec, annulation). Sans réplique, ou annulée, aucun fichier.
 pub fn write_captions(
     transcriber: &dyn Transcriber,
     copy: &VoiceCopy,
     video: &Path,
     control: TranscriptionControl,
 ) -> Result<CaptionOutcome, TranscribeError> {
-    let outcome = transcribe_copy(transcriber, copy, control).and_then(|cues| {
-        if cues.is_empty() {
-            return Ok(CaptionOutcome::NoSpeech);
-        }
-        let target = video.with_extension("srt");
-        write_srt(&target, &cues.to_srt()).map_err(|_| TranscribeError::Failed)?;
-        Ok(CaptionOutcome::Written(target))
-    });
+    let cancel = Arc::clone(&control.cancel);
+    let outcome = transcribe_copy(transcriber, copy, control)
+        .and_then(|cues| write_cues(&cues, video, &cancel));
     copy.delete();
     outcome
 }
 
+/// Écrit le `.srt` des répliques, sauf sans parole ou si le créateur a annulé entre-temps.
+fn write_cues(
+    cues: &CaptionCues,
+    video: &Path,
+    cancel: &AtomicBool,
+) -> Result<CaptionOutcome, TranscribeError> {
+    if cancel.load(Ordering::Relaxed) {
+        return Err(TranscribeError::Cancelled);
+    }
+    if cues.is_empty() {
+        return Ok(CaptionOutcome::NoSpeech);
+    }
+    let target = video.with_extension("srt");
+    write_srt(&target, &cues.to_srt()).map_err(|_| TranscribeError::Failed)?;
+    Ok(CaptionOutcome::Written(target))
+}
+
+/// Annulée pendant l'attente de son tour : rien n'est lu ni transcrit.
 fn transcribe_copy(
     transcriber: &dyn Transcriber,
     copy: &VoiceCopy,
     control: TranscriptionControl,
 ) -> Result<CaptionCues, TranscribeError> {
+    if control.cancel.load(Ordering::Relaxed) {
+        return Err(TranscribeError::Cancelled);
+    }
     let voice = copy.read_samples().map_err(|_| TranscribeError::Failed)?;
     let segments = transcriber.transcribe(&voice, control)?;
     Ok(CaptionCues::from_segments(&segments))

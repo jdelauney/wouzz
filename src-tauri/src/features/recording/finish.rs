@@ -72,6 +72,22 @@ impl FinishDesk {
         self.videos().remove(&id);
     }
 
+    /// Le fichier de la vidéo tel qu'enregistré (jamais changé par un renommage).
+    pub fn recorded_path(&self, id: u32) -> Option<PathBuf> {
+        self.videos()
+            .get(&id)
+            .map(|video| video.recorded_path().to_path_buf())
+    }
+
+    /// La fenêtre de la vidéo enregistrée sous ce fichier, si elle est encore ouverte.
+    pub fn id_of_recorded(&self, path: &Path) -> Option<u32> {
+        let videos = self.videos();
+        let (id, _) = videos
+            .iter()
+            .find(|(_, video)| video.recorded_path() == path)?;
+        Some(*id)
+    }
+
     pub fn is_known(&self, id: u32) -> bool {
         self.videos().contains_key(&id)
     }

@@ -23,6 +23,9 @@ pub enum VideoState {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FinishedVideo {
     path: PathBuf,
+    /// Le fichier tel qu'il a été enregistré : il ne change pas quand la vidéo est renommée, et
+    /// relie la vidéo à ses sous-titres en cours de transcription.
+    recorded: PathBuf,
     duration: Duration,
     state: VideoState,
 }
@@ -31,6 +34,7 @@ impl FinishedVideo {
     /// La vidéo qui vient d'être arrêtée : son fichier se finalise encore.
     pub fn finalizing(path: PathBuf, duration: Duration) -> Self {
         Self {
+            recorded: path.clone(),
             path,
             duration,
             state: VideoState::Finalizing,
@@ -39,6 +43,10 @@ impl FinishedVideo {
 
     pub fn path(&self) -> &Path {
         &self.path
+    }
+
+    pub fn recorded_path(&self) -> &Path {
+        &self.recorded
     }
 
     pub fn state(&self) -> VideoState {

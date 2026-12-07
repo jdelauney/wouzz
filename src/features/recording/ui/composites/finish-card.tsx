@@ -1,7 +1,7 @@
-import type { FinishedVideo } from "@/shared/lib/finish-api";
+import type { CaptionStatus, FinishedVideo } from "@/shared/lib/finish-api";
 import "../recording.css";
 import { CloseAction, FinishActions } from "./finish-actions";
-import { ActionError, FinishStatus } from "./finish-status";
+import { ActionError, CaptionsNotice, FinishStatus } from "./finish-status";
 import { FinishTitleBar } from "./finish-title-bar";
 import type { NameFeedback } from "./name-feedback";
 import { RenameField } from "./rename-field";
@@ -19,6 +19,9 @@ interface FinishCardProps {
   nameFeedback: NameFeedback | null;
   /** Demande le renommage ; `true` s'il a réussi. */
   onRename: (name: string) => Promise<boolean>;
+  /** Où en sont les sous-titres ; `null` s'ils n'étaient pas demandés. */
+  captions: CaptionStatus | null;
+  onCancelCaptions: () => void;
   onOpen: () => void;
   onReveal: () => void;
   onOpenFolder: () => void;
@@ -35,6 +38,8 @@ export function FinishCard({
   isRenaming,
   nameFeedback,
   onRename,
+  captions,
+  onCancelCaptions,
   onOpen,
   onReveal,
   onOpenFolder,
@@ -67,6 +72,7 @@ export function FinishCard({
           onRename={onRename}
         />
         <FinishStatus video={video} />
+        <CaptionsNotice status={captions} onCancel={onCancelCaptions} />
         <FinishActions
           mainActionRef={mainActionRef}
           isFinalizing={isFinalizing}
