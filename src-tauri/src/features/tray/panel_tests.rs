@@ -76,6 +76,8 @@ impl PanelDeps for FakeDeps {
             microphone_id: microphone.choice.id().map(str::to_owned),
             microphone_name: microphone.choice.entry().map(|entry| entry.name.clone()),
             microphone_missing: microphone.is_choice_missing(),
+            presets: vec!["Tutoriel".to_string()],
+            active_preset: "Tutoriel".to_string(),
         }
     }
 

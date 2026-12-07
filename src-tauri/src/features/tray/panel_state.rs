@@ -63,6 +63,9 @@ pub struct PanelView {
     pub microphone_name: Option<String>,
     /// Le micro choisi n'est plus dans la liste : la voix ira au micro par défaut.
     pub microphone_missing: bool,
+    /// Les préréglages (« Tutoriel » d'abord) et celui qui est actif : la liste déroulante en tête du panneau.
+    pub presets: Vec<String>,
+    pub active_preset: String,
 }
 
 /// Les seules actions que la page peut demander ; son nom vient de la page, donc inconnu par défaut.
@@ -345,11 +348,13 @@ mod tests {
             microphone_id: Some("usb-1".to_string()),
             microphone_name: Some("Rode NT-USB".to_string()),
             microphone_missing: false,
+            presets: vec!["Tutoriel".to_string(), "Formation en salle".to_string()],
+            active_preset: "Tutoriel".to_string(),
         })
         .unwrap();
         assert_eq!(
             json,
-            r#"{"effectsActive":true,"ringEnabled":true,"clickEffectsEnabled":true,"keyDisplayEnabled":true,"spotlightEnabled":true,"isRecording":false,"isPaused":false,"typingEnabled":false,"systemSoundEnabled":false,"captionsEnabled":false,"cameraEnabled":true,"cameraBusy":true,"microphones":[{"id":"usb-1","name":"Rode NT-USB"}],"microphonesLoaded":true,"microphoneId":"usb-1","microphoneName":"Rode NT-USB","microphoneMissing":false}"#
+            r#"{"effectsActive":true,"ringEnabled":true,"clickEffectsEnabled":true,"keyDisplayEnabled":true,"spotlightEnabled":true,"isRecording":false,"isPaused":false,"typingEnabled":false,"systemSoundEnabled":false,"captionsEnabled":false,"cameraEnabled":true,"cameraBusy":true,"microphones":[{"id":"usb-1","name":"Rode NT-USB"}],"microphonesLoaded":true,"microphoneId":"usb-1","microphoneName":"Rode NT-USB","microphoneMissing":false,"presets":["Tutoriel","Formation en salle"],"activePreset":"Tutoriel"}"#
         );
     }
 }

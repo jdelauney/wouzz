@@ -22,7 +22,6 @@ use crate::features::recording::infrastructure::control_windows::{
     Anchor, ControlWindows, WindowSpec,
 };
 use crate::features::recording::infrastructure::screen_watch::ScreenWatch;
-use crate::features::settings::SettingsService;
 
 pub const PANEL_LABEL: &str = "panel";
 
@@ -273,15 +272,6 @@ pub fn quit_from_panel(window: tauri::Window, app: AppHandle, panel: State<'_, P
         panel.hide(&webview);
     }
     super::quit_wouzz_from_panel(&app);
-}
-
-/// Le nom du préréglage actif, affiché en tête du panneau.
-#[tauri::command]
-pub fn panel_preset(
-    window: tauri::Window,
-    settings: State<'_, SettingsService>,
-) -> Option<&'static str> {
-    is_panel(&window).then(|| settings.active_preset().name)
 }
 
 /// La page du panneau dit la hauteur de son contenu (points) : le cœur s'y cale.

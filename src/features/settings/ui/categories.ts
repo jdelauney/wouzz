@@ -1,6 +1,8 @@
-// Les huit rubriques de la fenêtre Réglages, dans l'ordre de la barre latérale (spec d'US-016).
+// Les rubriques de la fenêtre Réglages, dans l'ordre de la barre latérale : « Préréglages » en tête (US-017),
+// puis une rubrique par effet (spec d'US-016).
 
 export type CategoryId =
+  | "presets"
   | "ring"
   | "clicks"
   | "keys"
@@ -13,6 +15,7 @@ export type CategoryId =
 export type Category = { id: CategoryId; title: string };
 
 export const CATEGORIES: readonly Category[] = [
+  { id: "presets", title: "Préréglages" },
   { id: "ring", title: "Anneau" },
   { id: "clicks", title: "Effets de clic" },
   { id: "keys", title: "Affichage des touches" },

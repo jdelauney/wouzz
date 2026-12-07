@@ -184,3 +184,19 @@ export function fetchVideoFolder(): Promise<string | null> {
 export function pickVideoFolder(): Promise<string | null> {
   return invoke<string | null>("pick_video_folder");
 }
+
+/** La liste des préréglages (« Tutoriel » d'abord), celui qui est actif et le nombre maximal, lus par le cœur. */
+export type PresetsView = { names: string[]; active: string; max: number };
+
+/** Les préréglages, à l'ouverture de la rubrique. */
+export function fetchPresets(): Promise<PresetsView> {
+  return invoke<PresetsView>("presets_view");
+}
+
+/**
+ * Enregistre les réglages du moment sous ce nom. Le cœur lit lui-même les réglages et contrôle le nom :
+ * il refuse (message en clair, sans détail technique) un nom vide, déjà pris, trop long, ou une 21e entrée.
+ */
+export function saveCurrentAsPreset(name: string): Promise<PresetsView> {
+  return invoke<PresetsView>("save_preset", { name });
+}

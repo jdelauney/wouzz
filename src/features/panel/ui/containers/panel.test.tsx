@@ -5,7 +5,6 @@ import * as api from "@/shared/lib/panel-api";
 import { Panel } from "./panel";
 
 vi.mock("@/shared/lib/panel-api", () => ({
-  fetchPanelPreset: vi.fn(() => Promise.resolve("Tutoriel")),
   fetchPanelSnapshot: vi.fn(),
   listenPanelState: vi.fn(),
   listenMicLevel: vi.fn(() => Promise.resolve(() => {})),
@@ -39,6 +38,8 @@ const IDLE: PanelSnapshot = {
   microphoneId: null,
   microphoneName: null,
   microphoneMissing: false,
+  presets: ["Tutoriel", "Formation en salle"],
+  activePreset: "Tutoriel",
 };
 
 let pushState: (snapshot: PanelSnapshot) => void;
@@ -72,6 +73,14 @@ describe("Panel", () => {
   afterEach(() => {
     cleanup();
     vi.unstubAllGlobals();
+  });
+
+  it("la liste des préréglages est en tête et montre le préréglage actif", async () => {
+    await showPanel(IDLE);
+
+    const list = screen.getByRole("combobox", { name: "Préréglage" });
+
+    expect(list.textContent).toBe("Tutoriel");
   });
 
   it("la hauteur du contenu est demandée au cœur à chaque changement de taille", async () => {
@@ -258,6 +267,7 @@ describe("Panel", () => {
     );
 
     expect(names).toEqual([
+      "Tutoriel",
       "Effets",
       "Anneau",
       "Effets de clic",

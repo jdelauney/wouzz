@@ -39,6 +39,8 @@ pub enum Notice {
     ChosenCameraMissing { name: String },
     /// Le fichier des réglages était illisible ou hors bornes : Wouzz a repris ceux du « Tutoriel ».
     SettingsDamaged,
+    /// Une entrée du fichier des préréglages était illisible : elle est écartée, les autres sont gardées.
+    PresetsDiscarded,
 }
 
 impl Notice {
@@ -58,6 +60,7 @@ impl Notice {
             Self::ChosenFolderMissing => "Dossier introuvable",
             Self::ChosenCameraMissing { .. } => "Caméra introuvable",
             Self::SettingsDamaged => "Réglages réinitialisés",
+            Self::PresetsDiscarded => "Préréglages écartés",
         }
     }
 
@@ -109,6 +112,9 @@ impl Notice {
             Self::SettingsDamaged => {
                 "Vos réglages étaient illisibles : Wouzz a repris ceux du préréglage Tutoriel."
             }
+            Self::PresetsDiscarded => {
+                "Un ou plusieurs de vos préréglages étaient illisibles : Wouzz les a écartés et garde les autres."
+            }
             Self::ZoomUnavailable => {
                 "Windows ne permet pas de grossir l'écran pour le moment. Le zoom ne s'est pas allumé ; le reste de Wouzz continue."
             }
@@ -121,7 +127,7 @@ impl Notice {
 mod tests {
     use super::*;
 
-    fn all() -> [Notice; 15] {
+    fn all() -> [Notice; 16] {
         [
             Notice::DiskFullAtStart,
             Notice::DiskFullStopped,
@@ -135,6 +141,7 @@ mod tests {
             Notice::SystemSoundUnavailable,
             Notice::ZoomUnavailable,
             Notice::SettingsDamaged,
+            Notice::PresetsDiscarded,
             Notice::ChosenFolderMissing,
             Notice::ChosenCameraMissing {
                 name: "Caméra USB Lumo".to_string(),

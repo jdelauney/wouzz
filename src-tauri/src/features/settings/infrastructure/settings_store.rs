@@ -3,7 +3,7 @@
 
 use std::fs;
 use std::io::{self, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 use std::time::Duration;
@@ -114,16 +114,26 @@ impl SettingsStore for FileSettingsStore {
                 "fichier de réglages non lu : écriture gardée",
             ));
         }
-        fs::create_dir_all(&self.folder)?;
         let text = serde_json::to_string_pretty(settings).map_err(io::Error::other)?;
-        // Un arrêt brutal pendant l'écriture laisse l'ancien fichier intact : on remplace d'un coup.
-        let temp = self.folder.join(TEMP_FILE);
-        // `sync_all` : le contenu est sur le disque avant le remplacement, sinon une coupure de courant
-        // pourrait laisser un fichier vide à la place de l'ancien.
-        let mut file = fs::File::create(&temp)?;
-        file.write_all(text.as_bytes())?;
-        file.sync_all()?;
-        drop(file);
-        fs::rename(temp, self.folder.join(SETTINGS_FILE))
+        write_replacing(&self.folder, SETTINGS_FILE, TEMP_FILE, &text)
     }
+}
+
+/// Écriture sûre, commune aux fichiers de Wouzz : un arrêt brutal pendant l'écriture laisse l'ancien
+/// fichier intact, car le texte va dans un fichier temporaire que l'on substitue d'un coup.
+pub(crate) fn write_replacing(
+    folder: &Path,
+    file_name: &str,
+    temp_name: &str,
+    text: &str,
+) -> io::Result<()> {
+    fs::create_dir_all(folder)?;
+    let temp = folder.join(temp_name);
+    // `sync_all` : le contenu est sur le disque avant le remplacement, sinon une coupure de courant
+    // pourrait laisser un fichier vide à la place de l'ancien.
+    let mut file = fs::File::create(&temp)?;
+    file.write_all(text.as_bytes())?;
+    file.sync_all()?;
+    drop(file);
+    fs::rename(temp, folder.join(file_name))
 }

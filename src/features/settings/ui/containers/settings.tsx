@@ -1,4 +1,4 @@
-// La fenêtre Réglages : une barre latérale à huit rubriques, la rubrique ouverte à droite, une ligne
+// La fenêtre Réglages : une barre latérale à neuf rubriques (« Préréglages » en tête), la rubrique ouverte à droite, une ligne
 // d'état « Wouzz est actif » en bas. Les réglages de chaque rubrique arrivent avec les tâches
 // suivantes (T53 à T56) ; les huit rubriques sont réglables : « Anneau », « Effets de clic »,
 // « Affichage des touches », « Projecteur », « Zoom », « Annotations », « Bulle caméra » (caméra et forme)
@@ -18,6 +18,7 @@ import {
 import { SettingsSidebar } from "@/features/settings/ui/composites/settings-sidebar";
 import { SettingsTitleBar } from "@/features/settings/ui/composites/settings-title-bar";
 import { CameraPane } from "@/features/settings/ui/containers/camera-pane";
+import { PresetsPane } from "@/features/settings/ui/containers/presets-pane";
 import { RecordingPane } from "@/features/settings/ui/containers/recording-pane";
 import { useAppearance } from "@/features/settings/ui/containers/use-appearance";
 import { AnnotationsSection } from "@/features/settings/ui/sections/annotations-section";
@@ -101,6 +102,7 @@ type PaneRender = (
 
 /** Chaque rubrique et son rendu : une table, plutôt qu'une suite de conditions sur l'identifiant. */
 const PANES: Record<CategoryId, PaneRender> = {
+  presets: () => <PresetsPane />,
   ring: (view, api) =>
     view && (
       <RingSection

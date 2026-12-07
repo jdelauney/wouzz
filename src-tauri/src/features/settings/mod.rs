@@ -24,11 +24,14 @@ pub mod domain {
     pub mod effects_appearance;
     pub mod onboarding_session;
     pub mod palette;
+    pub mod preset_book;
     pub mod presets;
     pub mod setting;
     pub mod tools_appearance;
     pub mod video_folder_choice;
 }
+
+pub mod preset_service;
 
 pub mod infrastructure {
     pub mod appearance_commands;
@@ -36,6 +39,8 @@ pub mod infrastructure {
     pub mod folder_picker;
     pub mod mic_check;
     pub mod onboarding_window;
+    pub mod preset_commands;
+    pub mod presets_store;
     pub mod settings_store;
     pub mod settings_window;
 }

@@ -4,11 +4,6 @@ import { listen } from "@tauri-apps/api/event";
 // Seul point de passage entre la fenêtre « panel » (le panneau de l'icône) et le cœur Rust. Le cœur
 // vérifie lui-même que chaque appel vient de cette fenêtre.
 
-/** Le nom du préréglage actif ; `null` si le cœur ne répond pas comme prévu. */
-export function fetchPanelPreset(): Promise<string | null> {
-  return invoke<string | null>("panel_preset");
-}
-
 /** Un micro branché : son identifiant Windows (stable d'un lancement à l'autre) et son nom affiché. */
 export type MicrophoneEntry = { id: string; name: string };
 
@@ -39,6 +34,9 @@ export type PanelSnapshot = {
   microphoneName: string | null;
   /** Le micro choisi n'est plus branché : la voix ira au micro par défaut de Windows. */
   microphoneMissing: boolean;
+  /** Les préréglages (« Tutoriel » d'abord) et celui qui est actif. */
+  presets: string[];
+  activePreset: string;
 };
 
 /** Les seules actions que le cœur accepte du panneau ; toute autre est refusée. */

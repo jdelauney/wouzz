@@ -19,6 +19,7 @@ use crate::features::captions::infrastructure::model_window::{CaptionModelWindow
 use crate::features::overlay::Effect;
 use crate::features::recording::{ScreenTarget, StopAction, ToggleOutcome};
 use crate::features::settings::SettingsService;
+use crate::features::settings::preset_service::PresetService;
 
 /// Ce qu'un travail en cours publie à sa fin ; il vit sur un autre fil, d'où l'`Arc`.
 pub(super) type Publish = Arc<dyn Fn() + Send + Sync>;
@@ -86,6 +87,14 @@ impl PanelDeps for MenuControls<Wry> {
             microphone_id: state.choice.id().map(str::to_owned),
             microphone_name: state.choice.entry().map(|entry| entry.name.clone()),
             microphone_missing: state.is_choice_missing(),
+            // Lectures brèves, sans disque : ce fil est le fil principal.
+            presets: self.app.state::<PresetService>().names(),
+            active_preset: self
+                .app
+                .state::<SettingsService>()
+                .active_preset()
+                .name
+                .to_string(),
         }
     }
 

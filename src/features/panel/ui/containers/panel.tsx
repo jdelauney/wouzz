@@ -1,4 +1,4 @@
-// Le panneau de l'icône : le préréglage actif en tête, l'interrupteur des effets, « Enregistrer » ou
+// Le panneau de l'icône : la liste des préréglages (l'actif visible) en tête, l'interrupteur des effets, « Enregistrer » ou
 // « Arrêter », « Pause » pendant un enregistrement, « Afficher la frappe », « Son du PC »,
 // « Sous-titres », « Micro », « Bulle caméra », « Réglages » puis « Quitter » en bas. Tout se pilote au clavier : Tab suit
 // l'ordre de lecture, Espace ou Entrée active (boutons et interrupteurs natifs).
@@ -10,12 +10,12 @@
 
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { MIC_LABEL_ID } from "@/features/panel/ui/composites/mic-select";
+import { PresetSelect } from "@/features/panel/ui/composites/preset-select";
 import { MicLevel } from "@/features/panel/ui/containers/mic-level";
 import { PanelToggles } from "@/features/panel/ui/sections/panel-toggles";
 import {
   chooseMicrophone,
   closePanel,
-  fetchPanelPreset,
   fetchPanelSnapshot,
   listenPanelState,
   type PanelAction,
@@ -47,25 +47,6 @@ function openSettings() {
 
 function quitWouzz() {
   quitFromPanel().catch(logFailure("« Quitter » impossible"));
-}
-
-/** Le préréglage actif, lu une fois à l'ouverture. */
-function usePanelPreset() {
-  const [preset, setPreset] = useState<string | null>(null);
-
-  useEffect(() => {
-    let isCancelled = false;
-    fetchPanelPreset()
-      .then((name) => {
-        if (!isCancelled) setPreset(name);
-      })
-      .catch(logFailure("préréglage introuvable"));
-    return () => {
-      isCancelled = true;
-    };
-  }, []);
-
-  return preset;
 }
 
 /** L'instantané : lu à l'ouverture, puis suit les événements du cœur. */
@@ -130,13 +111,12 @@ function useFitHeight(ref: RefObject<HTMLElement | null>, isReady: boolean) {
 }
 
 export function Panel() {
-  const preset = usePanelPreset();
   const snapshot = usePanelSnapshot();
-  const isReady = preset !== null && snapshot !== null;
+  const isReady = snapshot !== null;
   const ref = useRef<HTMLElement>(null);
   usePanelWindow(isReady);
   useFitHeight(ref, isReady);
-  if (preset === null || snapshot === null) return null;
+  if (snapshot === null) return null;
 
   return (
     <main ref={ref} className="w-screen p-2">
@@ -144,10 +124,10 @@ export function Panel() {
         aria-label="Panneau de Wouzz"
         className="flex flex-col justify-start gap-3 rounded-(--rayon-carte) bg-(--surface) p-4 text-(--texte) [box-shadow:var(--ombre-flottante)]"
       >
-        <div className="flex flex-col gap-1">
-          <p className="text-sm text-(--texte-secondaire)">Préréglage</p>
-          <p className="text-lg leading-tight font-semibold">{preset}</p>
-        </div>
+        <PresetSelect
+          presets={snapshot.presets}
+          active={snapshot.activePreset}
+        />
         <PanelToggles
           snapshot={snapshot}
           onAction={request}

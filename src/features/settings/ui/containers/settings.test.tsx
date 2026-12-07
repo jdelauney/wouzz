@@ -24,6 +24,10 @@ vi.mock("@/shared/lib/settings-api", () => ({
   chooseCamera: vi.fn(),
   fetchVideoFolder: vi.fn(() => Promise.resolve(null)),
   pickVideoFolder: vi.fn(),
+  fetchPresets: vi.fn(() =>
+    Promise.resolve({ names: ["Tutoriel"], active: "Tutoriel", max: 20 }),
+  ),
+  saveCurrentAsPreset: vi.fn(),
 }));
 vi.mock("@/shared/lib/recording-api", () => ({
   notifyWindowReady: vi.fn(() => Promise.resolve()),
@@ -75,7 +79,14 @@ async function showSettings(isRecording: boolean) {
   await screen.findByRole("navigation", { name: "Rubriques des Réglages" });
 }
 
+/** Les Réglages s'ouvrent sur « Préréglages » : les tests des effets ouvrent « Anneau » d'abord. */
+async function showRing() {
+  await showSettings(false);
+  fireEvent.click(screen.getByRole("button", { name: "Anneau" }));
+}
+
 const EXPECTED_TITLES = [
+  "Préréglages",
   "Anneau",
   "Effets de clic",
   "Affichage des touches",
@@ -92,20 +103,20 @@ describe("Settings", () => {
   });
   afterEach(cleanup);
 
-  it("la barre latérale montre les huit rubriques, « Anneau » ouverte, et la ligne d'état", async () => {
+  it("la barre latérale montre les neuf rubriques, « Préréglages » ouverte en tête, et la ligne d'état", async () => {
     await showSettings(false);
 
     const items = screen.getAllByRole("button", {
       name: new RegExp(`^(${EXPECTED_TITLES.join("|")})$`),
     });
     expect(items.map((item) => item.textContent)).toEqual(EXPECTED_TITLES);
-    expect(CATEGORIES).toHaveLength(8);
+    expect(CATEGORIES).toHaveLength(9);
     expect(
       screen
-        .getByRole("button", { name: "Anneau" })
+        .getByRole("button", { name: "Préréglages" })
         .getAttribute("aria-current"),
     ).toBe("true");
-    expect(screen.getByRole("heading", { name: "Anneau" })).toBeDefined();
+    expect(screen.getByRole("heading", { name: "Préréglages" })).toBeDefined();
     expect(screen.getByText("Wouzz est actif")).toBeDefined();
   });
 
@@ -115,7 +126,7 @@ describe("Settings", () => {
     fireEvent.click(screen.getByRole("button", { name: "Projecteur" }));
 
     expect(screen.getByRole("heading", { name: "Projecteur" })).toBeDefined();
-    expect(screen.queryByRole("heading", { name: "Anneau" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Préréglages" })).toBeNull();
     expect(
       screen
         .getByRole("button", { name: "Projecteur" })
@@ -139,13 +150,14 @@ describe("Settings", () => {
     // Au-delà de la première rubrique, on reboucle sur la dernière.
     press("Effets de clic", "ArrowUp");
     press("Anneau", "ArrowUp");
+    press("Préréglages", "ArrowUp");
     expect(
       screen.getByRole("heading", { name: "Enregistrement" }),
     ).toBeDefined();
 
     press("Enregistrement", "Home");
-    expect(screen.getByRole("heading", { name: "Anneau" })).toBeDefined();
-    press("Anneau", "End");
+    expect(screen.getByRole("heading", { name: "Préréglages" })).toBeDefined();
+    press("Préréglages", "End");
     expect(
       screen.getByRole("heading", { name: "Enregistrement" }),
     ).toBeDefined();
@@ -167,15 +179,15 @@ describe("Settings", () => {
     expect(
       screen.getByText("Arrêtez l'enregistrement pour régler les effets"),
     ).toBeDefined();
-    expect(screen.queryByRole("heading", { name: "Anneau" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Préréglages" })).toBeNull();
 
     act(() => pushState({ isRecording: false }));
 
-    expect(screen.getByRole("heading", { name: "Anneau" })).toBeDefined();
+    expect(screen.getByRole("heading", { name: "Préréglages" })).toBeDefined();
   });
 
   it("un refus du cœur montre son message, pas le texte général", async () => {
-    await showSettings(false);
+    await showRing();
     vi.mocked(api.applySetting).mockRejectedValue(
       "Arrêtez l'enregistrement pour régler les effets.",
     );
@@ -198,7 +210,7 @@ describe("Settings", () => {
 
   describe("rubrique Anneau", () => {
     it("montre les pastilles, les trois curseurs et leur valeur lue à droite", async () => {
-      await showSettings(false);
+      await showRing();
       await screen.findByRole("radio", { name: "Violet" });
 
       expect(
@@ -218,7 +230,7 @@ describe("Settings", () => {
     });
 
     it("une pastille s'applique aussitôt puis est gardée", async () => {
-      await showSettings(false);
+      await showRing();
 
       fireEvent.click(await screen.findByRole("radio", { name: "Bleu" }));
 
@@ -227,7 +239,7 @@ describe("Settings", () => {
     });
 
     it("une flèche change la taille d'un cran, appliquée puis gardée", async () => {
-      await showSettings(false);
+      await showRing();
       const size = await screen.findByRole("slider", { name: "Taille" });
 
       fireEvent.keyDown(size, { key: "ArrowLeft" });
@@ -238,7 +250,7 @@ describe("Settings", () => {
     });
 
     it("« Rétablir » reprend les valeurs rendues par le cœur", async () => {
-      await showSettings(false);
+      await showRing();
       vi.mocked(api.resetSection).mockResolvedValue(TUTORIAL_APPEARANCE);
       const size = await screen.findByRole("slider", { name: "Taille" });
       fireEvent.keyDown(size, { key: "End" });
@@ -251,7 +263,7 @@ describe("Settings", () => {
     });
 
     it("un réglage non gardé est signalé, la valeur reste affichée", async () => {
-      await showSettings(false);
+      await showRing();
       vi.mocked(api.commitAppearance).mockRejectedValue("disque plein");
       vi.spyOn(console, "error").mockImplementation(() => {});
 
@@ -366,6 +378,80 @@ describe("Settings", () => {
       await vi.waitFor(() => expect(api.pickVideoFolder).toHaveBeenCalled());
       expect(screen.getByText("Vidéos\\Wouzz")).toBeDefined();
       expect(screen.queryByRole("alert")).toBeNull();
+    });
+  });
+
+  describe("rubrique Préréglages", () => {
+    const WITH_ONE = {
+      names: ["Tutoriel", "Formation en salle"],
+      active: "Tutoriel",
+      max: 20,
+    };
+
+    it("seul « Tutoriel » existe : la liste le montre actif, avec l'invitation à enregistrer", async () => {
+      await showSettings(false);
+
+      const list = await screen.findByRole("list", { name: "Préréglages" });
+
+      expect(list.textContent).toBe("TutorielActif");
+      expect(
+        screen.getByText(/Enregistrez vos réglages sous un nom/),
+      ).toBeDefined();
+    });
+
+    it("un nom enregistré arrive dans la liste et le champ est vidé", async () => {
+      await showSettings(false);
+      vi.mocked(api.saveCurrentAsPreset).mockResolvedValue(WITH_ONE);
+      const field = await screen.findByRole("textbox", { name: "Nom" });
+
+      fireEvent.change(field, { target: { value: "Formation en salle" } });
+      fireEvent.click(
+        screen.getByRole("button", { name: "Enregistrer mes réglages" }),
+      );
+
+      expect(await screen.findByText("Formation en salle")).toBeDefined();
+      expect(api.saveCurrentAsPreset).toHaveBeenCalledWith(
+        "Formation en salle",
+      );
+      expect((field as HTMLInputElement).value).toBe("");
+    });
+
+    it("un nom refusé montre le message du cœur à côté du champ et garde la saisie", async () => {
+      await showSettings(false);
+      vi.mocked(api.saveCurrentAsPreset).mockRejectedValue(
+        "Ce nom est déjà pris. Choisissez-en un autre.",
+      );
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      const field = await screen.findByRole("textbox", { name: "Nom" });
+
+      fireEvent.change(field, { target: { value: "tutoriel" } });
+      fireEvent.click(
+        screen.getByRole("button", { name: "Enregistrer mes réglages" }),
+      );
+
+      const alert = await screen.findByRole("alert");
+      expect(alert.textContent).toBe(
+        "Ce nom est déjà pris. Choisissez-en un autre.",
+      );
+      expect(field.getAttribute("aria-describedby")).toBe(alert.id);
+      expect((field as HTMLInputElement).value).toBe("tutoriel");
+    });
+
+    it("un nom saisi comme du HTML s'affiche comme du texte", async () => {
+      await showSettings(false);
+      vi.mocked(api.saveCurrentAsPreset).mockResolvedValue({
+        names: ["Tutoriel", "<b>gras</b>"],
+        active: "Tutoriel",
+        max: 20,
+      });
+      const field = await screen.findByRole("textbox", { name: "Nom" });
+
+      fireEvent.change(field, { target: { value: "<b>gras</b>" } });
+      fireEvent.click(
+        screen.getByRole("button", { name: "Enregistrer mes réglages" }),
+      );
+
+      expect(await screen.findByText("<b>gras</b>")).toBeDefined();
     });
   });
 });

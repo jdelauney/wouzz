@@ -69,12 +69,14 @@ use features::settings::infrastructure::mic_check as mic;
 use features::settings::infrastructure::onboarding_window::{
     finish_onboarding, onboarding_ready, quit_onboarding,
 };
+use features::settings::infrastructure::preset_commands::{presets_view, save_preset};
 use features::settings::infrastructure::settings_window::{
     SettingsWindow, close_settings, settings_state,
 };
+use features::settings::preset_service::PresetService;
 use features::tray::{
     MenuCaptureGuard, PanelWindow, StartupStatus, close_panel, panel_action,
-    panel_choose_microphone, panel_preset, panel_resize, panel_snapshot, quit_from_panel,
+    panel_choose_microphone, panel_resize, panel_snapshot, quit_from_panel,
 };
 use features::zoom::LiveZoomState;
 use features::zoom::infrastructure::magnifier::Magnifier;
@@ -187,12 +189,19 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         EffectsState::at_launch(settings.has_effects_at_launch(), &settings.active_preset());
     let damaged_settings = settings.take_damage_to_report();
     app.manage(settings);
+    // Les préréglages du créateur : à part des réglages, une entrée abîmée est écartée seule.
+    let presets = PresetService::load_from_app_data();
+    let discarded_presets = presets.take_discard_to_report();
+    app.manage(presets);
     let started = start_inputs_and_overlay(app, &effects);
     app.manage(effects);
     let notifier: Arc<dyn Notifier> = Arc::new(ToastNotifier::new(app.handle().clone()));
     // Une seule fois, après le démarrage : le fichier abîmé a déjà été remplacé par les valeurs du « Tutoriel ».
     if damaged_settings {
         notifier.notify(Notice::SettingsDamaged);
+    }
+    if discarded_presets {
+        notifier.notify(Notice::PresetsDiscarded);
     }
     // La place de la bulle et les traces de ses déplacements : la bulle les écrit, l'enregistreur et
     // la fenêtre de fin les lisent.
@@ -340,7 +349,6 @@ pub fn run() {
             open_camera_settings,
             close_panel,
             quit_from_panel,
-            panel_preset,
             panel_snapshot,
             panel_action,
             panel_choose_microphone,
@@ -349,6 +357,8 @@ pub fn run() {
             close_settings,
             appearance_view,
             apply_setting,
+            presets_view,
+            save_preset,
             commit_appearance,
             reset_section,
             camera_choices,
