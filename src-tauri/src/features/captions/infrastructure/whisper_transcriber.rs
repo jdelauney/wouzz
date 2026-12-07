@@ -8,7 +8,7 @@ use std::thread;
 
 use whisper_rs::{FullParams, SamplingStrategy, WhisperContext, WhisperContextParameters};
 
-use crate::features::captions::domain::caption_cues::Segment;
+use crate::features::captions::domain::caption_cues::{Segment, is_speech};
 use crate::features::captions::{TranscribeError, Transcriber, TranscriptionControl};
 
 /// Langue de la transcription (code de whisper) : le français, seule langue de la première version.
@@ -54,7 +54,7 @@ impl Transcriber for WhisperTranscriber {
         }
         Ok(state
             .as_iter()
-            .map(|segment| to_segment(&segment))
+            .filter_map(|segment| to_segment(&segment))
             .collect())
     }
 }
@@ -87,15 +87,20 @@ fn thread_count() -> i32 {
     cores.min(MAX_THREADS) as i32
 }
 
-fn to_segment(segment: &whisper_rs::WhisperSegment<'_>) -> Segment {
-    Segment {
+/// `None` pour un segment vide ou jugé silencieux par whisper (voir `is_speech`).
+fn to_segment(segment: &whisper_rs::WhisperSegment<'_>) -> Option<Segment> {
+    let text = segment
+        .to_str_lossy()
+        .map(|text| text.into_owned())
+        .unwrap_or_default();
+    if !is_speech(&text, segment.no_speech_probability()) {
+        return None;
+    }
+    Some(Segment {
         start_ms: segment.start_timestamp() * CENTISECOND_MS,
         end_ms: segment.end_timestamp() * CENTISECOND_MS,
-        text: segment
-            .to_str_lossy()
-            .map(|text| text.into_owned())
-            .unwrap_or_default(),
-    }
+        text,
+    })
 }
 
 /// Le détail de whisper va au journal ; l'appelant ne reçoit qu'une erreur du projet.

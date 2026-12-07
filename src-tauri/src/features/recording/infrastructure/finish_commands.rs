@@ -69,10 +69,18 @@ pub async fn rename_finished_video(
     name: String,
 ) -> Result<VideoView, String> {
     let id = video_id(&window).ok_or_else(not_a_finish_window)?;
-    finish
+    let before = finish.desk.current_path(id);
+    let view = finish
         .desk
         .rename(id, &name, finish.folder.as_ref())
-        .map_err(|error| error.message())
+        .map_err(|error| error.message())?;
+    // Le `.srt` (déjà écrit, ou à écrire par la transcription en cours) prend le nouveau nom.
+    let after = finish.desk.current_path(id);
+    let recorded = finish.desk.recorded_path(id);
+    if let (Some(recorded), Some(before), Some(after)) = (recorded, before, after) {
+        finish.captions.video_renamed(&recorded, &before, &after);
+    }
+    Ok(view)
 }
 
 /// « Afficher dans le dossier » : l'Explorateur s'ouvre sur la vidéo, sélectionnée.

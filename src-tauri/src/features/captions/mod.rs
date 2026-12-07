@@ -11,10 +11,10 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use domain::caption_cues::{CaptionCues, Segment};
+use domain::caption_cues::{CaptionCues, Segment, srt_path_of};
 use infrastructure::voice_copy::{VoiceCopy, VoiceCopyWriter};
 use infrastructure::whisper_transcriber::WhisperTranscriber;
-use jobs::{CaptionJobs, CaptionStatus};
+use jobs::{CaptionJobs, CaptionStatus, move_srt};
 
 pub mod jobs;
 
@@ -40,6 +40,8 @@ pub const MODEL_FILE_NAME: &str = "ggml-small-q5_1.bin";
 pub enum TranscribeError {
     Failed,
     Cancelled,
+    /// La transcription a abouti mais le `.srt` n'a pas pu s'écrire (disque plein, accès refusé).
+    CannotWrite,
 }
 
 /// Ce qu'on donne au transcripteur : de quoi demander l'arrêt, et où dire l'avancement (0 à 100).
@@ -176,7 +178,9 @@ impl CaptionService {
         thread::spawn(move || {
             let _turn = service.queue.lock().unwrap_or_else(PoisonError::into_inner);
             let control = service.control(&video, cancel);
-            let outcome = write_captions(service.transcriber.as_ref(), &copy, &video, control);
+            let current = || service.jobs.current_video(&video);
+            let outcome =
+                write_captions_following(service.transcriber.as_ref(), &copy, control, &current);
             service.jobs.finish(&video, status_of(&outcome));
         });
     }
@@ -198,6 +202,7 @@ fn status_of(outcome: &Result<CaptionOutcome, TranscribeError>) -> CaptionStatus
         Ok(CaptionOutcome::NoSpeech) => CaptionStatus::NoSpeech,
         Err(TranscribeError::Cancelled) => CaptionStatus::Cancelled,
         Err(TranscribeError::Failed) => CaptionStatus::Failed,
+        Err(TranscribeError::CannotWrite) => CaptionStatus::WriteFailed,
     }
 }
 
@@ -209,9 +214,20 @@ pub fn write_captions(
     video: &Path,
     control: TranscriptionControl,
 ) -> Result<CaptionOutcome, TranscribeError> {
+    write_captions_following(transcriber, copy, control, &|| video.to_path_buf())
+}
+
+/// Comme `write_captions`, mais le nom de la vidéo est relu au moment d'écrire (`current_video`) :
+/// renommée pendant la transcription, la vidéo reçoit son `.srt` sous son nouveau nom.
+pub fn write_captions_following(
+    transcriber: &dyn Transcriber,
+    copy: &VoiceCopy,
+    control: TranscriptionControl,
+    current_video: &dyn Fn() -> PathBuf,
+) -> Result<CaptionOutcome, TranscribeError> {
     let cancel = Arc::clone(&control.cancel);
     let outcome = transcribe_copy(transcriber, copy, control)
-        .and_then(|cues| write_cues(&cues, video, &cancel));
+        .and_then(|cues| write_cues(&cues, current_video, &cancel));
     copy.delete();
     outcome
 }
@@ -219,7 +235,7 @@ pub fn write_captions(
 /// Écrit le `.srt` des répliques, sauf sans parole ou si le créateur a annulé entre-temps.
 fn write_cues(
     cues: &CaptionCues,
-    video: &Path,
+    current_video: &dyn Fn() -> PathBuf,
     cancel: &AtomicBool,
 ) -> Result<CaptionOutcome, TranscribeError> {
     if cancel.load(Ordering::Relaxed) {
@@ -228,8 +244,14 @@ fn write_cues(
     if cues.is_empty() {
         return Ok(CaptionOutcome::NoSpeech);
     }
-    let target = video.with_extension("srt");
-    write_srt(&target, &cues.to_srt()).map_err(|_| TranscribeError::Failed)?;
+    let written_for = current_video();
+    let target = srt_path_of(&written_for);
+    write_srt(&target, &cues.to_srt()).map_err(|_| TranscribeError::CannotWrite)?;
+    // Renommée pendant l'écriture : le renommage n'a pas vu ce fichier, c'est ici qu'il suit la vidéo.
+    let now = current_video();
+    if now != written_for && move_srt(&written_for, &now) {
+        return Ok(CaptionOutcome::Written(srt_path_of(&now)));
+    }
     Ok(CaptionOutcome::Written(target))
 }
 

@@ -23,15 +23,15 @@ export interface FinishedVideo {
 }
 
 /**
- * Où en sont les sous-titres de la vidéo (voir `CaptionStatus` dans `captions/jobs.rs`). « Aucune
- * parole » et « échec » sont annoncés par le cœur ; leur texte vient avec T40.
+ * Où en sont les sous-titres de la vidéo (voir `CaptionStatus` dans `captions/jobs.rs`).
  */
 export type CaptionStatus =
   | { kind: "transcribing"; percent: number }
   | { kind: "created" }
   | { kind: "cancelled" }
   | { kind: "no-speech" }
-  | { kind: "failed" };
+  | { kind: "failed" }
+  | { kind: "write-failed" };
 
 // Noms des événements envoyés par le cœur (voir `finish_window.rs`) : fichier fermé, sous-titres.
 const VIDEO_READY_EVENT = "video-ready";

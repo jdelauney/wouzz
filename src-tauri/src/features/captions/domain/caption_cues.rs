@@ -14,6 +14,21 @@ pub const MIN_CUE_MS: i64 = 1_000;
 /// Durée maximale d'une réplique.
 pub const MAX_CUE_MS: i64 = 7_000;
 
+/// Au-delà de cette probabilité de silence (réglage par défaut de whisper.cpp), un segment est une
+/// invention de whisper sur un silence (« Sous-titres réalisés par… ») et n'est pas gardé.
+pub const MAX_NO_SPEECH_PROBABILITY: f32 = 0.6;
+
+/// Vrai si le segment est de la vraie parole : un texte, et whisper ne le juge pas dit sur du silence.
+/// Une probabilité inconnue (non numérique) compte comme du silence.
+pub fn is_speech(text: &str, no_speech_probability: f32) -> bool {
+    !text.trim().is_empty() && no_speech_probability < MAX_NO_SPEECH_PROBABILITY
+}
+
+/// Le `.srt` d'une vidéo : même dossier, même nom, extension `.srt` (il suit la vidéo renommée).
+pub fn srt_path_of(video: &std::path::Path) -> std::path::PathBuf {
+    video.with_extension("srt")
+}
+
 /// Un passage de parole tel que le transcripteur le rend, en millisecondes sur l'horloge de la vidéo.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Segment {

@@ -71,7 +71,7 @@ interface CaptionsNoticeProps {
 }
 
 // Les sous-titres de la vidéo, sous son nom : « Transcription… 45 % » avec « Annuler », puis le résultat.
-// « Aucune parole » et l'échec n'ont pas encore leur texte (la tâche suivante) : rien n'est montré.
+// Sans parole ou en cas d'échec, la vidéo reste intacte : le texte le dit, sans fichier de sous-titres.
 export function CaptionsNotice({ status, onCancel }: CaptionsNoticeProps) {
   switch (status?.kind) {
     case "transcribing":
@@ -82,6 +82,22 @@ export function CaptionsNotice({ status, onCancel }: CaptionsNoticeProps) {
       return <CaptionsResult text="Sous-titres créés" hasCheck />;
     case "cancelled":
       return <CaptionsResult text="Transcription annulée" />;
+    case "no-speech":
+      return <CaptionsResult text="Aucune parole détectée" />;
+    case "failed":
+      return (
+        <CaptionsResult
+          text="Les sous-titres n'ont pas pu être créés. La vidéo est intacte."
+          isProblem
+        />
+      );
+    case "write-failed":
+      return (
+        <CaptionsResult
+          text="Le fichier de sous-titres n'a pas pu être écrit (disque plein ?). La vidéo est intacte."
+          isProblem
+        />
+      );
     default:
       return null;
   }
@@ -121,15 +137,24 @@ interface CaptionsResultProps {
   text: string;
   /** Une coche devant le texte : le `.srt` est là. */
   hasCheck?: boolean;
+  /** Un échec : annoncé comme une alerte, avec le pictogramme d'avertissement. */
+  isProblem?: boolean;
 }
 
-function CaptionsResult({ text, hasCheck = false }: CaptionsResultProps) {
+function CaptionsResult({
+  text,
+  hasCheck = false,
+  isProblem = false,
+}: CaptionsResultProps) {
   return (
     <p
-      role="status"
-      className="mt-4 flex items-center gap-2 text-sm text-(--texte-secondaire)"
+      role={isProblem ? "alert" : "status"}
+      className="mt-4 flex items-start gap-2 text-sm text-(--texte-secondaire)"
     >
       {hasCheck && <FinishGlyph name="check" className="size-4" />}
+      {isProblem && (
+        <FinishGlyph name="alert" className="mt-0.5 size-4 text-(--erreur)" />
+      )}
       {text}
     </p>
   );

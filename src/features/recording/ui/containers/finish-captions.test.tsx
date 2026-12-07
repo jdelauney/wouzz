@@ -107,6 +107,36 @@ describe("Finish – sous-titres", () => {
     expect(screen.queryByText("Sous-titres créés")).toBeNull();
   });
 
+  it("aucune parole : « Aucune parole détectée », sans « Sous-titres créés »", async () => {
+    const announce = await showWith({ kind: "transcribing", percent: 90 });
+    await screen.findByText("Transcription… 90 %");
+
+    announce({ kind: "no-speech" });
+
+    await screen.findByText("Aucune parole détectée");
+    expect(screen.queryByText("Sous-titres créés")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Annuler" })).toBeNull();
+  });
+
+  it("transcription ou écriture impossible : message clair, vidéo dite intacte", async () => {
+    const announce = await showWith({ kind: "transcribing", percent: 10 });
+    await screen.findByText("Transcription… 10 %");
+
+    announce({ kind: "write-failed" });
+
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("disque plein");
+    expect(alert.textContent).toContain("La vidéo est intacte");
+
+    announce({ kind: "failed" });
+
+    await waitFor(() =>
+      expect(screen.getByRole("alert").textContent).toContain(
+        "n'ont pas pu être créés",
+      ),
+    );
+  });
+
   it("case « Sous-titres » décochée : aucune ligne de sous-titres", async () => {
     await showWith(null);
 

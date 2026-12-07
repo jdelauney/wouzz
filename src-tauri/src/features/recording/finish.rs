@@ -79,6 +79,13 @@ impl FinishDesk {
             .map(|video| video.recorded_path().to_path_buf())
     }
 
+    /// Le fichier de la vidéo maintenant (suit les renommages).
+    pub fn current_path(&self, id: u32) -> Option<PathBuf> {
+        self.videos()
+            .get(&id)
+            .map(|video| video.path().to_path_buf())
+    }
+
     /// La fenêtre de la vidéo enregistrée sous ce fichier, si elle est encore ouverte.
     pub fn id_of_recorded(&self, path: &Path) -> Option<u32> {
         let videos = self.videos();

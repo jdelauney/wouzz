@@ -10,6 +10,8 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use serde::Serialize;
 
+use super::domain::caption_cues::srt_path_of;
+
 /// Où en sont les sous-titres d'une vidéo, tel que la fenêtre de fin le montre.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(tag = "kind", rename_all = "kebab-case")]
@@ -24,6 +26,8 @@ pub enum CaptionStatus {
     NoSpeech,
     /// La transcription n'a pas abouti.
     Failed,
+    /// La voix est transcrite mais le `.srt` n'a pas pu s'écrire (disque plein, dossier refusé).
+    WriteFailed,
 }
 
 /// Prévenu à chaque changement d'état d'une vidéo.
@@ -31,6 +35,8 @@ pub type Listener = Box<dyn Fn(&Path, &CaptionStatus) + Send + Sync>;
 
 struct Job {
     status: CaptionStatus,
+    /// Le fichier de la vidéo maintenant : change si le créateur la renomme pendant la transcription.
+    current_video: PathBuf,
     cancel: Arc<AtomicBool>,
     /// La fenêtre de fin est fermée : l'entrée s'efface dès que la transcription se termine.
     is_released: bool,
@@ -61,6 +67,7 @@ impl CaptionJobs {
         let status = CaptionStatus::Transcribing { percent: 0 };
         let job = Job {
             status,
+            current_video: video.to_path_buf(),
             cancel: Arc::clone(&cancel),
             is_released: false,
         };
@@ -126,6 +133,22 @@ impl CaptionJobs {
         }
     }
 
+    /// Le fichier actuel de la vidéo enregistrée sous `recorded` (renommée ou non).
+    pub fn current_video(&self, recorded: &Path) -> PathBuf {
+        lock(&self.shared.jobs)
+            .get(recorded)
+            .map_or_else(|| recorded.to_path_buf(), |job| job.current_video.clone())
+    }
+
+    /// La vidéo a été renommée de `from` en `to` : une transcription en cours écrira sous le nouveau
+    /// nom, et un `.srt` déjà écrit suit la vidéo. Un `.srt` du même nom déjà là n'est jamais écrasé.
+    pub fn video_renamed(&self, recorded: &Path, from: &Path, to: &Path) {
+        if let Some(job) = lock(&self.shared.jobs).get_mut(recorded) {
+            job.current_video = to.to_path_buf();
+        }
+        move_srt(from, to);
+    }
+
     /// L'état de la vidéo ; `None` si aucune transcription ne la concerne.
     pub fn status(&self, video: &Path) -> Option<CaptionStatus> {
         lock(&self.shared.jobs).get(video).map(|job| job.status)
@@ -155,6 +178,16 @@ impl CaptionJobs {
             listener(video, status);
         }
     }
+}
+
+/// Déplace le `.srt` de `from` vers `to` (deux vidéos) s'il existe et que la place est libre.
+/// Rend vrai s'il a été déplacé. Un échec laisse le `.srt` où il est : la vidéo n'est pas touchée.
+pub fn move_srt(from: &Path, to: &Path) -> bool {
+    let (source, target) = (srt_path_of(from), srt_path_of(to));
+    if source == target || !source.is_file() || target.exists() {
+        return false;
+    }
+    std::fs::rename(&source, &target).is_ok()
 }
 
 fn is_running(job: &Job) -> bool {
