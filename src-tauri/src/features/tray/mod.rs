@@ -3,13 +3,14 @@
 // Le menu ne connaît pas le calque : il ne touche qu'à l'état partagé des effets et à l'option
 // « Afficher aussi la frappe » (en mémoire seulement : décochée à chaque lancement).
 
+use crate::features::camera::CameraBubble;
 use crate::features::input::TypingOption;
 use crate::features::overlay::EffectsState;
 use crate::features::recording::infrastructure::screen_watch::ScreenWatch;
 use crate::features::recording::{RecordingService, SystemSoundOption};
 use menu_items::{
-    ID_QUIT, ID_TOGGLE_EFFECTS, ID_TOGGLE_PAUSE, ID_TOGGLE_RECORDING, ID_TOGGLE_SYSTEM_SOUND,
-    ID_TOGGLE_TYPING, MenuItems, system_sound_label, toggle_label,
+    ID_QUIT, ID_TOGGLE_CAMERA_BUBBLE, ID_TOGGLE_EFFECTS, ID_TOGGLE_PAUSE, ID_TOGGLE_RECORDING,
+    ID_TOGGLE_SYSTEM_SOUND, ID_TOGGLE_TYPING, MenuItems, system_sound_label, toggle_label,
 };
 use recording_actions::{quit_wouzz, run_recording_action};
 use tauri::menu::{Menu, MenuEvent};
@@ -61,6 +62,7 @@ struct MenuControls<R: Runtime> {
     effects: EffectsState,
     typing: TypingOption,
     system_sound: SystemSoundOption,
+    camera: CameraBubble,
     service: RecordingService,
     base_tooltip: &'static str,
     items: MenuItems<R>,
@@ -73,6 +75,7 @@ pub fn start<R: Runtime>(app: &AppHandle<R>, status: StartupStatus) -> tauri::Re
     let typing = app.state::<TypingOption>().inner().clone();
     let system_sound = app.state::<SystemSoundOption>().inner().clone();
     let service = app.state::<RecordingService>().inner().clone();
+    let camera = app.state::<CameraBubble>().inner().clone();
     let items = MenuItems::new(
         app,
         effects.is_active(),
@@ -85,6 +88,7 @@ pub fn start<R: Runtime>(app: &AppHandle<R>, status: StartupStatus) -> tauri::Re
         effects,
         typing,
         system_sound,
+        camera,
         service,
         base_tooltip: tooltip(status),
         items,
@@ -120,6 +124,7 @@ fn handle_menu_event<R: Runtime>(
 ) {
     match event.id().as_ref() {
         ID_TOGGLE_EFFECTS => toggle_effects(controls),
+        ID_TOGGLE_CAMERA_BUBBLE => toggle_camera_bubble(app, controls),
         ID_TOGGLE_TYPING => {
             // La case se coche d'elle-même au clic ; on la recale sur l'état en mémoire, qui fait foi.
             let is_enabled = controls.typing.toggle();
@@ -147,6 +152,23 @@ fn toggle_effects<R: Runtime>(controls: &MenuControls<R>) {
     if let Err(error) = controls.items.effects.set_text(toggle_label(is_active)) {
         eprintln!("Mise à jour du menu impossible : {error}");
     }
+}
+
+/// Allume ou éteint la bulle caméra. Créer sa WebView2 bloque le fil qui la crée (et se bloque
+/// elle-même sur le fil principal, où tourne ce menu) : le travail part sur un fil à part, puis la
+/// case se recale sur l'état réel (elle se décoche si la bulle n'a pas pu s'ouvrir).
+fn toggle_camera_bubble<R: Runtime>(app: &AppHandle<R>, controls: &MenuControls<R>) {
+    let camera = controls.camera.clone();
+    let app = app.clone();
+    std::thread::spawn(move || {
+        camera.toggle();
+        let Some(controls) = app.try_state::<MenuControls<R>>() else {
+            return;
+        };
+        if let Err(error) = controls.items.camera_bubble.set_checked(camera.is_active()) {
+            eprintln!("Mise à jour du menu impossible : {error}");
+        }
+    });
 }
 
 /// Coche ou décoche le son du PC, comme l'entrée du menu.

@@ -2,6 +2,7 @@
 // Les fonctionnalités (icône, capture, son, transcription…) s'ajoutent ici au fil des user stories.
 
 pub mod features {
+    pub mod camera;
     pub mod input;
     pub mod overlay;
     pub mod recording;
@@ -12,6 +13,8 @@ pub mod features {
 
 mod startup;
 
+use features::camera::CameraBubble;
+use features::camera::infrastructure::bubble_window::BubbleWindow;
 use features::input::infrastructure::focus_watcher::UiaFocusWatcher;
 use features::input::infrastructure::hotkey::GlobalHotkeys;
 use features::input::infrastructure::keyboard_hook::KeyboardHook;
@@ -109,6 +112,8 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     app.manage(effects);
     let notifier: Arc<dyn Notifier> = Arc::new(ToastNotifier::new(app.handle().clone()));
     manage_recording(app, &notifier);
+    // Éteinte à chaque lancement : le menu de l'icône (créé plus bas) l'allume.
+    app.manage(CameraBubble::new(BubbleWindow::new(app.handle().clone())));
     start_menu_protection(app);
     let hotkey = start_hotkey(app, notifier.as_ref());
     // L'accueil (premier lancement) montre l'icône à « Terminer » ; sinon elle est là tout de suite.

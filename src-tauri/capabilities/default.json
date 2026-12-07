@@ -18,6 +18,12 @@
       "permissions": []
     },
     {
+      "identifier": "camera-bubble",
+      "description": "Bulle caméra : déplacer la fenêtre en la faisant glisser, rien d'autre (la webcam est lue par la page, sans commande Tauri)",
+      "windows": ["camera-bubble"],
+      "permissions": ["core:window:allow-start-dragging"]
+    },
+    {
       "identifier": "finish",
       "description": "Fenêtres de fin d'enregistrement (une par vidéo) : écouter « vidéo prête », rien d'autre ; ses commandes (ouvrir, afficher dans le dossier, renommer, ajuster la hauteur, fermer) sont celles de l'app, sans permission Tauri",
       "windows": ["finish-*"],

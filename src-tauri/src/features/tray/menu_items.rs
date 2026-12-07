@@ -6,6 +6,7 @@ use tauri::{AppHandle, Runtime};
 pub(super) const ID_TOGGLE_RECORDING: &str = "toggle_recording";
 pub(super) const ID_TOGGLE_PAUSE: &str = "toggle_pause";
 pub(super) const ID_TOGGLE_EFFECTS: &str = "toggle_effects";
+pub(super) const ID_TOGGLE_CAMERA_BUBBLE: &str = "toggle_camera_bubble";
 pub(super) const ID_TOGGLE_TYPING: &str = "toggle_typing";
 pub(super) const ID_TOGGLE_SYSTEM_SOUND: &str = "toggle_system_sound";
 pub(super) const ID_QUIT: &str = "quit";
@@ -15,6 +16,7 @@ const LABEL_PAUSE_RECORDING: &str = "Mettre en pause";
 const LABEL_RESUME_RECORDING: &str = "Reprendre";
 const LABEL_CUT_EFFECTS: &str = "Couper les effets";
 const LABEL_ENABLE_EFFECTS: &str = "Activer les effets";
+const LABEL_CAMERA_BUBBLE: &str = "Bulle caméra";
 const LABEL_SYSTEM_SOUND: &str = "Son du PC";
 const LABEL_SYSTEM_SOUND_NEXT: &str = "Son du PC (au prochain enregistrement)";
 const LABEL_SHOW_TYPING: &str = "Afficher aussi la frappe";
@@ -68,6 +70,8 @@ pub(super) struct MenuItems<R: Runtime> {
     /// Grisée hors enregistrement : il n'y a rien à mettre en pause.
     pub pause: MenuItem<R>,
     pub effects: MenuItem<R>,
+    /// Décochée à chaque lancement : la webcam ne s'allume jamais par surprise.
+    pub camera_bubble: CheckMenuItem<R>,
     pub typing: CheckMenuItem<R>,
     pub system_sound: CheckMenuItem<R>,
     typing_warning: MenuItem<R>,
@@ -101,6 +105,14 @@ impl<R: Runtime> MenuItems<R> {
                 ID_TOGGLE_EFFECTS,
                 toggle_label(effects_active),
                 true,
+                None::<&str>,
+            )?,
+            camera_bubble: CheckMenuItem::with_id(
+                app,
+                ID_TOGGLE_CAMERA_BUBBLE,
+                LABEL_CAMERA_BUBBLE,
+                true,
+                false,
                 None::<&str>,
             )?,
             typing: CheckMenuItem::with_id(
@@ -137,6 +149,7 @@ impl<R: Runtime> MenuItems<R> {
                 &self.record,
                 &self.pause,
                 &self.effects,
+                &self.camera_bubble,
                 &self.typing,
                 &self.typing_warning,
                 &self.system_sound,

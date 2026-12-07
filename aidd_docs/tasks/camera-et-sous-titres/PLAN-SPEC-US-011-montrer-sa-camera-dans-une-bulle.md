@@ -128,7 +128,7 @@ Classes et patrons de conception : `BubblePlacement` (domaine, valeurs pures) ·
 
 > US terminée quand : « Bulle caméra » cochée, le visage du créateur apparaît en miroir dans un médaillon rond qu'il déplace et redimensionne, et que la vidéo montre au même endroit, à la même taille ; sans webcam utilisable, un message dit quoi faire.
 
-- [ ] **T34 – Cocher « Bulle caméra » et voir son visage, en miroir, dans un médaillon rond, aussi dans la vidéo** · US-011
+- [x] **T34 – Cocher « Bulle caméra » et voir son visage, en miroir, dans un médaillon rond, aussi dans la vidéo** · US-011
   - Objectif : la case « Bulle caméra » du menu de l'icône, décochée au lancement ; cochée, un médaillon rond de 200 px, liseré sombre, en bas à droite de l'écran du curseur (24 px des bords), montre la webcam en miroir ; décochée, il disparaît et le voyant de la webcam s'éteint ; la vidéo montre la bulle
   - Dépend de : — (US-004, US-005 et US-007 terminées)
   - Fichiers : à créer : `src-tauri/src/features/camera/mod.rs`, `src-tauri/src/features/camera/infrastructure/bubble_window.rs`, `src/app/camera-bubble/camera-bubble.tsx` · à modifier : `src-tauri/src/features/tray/menu_items.rs`, `src-tauri/src/features/tray/mod.rs`, `src-tauri/src/lib.rs`, `src-tauri/capabilities/default.json`, `src/main.tsx`
@@ -172,3 +172,4 @@ Classes et patrons de conception : `BubblePlacement` (domaine, valeurs pures) ·
 | Date | Tâche | Commit | Remarque (écart, limite connue, idée pour plus tard) |
 |---|---|---|---|
 | 2026-12-07 | — | — | plan validé ; avertissements gardés : T34 (8 fichiers), T35 (4 fichiers), T36 (8 fichiers) |
+| 2026-12-07 | T34 | feat(T34): montre la bulle caméra en miroir | mode autonome · test reporté · rythme rapide · relecture de l'US à la fin ; écarts : `bubble_placement.rs` créé dès T34 (place par défaut) ; choix à confirmer : arguments WebView2 `--use-fake-ui-for-media-stream` et `--auto-accept-camera-and-microphone-capture` (Microsoft les déconseille en production et ne garantit pas leur durée : repli `webview2-com` avec votre accord si une demande s'affiche ou s'ils disparaissent), taille en pixels physiques (plus petite à 150 %), dossier WebView2 de la bulle dans `%LOCALAPPDATA%\ch.wouzz.app\camera-bubble-webview` ; limite : absence de demande caméra et de vol de focus non vue (première chose à vérifier au test) ; 2 tests unitaires, suite verte (lib 158, vitest 46) |
