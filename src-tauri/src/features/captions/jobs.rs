@@ -120,6 +120,19 @@ impl CaptionJobs {
         }
     }
 
+    /// Une vidéo sans transcription à faire (aucune voix à copier) : son état final tout de suite,
+    /// sans fil ni drapeau d'arrêt. Le rappel est prévenu une fois.
+    pub fn settle(&self, video: &Path, status: CaptionStatus) {
+        let job = Job {
+            status,
+            current_video: video.to_path_buf(),
+            cancel: Arc::new(AtomicBool::new(false)),
+            is_released: false,
+        };
+        lock(&self.shared.jobs).insert(video.to_path_buf(), job);
+        self.notify(video, &status);
+    }
+
     /// La fenêtre de fin est fermée : une transcription en cours continue (le `.srt` viendra à côté
     /// de la vidéo), mais son état n'est plus gardé une fois finie.
     pub fn release(&self, video: &Path) {
@@ -196,4 +209,27 @@ fn is_running(job: &Job) -> bool {
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn settle_gives_the_final_state_without_a_transcription() {
+        let jobs = CaptionJobs::default();
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let sink = Arc::clone(&seen);
+        jobs.set_listener(Box::new(move |_, status| lock(&sink).push(*status)));
+        let video = Path::new("video.mp4");
+
+        jobs.settle(video, CaptionStatus::NoSpeech);
+
+        assert_eq!(jobs.status(video), Some(CaptionStatus::NoSpeech));
+        assert_eq!(*lock(&seen), vec![CaptionStatus::NoSpeech]);
+        assert!(
+            !jobs.cancel(video),
+            "rien ne tourne : pas d'annulation possible"
+        );
+    }
 }

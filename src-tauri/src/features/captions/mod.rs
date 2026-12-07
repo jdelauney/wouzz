@@ -12,6 +12,7 @@ use std::thread;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use domain::caption_cues::{CaptionCues, Segment, srt_path_of};
+use infrastructure::model_download::delete_leftover_part;
 use infrastructure::voice_copy::{VoiceCopy, VoiceCopyWriter};
 use infrastructure::whisper_transcriber::WhisperTranscriber;
 use jobs::{CaptionJobs, CaptionStatus, move_srt};
@@ -23,6 +24,7 @@ pub mod domain {
 }
 
 pub mod infrastructure {
+    pub mod model_commands;
     pub mod model_download;
     pub mod model_window;
     pub mod sha256;
@@ -146,6 +148,12 @@ impl CaptionService {
     /// instance tourne à la fois, aucune n'est en cours d'écriture).
     pub fn clean_leftover_copies(&self) {
         VoiceCopy::delete_leftovers(&self.copy_folder);
+        delete_leftover_part(&models_folder());
+    }
+
+    /// La case « Sous-titres » est cochée (lue au démarrage de chaque enregistrement).
+    pub fn is_enabled(&self) -> bool {
+        self.option.is_enabled()
     }
 
     /// Le service de Wouzz : whisper, le modèle dans `%LOCALAPPDATA%\Wouzz\models\`.
@@ -232,7 +240,8 @@ pub fn write_captions_following(
     outcome
 }
 
-/// Écrit le `.srt` des répliques, sauf sans parole ou si le créateur a annulé entre-temps.
+/// Écrit le `.srt` des répliques, sauf sans parole ou si le créateur a annulé entre-temps. Annulé
+/// pendant l'écriture, le `.srt` écrit est effacé : l'état affiché et le disque restent d'accord.
 fn write_cues(
     cues: &CaptionCues,
     current_video: &dyn Fn() -> PathBuf,
@@ -249,6 +258,12 @@ fn write_cues(
     write_srt(&target, &cues.to_srt()).map_err(|_| TranscribeError::CannotWrite)?;
     // Renommée pendant l'écriture : le renommage n'a pas vu ce fichier, c'est ici qu'il suit la vidéo.
     let now = current_video();
+    if cancel.load(Ordering::Relaxed) {
+        if fs::remove_file(&target).is_err() {
+            eprintln!("sous-titres : fichier annulé non effacé");
+        }
+        return Err(TranscribeError::Cancelled);
+    }
     if now != written_for && move_srt(&written_for, &now) {
         return Ok(CaptionOutcome::Written(srt_path_of(&now)));
     }
@@ -269,8 +284,15 @@ fn transcribe_copy(
     Ok(CaptionCues::from_segments(&segments))
 }
 
-/// Écrit dans un fichier voisin puis le renomme : jamais de `.srt` à moitié écrit.
+/// Écrit dans un fichier voisin puis le renomme : jamais de `.srt` à moitié écrit. Un `.srt` déjà
+/// présent sous ce nom n'est jamais écrasé (comme `move_srt`) : l'écriture échoue.
 fn write_srt(target: &Path, text: &str) -> io::Result<()> {
+    if target.exists() {
+        return Err(io::Error::new(
+            io::ErrorKind::AlreadyExists,
+            "un .srt de ce nom existe déjà",
+        ));
+    }
     let temp = target.with_extension("srt.tmp");
     let result = fs::write(&temp, text).and_then(|()| fs::rename(&temp, target));
     if result.is_err() {
@@ -293,4 +315,63 @@ fn copy_id() -> String {
         .duration_since(UNIX_EPOCH)
         .map_or(0, |elapsed| elapsed.as_millis());
     format!("{}-{millis}", std::process::id())
+}
+
+#[cfg(test)]
+mod tests {
+    use std::cell::Cell;
+
+    use super::*;
+
+    /// Un dossier temporaire propre à ce test (jamais le dossier du vrai modèle).
+    fn test_folder(name: &str) -> PathBuf {
+        let folder = std::env::temp_dir().join(format!("wouzz-test-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        fs::create_dir_all(&folder).expect("dossier de test");
+        folder
+    }
+
+    fn one_cue() -> CaptionCues {
+        CaptionCues::from_segments(&[Segment {
+            start_ms: 0,
+            end_ms: 2_000,
+            text: "Bonjour".to_string(),
+        }])
+    }
+
+    #[test]
+    fn cancel_during_the_write_removes_the_srt() {
+        let video = test_folder("annule-pendant-ecriture").join("video.mp4");
+        let cancel = AtomicBool::new(false);
+        // Le nom de la vidéo est relu deux fois : la seconde lecture a lieu après l'écriture.
+        let reads = Cell::new(0);
+        let current_video = || {
+            reads.set(reads.get() + 1);
+            if reads.get() == 2 {
+                cancel.store(true, Ordering::Relaxed);
+            }
+            video.clone()
+        };
+
+        let result = write_cues(&one_cue(), &current_video, &cancel);
+
+        assert_eq!(result, Err(TranscribeError::Cancelled));
+        assert!(
+            !srt_path_of(&video).exists(),
+            "le .srt annulé ne doit pas rester"
+        );
+    }
+
+    #[test]
+    fn existing_srt_under_the_target_name_is_never_overwritten() {
+        let video = test_folder("srt-deja-la").join("video.mp4");
+        let existing = srt_path_of(&video);
+        fs::write(&existing, "ancien").expect("ancien .srt");
+        let cancel = AtomicBool::new(false);
+
+        let result = write_cues(&one_cue(), &|| video.clone(), &cancel);
+
+        assert_eq!(result, Err(TranscribeError::CannotWrite));
+        assert_eq!(fs::read_to_string(&existing).expect("lecture"), "ancien");
+    }
 }

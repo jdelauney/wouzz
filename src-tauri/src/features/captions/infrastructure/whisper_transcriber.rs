@@ -46,17 +46,28 @@ impl Transcriber for WhisperTranscriber {
             .create_state()
             .map_err(|error| failed("état de whisper", &error))?;
         let cancel = control.cancel.clone();
-        state
-            .full(french_params(control), voice)
-            .map_err(|error| failed("transcription", &error))?;
-        if cancel.load(Ordering::Relaxed) {
-            return Err(TranscribeError::Cancelled);
-        }
+        let full = state.full(french_params(control), voice).map(|_| ());
+        settle_full(full, cancel.load(Ordering::Relaxed), |error| {
+            failed("transcription", error)
+        })?;
         Ok(state
             .as_iter()
             .filter_map(|segment| to_segment(&segment))
             .collect())
     }
+}
+
+/// Le résultat de `state.full`. Annulée, la transcription est « annulée » même si whisper a rendu une
+/// erreur (son arrêt passe par là) : l'erreur n'est alors ni journalisée ni rendue comme un échec.
+fn settle_full<E>(
+    full: Result<(), E>,
+    cancelled: bool,
+    on_error: impl FnOnce(&E) -> TranscribeError,
+) -> Result<(), TranscribeError> {
+    if cancelled {
+        return Err(TranscribeError::Cancelled);
+    }
+    full.map_err(|error| on_error(&error))
 }
 
 /// Les réglages : glouton (le plus rapide), français, rien d'imprimé, avancement et arrêt branchés.
@@ -107,4 +118,29 @@ fn to_segment(segment: &whisper_rs::WhisperSegment<'_>) -> Option<Segment> {
 fn failed(step: &str, error: &whisper_rs::WhisperError) -> TranscribeError {
     eprintln!("sous-titres : {step} ({error})");
     TranscribeError::Failed
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cancel_wins_over_a_whisper_error() {
+        let result = settle_full::<&str>(Err("arrêt"), true, |_| TranscribeError::Failed);
+        assert_eq!(result, Err(TranscribeError::Cancelled));
+    }
+
+    #[test]
+    fn whisper_error_without_cancel_is_a_failure() {
+        let result = settle_full::<&str>(Err("erreur"), false, |_| TranscribeError::Failed);
+        assert_eq!(result, Err(TranscribeError::Failed));
+    }
+
+    #[test]
+    fn finished_transcription_without_cancel_is_ok() {
+        assert_eq!(
+            settle_full::<&str>(Ok(()), false, |_| TranscribeError::Failed),
+            Ok(())
+        );
+    }
 }

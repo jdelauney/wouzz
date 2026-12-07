@@ -153,9 +153,7 @@ impl ModelDownloader {
             return Ok(DownloadOutcome::AlreadyPresent);
         }
         fs::create_dir_all(&self.folder).map_err(|_| DownloadError::Disk)?;
-        let temp = self
-            .model_path()
-            .with_extension(format!("bin.{TEMP_EXTENSION}"));
+        let temp = temp_of(&self.model_path());
         let placed = self
             .download_to(&temp, cancel, progress)
             .and_then(|()| fs::rename(&temp, self.model_path()).map_err(|_| DownloadError::Disk));
@@ -187,6 +185,11 @@ impl ModelDownloader {
             return Err(failure);
         }
         fetched.map_err(DownloadError::from)?;
+        self.verify(receiver, cancel)
+    }
+
+    /// Contrôle final du fichier reçu : taille, puis empreinte, puis annulation. Un échec ne garde rien.
+    fn verify(&self, receiver: Receiver<'_>, cancel: &AtomicBool) -> Result<(), DownloadError> {
         if receiver.received != self.spec.size {
             return Err(DownloadError::Interrupted);
         }
@@ -202,6 +205,22 @@ impl ModelDownloader {
             return Err(DownloadError::Cancelled);
         }
         Ok(())
+    }
+}
+
+/// Le fichier temporaire d'un téléchargement : à côté du modèle, extension `.bin.part`.
+fn temp_of(model: &Path) -> PathBuf {
+    model.with_extension(format!("bin.{TEMP_EXTENSION}"))
+}
+
+/// Efface le `.part` que laisse un arrêt brutal de Wouzz pendant un téléchargement. À appeler au
+/// lancement, avant tout téléchargement : aucun n'est alors en cours.
+pub fn delete_leftover_part(folder: &Path) {
+    let temp = temp_of(&folder.join(MODEL_FILE_NAME));
+    if let Err(error) = fs::remove_file(&temp)
+        && error.kind() != std::io::ErrorKind::NotFound
+    {
+        eprintln!("sous-titres : téléchargement du modèle restant non effacé");
     }
 }
 
@@ -250,5 +269,24 @@ impl Receiver<'_> {
             self.last_percent = percent;
             (self.progress)(percent);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn leftover_part_is_deleted_at_launch() {
+        let folder = std::env::temp_dir().join(format!("wouzz-test-part-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        fs::create_dir_all(&folder).expect("dossier de test");
+        let part = temp_of(&folder.join(MODEL_FILE_NAME));
+        fs::write(&part, b"partiel").expect("fichier partiel");
+
+        delete_leftover_part(&folder);
+
+        assert!(!part.exists());
+        let _ = fs::remove_dir_all(&folder);
     }
 }

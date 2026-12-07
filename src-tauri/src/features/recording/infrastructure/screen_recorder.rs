@@ -25,6 +25,7 @@ use super::qpc;
 use super::system_sound::SystemSoundThread;
 use crate::features::captions::CaptionService;
 use crate::features::captions::infrastructure::voice_copy::VoiceCopy;
+use crate::features::captions::jobs::CaptionStatus;
 use crate::features::recording::domain::av_clock::{AvClock, VOICE_SAMPLE_RATE};
 use crate::features::recording::domain::video_format::{FRAME_RATE, VideoFormat};
 use crate::features::recording::{
@@ -123,6 +124,8 @@ impl Recorder for ScreenRecorder {
         let sound = self.system_sound_option.is_enabled();
         let mut audio = open_audio(&clock, self.is_voice_enabled, sound);
         let copy = self.attach_voice_copy(&mut audio);
+        // Sous-titres cochés sans aucune piste de voix : rien à copier, donc rien à transcrire.
+        let is_silent = audio.link.is_none() && self.captions.is_enabled();
         let video = file.clone();
         let job = CaptureJob {
             file,
@@ -141,6 +144,9 @@ impl Recorder for ScreenRecorder {
             RecorderError::Start
         })?;
         self.capture = Some(capture);
+        if is_silent {
+            self.captions.jobs().settle(&video, CaptionStatus::NoSpeech);
+        }
         self.pending_captions = copy.map(|copy| (copy, video));
         self.clock = Some(clock);
         self.voice = audio.voice;

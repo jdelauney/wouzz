@@ -14,8 +14,12 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
 
 use serde::Serialize;
-use tauri::{Emitter, Manager, State, WindowEvent};
+use tauri::{Emitter, Manager, WindowEvent};
 
+// Les commandes Tauri vivent dans `model_commands` ; réexportées ici, `lib.rs` garde ses chemins.
+pub use super::model_commands::{
+    cancel_caption_model, caption_model_state, start_caption_model_download,
+};
 use super::model_download::{DownloadError, ModelDownloader};
 use crate::features::recording::infrastructure::control_windows::{
     Anchor, ControlWindows, WindowSpec,
@@ -182,7 +186,8 @@ impl CaptionModelWindow {
         }
     }
 
-    fn state(&self) -> Option<DialogState> {
+    /// L'état affiché, pour la commande `caption_model_state`.
+    pub(super) fn state(&self) -> Option<DialogState> {
         let size = self.downloader.size_megabytes();
         self.session().as_ref().map(|s| s.phase.state(size))
     }
@@ -209,7 +214,7 @@ impl CaptionModelWindow {
 
     /// « Télécharger » : lance la lecture du modèle sur un fil à part. Sans annonce en attente
     /// (déjà lancé, déjà raté), rien ne se passe : le réseau ne s'ouvre qu'une fois, sur ce clic.
-    fn start_download(&self) {
+    pub(super) fn start_download(&self) {
         let cancel = {
             let mut guard = self.session();
             match guard.as_mut() {
@@ -246,7 +251,7 @@ impl CaptionModelWindow {
 
     /// « Annuler », « Fermer » ou Échap, selon la phase : annonce et message se ferment ;
     /// un téléchargement en cours s'arrête (la fenêtre dit alors « annulé »).
-    fn cancel(&self) {
+    pub(super) fn cancel(&self) {
         let downloading_cancel = {
             let guard = self.session();
             match guard.as_ref() {
@@ -260,39 +265,6 @@ impl CaptionModelWindow {
             Some(cancel) => cancel.store(true, Ordering::Relaxed),
             None => self.answer(false),
         }
-    }
-}
-
-/// Seule la fenêtre du modèle peut appeler ces commandes ; son nom vient de Tauri, jamais de la page.
-fn is_caption_model(window: &tauri::Window) -> bool {
-    window.label() == CAPTION_MODEL_LABEL
-}
-
-/// L'état à afficher ; `None` sans fenêtre en cours (ou appel d'une autre fenêtre).
-#[tauri::command]
-pub fn caption_model_state(
-    window: tauri::Window,
-    model: State<'_, CaptionModelWindow>,
-) -> Option<DialogState> {
-    if !is_caption_model(&window) {
-        return None;
-    }
-    model.state()
-}
-
-/// « Télécharger » : lance le téléchargement annoncé.
-#[tauri::command]
-pub fn start_caption_model_download(window: tauri::Window, model: State<'_, CaptionModelWindow>) {
-    if is_caption_model(&window) {
-        model.start_download();
-    }
-}
-
-/// « Annuler » (annonce ou téléchargement), « Fermer » (message) ou Échap.
-#[tauri::command]
-pub fn cancel_caption_model(window: tauri::Window, model: State<'_, CaptionModelWindow>) {
-    if is_caption_model(&window) {
-        model.cancel();
     }
 }
 

@@ -55,8 +55,38 @@ impl WinHttpSource {
 
     /// Envoie la requête et attend l'en-tête de la réponse. Tout échec ici : pas de connexion.
     fn send(&self) -> Result<Request, SourceError> {
+        let (session, connection) = self.connect()?;
         // SAFETY : chaque appel reçoit des poignées valides, tenues par `Request` qui les ferme
         // dans le bon ordre ; les chaînes sont des `HSTRING` vivantes pendant l'appel.
+        unsafe {
+            let flags = if self.is_secure {
+                WINHTTP_FLAG_SECURE
+            } else {
+                WINHTTP_OPEN_REQUEST_FLAGS(0)
+            };
+            let handle = Handle::open(WinHttpOpenRequest(
+                connection.0,
+                w!("GET"),
+                &HSTRING::from(self.path.as_str()),
+                PCWSTR::null(),
+                PCWSTR::null(),
+                ptr::null(),
+                flags,
+            ))?;
+            WinHttpSendRequest(handle.0, None, None, 0, 0, 0).map_err(|_| SourceError::Offline)?;
+            WinHttpReceiveResponse(handle.0, ptr::null_mut()).map_err(|_| SourceError::Offline)?;
+            Ok(Request {
+                handle,
+                _connection: connection,
+                _session: session,
+            })
+        }
+    }
+
+    /// Ouvre la session WinHTTP (délais posés) et la connexion au serveur : (session, connexion).
+    fn connect(&self) -> Result<(Handle, Handle), SourceError> {
+        // SAFETY : chaque poignée rendue est valide et tenue par l'appelant ; la chaîne est un
+        // `HSTRING` vivant pendant l'appel.
         unsafe {
             let session = Handle::open(WinHttpOpen(
                 w!("Wouzz"),
@@ -79,27 +109,7 @@ impl WinHttpSource {
                 self.port,
                 0,
             ))?;
-            let flags = if self.is_secure {
-                WINHTTP_FLAG_SECURE
-            } else {
-                WINHTTP_OPEN_REQUEST_FLAGS(0)
-            };
-            let handle = Handle::open(WinHttpOpenRequest(
-                connection.0,
-                w!("GET"),
-                &HSTRING::from(self.path.as_str()),
-                PCWSTR::null(),
-                PCWSTR::null(),
-                ptr::null(),
-                flags,
-            ))?;
-            WinHttpSendRequest(handle.0, None, None, 0, 0, 0).map_err(|_| SourceError::Offline)?;
-            WinHttpReceiveResponse(handle.0, ptr::null_mut()).map_err(|_| SourceError::Offline)?;
-            Ok(Request {
-                handle,
-                _connection: connection,
-                _session: session,
-            })
+            Ok((session, connection))
         }
     }
 }
