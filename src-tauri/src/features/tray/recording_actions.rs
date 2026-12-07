@@ -7,7 +7,7 @@ use std::thread;
 use tauri::{AppHandle, Manager, Runtime};
 
 use super::menu_items::{pause_label, recording_label, system_sound_label};
-use super::{MenuControls, TOOLTIP_RECORDING, TRAY_ID};
+use super::{MenuControls, TOOLTIP_RECORDING, TRAY_ID, panel_state};
 use crate::features::input::infrastructure::hotkey::GlobalHotkeys;
 use crate::features::recording::{RecorderError, RecordingService, SessionError, ToggleOutcome};
 
@@ -105,6 +105,8 @@ fn refresh_menu_and_tooltip<R: Runtime>(
     if let Some(tray) = app.tray_by_id(TRAY_ID) {
         let _ = tray.set_tooltip(Some(tooltip));
     }
+    // Raccourci, barre, menu ou panneau : tous passent ici, le panneau reçoit donc chaque changement.
+    panel_state::publish(app);
 }
 
 /// Un disque qui se remplit, ou une capture qui s'arrête seule, arrête l'enregistrement par le même

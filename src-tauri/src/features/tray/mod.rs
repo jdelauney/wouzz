@@ -26,11 +26,13 @@ use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}
 use tauri::{AppHandle, Manager, Runtime};
 
 pub use menu_protection::MenuCaptureGuard;
+pub use panel_state::{panel_action, panel_snapshot};
 pub use panel_window::{PanelWindow, close_panel, panel_preset, quit_from_panel};
 
 mod menu_items;
 mod menu_protection;
 mod panel_placement;
+mod panel_state;
 mod panel_window;
 mod recording_actions;
 
@@ -166,13 +168,7 @@ fn handle_menu_event<R: Runtime>(
     match event.id().as_ref() {
         ID_TOGGLE_EFFECTS => toggle_effects(app, controls),
         ID_TOGGLE_CAMERA_BUBBLE => toggle_camera_bubble(app, controls),
-        ID_TOGGLE_TYPING => {
-            // La case se coche d'elle-même au clic ; on la recale sur l'état en mémoire, qui fait foi.
-            let is_enabled = controls.typing.toggle();
-            if let Err(error) = controls.items.typing.set_checked(is_enabled) {
-                eprintln!("Mise à jour du menu impossible : {error}");
-            }
-        }
+        ID_TOGGLE_TYPING => toggle_typing(app, controls),
         ID_TOGGLE_SYSTEM_SOUND => toggle_system_sound(controls),
         ID_TOGGLE_CAPTIONS => toggle_captions(app, controls),
         ID_TOGGLE_RECORDING => {
@@ -196,6 +192,17 @@ fn toggle_effects<R: Runtime>(app: &AppHandle<R>, controls: &MenuControls<R>) {
         eprintln!("Mise à jour du menu impossible : {error}");
     }
     run_camera_action(app, controls, CameraBubble::sync_with_effects);
+    panel_state::publish(app);
+}
+
+/// Active ou coupe « Afficher aussi la frappe ». La case du menu se recale sur l'état en mémoire,
+/// qui fait foi (elle se coche d'elle-même au clic) ; le panneau reçoit le nouvel état.
+fn toggle_typing<R: Runtime>(app: &AppHandle<R>, controls: &MenuControls<R>) {
+    let is_enabled = controls.typing.toggle();
+    if let Err(error) = controls.items.typing.set_checked(is_enabled) {
+        eprintln!("Mise à jour du menu impossible : {error}");
+    }
+    panel_state::publish(app);
 }
 
 /// Allume ou éteint la bulle caméra (case du menu).

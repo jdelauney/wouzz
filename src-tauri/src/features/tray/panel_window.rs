@@ -18,16 +18,18 @@ use tauri::{
 };
 
 use super::panel_placement::{PixelRect, panel_position};
+use crate::features::recording::ScreenTarget;
 use crate::features::recording::infrastructure::control_windows::{
     Anchor, ControlWindows, WindowSpec,
 };
+use crate::features::recording::infrastructure::screen_watch::ScreenWatch;
 use crate::features::settings::SettingsService;
 
 pub const PANEL_LABEL: &str = "panel";
 
 /// Taille du panneau en points (taille logique), agrandie selon l'échelle de l'écran à l'ouverture.
 const PANEL_WIDTH: f64 = 320.0;
-const PANEL_HEIGHT: f64 = 200.0;
+const PANEL_HEIGHT: f64 = 380.0;
 
 const PANEL_WINDOW: WindowSpec = WindowSpec {
     label: Cow::Borrowed(PANEL_LABEL),
@@ -52,6 +54,9 @@ pub struct PanelWindow {
     creating: Arc<Mutex<()>>,
     /// Vrai tant qu'un clic est en traitement : un clic de plus est ignoré.
     is_opening: Arc<AtomicBool>,
+    /// L'écran de travail au moment de l'ouverture : le curseur est ensuite sur le panneau ou la
+    /// barre des tâches, qui ne disent rien de l'écran à enregistrer.
+    opened_screen: Arc<Mutex<Option<ScreenTarget>>>,
 }
 
 impl PanelWindow {
@@ -61,7 +66,28 @@ impl PanelWindow {
             hidden_at: Arc::new(Mutex::new(None)),
             creating: Arc::new(Mutex::new(())),
             is_opening: Arc::new(AtomicBool::new(false)),
+            opened_screen: Arc::new(Mutex::new(None)),
         }
+    }
+
+    /// L'écran retenu à la dernière ouverture ; `None` : le démarrage se rabat sur le curseur.
+    pub fn opened_screen(&self) -> Option<ScreenTarget> {
+        *self
+            .opened_screen
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn remember_opened_screen(&self) {
+        let screen = self
+            .controls
+            .app
+            .try_state::<ScreenWatch>()
+            .and_then(|watch| watch.working_screen());
+        *self
+            .opened_screen
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = screen;
     }
 
     /// Crée le panneau caché, sur un fil à part : créer une WebView2 bloque le fil qui la crée.
@@ -90,10 +116,13 @@ impl PanelWindow {
         };
         if window.is_visible().unwrap_or(false) {
             self.hide(&window);
-        } else if !self.was_hidden_just_now()
-            && let Err(reason) = self.show_above(&window, icon)
-        {
-            log_failure(&reason);
+        } else if !self.was_hidden_just_now() {
+            self.remember_opened_screen();
+            // L'état est à jour avant que le panneau n'apparaisse.
+            super::panel_state::publish(&self.controls.app);
+            if let Err(reason) = self.show_above(&window, icon) {
+                log_failure(&reason);
+            }
         }
     }
 

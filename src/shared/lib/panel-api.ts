@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 
 // Seul point de passage entre la fenêtre « panel » (le panneau de l'icône) et le cœur Rust. Le cœur
 // vérifie lui-même que chaque appel vient de cette fenêtre.
@@ -6,6 +7,43 @@ import { invoke } from "@tauri-apps/api/core";
 /** Le nom du préréglage actif ; `null` si le cœur ne répond pas comme prévu. */
 export function fetchPanelPreset(): Promise<string | null> {
   return invoke<string | null>("panel_preset");
+}
+
+/** L'état que montre le panneau, construit par le cœur (la page n'a aucun état métier). */
+export type PanelSnapshot = {
+  effectsActive: boolean;
+  isRecording: boolean;
+  isPaused: boolean;
+  typingEnabled: boolean;
+};
+
+/** Les seules actions que le cœur accepte du panneau ; toute autre est refusée. */
+export type PanelAction =
+  | "toggle_effects"
+  | "toggle_recording"
+  | "toggle_pause"
+  | "toggle_typing";
+
+// Nom de l'événement envoyé par le cœur à chaque changement d'état (voir `panel_state.rs`).
+const PANEL_STATE_EVENT = "panel-state";
+
+/** L'état actuel ; `null` si le cœur ne répond pas comme prévu. */
+export function fetchPanelSnapshot(): Promise<PanelSnapshot | null> {
+  return invoke<PanelSnapshot | null>("panel_snapshot");
+}
+
+/** Écoute les changements d'état ; renvoie la fonction qui arrête l'écoute. */
+export function listenPanelState(
+  onChange: (snapshot: PanelSnapshot) => void,
+): Promise<() => void> {
+  return listen<PanelSnapshot>(PANEL_STATE_EVENT, (event) =>
+    onChange(event.payload),
+  );
+}
+
+/** Demande une action au cœur ; l'état qui en résulte revient par `listenPanelState`. */
+export function sendPanelAction(action: PanelAction): Promise<void> {
+  return invoke<void>("panel_action", { action });
 }
 
 /** Échap : ferme le panneau. */
