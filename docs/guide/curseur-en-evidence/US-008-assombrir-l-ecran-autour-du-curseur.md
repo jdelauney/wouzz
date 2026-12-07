@@ -29,27 +29,27 @@ Statut : ✅ terminée · US-008
 
 ### T24 – Assombrir tous les écrans, en fondu, selon l'état des effets
 
-Statut : ⬜ à faire · US-008
+Statut : ✅ terminée · US-008
 
 > tous les écrans sont assombris ; le projecteur apparaît et disparaît en fondu (environ 0,2 s) ; couper les effets l'éteint et rend Ctrl + Maj + S sans effet ; éteint au lancement ; une notification si Ctrl + Maj + S est déjà pris
 
 - ⚠️ Action de votre part : Tests : aucun (rythme rapide : comportement visible, scénarios `@manuel`)
-- [ ] 🔵 Réaliser
+- [x] 🔵 Réaliser
   ```
   /pulse:implement US-008 T24
   ```
-- [ ] 🔵 Relire, puis tester vous-même
+- [x] 🔵 Relire, puis tester vous-même
   ```
   /pulse:review T24
   ```
-- [ ] 🔵 Enregistrer la version
+- [x] 🔵 Enregistrer la version
   ```
   /pulse:commit
   ```
 - ⚪ Ou les trois d'un coup, avec des points d'arrêt : `/pulse:spirc US-008 T24`
 
 🧪 Ce que vous vérifierez : US-008 critère 1 – deux écrans : les deux assombris ; enregistrement : la vidéo montre le projecteur et l'enregistrement continue ; US-008 critère 2 – effets coupés depuis l'icône : écran normal, Ctrl + Maj + S sans effet ; Wouzz relancé : éteint
-📄 Fichiers concernés : à modifier : `src-tauri/src/features/overlay/infrastructure/spotlight_layer.rs`, `src-tauri/src/features/overlay/domain/spotlight.rs`, `src-tauri/src/features/recording/domain/notice.rs`, `src-tauri/src/startup.rs`
+📄 Fichiers concernés : à modifier : `src-tauri/src/features/overlay/infrastructure/spotlight_layer.rs`, `src-tauri/src/features/overlay/domain/spotlight.rs`, `src-tauri/src/features/recording/domain/notice.rs`, `src-tauri/src/startup.rs`, `src-tauri/src/features/overlay/infrastructure/screen.rs` (écart : liste des écrans), `src-tauri/src/features/overlay/infrastructure/overlay_window.rs` (écart : fondu à la coupure des effets)
 
 ## Fin de US-008
 

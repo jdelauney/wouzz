@@ -124,10 +124,10 @@ Classes et patrons de conception : `Spotlight` (domaine : allumé, fondu, opacit
   - Tests : aucun (rythme rapide : comportement visible, scénarios `@manuel`)
   - Attention : la fenêtre du projecteur reste sous l'anneau, les ondes et le bandeau des touches ; transparente aux clics comme l'anneau (`WS_EX_TRANSPARENT`, `WS_EX_NOACTIVATE`) ; jamais protégée de la capture
 
-- [ ] **T24 – Assombrir tous les écrans, en fondu, selon l'état des effets** · US-008
+- [x] **T24 – Assombrir tous les écrans, en fondu, selon l'état des effets** · US-008
   - Objectif : tous les écrans sont assombris ; le projecteur apparaît et disparaît en fondu (environ 0,2 s) ; couper les effets l'éteint et rend Ctrl + Maj + S sans effet ; éteint au lancement ; une notification si Ctrl + Maj + S est déjà pris
   - Dépend de : T23
-  - Fichiers : à modifier : `src-tauri/src/features/overlay/infrastructure/spotlight_layer.rs`, `src-tauri/src/features/overlay/domain/spotlight.rs`, `src-tauri/src/features/recording/domain/notice.rs`, `src-tauri/src/startup.rs`
+  - Fichiers : à modifier : `src-tauri/src/features/overlay/infrastructure/spotlight_layer.rs`, `src-tauri/src/features/overlay/domain/spotlight.rs`, `src-tauri/src/features/recording/domain/notice.rs`, `src-tauri/src/startup.rs`, `src-tauri/src/features/overlay/infrastructure/screen.rs` (écart : liste des écrans), `src-tauri/src/features/overlay/infrastructure/overlay_window.rs` (écart : fondu à la coupure des effets)
   - Vérification : US-008 critère 1 – deux écrans : les deux assombris ; enregistrement : la vidéo montre le projecteur et l'enregistrement continue ; US-008 critère 2 – effets coupés depuis l'icône : écran normal, Ctrl + Maj + S sans effet ; Wouzz relancé : éteint
   - Tests : aucun (rythme rapide : comportement visible, scénarios `@manuel`)
 
@@ -142,6 +142,7 @@ Classes et patrons de conception : `Spotlight` (domaine : allumé, fondu, opacit
 
 - T23 · projecteur : cercle de 160 px de rayon (à 100 %), reste de l'écran en graphite-950 à 60 % · Autre possibilité : un rayon plus petit (120 px) ou un voile plus léger (40 %) · Raison : ni la spec ni `docs/design.md` § 9 ne fixent ces valeurs ; ce sont deux constantes de `spotlight.rs`, faciles à changer
 - T23 · bord du cercle à pixels francs (région Windows), sans lissage · Autre possibilité : bord lissé par une image redessinée à chaque mouvement · Raison : l'approche retenue par le plan (fluidité en 4K)
+- T24 · écrans branchés ou débranchés relevés toutes les 0,5 s tant que le projecteur est visible · Autre possibilité : écouter le message Windows de changement d'affichage · Raison : plus simple, sans fenêtre de messages en plus ; délai de 0,5 s au plus
 
 ## Journal
 
@@ -151,3 +152,4 @@ Classes et patrons de conception : `Spotlight` (domaine : allumé, fondu, opacit
 |---|---|---|---|
 | 2026-12-07 | — | — | plan validé ; avertissements gardés : T23 (6 fichiers) et T24 (4 fichiers), un découpage plus fin laisserait une tâche sans rien de visible |
 | 2026-12-07 | T23 | feat(T23): allume le projecteur par ctrl + maj + s | mode autonome · test reporté · rythme rapide · relecture de l'US à la fin ; écart : `screen.rs` (bornes complètes de l'écran) |
+| 2026-12-07 | T24 | feat(T24): assombrit tous les écrans en fondu | mode autonome · test reporté · rythme rapide · relecture de l'US à la fin ; écarts : `screen.rs` (liste des écrans), `overlay_window.rs` (fondu à la coupure des effets) |

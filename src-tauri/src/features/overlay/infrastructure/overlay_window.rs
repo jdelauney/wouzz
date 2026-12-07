@@ -184,28 +184,29 @@ impl OverlayLoop {
                 // bandeau en cours disparaissent.
                 while feeds.clicks.try_recv().is_ok() {}
                 while feeds.keys.try_recv().is_ok() {}
-                // Couper les effets éteint aussi le projecteur.
+                // Couper les effets éteint aussi le projecteur, en fondu : on garde le rythme
+                // des images jusqu'à ce que l'écran soit redevenu normal.
                 feeds.spotlight.turn_off();
-                self.spotlight.hide();
+                self.draw_spotlight(false);
                 self.waves.clear();
                 self.keys.clear();
                 self.hide();
-                thread::sleep(HIDDEN_POLL_DELAY);
+                if self.spotlight.is_idle() {
+                    thread::sleep(HIDDEN_POLL_DELAY);
+                } else {
+                    wait_for_next_frame();
+                }
             }
         }
     }
 
-    /// Assombrit l'écran du curseur sauf le cercle autour de lui, ou retire le projecteur.
-    /// Le cercle reste au dernier endroit connu quand Windows masque le curseur.
+    /// Fait avancer le fondu du projecteur : tous les écrans assombris sauf le cercle autour du
+    /// curseur, ou le retour à l'écran normal. Le cercle reste au dernier endroit connu quand
+    /// Windows ne donne pas le curseur (bureau verrouillé) ou le masque.
     fn draw_spotlight(&mut self, is_on: bool) {
-        if !is_on {
-            self.spotlight.hide();
-            return;
-        }
-        // Sans position de curseur (bureau verrouillé) : image sautée, la suivante réessaie.
-        if let Some(cursor) = cursor_position() {
-            self.raise_now |= self.spotlight.show_around(cursor);
-        }
+        self.raise_now |= self
+            .spotlight
+            .update(is_on, cursor_position(), Instant::now());
     }
 
     /// Une onde par appui reçu, à l'endroit du clic, à l'échelle de l'écran qui le porte.

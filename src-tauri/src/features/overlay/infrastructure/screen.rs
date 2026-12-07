@@ -1,9 +1,10 @@
 // Le curseur et l'écran qui le porte, tels que Windows les donne : position, visibilité, échelle
 // (ppp) et zone utile (hors barre des tâches). Partagé par l'anneau et le bandeau des touches.
 
-use windows::Win32::Foundation::{POINT, RECT};
+use windows::Win32::Foundation::{LPARAM, POINT, RECT};
 use windows::Win32::Graphics::Gdi::{
-    GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromPoint,
+    EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR, MONITOR_DEFAULTTONEAREST, MONITORINFO,
+    MonitorFromPoint,
 };
 use windows::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
 use windows::Win32::UI::WindowsAndMessaging::{
@@ -74,4 +75,31 @@ pub fn monitor_bounds(point: POINT) -> Option<RECT> {
     unsafe { GetMonitorInfoW(monitor, &mut info) }
         .as_bool()
         .then_some(info.rcMonitor)
+}
+
+/// Tous les écrans branchés (barre des tâches comprise), en pixels du bureau.
+pub fn all_monitor_bounds() -> Vec<RECT> {
+    let mut bounds: Vec<RECT> = Vec::new();
+    // SAFETY : `bounds` vit jusqu'au retour de l'appel, et la fonction de rappel n'est appelée
+    // que pendant celui-ci.
+    let _ = unsafe {
+        EnumDisplayMonitors(
+            None,
+            None,
+            Some(collect_monitor),
+            LPARAM(&mut bounds as *mut Vec<RECT> as isize),
+        )
+    };
+    bounds
+}
+
+unsafe extern "system" fn collect_monitor(
+    _monitor: HMONITOR,
+    _context: HDC,
+    bounds: *mut RECT,
+    list: LPARAM,
+) -> windows::core::BOOL {
+    // SAFETY : `list` est le `Vec<RECT>` de `all_monitor_bounds`, `bounds` un rectangle valide.
+    unsafe { (*(list.0 as *mut Vec<RECT>)).push(*bounds) };
+    true.into()
 }

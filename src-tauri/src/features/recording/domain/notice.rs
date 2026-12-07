@@ -10,6 +10,8 @@ pub enum Notice {
     DiskFullStopped,
     /// Ctrl + Maj + R est déjà pris par une autre application.
     HotkeyTaken,
+    /// Ctrl + Maj + S (projecteur) est déjà pris par une autre application.
+    SpotlightHotkeyTaken,
     /// La capture s'est arrêtée seule (écran débranché, écriture refusée) : la vidéo est gardée.
     CaptureStopped,
     /// Le micro a disparu (débranché) : l'image continue, la suite de la vidéo est sans voix.
@@ -22,7 +24,7 @@ impl Notice {
     pub fn title(self) -> &'static str {
         match self {
             Self::DiskFullAtStart | Self::DiskFullStopped => "Disque plein",
-            Self::HotkeyTaken => "Raccourci indisponible",
+            Self::HotkeyTaken | Self::SpotlightHotkeyTaken => "Raccourci indisponible",
             Self::CaptureStopped => "Enregistrement arrêté",
             Self::MicrophoneLost => "Micro débranché",
             Self::VoiceUnavailable => "Enregistrement sans voix",
@@ -39,6 +41,9 @@ impl Notice {
             }
             Self::HotkeyTaken => {
                 "Ctrl + Maj + R est déjà pris par une autre application. Utilisez le menu de l'icône de Wouzz pour enregistrer."
+            }
+            Self::SpotlightHotkeyTaken => {
+                "Ctrl + Maj + S est déjà pris par une autre application. Vous ne pourrez pas allumer le projecteur au clavier."
             }
             Self::CaptureStopped => {
                 "L'enregistrement s'est arrêté : l'écran n'est plus disponible. Votre vidéo a été gardée dans Vidéos\\Wouzz."
@@ -57,10 +62,11 @@ impl Notice {
 mod tests {
     use super::*;
 
-    const ALL: [Notice; 6] = [
+    const ALL: [Notice; 7] = [
         Notice::DiskFullAtStart,
         Notice::DiskFullStopped,
         Notice::HotkeyTaken,
+        Notice::SpotlightHotkeyTaken,
         Notice::CaptureStopped,
         Notice::MicrophoneLost,
         Notice::VoiceUnavailable,

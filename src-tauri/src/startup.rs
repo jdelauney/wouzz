@@ -134,6 +134,7 @@ pub(crate) fn start_hotkey(app: &tauri::App, notifier: &dyn Notifier) -> bool {
         Ok(hotkey) => {
             if !hotkey.has_spotlight() {
                 eprintln!("raccourci Ctrl + Maj + S indisponible : déjà pris");
+                notifier.notify(Notice::SpotlightHotkeyTaken);
             }
             app.manage(hotkey);
             true
