@@ -33,6 +33,9 @@ use crate::features::overlay::{AnnotationsState, Effect, EffectsState};
 /// Pause entre deux vérifications quand les effets sont coupés.
 const HIDDEN_POLL_DELAY: Duration = Duration::from_millis(50);
 
+/// Délai entre deux remises du calque au premier plan.
+const RAISE_INTERVAL: Duration = Duration::from_millis(100);
+
 /// Ce que le calque lit à chaque image : l'état des effets (projecteur compris) et celui des
 /// annotations, les clics à marquer, les touches à montrer, et l'état du champ qui confirme le texte tapé.
 pub struct Feeds {
@@ -249,6 +252,20 @@ impl OverlayLoop {
         // Sans position de curseur (bureau verrouillé) : image sautée, la suivante réessaie.
         if let Some(cursor) = cursor_position() {
             self.keys.draw_frame(Instant::now(), cursor);
+        }
+    }
+
+    pub(super) fn raise_if_due(&mut self) {
+        if self.raise_now || self.last_raise.elapsed() >= RAISE_INTERVAL {
+            // Le projecteur d'abord, puis les annotations : elles restent visibles au-dessus de son
+            // voile, et sous l'anneau, les ondes et le bandeau.
+            self.spotlight.raise();
+            self.annotations.raise();
+            self.window.raise();
+            self.waves.raise();
+            self.keys.raise();
+            self.last_raise = Instant::now();
+            self.raise_now = false;
         }
     }
 }

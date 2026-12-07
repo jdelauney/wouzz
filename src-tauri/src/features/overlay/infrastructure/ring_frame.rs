@@ -1,15 +1,10 @@
-// L'anneau dans le calque : sa place sur le curseur, son échelle selon l'écran, son affichage ou son
-// masquage, et la remise au premier plan du calque à intervalle régulier. Ce sont des méthodes de
-// `OverlayLoop` (`overlay_window`), rangées ici pour garder `overlay_window` sous 300 lignes.
-
-use std::time::{Duration, Instant};
+// L'anneau dans le calque : sa place sur le curseur, son échelle selon l'écran, et son affichage ou son
+// masquage. Ce sont des méthodes de `OverlayLoop` (`overlay_window`), rangées ici pour garder
+// `overlay_window` sous 300 lignes ; la remise au premier plan de toutes les couches y reste.
 
 use super::overlay_window::OverlayLoop;
 use super::ring_bitmap::ScaledRing;
 use super::screen::{cursor_position, is_cursor_visible, monitor_dpi};
-
-/// Délai entre deux remises du calque au premier plan.
-const RAISE_INTERVAL: Duration = Duration::from_millis(100);
 
 impl OverlayLoop {
     /// Place l'anneau sur le curseur, et l'affiche s'il ne l'était pas encore.
@@ -49,20 +44,6 @@ impl OverlayLoop {
         // Échec de dessin : on garde l'ancienne image, la suivante réessaie.
         if let Ok(new_rendering) = ScaledRing::render(&self.base_ring, dpi) {
             self.rendering = new_rendering;
-        }
-    }
-
-    pub(super) fn raise_if_due(&mut self) {
-        if self.raise_now || self.last_raise.elapsed() >= RAISE_INTERVAL {
-            // Le projecteur d'abord, puis les annotations : elles restent visibles au-dessus de son
-            // voile, et sous l'anneau, les ondes et le bandeau.
-            self.spotlight.raise();
-            self.annotations.raise();
-            self.window.raise();
-            self.waves.raise();
-            self.keys.raise();
-            self.last_raise = Instant::now();
-            self.raise_now = false;
         }
     }
 

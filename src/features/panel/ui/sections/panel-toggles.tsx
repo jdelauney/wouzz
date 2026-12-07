@@ -13,14 +13,18 @@ import type { PanelAction, PanelSnapshot } from "@/shared/lib/panel-api";
 // Wouzz masque les champs de mot de passe qu'il reconnaît, pas ceux d'un terminal ou d'un bureau
 // à distance : le créateur doit le savoir avant d'afficher la frappe.
 const TYPING_WARNING =
-  "Décochez avant un mot de passe hors navigateur (terminal, bureau à distance, VM)";
+  "Coupez avant un mot de passe hors navigateur (terminal, bureau à distance, VM)";
+
+// Groupe d'interrupteurs grisés par leur fieldset désactivé : libellé et aide prennent la couleur désactivée.
+const GRISABLE_GROUP =
+  "flex min-w-0 flex-col gap-1 [&:disabled_span]:text-(--desactive-texte) [&:disabled_p]:text-(--desactive-texte)";
 
 type TogglesProps = {
   snapshot: PanelSnapshot;
   onAction: (action: PanelAction) => void;
 };
 
-/** Le groupe sous le préréglage : l'effet, l'enregistrement, les autres cases, puis la pause. */
+/** Le groupe sous le préréglage : l'effet, l'enregistrement, les autres interrupteurs, puis la pause. */
 export function PanelToggles({ snapshot, onAction }: TogglesProps) {
   return (
     <div className="flex flex-col gap-3">
@@ -50,59 +54,54 @@ export function PanelToggles({ snapshot, onAction }: TogglesProps) {
 /** Un interrupteur par effet, sous le général : grisés (désactivés) quand le général est coupé, sur leur position. */
 function EffectToggles({ snapshot, onAction }: TogglesProps) {
   // (PanelRow n'a pas de propriété « disabled » : le fieldset désactive ses interrupteurs.)
-  return (
-    <fieldset
-      disabled={!snapshot.effectsActive}
-      className="flex min-w-0 flex-col gap-1 [&:disabled_span]:text-(--desactive-texte)"
-    >
-      <PanelRow
-        label="Anneau"
-        isChecked={snapshot.ringEnabled}
-        onToggle={() => onAction("toggle_ring")}
-      />
-      <PanelRow
-        label="Effets de clic"
-        isChecked={snapshot.clickEffectsEnabled}
-        onToggle={() => onAction("toggle_click_effects")}
-      />
-      <KeyDisplayToggles snapshot={snapshot} onAction={onAction} />
-      <PanelRow
-        label="Projecteur"
-        isChecked={snapshot.spotlightEnabled}
-        onToggle={() => onAction("toggle_spotlight")}
-      />
-      <CameraToggle snapshot={snapshot} onAction={onAction} />
-    </fieldset>
-  );
-}
-
-/** « Affichage des touches », et sous lui « Afficher la frappe », grisée quand les touches sont coupées. */
-function KeyDisplayToggles({ snapshot, onAction }: TogglesProps) {
-  // La frappe reste sur sa position ; elle n'a d'effet que si les touches sont affichées.
-  // (PanelRow n'a pas de propriété « disabled » : le fieldset désactive ses interrupteurs.)
+  // « Afficher la frappe » n'est dans aucun fieldset désactivable : elle reste cliquable.
   return (
     <>
-      <PanelRow
-        label="Affichage des touches"
-        isChecked={snapshot.keyDisplayEnabled}
-        onToggle={() => onAction("toggle_key_display")}
-      />
-      <fieldset
-        disabled={!snapshot.keyDisplayEnabled}
-        className="min-w-0 [&:disabled_span]:text-(--desactive-texte)"
-      >
+      <fieldset disabled={!snapshot.effectsActive} className={GRISABLE_GROUP}>
         <PanelRow
-          label="Afficher la frappe"
-          help={TYPING_WARNING}
-          isChecked={snapshot.typingEnabled}
-          onToggle={() => onAction("toggle_typing")}
+          label="Anneau"
+          isChecked={snapshot.ringEnabled}
+          onToggle={() => onAction("toggle_ring")}
         />
+        <PanelRow
+          label="Effets de clic"
+          isChecked={snapshot.clickEffectsEnabled}
+          onToggle={() => onAction("toggle_click_effects")}
+        />
+        <PanelRow
+          label="Affichage des touches"
+          isChecked={snapshot.keyDisplayEnabled}
+          onToggle={() => onAction("toggle_key_display")}
+        />
+      </fieldset>
+      <TypingToggle snapshot={snapshot} onAction={onAction} />
+      <fieldset disabled={!snapshot.effectsActive} className={GRISABLE_GROUP}>
+        <PanelRow
+          label="Projecteur"
+          isChecked={snapshot.spotlightEnabled}
+          onToggle={() => onAction("toggle_spotlight")}
+        />
+        <CameraToggle snapshot={snapshot} onAction={onAction} />
       </fieldset>
     </>
   );
 }
 
-/** Les cases du son du PC et des sous-titres. */
+/** « Afficher la frappe », sous « Affichage des touches » : jamais grisée, même général ou touches coupés. */
+function TypingToggle({ snapshot, onAction }: TogglesProps) {
+  // Coupée, elle évite qu'un texte tapé réapparaisse quand le général ou les touches reviennent par raccourci.
+  // Elle n'a d'effet que si les touches sont affichées.
+  return (
+    <PanelRow
+      label="Afficher la frappe"
+      help={TYPING_WARNING}
+      isChecked={snapshot.typingEnabled}
+      onToggle={() => onAction("toggle_typing")}
+    />
+  );
+}
+
+/** Les interrupteurs du son du PC et des sous-titres. */
 function OptionToggles({ snapshot, onAction }: TogglesProps) {
   const soundLabel = snapshot.isRecording
     ? "Son du PC (au prochain enregistrement)"

@@ -162,7 +162,7 @@ describe("Panel", () => {
     ).toBe("true");
   });
 
-  it("« Afficher la frappe » est grisée sans « Affichage des touches » ou sans le général, sur sa position", async () => {
+  it("« Afficher la frappe » reste cliquable sans le général ni « Affichage des touches », et envoie son action", async () => {
     await showPanel({ ...IDLE, typingEnabled: true });
     const typing = screen.getByRole("switch", { name: "Afficher la frappe" });
     expect(typing.closest("fieldset[disabled]")).toBeNull();
@@ -170,17 +170,23 @@ describe("Panel", () => {
     act(() =>
       pushState({ ...IDLE, keyDisplayEnabled: false, typingEnabled: true }),
     );
-    expect(typing.closest("fieldset[disabled]")).not.toBeNull();
+    expect(typing.closest("fieldset[disabled]")).toBeNull();
     expect(typing.getAttribute("aria-checked")).toBe("true");
 
     act(() =>
-      pushState({ ...IDLE, effectsActive: false, typingEnabled: true }),
+      pushState({
+        ...IDLE,
+        effectsActive: false,
+        keyDisplayEnabled: false,
+        typingEnabled: true,
+      }),
     );
-    expect(typing.closest("fieldset[disabled]")).not.toBeNull();
+    expect(typing.closest("fieldset[disabled]")).toBeNull();
+    expect((typing as HTMLButtonElement).disabled).toBe(false);
     expect(typing.getAttribute("aria-checked")).toBe("true");
 
-    act(() => pushState({ ...IDLE, typingEnabled: true }));
-    expect(typing.closest("fieldset[disabled]")).toBeNull();
+    act(() => typing.click());
+    expect(api.sendPanelAction).toHaveBeenCalledWith("toggle_typing");
   });
 
   it("l'avertissement de la frappe est dit avec son interrupteur", async () => {

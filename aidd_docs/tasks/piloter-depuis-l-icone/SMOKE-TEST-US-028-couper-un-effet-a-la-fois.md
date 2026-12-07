@@ -30,11 +30,11 @@
 
 **Vous devez voir** : 1. l'anneau disparaît ; les lignes restent à leur place, libellés grisés (gris lisible, pas presque invisible), non cliquables ; **Effets de clic** reste coupé ; 2. l'anneau et le bandeau reviennent, toujours aucune onde au clic.
 
-### Étape 3 – « Afficher la frappe » suit « Affichage des touches »
+### Étape 3 – « Afficher la frappe » reste toujours cliquable (sécurité)
 
-1. Coupez **Affichage des touches**.
+1. Coupez **Affichage des touches**, puis le général **Effets**, et cliquez **Afficher la frappe**.
 
-**Vous devez voir** : **Afficher la frappe** grisée et non cliquable, sans changer de valeur ; elle redevient cliquable quand vous rétablissez **Affichage des touches**.
+**Vous devez voir** : **Afficher la frappe** jamais grisée, son interrupteur change à chaque clic ; les autres lignes d'effets sont grisées (libellé et aide). Son avertissement dit « Coupez… ».
 
 ### Étape 4 – Projecteur et Ctrl + Maj + S
 
@@ -70,6 +70,7 @@
 ## Choix faits par Pulse, à confirmer
 
 - Libellé « Afficher la frappe » gardé (US-027) ; le glossaire déconseille « frappe » : un libellé comme « Montrer aussi le texte tapé » serait plus clair.
+- « Afficher la frappe » toujours cliquable, même effets ou touches coupés : on peut toujours la couper avant de taper un mot de passe.
 - Effets coupés, Ctrl + Maj + S change l'interrupteur du projecteur sans rien montrer (US-008 disait « rien ne s'allume ») ; le projecteur apparaît au rétablissement du général.
 - Pendant l'accueil, seul le général est coupé ; les interrupteurs par effet partent selon le préréglage.
 
