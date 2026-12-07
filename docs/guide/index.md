@@ -7,15 +7,15 @@
 
 Première version (US Indispensables planifiées) : 21/22 tâche(s) terminée(s).
 
-Prochaine commande à copier : toutes les US Indispensables sont terminées : la première version peut être mise en ligne.
+Prochaine commande à copier : T25 – Zoomer par Ctrl + Maj + G autour du curseur ; un clic ramène à la normale est en cours : la relecture et la vérification viennent ensuite.
 
 ```
-/pulse:deploy
+/pulse:review T25
 ```
 
 C'est la même que `/pulse:status`, sauf une fois le site en ligne ou quand des versions enregistrées ne sont pas encore envoyées : tapez alors `/pulse:status` pour l'étape à jour.
 
-Tâche à reprendre : **T22 – Mettre en ligne la première version** (⬜ à faire), US `US-006`, dans [enregistrer-une-video/US-006-retrouver-la-video-a-la-fin.md](enregistrer-une-video/US-006-retrouver-la-video-a-la-fin.md).
+Tâche à reprendre : **T25 – Zoomer par Ctrl + Maj + G autour du curseur ; un clic ramène à la normale** (🔄 en cours), US `US-009`, dans [montrer-en-direct/US-009-zoomer-en-direct.md](montrer-en-direct/US-009-zoomer-en-direct.md).
 
 ## Avant de construire
 
@@ -41,7 +41,7 @@ Tâche à reprendre : **T22 – Mettre en ligne la première version** (⬜ à f
 | enregistrer-une-video | US-006 – Retrouver la vidéo à la fin | Indispensable | 3 | 2/3 | [enregistrer-une-video/US-006-retrouver-la-video-a-la-fin.md](enregistrer-une-video/US-006-retrouver-la-video-a-la-fin.md) |
 | curseur-en-evidence | US-008 – Assombrir l'écran autour du curseur (projecteur) | Essentiel | 2 | 2/2 | [curseur-en-evidence/US-008-assombrir-l-ecran-autour-du-curseur.md](curseur-en-evidence/US-008-assombrir-l-ecran-autour-du-curseur.md) |
 | montrer-en-direct | US-009 – Zoomer en direct | Essentiel | 3 | 0/3 | [montrer-en-direct/US-009-zoomer-en-direct.md](montrer-en-direct/US-009-zoomer-en-direct.md) |
-| montrer-en-direct | US-010 – Annoter l'écran | Essentiel | 2 | 0/2 | [montrer-en-direct/US-010-annoter-l-ecran.md](montrer-en-direct/US-010-annoter-l-ecran.md) |
+| montrer-en-direct | US-010 – Annoter l'écran | Essentiel | 2 | 1/2 | [montrer-en-direct/US-010-annoter-l-ecran.md](montrer-en-direct/US-010-annoter-l-ecran.md) |
 | enregistrer-une-video | US-014 – Ajouter le son du PC | Essentiel | 2 | 0/2 | [enregistrer-une-video/US-014-ajouter-le-son-du-pc.md](enregistrer-une-video/US-014-ajouter-le-son-du-pc.md) |
 | enregistrer-une-video | US-015 – Mettre l'enregistrement en pause | Essentiel | 2 | 0/2 | [enregistrer-une-video/US-015-mettre-l-enregistrement-en-pause.md](enregistrer-une-video/US-015-mettre-l-enregistrement-en-pause.md) |
 | camera-et-sous-titres | US-011 – Montrer sa caméra dans une bulle | Essentiel | 3 | 0/3 | [camera-et-sous-titres/US-011-montrer-sa-camera-dans-une-bulle.md](camera-et-sous-titres/US-011-montrer-sa-camera-dans-une-bulle.md) |

@@ -12,15 +12,13 @@ use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
 use windows::Win32::Foundation::POINT;
-use windows::Win32::Graphics::Dwm::DwmFlush;
 use windows::Win32::UI::HiDpi::{
     DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetThreadDpiAwarenessContext,
 };
-use windows::Win32::UI::WindowsAndMessaging::{
-    DispatchMessageW, MSG, PM_REMOVE, PeekMessageW, TranslateMessage,
-};
 use windows::core::Result;
 
+use super::annotation_layer::AnnotationLayer;
+use super::frame_pacing::{pump_messages, wait_for_next_frame};
 use super::keys_banner_layer::KeysBannerLayer;
 use super::layered_window::LayeredWindow;
 use super::ring_bitmap::ScaledRing;
@@ -30,20 +28,19 @@ use super::wave_layer::WaveLayer;
 use crate::features::input::{ClickEvent, KeyEvent, SharedFieldState};
 use crate::features::overlay::domain::ring::Ring;
 use crate::features::overlay::domain::spotlight::Spotlight;
-use crate::features::overlay::{EffectsState, SpotlightState};
+use crate::features::overlay::{AnnotationsState, EffectsState, SpotlightState};
 
-/// Attente quand le compositeur de Windows ne donne pas le rythme (DwmFlush en échec).
-const FALLBACK_FRAME_DELAY: Duration = Duration::from_millis(16);
 /// Pause entre deux vérifications quand les effets sont coupés.
 const HIDDEN_POLL_DELAY: Duration = Duration::from_millis(50);
 /// Délai entre deux remises du calque au premier plan.
 const RAISE_INTERVAL: Duration = Duration::from_millis(100);
 
-/// Ce que le calque lit à chaque image : l'état des effets, celui du projecteur, les clics à
-/// marquer, les touches à montrer, et l'état du champ qui confirme le texte tapé.
+/// Ce que le calque lit à chaque image : l'état des effets, celui du projecteur et celui des
+/// annotations, les clics à marquer, les touches à montrer, et l'état du champ qui confirme le texte tapé.
 pub struct Feeds {
     pub effects: EffectsState,
     pub spotlight: SpotlightState,
+    pub annotations: AnnotationsState,
     pub clicks: Receiver<ClickEvent>,
     pub keys: Receiver<KeyEvent>,
     pub field: SharedFieldState,
@@ -109,7 +106,7 @@ fn run(
     // Le calque doit connaître les pixels réels de chaque écran, quelle que soit son échelle.
     // SAFETY : réglage du fil courant, sans pointeur.
     unsafe { SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
-    match OverlayLoop::new(ring, feeds.field.clone()) {
+    match OverlayLoop::new(ring, feeds.field.clone(), feeds.annotations.clone()) {
         Ok(mut overlay) => {
             let _ = ready.send(Ok(()));
             overlay.run(feeds, stop_requested);
@@ -124,9 +121,10 @@ fn run(
 /// fait à l'image précédente (affiché ou non, dernière remise au premier plan).
 struct OverlayLoop {
     base_ring: Ring,
-    // Les ondes et le bandeau sont déclarés avant la fenêtre de l'anneau : celle-ci retire la
+    // Les autres couches sont déclarées avant la fenêtre de l'anneau : celle-ci retire la
     // classe de fenêtre en dernier.
     spotlight: SpotlightLayer,
+    annotations: AnnotationLayer,
     waves: WaveLayer,
     keys: KeysBannerLayer,
     window: LayeredWindow,
@@ -138,12 +136,17 @@ struct OverlayLoop {
 }
 
 impl OverlayLoop {
-    fn new(base_ring: &Ring, field: SharedFieldState) -> Result<Self> {
+    fn new(
+        base_ring: &Ring,
+        field: SharedFieldState,
+        annotations: AnnotationsState,
+    ) -> Result<Self> {
         // La fenêtre de l'anneau d'abord : elle enregistre la classe que les autres réutilisent.
         let window = LayeredWindow::create(base_ring.canvas_size())?;
         Ok(Self {
             base_ring: *base_ring,
             spotlight: SpotlightLayer::create(Spotlight::default())?,
+            annotations: AnnotationLayer::create(annotations)?,
             waves: WaveLayer::default(),
             keys: KeysBannerLayer::create(field)?,
             window,
@@ -159,6 +162,7 @@ impl OverlayLoop {
             pump_messages();
             if feeds.effects.is_active() {
                 self.draw_spotlight(feeds.spotlight.is_on());
+                self.draw_annotations();
                 self.start_waves(&feeds.clicks);
                 self.run_frame();
                 self.waves.draw_frame(Instant::now());
@@ -173,6 +177,8 @@ impl OverlayLoop {
                 // des images jusqu'à ce que l'écran soit redevenu normal.
                 feeds.spotlight.turn_off();
                 self.draw_spotlight(false);
+                // La souris est rendue ; l'effacement des traits aux effets coupés viendra avec Échap.
+                self.annotations.release();
                 self.waves.clear();
                 self.keys.clear();
                 self.hide();
@@ -192,6 +198,12 @@ impl OverlayLoop {
         self.raise_now |= self
             .spotlight
             .update(is_on, cursor_position(), Instant::now());
+    }
+
+    /// Fait avancer les annotations : maintien de Ctrl + Maj + D relu par l'état des touches, trait
+    /// suivi à la souris, fenêtres redessinées seulement si un trait change.
+    fn draw_annotations(&mut self) {
+        self.raise_now |= self.annotations.update(Instant::now());
     }
 
     /// Une onde par appui reçu, à l'endroit du clic, à l'échelle de l'écran qui le porte.
@@ -258,8 +270,10 @@ impl OverlayLoop {
 
     fn raise_if_due(&mut self) {
         if self.raise_now || self.last_raise.elapsed() >= RAISE_INTERVAL {
-            // Le projecteur d'abord : il reste sous l'anneau, les ondes et le bandeau.
+            // Le projecteur d'abord, puis les annotations : elles restent visibles au-dessus de son
+            // voile, et sous l'anneau, les ondes et le bandeau.
             self.spotlight.raise();
+            self.annotations.raise();
             self.window.raise();
             self.waves.raise();
             self.keys.raise();
@@ -273,25 +287,5 @@ impl OverlayLoop {
             self.window.hide();
             self.is_shown = false;
         }
-    }
-}
-
-fn pump_messages() {
-    let mut message = MSG::default();
-    // SAFETY : `message` vit pendant toute la boucle ; les messages sont ceux de ce fil.
-    while unsafe { PeekMessageW(&mut message, None, 0, 0, PM_REMOVE) }.as_bool() {
-        // SAFETY : message reçu par ce fil, valide pendant l'appel.
-        unsafe {
-            let _ = TranslateMessage(&message);
-            DispatchMessageW(&message);
-        }
-    }
-}
-
-/// Cale le dessin sur le rafraîchissement de l'écran : une position lue par image affichée.
-fn wait_for_next_frame() {
-    // SAFETY : appel Win32 sans paramètre.
-    if unsafe { DwmFlush() }.is_err() {
-        thread::sleep(FALLBACK_FRAME_DELAY);
     }
 }

@@ -3,14 +3,14 @@
 > Généré automatiquement à partir de `aidd_docs/tasks/montrer-en-direct/PLAN-SPEC-US-009-zoomer-en-direct.md`. Retour au sommaire : [index.md](../index.md).
 > Groupe : montrer-en-direct · Priorité : Essentiel
 
-### T25 – Zoomer par Ctrl + Maj + G autour du curseur, et cliquer dans l'écran grossi
+### T25 – Zoomer par Ctrl + Maj + G autour du curseur ; un clic ramène à la normale
 
-Statut : ⬜ à faire · US-009
+Statut : 🔄 en cours · US-009
 
-> Ctrl + Maj + G grossit l'écran 2 fois autour du curseur, en douceur ; la zone suit la souris sans bande noire aux bords ; un clic atteint l'élément grossi visé ; un second appui revient à la normale
+> Ctrl + Maj + G grossit l'écran 2 fois autour du curseur, en douceur ; la zone suit la souris sans bande noire aux bords ; pendant le zoom, un clic ramène l'écran à la normale sans atteindre l'application (Q1) ; un second appui revient aussi à la normale
 
 - ⚠️ Action de votre part : Tests : aucun (rythme rapide : comportement visible, scénarios `@manuel`)
-- [ ] 🔵 Réaliser
+- [x] 🔵 Réaliser
   ```
   /pulse:implement US-009 T25
   ```
@@ -24,8 +24,8 @@ Statut : ⬜ à faire · US-009
   ```
 - ⚪ Ou les trois d'un coup, avec des points d'arrêt : `/pulse:spirc US-009 T25`
 
-🧪 Ce que vous vérifierez : US-009 critère 1 – Ctrl + Maj + G dans les options de Word : l'écran grossit 2 fois autour du curseur, suit la souris ; un clic sur une case grossie la coche ; coin de l'écran : pas de bande noire ; nouvel appui : retour en douceur ; Wouzz quitté pendant le zoom : écran normal
-📄 Fichiers concernés : à créer : `src-tauri/src/features/zoom/domain/live_zoom.rs`, `src-tauri/src/features/zoom/infrastructure/magnifier.rs`, `src-tauri/src/features/zoom/mod.rs` · à modifier : `src-tauri/src/lib.rs`, `src-tauri/src/startup.rs`
+🧪 Ce que vous vérifierez : US-009 critère 1 – Ctrl + Maj + G dans les options de Word : l'écran grossit 2 fois autour du curseur, suit la souris ; un clic sur une case grossie : l'écran revient à la normale, la case n'est pas cochée ; coin de l'écran : pas de bande noire ; nouvel appui : retour en douceur ; Wouzz quitté pendant le zoom : écran normal
+📄 Fichiers concernés : à créer : `src-tauri/src/features/zoom/domain/live_zoom.rs`, `src-tauri/src/features/zoom/infrastructure/magnifier.rs`, `src-tauri/src/features/zoom/mod.rs` · à modifier : `src-tauri/src/lib.rs`, `src-tauri/src/startup.rs`, `src-tauri/src/features/input/infrastructure/mouse_hook.rs`
 
 ### T26 – Régler le grossissement à la molette, Ctrl + Maj maintenus
 
@@ -33,7 +33,7 @@ Statut : ⬜ à faire · US-009
 
 > zoom actif, la molette avec Ctrl + Maj fait passer de 1,5 à 4 fois par pas de 0,5, sans faire défiler l'application ; le dernier grossissement est repris au zoom suivant
 
-- ⚠️ Avant : terminer et enregistrer T25 – Zoomer par Ctrl + Maj + G autour du curseur, et cliquer dans l'écran grossi.
+- ⚠️ Avant : terminer et enregistrer T25 – Zoomer par Ctrl + Maj + G autour du curseur ; un clic ramène à la normale.
 - ⚠️ Action de votre part : Tests : aucun (rythme rapide : comportement visible, scénarios `@manuel`)
 - [ ] 🔵 Réaliser
   ```

@@ -116,10 +116,10 @@ Classes et patrons de conception : `Annotations` (domaine : liste de traits, rè
 
 > US terminée quand : Ctrl + Maj + D maintenu, le créateur dessine en rouge corail sur n'importe quel écran ; relâché, les clics passent et les traits restent ; Échap les efface ; la vidéo les montre.
 
-- [ ] **T28 – Dessiner en maintenant Ctrl + Maj + D, cliquer normalement une fois relâché** · US-010
+- [x] **T28 – Dessiner en maintenant Ctrl + Maj + D, cliquer normalement une fois relâché** · US-010
   - Objectif : Ctrl + Maj + D maintenu, le curseur devient un crayon et la souris trace en rouge corail sans cliquer ; relâché, la souris clique normalement et les traits restent visibles, à l'écran et dans la vidéo
   - Dépend de : T23
-  - Fichiers : à créer : `src-tauri/src/features/overlay/domain/annotation.rs`, `src-tauri/src/features/overlay/infrastructure/annotation_layer.rs` · à modifier : `src-tauri/src/features/overlay/infrastructure/overlay_window.rs`, `src-tauri/src/features/overlay/mod.rs`, `src-tauri/src/startup.rs`
+  - Fichiers : à créer : `src-tauri/src/features/overlay/domain/annotation.rs`, `src-tauri/src/features/overlay/infrastructure/annotation_layer.rs` · à modifier : `src-tauri/src/features/overlay/infrastructure/overlay_window.rs`, `src-tauri/src/features/overlay/mod.rs`, `src-tauri/src/startup.rs` · écarts : `annotation_canvas.rs`, `annotation_window.rs`, `annotation_cursor.rs`, `physical_input.rs`, `frame_pacing.rs` créés (fichiers sous 300 lignes), `hotkey.rs` (Ctrl + Maj + D), `layered_window.rs` (bascule clic-à-travers)
   - Vérification : US-010 critère 1 – maintenir Ctrl + Maj + D et entourer F12 : cercle rouge, F12 non sélectionnée ; pendant un enregistrement : la vidéo montre le cercle ; US-010 critère 3 – relâché, clic sur B3 : B3 sélectionnée, rien n'est dessiné, le cercle reste
   - Tests : aucun (rythme rapide : comportement visible, scénarios `@manuel`)
   - Attention : une fenêtre en couches laisse passer la souris sur ses pixels transparents : pendant le maintien, la couche doit couvrir l'écran d'un fond presque invisible (alpha 1) pour recevoir la souris ; jamais protégée de la capture ; sous l'anneau et les ondes
@@ -139,6 +139,11 @@ Classes et patrons de conception : `Annotations` (domaine : liste de traits, rè
 | Échap volé à l'application | T29 | retenu seulement si des traits existent |
 | Fenêtre d'annotation qui garde la souris après un relâchement manqué | T28 | relâchement relu à chaque image par l'état réel des touches, pas par un événement |
 
+## Choix faits par Pulse
+
+- T28 · curseur crayon dessiné par le code (32 × 32, sans lissage) · Autre possibilité : une image de curseur fournie · Raison : aucune ressource externe ; à changer dans `annotation_cursor.rs` seulement
+- T28 · pendant le maintien, tous les écrans prennent la souris ; un trait reste sur l'écran où il a commencé · Autre possibilité : seul l'écran du curseur · Raison : le curseur peut passer d'un écran à l'autre pendant le maintien sans cliquer dans une application
+
 ## Journal
 
 > Une ligne par événement (règles de réalisation) : tâche enregistrée, plan validé ou modifié, correction, annulation, test groupé. La remarque est obligatoire pour un mode autonome, un test reporté ou non concluant, une relecture absente ou un constat laissé sans correction.
@@ -146,3 +151,4 @@ Classes et patrons de conception : `Annotations` (domaine : liste de traits, rè
 | Date | Tâche | Commit | Remarque (écart, limite connue, idée pour plus tard) |
 |---|---|---|---|
 | 2026-12-07 | — | — | plan validé ; avertissements gardés : T28 (5 fichiers) et T29 (4 fichiers) |
+| 2026-12-07 | T28 | feat(T28): dessine à l'écran en maintenant ctrl + maj + d | mode autonome · test reporté · rythme rapide · relecture de l'US à la fin ; écarts : 5 fichiers d'infrastructure créés pour rester sous 300 lignes, `hotkey.rs`, `layered_window.rs` ; 13 tests unitaires verts |

@@ -11,7 +11,7 @@ use crate::features::input::infrastructure::mouse_hook::MouseHook;
 use crate::features::input::{ClickEvent, KeyEvent};
 use crate::features::overlay::domain::ring::Ring;
 use crate::features::overlay::infrastructure::overlay_window::{Feeds, OverlayWindow};
-use crate::features::overlay::{EffectsState, SpotlightState};
+use crate::features::overlay::{AnnotationsState, EffectsState, SpotlightState};
 use crate::features::recording::{Notice, Notifier};
 use crate::features::tray::{MenuCaptureGuard, StartupStatus};
 use std::sync::mpsc::{self, Sender};
@@ -26,11 +26,13 @@ pub(crate) fn start_inputs_and_overlay(app: &tauri::App, effects: &EffectsState)
     let focus = start_focus_watcher(app, field.clone());
     let typing = TypingOption::default();
     let keys = start_keyboard_hook(app, key_sender, field.clone(), typing.clone()) && focus;
-    // Le raccourci (posé plus tard) inverse cet état ; le calque le lit à chaque image.
+    // Les raccourcis (posés plus tard) changent ces états ; le calque les lit à chaque image.
     let spotlight = SpotlightState::default();
+    let annotations = AnnotationsState::default();
     let feeds = Feeds {
         effects: effects.clone(),
         spotlight: spotlight.clone(),
+        annotations: annotations.clone(),
         clicks: click_receiver,
         keys: key_receiver,
         field,
@@ -38,6 +40,7 @@ pub(crate) fn start_inputs_and_overlay(app: &tauri::App, effects: &EffectsState)
     let overlay = start_overlay(app, feeds);
     app.manage(typing);
     app.manage(spotlight);
+    app.manage(annotations);
     StartupStatus {
         overlay,
         clicks,
@@ -121,16 +124,18 @@ pub(crate) fn start_menu_protection(app: &tauri::App) {
     }
 }
 
-/// Raccourcis Ctrl + Maj + R (enregistrement) et Ctrl + Maj + S (projecteur), posés indépendamment :
+/// Raccourcis Ctrl + Maj + R (enregistrement), S (projecteur) et D (annotations), posés indépendamment :
 /// chacun déjà pris ailleurs est dit par sa propre notification, sans gêner l'autre. Renvoie `true`
 /// si Ctrl + Maj + R est posé ; sinon le menu de l'icône reste utilisable et l'infobulle le dit
 /// (`StartupStatus`).
 pub(crate) fn start_hotkey(app: &tauri::App, notifier: &dyn Notifier) -> bool {
     let recording_handle = app.handle().clone();
     let spotlight_handle = app.handle().clone();
+    let annotation_handle = app.handle().clone();
     let (hotkeys, status) = GlobalHotkeys::start(
         move || crate::features::tray::toggle_recording_from_hotkey(&recording_handle),
         move || toggle_spotlight(&spotlight_handle),
+        move || request_drawing(&annotation_handle),
     );
     if let Err(reason) = &status.recording {
         eprintln!("raccourci Ctrl + Maj + R indisponible : {reason}");
@@ -139,6 +144,10 @@ pub(crate) fn start_hotkey(app: &tauri::App, notifier: &dyn Notifier) -> bool {
     if let Err(reason) = &status.spotlight {
         eprintln!("raccourci Ctrl + Maj + S indisponible : {reason}");
         notifier.notify(Notice::SpotlightHotkeyTaken);
+    }
+    // La notification « déjà pris » de Ctrl + Maj + D viendra avec la tâche suivante de l'US.
+    if let Err(reason) = &status.annotation {
+        eprintln!("raccourci Ctrl + Maj + D indisponible : {reason}");
     }
     if let Some(hotkeys) = hotkeys {
         app.manage(hotkeys);
@@ -156,4 +165,16 @@ fn toggle_spotlight(app: &tauri::AppHandle) {
         return;
     };
     spotlight.toggle_if(effects.is_active());
+}
+
+/// Demande le dessin à la souris ; le calque démarre le maintien s'il voit encore les touches
+/// enfoncées. La règle « effets coupés : sans effet » est celle de `AnnotationsState`.
+fn request_drawing(app: &tauri::AppHandle) {
+    let (Some(effects), Some(annotations)) = (
+        app.try_state::<EffectsState>(),
+        app.try_state::<AnnotationsState>(),
+    ) else {
+        return;
+    };
+    annotations.request_drawing_if(effects.is_active());
 }

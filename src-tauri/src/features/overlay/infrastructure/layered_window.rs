@@ -5,10 +5,11 @@ use windows::Win32::Foundation::{COLORREF, HINSTANCE, HWND, LPARAM, LRESULT, POI
 use windows::Win32::Graphics::Gdi::{AC_SRC_ALPHA, AC_SRC_OVER, BLENDFUNCTION, HDC};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DestroyWindow, HWND_TOPMOST, RegisterClassExW, SW_HIDE,
-    SW_SHOWNOACTIVATE, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SetWindowPos, ShowWindow, ULW_ALPHA,
-    UnregisterClassW, UpdateLayeredWindow, WNDCLASSEXW, WS_EX_LAYERED, WS_EX_NOACTIVATE,
-    WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_POPUP,
+    CreateWindowExW, DefWindowProcW, DestroyWindow, GWL_EXSTYLE, GetWindowLongPtrW, HWND_TOPMOST,
+    RegisterClassExW, SW_HIDE, SW_SHOWNOACTIVATE, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
+    SetWindowLongPtrW, SetWindowPos, ShowWindow, ULW_ALPHA, UnregisterClassW, UpdateLayeredWindow,
+    WNDCLASSEXW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
+    WS_EX_TRANSPARENT, WS_POPUP,
 };
 use windows::core::{Error, PCWSTR, Result, w};
 
@@ -66,6 +67,32 @@ impl LayeredWindow {
             instance,
             owns_class: false,
         })
+    }
+
+    /// Prend en charge une fenêtre en couches créée ailleurs (sur sa propre classe) : elle est
+    /// détruite avec cet objet, mais sa classe reste à celui qui l'a enregistrée.
+    pub fn from_handle(handle: HWND, instance: HINSTANCE) -> Self {
+        Self {
+            handle,
+            instance,
+            owns_class: false,
+        }
+    }
+
+    /// Rend la fenêtre transparente aux clics (ils passent à l'application dessous) ou, sinon,
+    /// lui donne la souris sur ses pixels non totalement transparents.
+    pub fn set_click_through(&self, is_click_through: bool) {
+        // SAFETY : la fenêtre appartient à cet objet et reste valide.
+        unsafe {
+            let styles = GetWindowLongPtrW(self.handle, GWL_EXSTYLE);
+            let transparent = WS_EX_TRANSPARENT.0 as isize;
+            let new_styles = if is_click_through {
+                styles | transparent
+            } else {
+                styles & !transparent
+            };
+            SetWindowLongPtrW(self.handle, GWL_EXSTYLE, new_styles);
+        }
     }
 
     /// Pose l'image carrée du contexte `source` (transparence par pixel) à la position voulue.

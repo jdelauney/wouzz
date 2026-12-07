@@ -6,6 +6,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 pub mod domain {
+    pub mod annotation;
     pub mod click_wave;
     pub mod keys_banner;
     pub mod ring;
@@ -14,11 +15,17 @@ pub mod domain {
 }
 
 pub mod infrastructure {
+    pub mod annotation_canvas;
+    pub mod annotation_cursor;
+    pub mod annotation_layer;
+    pub mod annotation_window;
     pub mod banner_canvas;
     pub mod dark_window;
+    pub mod frame_pacing;
     pub mod keys_banner_layer;
     pub mod layered_window;
     pub mod overlay_window;
+    pub mod physical_input;
     pub mod pixel_surface;
     pub mod ring_bitmap;
     pub mod screen;
@@ -98,6 +105,39 @@ impl SpotlightState {
     }
 }
 
+/// État des annotations, partagé entre le fil du raccourci Ctrl + Maj + D (qui demande le dessin),
+/// le calque (qui le démarre et dit si des traits existent) et, plus tard, le hook clavier (qui
+/// lit « des traits existent » sans verrou). Les traits eux-mêmes restent dans le calque, en mémoire.
+#[derive(Clone, Debug, Default)]
+pub struct AnnotationsState {
+    has_strokes: Arc<AtomicBool>,
+    drawing_requested: Arc<AtomicBool>,
+}
+
+impl AnnotationsState {
+    /// Au moins un trait est à l'écran.
+    pub fn has_strokes(&self) -> bool {
+        self.has_strokes.load(Ordering::Relaxed)
+    }
+
+    pub fn set_has_strokes(&self, has_strokes: bool) {
+        self.has_strokes.store(has_strokes, Ordering::Relaxed);
+    }
+
+    /// Règle du raccourci : effets coupés, il n'a aucun effet. Renvoie `true` si la demande est prise.
+    pub fn request_drawing_if(&self, effects_active: bool) -> bool {
+        if effects_active {
+            self.drawing_requested.store(true, Ordering::Relaxed);
+        }
+        effects_active
+    }
+
+    /// Le calque prend la demande (et l'efface) : le raccourci a été pressé depuis la dernière image.
+    pub fn take_drawing_request(&self) -> bool {
+        self.drawing_requested.swap(false, Ordering::Relaxed)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -114,5 +154,20 @@ mod tests {
         let state = SpotlightState::default();
         assert!(!state.toggle_if(false));
         assert!(!state.is_on());
+    }
+
+    #[test]
+    fn annotation_shortcut_is_taken_once_when_effects_are_active() {
+        let state = AnnotationsState::default();
+        assert!(state.request_drawing_if(true));
+        assert!(state.take_drawing_request());
+        assert!(!state.take_drawing_request());
+    }
+
+    #[test]
+    fn annotation_shortcut_does_nothing_when_effects_are_off() {
+        let state = AnnotationsState::default();
+        assert!(!state.request_drawing_if(false));
+        assert!(!state.take_drawing_request());
     }
 }

@@ -5,27 +5,27 @@
 
 ### T28 – Dessiner en maintenant Ctrl + Maj + D, cliquer normalement une fois relâché
 
-Statut : ⬜ à faire · US-010
+Statut : ✅ terminée · US-010
 
 > Ctrl + Maj + D maintenu, le curseur devient un crayon et la souris trace en rouge corail sans cliquer ; relâché, la souris clique normalement et les traits restent visibles, à l'écran et dans la vidéo
 
 - ⚠️ Action de votre part : Tests : aucun (rythme rapide : comportement visible, scénarios `@manuel`)
-- [ ] 🔵 Réaliser
+- [x] 🔵 Réaliser
   ```
   /pulse:implement US-010 T28
   ```
-- [ ] 🔵 Relire, puis tester vous-même
+- [x] 🔵 Relire, puis tester vous-même
   ```
   /pulse:review T28
   ```
-- [ ] 🔵 Enregistrer la version
+- [x] 🔵 Enregistrer la version
   ```
   /pulse:commit
   ```
 - ⚪ Ou les trois d'un coup, avec des points d'arrêt : `/pulse:spirc US-010 T28`
 
 🧪 Ce que vous vérifierez : US-010 critère 1 – maintenir Ctrl + Maj + D et entourer F12 : cercle rouge, F12 non sélectionnée ; pendant un enregistrement : la vidéo montre le cercle ; US-010 critère 3 – relâché, clic sur B3 : B3 sélectionnée, rien n'est dessiné, le cercle reste
-📄 Fichiers concernés : à créer : `src-tauri/src/features/overlay/domain/annotation.rs`, `src-tauri/src/features/overlay/infrastructure/annotation_layer.rs` · à modifier : `src-tauri/src/features/overlay/infrastructure/overlay_window.rs`, `src-tauri/src/features/overlay/mod.rs`, `src-tauri/src/startup.rs`
+📄 Fichiers concernés : à créer : `src-tauri/src/features/overlay/domain/annotation.rs`, `src-tauri/src/features/overlay/infrastructure/annotation_layer.rs` · à modifier : `src-tauri/src/features/overlay/infrastructure/overlay_window.rs`, `src-tauri/src/features/overlay/mod.rs`, `src-tauri/src/startup.rs` · écarts : `annotation_canvas.rs`, `annotation_window.rs`, `annotation_cursor.rs`, `physical_input.rs`, `frame_pacing.rs` créés (fichiers sous 300 lignes), `hotkey.rs` (Ctrl + Maj + D), `layered_window.rs` (bascule clic-à-travers)
 
 ### T29 – Tout effacer par Échap, dessiner sur chaque écran, suivre l'état des effets
 
@@ -33,7 +33,6 @@ Statut : ⬜ à faire · US-010
 
 > Échap efface tous les traits, et n'est retenu que s'il y en a ; un trait reste sur l'écran où il a commencé ; couper les effets efface les traits et rend Ctrl + Maj + D sans effet ; notification si le raccourci est pris
 
-- ⚠️ Avant : terminer et enregistrer T28 – Dessiner en maintenant Ctrl + Maj + D, cliquer normalement une fois relâché.
 - ⚠️ Action de votre part : Tests : aucun (rythme rapide : comportement visible, scénarios `@manuel`) ; les tests d'intégration existants `password_masking` restent verts
 - [ ] 🔵 Réaliser
   ```
