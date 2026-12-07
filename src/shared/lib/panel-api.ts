@@ -16,11 +16,13 @@ export type PanelSnapshot = {
   ringEnabled: boolean;
   clickEffectsEnabled: boolean;
   keyDisplayEnabled: boolean;
+  spotlightEnabled: boolean;
   isRecording: boolean;
   isPaused: boolean;
   typingEnabled: boolean;
   systemSoundEnabled: boolean;
   captionsEnabled: boolean;
+  /** Interrupteur « Bulle caméra » : la bulle est montrée quand le général est actif aussi. */
   cameraChecked: boolean;
   /** Vrai pendant l'ouverture ou la fermeture de la bulle : la case est alors désactivée. */
   cameraBusy: boolean;
@@ -32,6 +34,7 @@ export type PanelAction =
   | "toggle_ring"
   | "toggle_click_effects"
   | "toggle_key_display"
+  | "toggle_spotlight"
   | "toggle_recording"
   | "toggle_pause"
   | "toggle_typing"

@@ -29,6 +29,7 @@ pub struct PanelSnapshot {
     pub ring_enabled: bool,
     pub click_effects_enabled: bool,
     pub key_display_enabled: bool,
+    pub spotlight_enabled: bool,
     pub is_recording: bool,
     pub is_paused: bool,
     pub typing_enabled: bool,
@@ -54,6 +55,7 @@ pub enum PanelAction {
     Ring,
     ClickEffects,
     KeyDisplay,
+    Spotlight,
     Recording,
     Pause,
     Typing,
@@ -69,6 +71,7 @@ impl PanelAction {
             "toggle_ring" => Some(Self::Ring),
             "toggle_click_effects" => Some(Self::ClickEffects),
             "toggle_key_display" => Some(Self::KeyDisplay),
+            "toggle_spotlight" => Some(Self::Spotlight),
             "toggle_recording" => Some(Self::Recording),
             "toggle_pause" => Some(Self::Pause),
             "toggle_typing" => Some(Self::Typing),
@@ -144,6 +147,7 @@ impl PanelController {
             PanelAction::Ring => self.toggle_effect(Effect::Ring),
             PanelAction::ClickEffects => self.toggle_effect(Effect::ClickEffects),
             PanelAction::KeyDisplay => self.toggle_effect(Effect::KeyDisplay),
+            PanelAction::Spotlight => self.toggle_effect(Effect::Spotlight),
             PanelAction::Typing => self.toggle_typing(),
             PanelAction::SystemSound => self.toggle_system_sound(),
             PanelAction::Captions => self.toggle_captions(),
@@ -213,6 +217,10 @@ mod tests {
             Some(PanelAction::KeyDisplay)
         );
         assert_eq!(
+            PanelAction::parse("toggle_spotlight"),
+            Some(PanelAction::Spotlight)
+        );
+        assert_eq!(
             PanelAction::parse("toggle_captions"),
             Some(PanelAction::Captions)
         );
@@ -233,6 +241,7 @@ mod tests {
             ring_enabled: true,
             click_effects_enabled: false,
             key_display_enabled: true,
+            spotlight_enabled: false,
             is_recording: false,
             is_paused: false,
             typing_enabled: true,
@@ -243,7 +252,7 @@ mod tests {
         .unwrap();
         assert_eq!(
             json,
-            r#"{"effectsActive":true,"ringEnabled":true,"clickEffectsEnabled":false,"keyDisplayEnabled":true,"isRecording":false,"isPaused":false,"typingEnabled":true,"systemSoundEnabled":true,"captionsEnabled":false,"cameraChecked":true}"#
+            r#"{"effectsActive":true,"ringEnabled":true,"clickEffectsEnabled":false,"keyDisplayEnabled":true,"spotlightEnabled":false,"isRecording":false,"isPaused":false,"typingEnabled":true,"systemSoundEnabled":true,"captionsEnabled":false,"cameraChecked":true}"#
         );
     }
 
@@ -256,6 +265,7 @@ mod tests {
                 ring_enabled: true,
                 click_effects_enabled: true,
                 key_display_enabled: true,
+                spotlight_enabled: true,
                 is_recording: false,
                 is_paused: false,
                 typing_enabled: false,
@@ -268,7 +278,7 @@ mod tests {
         .unwrap();
         assert_eq!(
             json,
-            r#"{"effectsActive":true,"ringEnabled":true,"clickEffectsEnabled":true,"keyDisplayEnabled":true,"isRecording":false,"isPaused":false,"typingEnabled":false,"systemSoundEnabled":false,"captionsEnabled":false,"cameraChecked":true,"cameraBusy":true}"#
+            r#"{"effectsActive":true,"ringEnabled":true,"clickEffectsEnabled":true,"keyDisplayEnabled":true,"spotlightEnabled":true,"isRecording":false,"isPaused":false,"typingEnabled":false,"systemSoundEnabled":false,"captionsEnabled":false,"cameraChecked":true,"cameraBusy":true}"#
         );
     }
 }

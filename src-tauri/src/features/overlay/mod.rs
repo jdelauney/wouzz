@@ -43,7 +43,14 @@ pub enum Effect {
     Ring,
     ClickEffects,
     KeyDisplay,
+    /// Le projecteur : Ctrl + Maj + S change le même interrupteur que le panneau.
+    Spotlight,
+    /// La bulle caméra : l'interrupteur est le souhait du créateur, la webcam suit.
+    Camera,
 }
+
+/// Nombre d'effets, donc d'interrupteurs.
+const EFFECT_COUNT: usize = 5;
 
 impl Effect {
     /// Place de l'effet dans la liste des interrupteurs.
@@ -52,6 +59,8 @@ impl Effect {
             Self::Ring => 0,
             Self::ClickEffects => 1,
             Self::KeyDisplay => 2,
+            Self::Spotlight => 3,
+            Self::Camera => 4,
         }
     }
 }
@@ -64,7 +73,7 @@ impl Effect {
 #[derive(Clone, Debug)]
 pub struct EffectsState {
     effects_active: Arc<AtomicBool>,
-    switches: Arc<[AtomicBool; 3]>,
+    switches: Arc<[AtomicBool; EFFECT_COUNT]>,
 }
 
 impl EffectsState {
@@ -77,18 +86,27 @@ impl EffectsState {
         Self::with_switches(is_active, |_| true)
     }
 
-    /// État de départ voulu par le préréglage actif : le général, puis chaque effet selon le préréglage.
+    /// État de départ voulu par le préréglage actif : le général, puis l'anneau, les effets de clic et
+    /// l'affichage des touches selon le préréglage. Le projecteur et la bulle caméra démarrent coupés,
+    /// quel que soit le préréglage (aucun ne les porte).
     pub fn at_launch(is_active: bool, preset: &Preset) -> Self {
         Self::with_switches(is_active, |effect| match effect {
             Effect::Ring => preset.has_ring,
             Effect::ClickEffects => preset.has_click_effects,
             Effect::KeyDisplay => preset.has_key_display,
+            Effect::Spotlight | Effect::Camera => false,
         })
     }
 
     fn with_switches(is_active: bool, wanted: impl Fn(Effect) -> bool) -> Self {
-        let switches = [Effect::Ring, Effect::ClickEffects, Effect::KeyDisplay]
-            .map(|effect| AtomicBool::new(wanted(effect)));
+        let switches = [
+            Effect::Ring,
+            Effect::ClickEffects,
+            Effect::KeyDisplay,
+            Effect::Spotlight,
+            Effect::Camera,
+        ]
+        .map(|effect| AtomicBool::new(wanted(effect)));
         Self {
             effects_active: Arc::new(AtomicBool::new(is_active)),
             switches: Arc::new(switches),
@@ -103,6 +121,11 @@ impl EffectsState {
     /// Inverse l'interrupteur de l'effet d'un seul geste et renvoie son nouvel état.
     pub fn toggle_switch(&self, effect: Effect) -> bool {
         !self.switches[effect.index()].fetch_xor(true, Ordering::Relaxed)
+    }
+
+    /// Pose l'interrupteur de l'effet (la bulle qui n'a pas pu s'ouvrir le remet sur coupé).
+    pub fn set_switch(&self, effect: Effect, is_on: bool) {
+        self.switches[effect.index()].store(is_on, Ordering::Relaxed);
     }
 
     /// Ce que voit le créateur : général actif ET interrupteur de l'effet actif.
@@ -128,37 +151,6 @@ impl EffectsState {
 impl Default for EffectsState {
     fn default() -> Self {
         Self::new()
-    }
-}
-
-/// État du projecteur : allumé ou éteint, partagé entre le fil du raccourci (qui l'inverse) et le
-/// calque (qui le lit à chaque image). En mémoire seulement : éteint à chaque lancement.
-#[derive(Clone, Debug, Default)]
-pub struct SpotlightState {
-    is_on: Arc<AtomicBool>,
-}
-
-impl SpotlightState {
-    pub fn is_on(&self) -> bool {
-        self.is_on.load(Ordering::Relaxed)
-    }
-
-    pub fn turn_off(&self) {
-        self.is_on.store(false, Ordering::Relaxed);
-    }
-
-    /// Inverse l'état d'un seul geste et renvoie le nouvel état.
-    pub fn toggle(&self) -> bool {
-        !self.is_on.fetch_xor(true, Ordering::Relaxed)
-    }
-
-    /// Règle du raccourci : effets coupés, il n'allume rien. Renvoie le nouvel état du projecteur.
-    pub fn toggle_if(&self, effects_active: bool) -> bool {
-        if effects_active {
-            self.toggle()
-        } else {
-            self.is_on()
-        }
     }
 }
 
@@ -239,7 +231,13 @@ impl AnnotationsState {
 mod tests {
     use super::*;
 
-    const ALL_EFFECTS: [Effect; 3] = [Effect::Ring, Effect::ClickEffects, Effect::KeyDisplay];
+    const ALL_EFFECTS: [Effect; 5] = [
+        Effect::Ring,
+        Effect::ClickEffects,
+        Effect::KeyDisplay,
+        Effect::Spotlight,
+        Effect::Camera,
+    ];
 
     #[test]
     fn an_effect_is_shown_only_when_the_general_and_its_switch_are_on() {
@@ -284,7 +282,12 @@ mod tests {
     #[test]
     fn launch_follows_the_active_preset() {
         let state = EffectsState::at_launch(true, &Preset::tutorial());
-        assert!(ALL_EFFECTS.iter().all(|effect| state.shows(*effect)));
+        assert!(state.shows(Effect::Ring));
+        assert!(state.shows(Effect::ClickEffects));
+        assert!(state.shows(Effect::KeyDisplay));
+        // Le projecteur et la bulle caméra démarrent coupés, quel que soit le préréglage.
+        assert!(!state.is_switch_on(Effect::Spotlight));
+        assert!(!state.is_switch_on(Effect::Camera));
 
         let mut without_clicks = Preset::tutorial();
         without_clicks.has_click_effects = false;
@@ -294,18 +297,25 @@ mod tests {
         assert!(state.shows(Effect::KeyDisplay));
     }
 
+    /// Ctrl + Maj + S et l'interrupteur « Projecteur » du panneau sont le même interrupteur.
     #[test]
-    fn shortcut_toggles_the_spotlight_when_effects_are_active() {
-        let state = SpotlightState::default();
-        assert!(state.toggle_if(true));
-        assert!(!state.toggle_if(true));
+    fn the_spotlight_shortcut_changes_the_spotlight_switch() {
+        let state = EffectsState::at_launch(true, &Preset::tutorial());
+        assert!(state.toggle_switch(Effect::Spotlight));
+        assert!(state.shows(Effect::Spotlight));
+        assert!(!state.toggle_switch(Effect::Spotlight));
+        assert!(!state.shows(Effect::Spotlight));
     }
 
     #[test]
-    fn shortcut_lights_nothing_when_effects_are_off() {
-        let state = SpotlightState::default();
-        assert!(!state.toggle_if(false));
-        assert!(!state.is_on());
+    fn the_spotlight_stays_hidden_while_the_general_is_off() {
+        let state = EffectsState::at_launch(false, &Preset::tutorial());
+        // Le raccourci change l'interrupteur, mais rien ne s'affiche tant que le général est coupé.
+        assert!(state.toggle_switch(Effect::Spotlight));
+        assert!(state.is_switch_on(Effect::Spotlight));
+        assert!(!state.shows(Effect::Spotlight));
+        state.set_active(true);
+        assert!(state.shows(Effect::Spotlight));
     }
 
     #[test]

@@ -2,13 +2,14 @@
 // vidéos. Ce module garde son état (case cochée ou non, fausse à chaque lancement) ; la fenêtre et
 // la webcam vivent dans `infrastructure::bubble_window`.
 //
-// Deux choses décident de la fenêtre : la case du menu (le souhait du créateur) et les effets
-// (« Couper les effets » masque la bulle et éteint la webcam, sans décocher la case).
+// Deux choses décident de la fenêtre : l'interrupteur « Bulle caméra » du panneau (le souhait du
+// créateur, gardé dans `EffectsState`) et le général (« Couper les effets » masque la bulle et éteint
+// la webcam, sans toucher à l'interrupteur). La bulle est montrée quand les deux sont actifs.
 
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use crate::features::overlay::EffectsState;
+use crate::features::overlay::{Effect, EffectsState};
 use domain::bubble_rules::is_bubble_shown;
 use domain::camera_problem::CameraProblem;
 use infrastructure::bubble_window::BubbleWindow;
@@ -30,26 +31,20 @@ pub mod infrastructure {
     pub mod debounced_save;
 }
 
-/// Ce que le créateur veut (la case) et ce qui existe (la fenêtre).
+/// Ce qui existe : la fenêtre. Ce que le créateur veut est l'interrupteur de `EffectsState`.
 #[derive(Default)]
 struct BubbleState {
-    is_checked: bool,
     is_open: bool,
 }
 
-/// Ce que le fil principal (le panneau) lit sans attendre le verrou de l'état : la case, et s'il
-/// y a une action en cours. `CameraBubble` tient la case à jour ; `BusyGuard` tient les actions.
+/// Ce que le fil principal (le panneau) lit sans attendre le verrou de l'état : s'il y a une action
+/// en cours. `BusyGuard` tient les actions. (L'interrupteur, atomique, se lit dans `EffectsState`.)
 #[derive(Default)]
 struct BubbleFlags {
-    checked: AtomicBool,
     pending: AtomicUsize,
 }
 
 impl BubbleFlags {
-    fn is_checked(&self) -> bool {
-        self.checked.load(Ordering::Acquire)
-    }
-
     fn is_busy(&self) -> bool {
         self.pending.load(Ordering::Acquire) > 0
     }
@@ -104,10 +99,10 @@ impl CameraBubble {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// La case « Bulle caméra » est-elle cochée ? (Elle l'est aussi effets coupés.) Lu sans le
+    /// L'interrupteur « Bulle caméra » est-il actif ? (Il l'est aussi effets coupés.) Atomique, sans le
     /// verrou : le panneau le lit sur le fil principal, qui ne doit pas attendre une ouverture.
     pub fn is_checked(&self) -> bool {
-        self.flags.is_checked()
+        self.effects.is_switch_on(Effect::Camera)
     }
 
     /// Une ouverture ou une fermeture est-elle en cours ? Lu sans le verrou, comme `is_checked`.
@@ -121,18 +116,16 @@ impl CameraBubble {
         BubbleFlags::begin_action(&self.flags)
     }
 
-    /// Coche la case si elle est décochée, la décoche sinon, et rend la case obtenue. Une bulle
-    /// qui n'a pas pu s'ouvrir décoche la case et montre le message « indisponible » (la raison
-    /// technique va au journal). Bloque le temps de créer la WebView2 : à appeler hors du fil principal.
-    pub fn toggle(&self) -> bool {
-        let mut state = self.state();
-        state.is_checked = !state.is_checked;
-        self.apply(&mut state);
-        state.is_checked
+    /// Inverse l'interrupteur « Bulle caméra » : atomique, sans attente, donc possible sur le fil
+    /// principal. La fenêtre suit par `sync_with_effects`, hors du fil principal.
+    pub fn toggle_switch(&self) {
+        self.effects.toggle_switch(Effect::Camera);
     }
 
-    /// Met la fenêtre en accord avec la case et les effets : à appeler après un changement des
-    /// effets. Hors du fil principal, comme `toggle`.
+    /// Met la fenêtre en accord avec l'interrupteur et le général : à appeler après un changement de
+    /// l'un d'eux. Une bulle qui n'a pas pu s'ouvrir remet l'interrupteur sur coupé et montre le
+    /// message « indisponible » (la raison technique va au journal). Bloque le temps de créer la
+    /// WebView2 : à appeler hors du fil principal.
     pub fn sync_with_effects(&self) {
         let mut state = self.state();
         self.apply(&mut state);
@@ -143,19 +136,16 @@ impl CameraBubble {
     /// à dire au créateur).
     pub fn give_up(&self) -> bool {
         let mut state = self.state();
-        if !state.is_checked {
+        if !self.is_checked() {
             return false;
         }
-        state.is_checked = false;
+        self.effects.set_switch(Effect::Camera, false);
         self.apply(&mut state);
         true
     }
 
     fn apply(&self, state: &mut BubbleState) {
-        self.flags
-            .checked
-            .store(state.is_checked, Ordering::Release);
-        let wanted = is_bubble_shown(state.is_checked, self.effects.is_active());
+        let wanted = is_bubble_shown(self.is_checked(), self.effects.is_active());
         if wanted == state.is_open {
             return;
         }
@@ -164,9 +154,8 @@ impl CameraBubble {
                 Ok(()) => state.is_open = true,
                 Err(reason) => {
                     eprintln!("bulle caméra : {reason}");
-                    state.is_checked = false;
-                    self.flags.checked.store(false, Ordering::Release);
-                    // Le créateur doit savoir pourquoi la case se décoche, sans bloquer le fil principal.
+                    self.effects.set_switch(Effect::Camera, false);
+                    // Le créateur doit savoir pourquoi l'interrupteur revient sur coupé, sans bloquer le fil principal.
                     if let Err(reason) = self.warning.show(CameraProblem::Unavailable) {
                         eprintln!("message de la caméra : {reason}");
                     }
@@ -192,14 +181,14 @@ mod tests {
 
     use super::*;
 
-    /// Le panneau lit la case et « occupée » sur le fil principal : une ouverture qui tient le verrou
-    /// de l'état ne doit pas le faire attendre. (La liaison avec `CameraBubble` ne se teste pas sans
-    /// WebView : elle se vérifie à la lecture de `is_checked` et `is_busy`.)
+    /// Le panneau lit l'interrupteur et « occupée » sur le fil principal : une ouverture qui tient le
+    /// verrou de l'état ne doit pas le faire attendre. (La liaison avec `CameraBubble` ne se teste pas
+    /// sans WebView : elle se vérifie à la lecture de `is_checked` et `is_busy`.)
     #[test]
     fn reading_the_flags_does_not_wait_for_the_opening_lock() {
         let state = Arc::new(Mutex::new(BubbleState::default()));
         let flags = Arc::new(BubbleFlags::default());
-        flags.checked.store(true, Ordering::Release);
+        let effects = EffectsState::with_active(true);
         let (held_tx, held_rx) = mpsc::channel();
         let (release_tx, release_rx) = mpsc::channel::<()>();
         let holder = Arc::clone(&state);
@@ -211,9 +200,10 @@ mod tests {
         held_rx.recv().unwrap();
         let (read_tx, read_rx) = mpsc::channel();
         let reader = Arc::clone(&flags);
+        let switches = effects.clone();
         thread::spawn(move || {
             read_tx
-                .send((reader.is_checked(), reader.is_busy()))
+                .send((switches.is_switch_on(Effect::Camera), reader.is_busy()))
                 .unwrap();
         });
         let read = read_rx.recv_timeout(Duration::from_secs(2));

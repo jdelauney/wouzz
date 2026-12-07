@@ -1,6 +1,6 @@
 // Les interrupteurs et boutons du panneau, sous le préréglage, dans l'ordre de lecture : « Effets »,
-// « Enregistrer » ou « Arrêter », « Afficher la frappe », « Son du PC », « Sous-titres », « Bulle caméra »,
-// puis « Pause » pendant un enregistrement. Présentation seule : chaque geste remonte par `onAction`, et
+// « Enregistrer » ou « Arrêter », « Afficher la frappe », « Son du PC », « Sous-titres », puis « Pause »
+// pendant un enregistrement. Les cinq effets (« Anneau » à « Bulle caméra ») suivent « Effets ». Présentation seule : chaque geste remonte par `onAction`, et
 // le container l'envoie au cœur.
 
 import { PanelRow } from "@/features/panel/ui/composites/panel-row";
@@ -70,11 +70,17 @@ function EffectToggles({ snapshot, onAction }: TogglesProps) {
         isChecked={snapshot.keyDisplayEnabled}
         onToggle={() => onAction("toggle_key_display")}
       />
+      <PanelRow
+        label="Projecteur"
+        isChecked={snapshot.spotlightEnabled}
+        onToggle={() => onAction("toggle_spotlight")}
+      />
+      <CameraToggle snapshot={snapshot} onAction={onAction} />
     </fieldset>
   );
 }
 
-/** Les cases de la frappe, du son du PC, des sous-titres et de la bulle caméra. */
+/** Les cases de la frappe, du son du PC et des sous-titres. */
 function OptionToggles({ snapshot, onAction }: TogglesProps) {
   const soundLabel = snapshot.isRecording
     ? "Son du PC (au prochain enregistrement)"
@@ -97,12 +103,11 @@ function OptionToggles({ snapshot, onAction }: TogglesProps) {
         isChecked={snapshot.captionsEnabled}
         onToggle={() => onAction("toggle_captions")}
       />
-      <CameraToggle snapshot={snapshot} onAction={onAction} />
     </div>
   );
 }
 
-/** La bulle caméra, désactivée pendant son ouverture ou sa fermeture. */
+/** La ligne « Bulle caméra » : grisée avec les autres effets, et aussi pendant son ouverture ou sa fermeture. */
 function CameraToggle({ snapshot, onAction }: TogglesProps) {
   // Un second clic pendant l'ouverture n'y fait rien.
   // (PanelRow n'a pas de propriété « disabled » : le fieldset désactive son interrupteur.)

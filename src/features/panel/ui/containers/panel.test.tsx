@@ -22,6 +22,7 @@ const IDLE: PanelSnapshot = {
   ringEnabled: true,
   clickEffectsEnabled: true,
   keyDisplayEnabled: true,
+  spotlightEnabled: false,
   isRecording: false,
   isPaused: false,
   typingEnabled: false,
@@ -103,6 +104,26 @@ describe("Panel", () => {
     expect(api.sendPanelAction).toHaveBeenCalledWith("toggle_effects");
     act(() => screen.getByRole("button", { name: "Enregistrer" }).click());
     expect(api.sendPanelAction).toHaveBeenCalledWith("toggle_recording");
+  });
+
+  it("« Projecteur » et « Bulle caméra » sont des interrupteurs d'effet, sans case en double", async () => {
+    await showPanel({ ...IDLE, spotlightEnabled: true });
+
+    const spotlight = screen.getByRole("switch", { name: "Projecteur" });
+    expect(
+      screen.getAllByRole("switch", { name: "Bulle caméra" }),
+    ).toHaveLength(1);
+    const camera = screen.getByRole("switch", { name: "Bulle caméra" });
+    expect(spotlight.getAttribute("aria-checked")).toBe("true");
+    expect(camera.getAttribute("aria-checked")).toBe("false");
+
+    act(() => spotlight.click());
+    expect(api.sendPanelAction).toHaveBeenCalledWith("toggle_spotlight");
+
+    act(() => pushState({ ...IDLE, effectsActive: false }));
+    // La ligne de la bulle est dans un second fieldset (occupée) : on cherche un ancêtre désactivé.
+    expect(spotlight.closest("fieldset[disabled]")).not.toBeNull();
+    expect(camera.closest("fieldset[disabled]")).not.toBeNull();
   });
 
   it("les trois effets montrent leur interrupteur et le demandent au cœur", async () => {
@@ -205,11 +226,12 @@ describe("Panel", () => {
       "Anneau",
       "Effets de clic",
       "Affichage des touches",
+      "Projecteur",
+      "Bulle caméra",
       "Arrêter",
       "Afficher la frappe",
       "Son du PC (au prochain enregistrement)",
       "Sous-titres",
-      "Bulle caméra",
       "Pause",
       "Quitter",
     ]);

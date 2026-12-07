@@ -57,6 +57,7 @@ impl PanelDeps for MenuControls<Wry> {
                 ring_enabled: self.effects.is_switch_on(Effect::Ring),
                 click_effects_enabled: self.effects.is_switch_on(Effect::ClickEffects),
                 key_display_enabled: self.effects.is_switch_on(Effect::KeyDisplay),
+                spotlight_enabled: self.effects.is_switch_on(Effect::Spotlight),
                 is_recording: recording.is_recording,
                 is_paused: recording.is_paused,
                 typing_enabled: self.typing.is_enabled(),
@@ -106,9 +107,9 @@ impl PanelDeps for MenuControls<Wry> {
     }
 
     fn toggle_camera(&self, publish: Publish) {
-        run_camera_action(&self.camera, publish, |camera| {
-            camera.toggle();
-        });
+        // L'interrupteur change tout de suite (atomique) ; la fenêtre et la webcam suivent sur un fil à part.
+        self.camera.toggle_switch();
+        run_camera_action(&self.camera, publish, CameraBubble::sync_with_effects);
     }
 
     fn close_panel_for_recording(&self) -> Option<Option<ScreenTarget>> {
@@ -170,7 +171,7 @@ impl PanelController {
         self.publish();
     }
 
-    /// Allume ou éteint la bulle caméra. Ignorée pendant qu'une ouverture ou fermeture est en cours
+    /// Allume ou éteint la bulle caméra (son interrupteur « Bulle caméra »). Ignorée pendant qu'une ouverture ou fermeture est en cours
     /// (la case est alors désactivée dans la page).
     pub(super) fn toggle_camera_bubble(&self) {
         if self.deps.camera_busy() {

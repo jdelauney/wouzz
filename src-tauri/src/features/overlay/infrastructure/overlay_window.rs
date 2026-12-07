@@ -28,18 +28,17 @@ use super::wave_layer::WaveLayer;
 use crate::features::input::{ClickEvent, KeyEvent, SharedFieldState};
 use crate::features::overlay::domain::ring::Ring;
 use crate::features::overlay::domain::spotlight::Spotlight;
-use crate::features::overlay::{AnnotationsState, Effect, EffectsState, SpotlightState};
+use crate::features::overlay::{AnnotationsState, Effect, EffectsState};
 
 /// Pause entre deux vérifications quand les effets sont coupés.
 const HIDDEN_POLL_DELAY: Duration = Duration::from_millis(50);
 /// Délai entre deux remises du calque au premier plan.
 const RAISE_INTERVAL: Duration = Duration::from_millis(100);
 
-/// Ce que le calque lit à chaque image : l'état des effets, celui du projecteur et celui des
+/// Ce que le calque lit à chaque image : l'état des effets (projecteur compris) et celui des
 /// annotations, les clics à marquer, les touches à montrer, et l'état du champ qui confirme le texte tapé.
 pub struct Feeds {
     pub effects: EffectsState,
-    pub spotlight: SpotlightState,
     pub annotations: AnnotationsState,
     pub clicks: Receiver<ClickEvent>,
     pub keys: Receiver<KeyEvent>,
@@ -161,7 +160,7 @@ impl OverlayLoop {
         while !stop_requested.load(Ordering::Relaxed) {
             pump_messages();
             if feeds.effects.is_active() {
-                self.draw_spotlight(feeds.spotlight.is_on());
+                self.draw_spotlight(feeds.effects.shows(Effect::Spotlight));
                 self.draw_annotations();
                 self.start_waves(&feeds.clicks, feeds.effects.shows(Effect::ClickEffects));
                 if feeds.effects.shows(Effect::Ring) {
@@ -179,9 +178,8 @@ impl OverlayLoop {
                 // bandeau en cours disparaissent.
                 while feeds.clicks.try_recv().is_ok() {}
                 while feeds.keys.try_recv().is_ok() {}
-                // Couper les effets éteint aussi le projecteur, en fondu : on garde le rythme
-                // des images jusqu'à ce que l'écran soit redevenu normal.
-                feeds.spotlight.turn_off();
+                // Couper les effets cache aussi le projecteur, en fondu (son interrupteur reste tel
+                // quel) : on garde le rythme des images jusqu'à ce que l'écran soit redevenu normal.
                 self.draw_spotlight(false);
                 // La souris est rendue et les traits sont effacés.
                 self.annotations.release();

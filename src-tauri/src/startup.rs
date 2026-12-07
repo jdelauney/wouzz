@@ -11,7 +11,7 @@ use crate::features::input::infrastructure::mouse_hook::MouseHook;
 use crate::features::input::{ClickEvent, KeyEvent};
 use crate::features::overlay::domain::ring::Ring;
 use crate::features::overlay::infrastructure::overlay_window::{Feeds, OverlayWindow};
-use crate::features::overlay::{AnnotationsState, EffectsState, SpotlightState};
+use crate::features::overlay::{AnnotationsState, Effect, EffectsState};
 use crate::features::recording::infrastructure::toast_notifier::ToastNotifier;
 use crate::features::recording::{Notice, Notifier};
 use crate::features::tray::{MenuCaptureGuard, StartupStatus};
@@ -32,8 +32,6 @@ pub(crate) fn start_inputs_and_overlay(app: &tauri::App, effects: &EffectsState)
     let field = SharedFieldState::new();
     let focus = start_focus_watcher(app, field.clone());
     let typing = TypingOption::default();
-    // Les raccourcis (posés plus tard) changent ces états ; le calque les lit à chaque image.
-    let spotlight = SpotlightState::default();
     let keys = start_keyboard_hook(
         app,
         key_sender,
@@ -43,7 +41,6 @@ pub(crate) fn start_inputs_and_overlay(app: &tauri::App, effects: &EffectsState)
     ) && focus;
     let feeds = Feeds {
         effects: effects.clone(),
-        spotlight: spotlight.clone(),
         annotations: annotations.clone(),
         clicks: click_receiver,
         keys: key_receiver,
@@ -51,7 +48,6 @@ pub(crate) fn start_inputs_and_overlay(app: &tauri::App, effects: &EffectsState)
     };
     let overlay = start_overlay(app, feeds);
     app.manage(typing);
-    app.manage(spotlight);
     app.manage(annotations);
     app.manage(zoom);
     StartupStatus {
@@ -192,16 +188,15 @@ pub(crate) fn start_hotkey(app: &tauri::App, notifier: &dyn Notifier) -> bool {
     status.recording.is_ok()
 }
 
-/// Allume ou éteint le projecteur ; la règle « effets coupés : rien ne s'allume » est celle de
-/// `SpotlightState::toggle_if`.
+/// Change l'interrupteur « Projecteur » (le même que celui du panneau), puis prévient le panneau.
+/// Le raccourci tourne sur son propre fil (jamais le fil principal) ; la publication ne prend aucun
+/// verrou de la caméra. Effets coupés, l'interrupteur change mais le projecteur reste caché.
 fn toggle_spotlight(app: &tauri::AppHandle) {
-    let (Some(effects), Some(spotlight)) = (
-        app.try_state::<EffectsState>(),
-        app.try_state::<SpotlightState>(),
-    ) else {
+    let Some(effects) = app.try_state::<EffectsState>() else {
         return;
     };
-    spotlight.toggle_if(effects.is_active());
+    effects.toggle_switch(Effect::Spotlight);
+    crate::features::tray::publish_panel(app);
 }
 
 /// Demande le dessin à la souris ; le calque démarre le maintien s'il voit encore les touches

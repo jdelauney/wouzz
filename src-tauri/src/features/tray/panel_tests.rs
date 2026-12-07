@@ -18,6 +18,7 @@ struct FakeState {
     ring: bool,
     click_effects: bool,
     key_display: bool,
+    spotlight: bool,
     typing: bool,
     system_sound: bool,
     captions: bool,
@@ -53,6 +54,7 @@ impl PanelDeps for FakeDeps {
                 ring_enabled: s.ring,
                 click_effects_enabled: s.click_effects,
                 key_display_enabled: s.key_display,
+                spotlight_enabled: s.spotlight,
                 is_recording: s.recording,
                 is_paused: s.paused,
                 typing_enabled: s.typing,
@@ -78,6 +80,8 @@ impl PanelDeps for FakeDeps {
             Effect::Ring => flip(&mut s.ring),
             Effect::ClickEffects => flip(&mut s.click_effects),
             Effect::KeyDisplay => flip(&mut s.key_display),
+            Effect::Spotlight => flip(&mut s.spotlight),
+            Effect::Camera => flip(&mut s.camera_checked),
         }
     }
 
@@ -204,6 +208,18 @@ fn each_effect_switch_publishes_and_leaves_the_others_alone() {
     let sent = last_sent(&sink).snapshot;
     assert!(sent.ring_enabled && sent.key_display_enabled && !sent.click_effects_enabled);
     assert_eq!(sent_count(&sink), 4);
+}
+
+/// « Projecteur » du panneau change l'interrupteur et le publie ; le reste ne bouge pas.
+#[test]
+fn spotlight_switch_publishes_and_leaves_the_others_alone() {
+    let (deps, sink, controller) = setup();
+    deps.state().effects = true;
+    controller.dispatch(PanelAction::Spotlight);
+    let sent = last_sent(&sink).snapshot;
+    assert!(sent.spotlight_enabled);
+    assert!(!sent.ring_enabled && !sent.click_effects_enabled && !sent.key_display_enabled);
+    assert!(sent.effects_active);
 }
 
 #[test]
