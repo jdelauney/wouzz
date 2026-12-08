@@ -7,7 +7,7 @@ use tauri::{AppHandle, State};
 
 use crate::features::camera::CameraBubble;
 use crate::features::camera::domain::camera_problem::CameraProblem;
-use crate::features::camera::infrastructure::bubble_look::{BubbleLook, current_look};
+use crate::features::camera::infrastructure::bubble_look::BubbleLook;
 use crate::features::camera::infrastructure::bubble_window::CAMERA_BUBBLE_LABEL;
 use crate::features::camera::infrastructure::camera_warning_window::CameraWarningWindow;
 use crate::features::recording::infrastructure::toast_notifier::ToastNotifier;
@@ -66,14 +66,17 @@ pub fn report_camera_problem(
     Ok(())
 }
 
-/// La forme et la caméra voulues, lues par la page à son ouverture (puis par l'événement `bubble-look`).
-/// Elles viennent des Réglages : la page ne les choisit pas.
+/// La forme, la caméra voulues et le plein écran réel, lus par la page à son ouverture (puis par l'événement
+/// `bubble-look`). Les Réglages décident ; la page ne choisit rien.
 #[tauri::command]
-pub fn bubble_look(window: tauri::WebviewWindow, app: AppHandle) -> Result<BubbleLook, String> {
+pub fn bubble_look(
+    window: tauri::WebviewWindow,
+    camera: State<CameraBubble>,
+) -> Result<BubbleLook, String> {
     if window.label() != CAMERA_BUBBLE_LABEL {
         return Err("commande réservée à la bulle caméra".to_string());
     }
-    Ok(current_look(&app))
+    Ok(camera.look())
 }
 
 /// La caméra choisie n'est pas branchée : la bulle a pris la caméra par défaut, et le créateur en est

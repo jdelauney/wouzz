@@ -7,9 +7,9 @@ pub fn is_bubble_shown(is_switch_on: bool, effects_active: bool) -> bool {
     is_switch_on && effects_active
 }
 
-/// Un raccourci de coin n'agit que sur une bulle visible, et pas pendant qu'elle s'ouvre ou se ferme :
-/// bulle masquée, rien.
-pub fn accepts_corner_shortcut(is_shown: bool, is_busy: bool) -> bool {
+/// Un raccourci de la bulle (coins et plein écran) n'agit que sur une bulle visible, et pas pendant qu'elle
+/// s'ouvre ou se ferme : bulle masquée, rien.
+pub fn accepts_bubble_shortcut(is_shown: bool, is_busy: bool) -> bool {
     is_shown && !is_busy
 }
 

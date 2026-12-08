@@ -4,9 +4,9 @@
 mod common;
 
 use common::TempFolder;
-use wouzz_lib::features::camera::domain::bubble_corner::{BubbleCorner, corner_place};
+use wouzz_lib::features::camera::domain::bubble_corner::BubbleCorner;
 use wouzz_lib::features::camera::domain::bubble_placement::{BubblePlace, WorkArea, shadow_margin};
-use wouzz_lib::features::camera::domain::bubble_rules::{accepts_corner_shortcut, is_bubble_shown};
+use wouzz_lib::features::camera::domain::bubble_rules::{accepts_bubble_shortcut, is_bubble_shown};
 use wouzz_lib::features::camera::domain::bubble_shape::BubbleShape;
 use wouzz_lib::features::input::domain::shortcut::{ShortcutAction, ShortcutError, ShortcutMap};
 
@@ -38,40 +38,16 @@ fn bubble_of(shape: BubbleShape, diameter: u32, place: BubblePlace) -> (i64, i64
 // T67 – coin dans la zone de travail : le coin 4 reste au-dessus de la barre des tâches
 #[test]
 fn the_bottom_right_corner_stays_above_the_taskbar() {
-    let place = corner_place(
-        BubbleCorner::BottomRight,
-        BubbleShape::Round,
-        200,
-        WITH_TASKBAR,
-        0,
-    );
+    let place = BubbleCorner::BottomRight.place(BubbleShape::Round, 200, WITH_TASKBAR, 0);
     assert_eq!((place.x, place.y, place.diameter), (1696, 816, 200));
     let (_, _, right, bottom) = bubble_of(BubbleShape::Round, 200, place);
     assert!(bottom <= 1040 && right <= 1920);
 
-    let top_left = corner_place(
-        BubbleCorner::TopLeft,
-        BubbleShape::Round,
-        200,
-        WITH_TASKBAR,
-        0,
-    );
+    let top_left = BubbleCorner::TopLeft.place(BubbleShape::Round, 200, WITH_TASKBAR, 0);
     assert_eq!((top_left.x, top_left.y), (24, 24));
-    let top_right = corner_place(
-        BubbleCorner::TopRight,
-        BubbleShape::Round,
-        200,
-        WITH_TASKBAR,
-        0,
-    );
+    let top_right = BubbleCorner::TopRight.place(BubbleShape::Round, 200, WITH_TASKBAR, 0);
     assert_eq!((top_right.x, top_right.y), (1696, 24));
-    let bottom_left = corner_place(
-        BubbleCorner::BottomLeft,
-        BubbleShape::Round,
-        200,
-        WITH_TASKBAR,
-        0,
-    );
+    let bottom_left = BubbleCorner::BottomLeft.place(BubbleShape::Round, 200, WITH_TASKBAR, 0);
     assert_eq!((bottom_left.x, bottom_left.y), (24, 816));
 }
 
@@ -84,21 +60,9 @@ fn a_corner_follows_the_work_area_of_the_screen_that_holds_the_bubble() {
         width: 1920,
         height: 1000,
     };
-    let place = corner_place(
-        BubbleCorner::BottomRight,
-        BubbleShape::RoundedSquare,
-        200,
-        second,
-        0,
-    );
+    let place = BubbleCorner::BottomRight.place(BubbleShape::RoundedSquare, 200, second, 0);
     assert_eq!((place.x, place.y), (-224, 876));
-    let place = corner_place(
-        BubbleCorner::TopLeft,
-        BubbleShape::RoundedSquare,
-        200,
-        second,
-        0,
-    );
+    let place = BubbleCorner::TopLeft.place(BubbleShape::RoundedSquare, 200, second, 0);
     assert_eq!((place.x, place.y), (-1896, 124));
 }
 
@@ -117,7 +81,7 @@ fn every_corner_keeps_the_shadow_inside_the_work_area() {
             BubbleCorner::BottomLeft,
             BubbleCorner::BottomRight,
         ] {
-            let place = corner_place(corner, shape, 300, LAPTOP, margin);
+            let place = corner.place(shape, 300, LAPTOP, margin);
             let (left, top, right, bottom) = bubble_of(shape, 300, place);
             let margin = i64::from(margin);
             assert!(left >= margin && top >= margin, "{corner:?} {shape:?}");
@@ -128,23 +92,23 @@ fn every_corner_keeps_the_shadow_inside_the_work_area() {
         }
     }
     // Une ombre plus grande que la petite marge du bord l'emporte.
-    let wide = corner_place(BubbleCorner::TopLeft, BubbleShape::Round, 200, LAPTOP, 40);
+    let wide = BubbleCorner::TopLeft.place(BubbleShape::Round, 200, LAPTOP, 40);
     assert_eq!((wide.x, wide.y), (40, 40));
 }
 
 // T67 – bulle masquée : un raccourci de coin ne fait rien (ni masquée, ni en cours d'ouverture)
 #[test]
 fn a_corner_shortcut_does_nothing_while_the_bubble_is_hidden_or_busy() {
-    assert!(accepts_corner_shortcut(is_bubble_shown(true, true), false));
-    assert!(!accepts_corner_shortcut(
+    assert!(accepts_bubble_shortcut(is_bubble_shown(true, true), false));
+    assert!(!accepts_bubble_shortcut(
         is_bubble_shown(false, true),
         false
     ));
-    assert!(!accepts_corner_shortcut(
+    assert!(!accepts_bubble_shortcut(
         is_bubble_shown(true, false),
         false
     ));
-    assert!(!accepts_corner_shortcut(is_bubble_shown(true, true), true));
+    assert!(!accepts_bubble_shortcut(is_bubble_shown(true, true), true));
 }
 
 // T67 – raccourcis d'origine Ctrl + Maj + 1 à 4, refus s'ils sont déjà pris, fichier sans ces actions

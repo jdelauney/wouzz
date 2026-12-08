@@ -9,8 +9,8 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use tauri::{AppHandle, Manager, Monitor, PhysicalPosition, PhysicalSize, WebviewWindow};
 
 use crate::features::camera::bubble_tracking::BubbleSpot;
-use crate::features::camera::domain::bubble_corner::{BubbleCorner, corner_place};
-use crate::features::camera::domain::bubble_fullscreen::{BubbleFullscreen, fullscreen_place};
+use crate::features::camera::domain::bubble_corner::BubbleCorner;
+use crate::features::camera::domain::bubble_fullscreen::BubbleFullscreen;
 use crate::features::camera::domain::bubble_placement::{BubblePlace, WorkArea, keep_inside};
 use crate::features::camera::domain::bubble_shape::BubbleShape;
 use crate::features::camera::infrastructure::bubble_look::current_look;
@@ -27,6 +27,8 @@ pub(super) struct BubbleFrame {
     margin: Arc<AtomicI32>,
     /// Plein écran ou non, et la place d'avant : partagé comme la marge, jamais écrit dans les réglages.
     fullscreen: Arc<Mutex<BubbleFullscreen>>,
+    /// Un raccourci de coin ou du plein écran à la fois : tenu sur toute sa mise en place.
+    shortcuts: Arc<Mutex<()>>,
 }
 
 impl BubbleFrame {
@@ -35,6 +37,7 @@ impl BubbleFrame {
             app,
             margin: Arc::new(AtomicI32::new(0)),
             fullscreen: Arc::new(Mutex::new(BubbleFullscreen::default())),
+            shortcuts: Arc::new(Mutex::new(())),
         }
     }
 
@@ -45,6 +48,13 @@ impl BubbleFrame {
 
     fn fullscreen_state(&self) -> MutexGuard<'_, BubbleFullscreen> {
         self.fullscreen
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Le tour d'un raccourci de coin ou du plein écran : jamais pris par le fil principal ni la procédure de fenêtre.
+    fn shortcut_turn(&self) -> MutexGuard<'_, ()> {
+        self.shortcuts
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
     }
@@ -132,13 +142,14 @@ impl BubbleFrame {
     }
 
     /// Envoie la bulle ouverte dans ce coin de la zone de travail de son écran (hors barre des tâches),
-    /// ombre comprise ; même taille, même forme. Rend la nouvelle place, que l'appelant garde. Sans bulle
-    /// ouverte, ne fait rien.
+    /// ombre comprise ; même taille, même forme. Rend la nouvelle place, et si la bulle sortait du plein
+    /// écran (que l'appelant doit dire à la page). Sans bulle ouverte, ne fait rien.
     pub(super) fn move_to_corner(
         &self,
         corner: BubbleCorner,
         spot: &BubbleSpot,
-    ) -> Result<Option<BubblePlace>, String> {
+    ) -> Result<Option<(BubblePlace, bool)>, String> {
+        let _turn = self.shortcut_turn();
         let Some(window) = self.app.get_webview_window(CAMERA_BUBBLE_LABEL) else {
             return Ok(None);
         };
@@ -152,22 +163,19 @@ impl BubbleFrame {
             .ok_or("aucun écran trouvé pour la bulle caméra")?;
         // Depuis le plein écran, la bulle retrouve la taille qu'elle avait avant.
         let diameter = self.fullscreen_state().diameter_back(place.diameter);
-        let next = corner_place(corner, shape, diameter, work_area_of(&monitor), margin);
-        let before = self.fullscreen_state().leave();
-        if let Err(reason) = self.shape_and_place(&window, next, shape, margin) {
-            if let Some(before) = before {
-                self.fullscreen_state().enter(before);
-            }
-            return Err(reason);
-        }
+        let next = corner.place(shape, diameter, work_area_of(&monitor), margin);
+        self.shape_and_place(&window, next, shape, margin)?;
+        // Le plein écran n'est quitté qu'une fois la place posée : un minuteur ne garde jamais le plein écran.
+        let was_fullscreen = self.fullscreen_state().leave().is_some();
         spot.set(Some(next), shape.width_for(next.diameter));
-        Ok(Some(next))
+        Ok(Some((next, was_fullscreen)))
     }
 
     /// Met la bulle ouverte sur tout l'écran qui la porte (barre des tâches comprise), sans marge d'ombre ni
     /// découpe : la page montre alors la webcam recadrée, jamais étirée. Rend `false` sans rien changer si
     /// la bulle est déjà en plein écran ou fermée. La place d'avant est gardée pour le retour.
     pub(super) fn enter_fullscreen(&self, spot: &BubbleSpot) -> Result<bool, String> {
+        let _turn = self.shortcut_turn();
         let Some(window) = self.app.get_webview_window(CAMERA_BUBBLE_LABEL) else {
             return Ok(false);
         };
@@ -180,7 +188,7 @@ impl BubbleFrame {
         if !self.fullscreen_state().enter(place) {
             return Ok(false);
         }
-        let (full, width) = fullscreen_place(screen_area_of(&monitor));
+        let (full, width) = BubbleFullscreen::place_on(screen_area_of(&monitor));
         if let Err(reason) = self.fill_screen(&window, full, width) {
             self.fullscreen_state().leave();
             return Err(reason);

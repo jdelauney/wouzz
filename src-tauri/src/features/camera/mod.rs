@@ -11,8 +11,9 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use crate::features::overlay::{Effect, EffectsState};
 use domain::bubble_corner::BubbleCorner;
-use domain::bubble_rules::{accepts_corner_shortcut, is_bubble_shown};
+use domain::bubble_rules::{accepts_bubble_shortcut, is_bubble_shown};
 use domain::camera_problem::CameraProblem;
+use infrastructure::bubble_look::BubbleLook;
 use infrastructure::bubble_window::BubbleWindow;
 use infrastructure::camera_warning_window::CameraWarningWindow;
 
@@ -181,12 +182,17 @@ impl CameraBubble {
         self.window.apply_look()
     }
 
+    /// Ce que la page de la bulle montre maintenant : la forme, l'ombre, la caméra et le plein écran réel.
+    pub fn look(&self) -> BubbleLook {
+        self.window.look()
+    }
+
     /// Un raccourci de coin (US-032). Bulle masquée (interrupteur coupé ou effets coupés) ou en cours
     /// d'ouverture ou de fermeture : rien. Lu sans le verrou de l'état (`is_busy`, atomique) : une ouverture
     /// qui tient le verrou ne fait pas attendre le fil du raccourci. Hors du fil principal.
     pub fn place_in_corner(&self, corner: BubbleCorner) -> Result<(), String> {
         let is_shown = is_bubble_shown(self.is_switch_on(), self.effects.is_active());
-        if !accepts_corner_shortcut(is_shown, self.is_busy()) {
+        if !accepts_bubble_shortcut(is_shown, self.is_busy()) {
             return Ok(());
         }
         self.window.place_in_corner(corner)
@@ -196,7 +202,7 @@ impl CameraBubble {
     /// de fermeture : rien). Déjà en plein écran, la fenêtre ne fait rien non plus. Hors du fil principal.
     pub fn fullscreen(&self) -> Result<(), String> {
         let is_shown = is_bubble_shown(self.is_switch_on(), self.effects.is_active());
-        if !accepts_corner_shortcut(is_shown, self.is_busy()) {
+        if !accepts_bubble_shortcut(is_shown, self.is_busy()) {
             return Ok(());
         }
         self.window.fullscreen()

@@ -100,16 +100,16 @@ impl BurnLayout {
         self.width * MAX_BAND_WIDTH_PERCENT / 100
     }
 
-    /// Le bandeau, remonté juste au-dessus de la bulle s'il la croise. Sans place au-dessus, il va en
-    /// haut de l'image : jamais hors de l'image.
+    /// Le bandeau, remonté juste au-dessus de la bulle s'il la croise. Sans place au-dessus (bulle qui couvre
+    /// l'image), il reste à sa place habituelle, en bas : jamais hors de l'image.
     fn above(&self, band: BandRect, bubble: Option<BandRect>) -> BandRect {
         let Some(bubble) = bubble.filter(|bubble| crosses(&band, bubble)) else {
             return band;
         };
         let gap = self.text_px() / BUBBLE_GAP_DIVISOR;
-        BandRect {
-            y: bubble.y.saturating_sub(band.height + gap),
-            ..band
+        match bubble.y.checked_sub(band.height + gap) {
+            Some(y) => BandRect { y, ..band },
+            None => band,
         }
     }
 

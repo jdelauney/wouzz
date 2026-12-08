@@ -49,7 +49,7 @@ impl ShortcutAction {
             Self::BubbleTopRight => "Bulle caméra en haut à droite",
             Self::BubbleBottomLeft => "Bulle caméra en bas à gauche",
             Self::BubbleBottomRight => "Bulle caméra en bas à droite",
-            Self::BubbleFullscreen => "Webcam en plein écran",
+            Self::BubbleFullscreen => "Bulle caméra en plein écran",
         }
     }
 

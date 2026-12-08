@@ -4,8 +4,8 @@
 mod common;
 
 use common::TempFolder;
-use wouzz_lib::features::camera::domain::bubble_corner::{BubbleCorner, corner_place};
-use wouzz_lib::features::camera::domain::bubble_fullscreen::{BubbleFullscreen, fullscreen_place};
+use wouzz_lib::features::camera::domain::bubble_corner::BubbleCorner;
+use wouzz_lib::features::camera::domain::bubble_fullscreen::BubbleFullscreen;
 use wouzz_lib::features::camera::domain::bubble_placement::{BubblePlace, WorkArea};
 use wouzz_lib::features::camera::domain::bubble_shape::BubbleShape;
 use wouzz_lib::features::input::domain::shortcut::{ShortcutAction, ShortcutError, ShortcutMap};
@@ -25,7 +25,7 @@ const BUBBLE: BubblePlace = BubblePlace {
 
 #[test]
 fn fullscreen_covers_the_whole_screen_of_the_bubble() {
-    let (place, width) = fullscreen_place(SCREEN);
+    let (place, width) = BubbleFullscreen::place_on(SCREEN);
     assert_eq!(
         (place.x, place.y, place.diameter, width),
         (1920, 0, 1440, 2560)
@@ -37,7 +37,7 @@ fn fullscreen_covers_the_whole_screen_of_the_bubble() {
 fn fullscreen_shortcut_does_nothing_when_already_fullscreen() {
     let mut state = BubbleFullscreen::default();
     assert!(state.enter(BUBBLE));
-    let (full, _) = fullscreen_place(SCREEN);
+    let (full, _) = BubbleFullscreen::place_on(SCREEN);
     assert!(!state.enter(full));
     assert_eq!(state.diameter_back(full.diameter), 260);
     assert!(state.is_active());
@@ -52,13 +52,7 @@ fn a_corner_brings_the_bubble_back_to_its_size_from_before() {
     assert_eq!(diameter, 260);
     assert_eq!(state.leave(), Some(BUBBLE));
     assert!(!state.is_active());
-    let back = corner_place(
-        BubbleCorner::BottomRight,
-        BubbleShape::Round,
-        diameter,
-        SCREEN,
-        21,
-    );
+    let back = BubbleCorner::BottomRight.place(BubbleShape::Round, diameter, SCREEN, 21);
     assert_eq!((back.x, back.y, back.diameter), (4196, 1156, 260));
     // Hors plein écran, la taille est celle qu'a la bulle.
     assert_eq!(state.diameter_back(300), 300);
@@ -76,7 +70,7 @@ fn fullscreen_is_never_kept_and_the_place_from_before_stays() {
     settings.save_camera_bubble(kept).unwrap();
 
     state.enter(BUBBLE);
-    let (full, _) = fullscreen_place(SCREEN);
+    let (full, _) = BubbleFullscreen::place_on(SCREEN);
     assert_eq!(state.place_to_keep(full), None);
 
     // Wouzz relancé en plein écran : les réglages relus donnent la place d'avant.

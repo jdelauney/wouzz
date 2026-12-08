@@ -261,3 +261,25 @@ fn a_huge_bubble_never_pushes_the_band_out_of_the_image() {
 
     assert!(placed.band.y + placed.band.height <= HEIGHT);
 }
+
+#[test]
+fn a_bubble_covering_the_image_leaves_the_captions_at_the_bottom() {
+    // Pas de place au-dessus d'une bulle qui couvre tout : le bandeau reste à sa place habituelle, en bas.
+    let layout = BurnLayout::new(WIDTH, HEIGHT);
+    let covering = ImageRect {
+        x: 0,
+        y: 0,
+        width: WIDTH,
+        height: HEIGHT,
+    };
+
+    let placed = layout
+        .place_avoiding(&two_lines(), &measure, Some(covering))
+        .expect("réplique");
+
+    assert_eq!(
+        placed.band,
+        layout.place(&two_lines(), &measure).expect("réplique").band
+    );
+    assert!(placed.band.y > HEIGHT / 2, "en bas");
+}

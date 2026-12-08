@@ -9,11 +9,6 @@
 // Place et taille : le créateur la glisse (attribut `data-tauri-drag-region` de la page) et la
 // redimensionne à la molette (commande `resize_camera_bubble`) ; la place est gardée dans
 // `settings.json` une seule fois, quand plus rien ne bouge depuis un court instant.
-//
-// Webcam sans demande : WebView2 afficherait sa propre demande « utiliser la caméra » dans une bulle
-// de 200 px, donc dans la vidéo. La bulle a son propre dossier de données WebView2 (obligatoire dès
-// que les arguments du navigateur diffèrent de ceux des autres fenêtres) et deux arguments qui
-// acceptent d'office la demande ; l'accès réel reste soumis aux paramètres de confidentialité de Windows.
 
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -92,6 +87,7 @@ impl BubbleWindow {
     /// à droite de l'écran du curseur), puis la montre. À appeler hors du fil principal (créer une
     /// WebView2 y bloque).
     pub fn open(&self) -> Result<(), String> {
+        self.frame.forget_fullscreen();
         let look = current_look(&self.app);
         let (shape, margin) = (look.shape, look.shadow_margin);
         let place = self
@@ -174,8 +170,7 @@ impl BubbleWindow {
     /// sa place est gardée comme après un glisser. Sans bulle ouverte, ne fait rien. Hors du fil principal.
     /// Depuis le plein écran, la bulle retrouve la taille d'avant et la page est prévenue.
     pub fn place_in_corner(&self, corner: BubbleCorner) -> Result<(), String> {
-        let was_fullscreen = self.frame.is_fullscreen();
-        if self.frame.move_to_corner(corner, &self.spot)?.is_some() {
+        if let Some((_, was_fullscreen)) = self.frame.move_to_corner(corner, &self.spot)? {
             self.saver.touch();
             if was_fullscreen {
                 self.emit_look()?;
@@ -225,24 +220,28 @@ impl BubbleWindow {
 
     /// Envoie à la page ce qu'elle doit montrer : les Réglages, et si la webcam est en plein écran.
     fn emit_look(&self) -> Result<(), String> {
-        let look = BubbleLook {
-            is_fullscreen: self.frame.is_fullscreen(),
-            ..current_look(&self.app)
-        };
         self.app
-            .emit_to(CAMERA_BUBBLE_LABEL, EVENT_BUBBLE_LOOK, look)
+            .emit_to(CAMERA_BUBBLE_LABEL, EVENT_BUBBLE_LOOK, self.look())
             .map_err(|error| format!("forme de la bulle caméra : {error}"))
     }
 
+    /// Ce que la page doit montrer maintenant : les Réglages et l'état réel du plein écran.
+    pub fn look(&self) -> BubbleLook {
+        BubbleLook {
+            is_fullscreen: self.frame.is_fullscreen(),
+            ..current_look(&self.app)
+        }
+    }
+
     /// Garde la place d'un geste encore en attente, puis détruit la fenêtre : WebView2 relâche la
-    /// webcam, le voyant s'éteint.
+    /// webcam, le voyant s'éteint. Le plein écran est oublié une fois la fenêtre détruite.
     pub fn close(&self) {
         save_if_moved(&self.app, &self.frame, &self.last_saved);
         self.spot.set(None, 0);
-        self.frame.forget_fullscreen();
         if let Some(window) = self.app.get_webview_window(CAMERA_BUBBLE_LABEL) {
             let _ = window.destroy();
         }
+        self.frame.forget_fullscreen();
     }
 
     /// La place gardée si son centre tombe sur un écran branché, sinon la place par défaut.

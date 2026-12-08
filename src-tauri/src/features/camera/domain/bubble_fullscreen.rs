@@ -46,15 +46,15 @@ impl BubbleFullscreen {
             Some(current)
         }
     }
-}
 
-/// La fenêtre du plein écran : tout l'écran (barre des tâches comprise), sans marge d'ombre. Rend la place
-/// (coin haut gauche, hauteur de l'écran) et la largeur, qui est celle de l'écran.
-pub fn fullscreen_place(screen: WorkArea) -> (BubblePlace, u32) {
-    let place = BubblePlace {
-        x: screen.left,
-        y: screen.top,
-        diameter: screen.height,
-    };
-    (place, screen.width)
+    /// La fenêtre du plein écran : tout l'écran (barre des tâches comprise), sans marge d'ombre. Rend la place
+    /// (coin haut gauche, hauteur de l'écran) et la largeur, qui est celle de l'écran.
+    pub fn place_on(screen: WorkArea) -> (BubblePlace, u32) {
+        let place = BubblePlace {
+            x: screen.left,
+            y: screen.top,
+            diameter: screen.height,
+        };
+        (place, screen.width)
+    }
 }
