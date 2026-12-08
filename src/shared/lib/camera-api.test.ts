@@ -101,6 +101,7 @@ describe("bubbleFrame", () => {
     shape,
     shadowMargin,
     cameraName: null,
+    isFullscreen: false,
   });
 
   it("arrondit en disque ou en carré arrondi", () => {
@@ -121,5 +122,15 @@ describe("bubbleFrame", () => {
     >;
     expect(frame["--marge-ombre"]).toBe("16px");
     expect(frame.boxShadow).toContain("var(--marge-ombre)");
+  });
+
+  it("plein écran : un rectangle plein, sans coins arrondis ni ombre", () => {
+    const frame = bubbleFrame({ ...look("round", 32), isFullscreen: true }, 2);
+    expect(frame).toEqual({
+      inset: 0,
+      borderRadius: 0,
+      borderWidth: 0,
+      boxShadow: "none",
+    });
   });
 });

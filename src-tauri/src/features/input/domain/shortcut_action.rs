@@ -19,12 +19,14 @@ pub enum ShortcutAction {
     BubbleTopRight,
     BubbleBottomLeft,
     BubbleBottomRight,
+    /// La webcam sur tout l'écran de la bulle (US-032) : en dernier, pour ne pas changer les identifiants des autres.
+    BubbleFullscreen,
 }
 
 impl ShortcutAction {
     /// Toutes les actions, dans l'ordre de la liste des Réglages. Le rang donne l'identifiant Win32 : une
     /// action de plus va à la fin, pour ne pas changer les identifiants des autres.
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::Record,
         Self::Spotlight,
         Self::Zoom,
@@ -33,6 +35,7 @@ impl ShortcutAction {
         Self::BubbleTopRight,
         Self::BubbleBottomLeft,
         Self::BubbleBottomRight,
+        Self::BubbleFullscreen,
     ];
 
     /// Le nom de l'action dans les Réglages.
@@ -46,11 +49,12 @@ impl ShortcutAction {
             Self::BubbleTopRight => "Bulle caméra en haut à droite",
             Self::BubbleBottomLeft => "Bulle caméra en bas à gauche",
             Self::BubbleBottomRight => "Bulle caméra en bas à droite",
+            Self::BubbleFullscreen => "Webcam en plein écran",
         }
     }
 
     /// Le raccourci d'origine, celui des specs des actions (US-004, 008, 009, 010, 032) : Ctrl + Maj + une
-    /// touche (R, S, G, D ; 1 à 4 pour les coins de la bulle).
+    /// touche (R, S, G, D ; 1 à 4 pour les coins de la bulle, 0 pour le plein écran).
     pub fn origin(self) -> Shortcut {
         let key = match self {
             Self::Record => 0x52,            // R
@@ -61,6 +65,7 @@ impl ShortcutAction {
             Self::BubbleTopRight => 0x32,    // 2
             Self::BubbleBottomLeft => 0x33,  // 3
             Self::BubbleBottomRight => 0x34, // 4
+            Self::BubbleFullscreen => 0x30,  // 0
         };
         Shortcut {
             ctrl: true,

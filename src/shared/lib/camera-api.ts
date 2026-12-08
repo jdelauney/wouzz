@@ -90,6 +90,8 @@ export type BubbleLook = {
   /** Marge d'ombre autour de la bulle, en pixels physiques (0 : sans ombre). */
   shadowMargin: number;
   cameraName: string | null;
+  /** La webcam couvre tout l'écran (US-032) : un rectangle plein, sans bordure ni ombre, qu'on ne glisse pas. */
+  isFullscreen: boolean;
 };
 
 // Nom de l'événement envoyé par le cœur quand la forme ou la caméra change dans les Réglages.
@@ -144,6 +146,10 @@ export function bubbleFrame(
   look: BubbleLook,
   pixelRatio: number,
 ): CSSProperties {
+  // Plein écran : la fenêtre est tout l'écran, l'image la remplit (recadrée par `object-cover`).
+  if (look.isFullscreen) {
+    return { inset: 0, borderRadius: 0, borderWidth: 0, boxShadow: "none" };
+  }
   const margin = look.shadowMargin / pixelRatio;
   return {
     "--marge-ombre": `${margin}px`,

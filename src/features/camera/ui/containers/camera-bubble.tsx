@@ -29,6 +29,7 @@ const DEFAULT_LOOK: BubbleLook = {
   shape: "round",
   shadowMargin: 0,
   cameraName: null,
+  isFullscreen: false,
 };
 
 // Le cadre de la bulle, une fois sa forme reçue : bordure et fond de la couleur du graphite.
@@ -207,15 +208,16 @@ export function CameraBubbleWindow() {
     // qui reçoit l'attribut aussi : Tauri ne regarde que l'élément cliqué). La bulle est posée dans la
     // fenêtre, à la marge d'ombre des bords ; l'ombre est son `box-shadow`, visible dans la vidéo.
     // Tant que la forme n'est pas reçue, rien ne se dessine (`hidden`) : pas de flash au premier affichage.
+    // En plein écran, la fenêtre ne se glisse pas : le cœur ne la déplace plus et la molette n'y fait rien.
     <div
-      data-tauri-drag-region
+      data-tauri-drag-region={look?.isFullscreen ? undefined : true}
       onWheel={resizeOnWheel}
       style={look ? bubbleFrame(look, pixelRatio) : undefined}
       className={look ? FRAME_CLASSES : "hidden"}
     >
       {/* Miroir (scaleX(-1)) : le créateur se voit comme dans une glace, vidéo comprise. */}
       <video
-        data-tauri-drag-region
+        data-tauri-drag-region={look?.isFullscreen ? undefined : true}
         ref={video}
         autoPlay
         muted

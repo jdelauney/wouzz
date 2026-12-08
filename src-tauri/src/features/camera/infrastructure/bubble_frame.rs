@@ -3,17 +3,18 @@
 // marge) ; la « place » de la bulle (coin haut gauche, hauteur) reste celle de la bulle seule, c'est elle
 // qui est gardée dans `settings.json` et lue par la capture. Ce fichier fait la conversion.
 
-use std::sync::Arc;
 use std::sync::atomic::{AtomicI32, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use tauri::{AppHandle, Manager, Monitor, PhysicalPosition, PhysicalSize, WebviewWindow};
 
 use crate::features::camera::bubble_tracking::BubbleSpot;
 use crate::features::camera::domain::bubble_corner::{BubbleCorner, corner_place};
+use crate::features::camera::domain::bubble_fullscreen::{BubbleFullscreen, fullscreen_place};
 use crate::features::camera::domain::bubble_placement::{BubblePlace, WorkArea, keep_inside};
 use crate::features::camera::domain::bubble_shape::BubbleShape;
 use crate::features::camera::infrastructure::bubble_look::current_look;
-use crate::features::camera::infrastructure::bubble_region::make_shape;
+use crate::features::camera::infrastructure::bubble_region::{clear_shape, make_shape};
 use crate::features::camera::infrastructure::bubble_window::CAMERA_BUBBLE_LABEL;
 
 /// Le cadre de la bulle ouverte. Il garde la marge que sa fenêtre a vraiment en ce moment (0 sans ombre) :
@@ -24,6 +25,8 @@ pub(super) struct BubbleFrame {
     app: AppHandle,
     /// Marge d'ombre de la fenêtre ouverte, en pixels physiques.
     margin: Arc<AtomicI32>,
+    /// Plein écran ou non, et la place d'avant : partagé comme la marge, jamais écrit dans les réglages.
+    fullscreen: Arc<Mutex<BubbleFullscreen>>,
 }
 
 impl BubbleFrame {
@@ -31,12 +34,34 @@ impl BubbleFrame {
         Self {
             app,
             margin: Arc::new(AtomicI32::new(0)),
+            fullscreen: Arc::new(Mutex::new(BubbleFullscreen::default())),
         }
     }
 
     /// La marge que la fenêtre ouverte a en ce moment, en pixels physiques.
     pub(super) fn margin(&self) -> i32 {
         self.margin.load(Ordering::SeqCst)
+    }
+
+    fn fullscreen_state(&self) -> MutexGuard<'_, BubbleFullscreen> {
+        self.fullscreen
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// La bulle est-elle en plein écran ? Alors ni glisser, ni molette, ni écriture de la place.
+    pub(super) fn is_fullscreen(&self) -> bool {
+        self.fullscreen_state().is_active()
+    }
+
+    /// La place à écrire dans les réglages : `None` en plein écran, jamais gardé.
+    pub(super) fn place_to_keep(&self, current: BubblePlace) -> Option<BubblePlace> {
+        self.fullscreen_state().place_to_keep(current)
+    }
+
+    /// La fenêtre est détruite ou rouverte : plus de plein écran (la place gardée est celle d'avant).
+    pub(super) fn forget_fullscreen(&self) {
+        self.fullscreen_state().leave();
     }
 
     /// Taille en pixels physiques (bulle plus marges), place, puis découpe. Position avant et après la
@@ -95,7 +120,12 @@ impl BubbleFrame {
     fn monitor_of(&self, place: BubblePlace, shape: BubbleShape) -> Option<Monitor> {
         let center_x = f64::from(place.x) + f64::from(shape.width_for(place.diameter)) / 2.0;
         let center_y = f64::from(place.y) + f64::from(place.diameter) / 2.0;
-        match self.app.monitor_from_point(center_x, center_y) {
+        self.monitor_at(center_x, center_y)
+    }
+
+    /// L'écran qui porte ce point du bureau, sinon l'écran principal.
+    fn monitor_at(&self, x: f64, y: f64) -> Option<Monitor> {
+        match self.app.monitor_from_point(x, y) {
             Ok(Some(monitor)) => Some(monitor),
             _ => self.app.primary_monitor().ok().flatten(),
         }
@@ -118,18 +148,80 @@ impl BubbleFrame {
         let look = current_look(&self.app);
         let (shape, margin) = (look.shape, look.shadow_margin);
         let monitor = self
-            .monitor_of(place, shape)
+            .monitor_of_window(&window)
             .ok_or("aucun écran trouvé pour la bulle caméra")?;
-        let area = work_area_of(&monitor);
-        let next = corner_place(corner, shape, place.diameter, area, margin);
-        self.shape_and_place(&window, next, shape, margin)?;
+        // Depuis le plein écran, la bulle retrouve la taille qu'elle avait avant.
+        let diameter = self.fullscreen_state().diameter_back(place.diameter);
+        let next = corner_place(corner, shape, diameter, work_area_of(&monitor), margin);
+        let before = self.fullscreen_state().leave();
+        if let Err(reason) = self.shape_and_place(&window, next, shape, margin) {
+            if let Some(before) = before {
+                self.fullscreen_state().enter(before);
+            }
+            return Err(reason);
+        }
         spot.set(Some(next), shape.width_for(next.diameter));
         Ok(Some(next))
+    }
+
+    /// Met la bulle ouverte sur tout l'écran qui la porte (barre des tâches comprise), sans marge d'ombre ni
+    /// découpe : la page montre alors la webcam recadrée, jamais étirée. Rend `false` sans rien changer si
+    /// la bulle est déjà en plein écran ou fermée. La place d'avant est gardée pour le retour.
+    pub(super) fn enter_fullscreen(&self, spot: &BubbleSpot) -> Result<bool, String> {
+        let Some(window) = self.app.get_webview_window(CAMERA_BUBBLE_LABEL) else {
+            return Ok(false);
+        };
+        let place = self
+            .read_place(&window)
+            .ok_or("place de la bulle caméra illisible")?;
+        let monitor = self
+            .monitor_of_window(&window)
+            .ok_or("aucun écran trouvé pour la bulle caméra")?;
+        if !self.fullscreen_state().enter(place) {
+            return Ok(false);
+        }
+        let (full, width) = fullscreen_place(screen_area_of(&monitor));
+        if let Err(reason) = self.fill_screen(&window, full, width) {
+            self.fullscreen_state().leave();
+            return Err(reason);
+        }
+        spot.set(Some(full), width);
+        Ok(true)
+    }
+
+    /// La fenêtre couvre `full` (largeur `width`), sans marge ni découpe.
+    fn fill_screen(
+        &self,
+        window: &WebviewWindow,
+        full: BubblePlace,
+        width: u32,
+    ) -> Result<(), String> {
+        let position = PhysicalPosition::new(full.x, full.y);
+        window
+            .set_position(position)
+            .and_then(|()| window.set_size(PhysicalSize::new(width, full.diameter)))
+            .and_then(|()| window.set_position(position))
+            .map_err(|error| format!("plein écran de la bulle caméra : {error}"))?;
+        self.margin.store(0, Ordering::SeqCst);
+        clear_shape(window)
+    }
+
+    /// L'écran qui porte le centre de la fenêtre (la bulle ou, en plein écran, l'écran entier).
+    fn monitor_of_window(&self, window: &WebviewWindow) -> Option<Monitor> {
+        let position = window.outer_position().ok()?;
+        let size = window.outer_size().ok()?;
+        self.monitor_at(
+            f64::from(position.x) + f64::from(size.width) / 2.0,
+            f64::from(position.y) + f64::from(size.height) / 2.0,
+        )
     }
 
     /// Remet la bulle à sa taille voulue après un changement d'échelle d'écran, puis refait la découpe.
     /// Un seul appel par changement d'échelle : pas de boucle si Windows change encore la taille.
     pub(super) fn restore_diameter(&self, diameter: u32) {
+        if self.is_fullscreen() {
+            return;
+        }
         let Some(window) = self.app.get_webview_window(CAMERA_BUBBLE_LABEL) else {
             return;
         };
@@ -158,6 +250,9 @@ impl BubbleFrame {
     /// Après un glisser : la bulle et son ombre sont ramenées dans l'écran si elles en sortent. À appeler sur
     /// un fil à part (jamais dans la procédure de la fenêtre). Sans bulle ouverte, ne fait rien.
     pub(super) fn bring_back_inside(&self, spot: &BubbleSpot) {
+        if self.is_fullscreen() {
+            return;
+        }
         let Some(window) = self.app.get_webview_window(CAMERA_BUBBLE_LABEL) else {
             return;
         };

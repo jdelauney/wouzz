@@ -200,6 +200,7 @@ fn run_action(app: &tauri::AppHandle, action: ShortcutAction) {
         ShortcutAction::BubbleTopRight => place_bubble(app, BubbleCorner::TopRight),
         ShortcutAction::BubbleBottomLeft => place_bubble(app, BubbleCorner::BottomLeft),
         ShortcutAction::BubbleBottomRight => place_bubble(app, BubbleCorner::BottomRight),
+        ShortcutAction::BubbleFullscreen => fullscreen_bubble(app),
     }
 }
 
@@ -212,6 +213,20 @@ fn place_bubble(app: &tauri::AppHandle, corner: BubbleCorner) {
             return;
         };
         if let Err(reason) = camera.place_in_corner(corner) {
+            eprintln!("bulle caméra : {reason}");
+        }
+    });
+}
+
+/// Met la webcam en plein écran. Même fil à part que `place_bubble` : le fil des raccourcis et le fil
+/// principal ne sont jamais bloqués.
+fn fullscreen_bubble(app: &tauri::AppHandle) {
+    let app = app.clone();
+    std::thread::spawn(move || {
+        let Some(camera) = app.try_state::<CameraBubble>() else {
+            return;
+        };
+        if let Err(reason) = camera.fullscreen() {
             eprintln!("bulle caméra : {reason}");
         }
     });

@@ -34,6 +34,19 @@ pub(super) fn make_shape(
     Ok(())
 }
 
+/// Retire la découpe : la fenêtre redevient un rectangle plein, sans coins arrondis (plein écran).
+pub(super) fn clear_shape(window: &WebviewWindow) -> Result<(), String> {
+    let handle = window
+        .hwnd()
+        .map_err(|error| format!("poignée de la bulle caméra : {error}"))?;
+    // SAFETY : une région absente (`None`) est permise par `SetWindowRgn` ; aucune région n'est à libérer.
+    let done = unsafe { SetWindowRgn(HWND(handle.0), None, true) };
+    if done == 0 {
+        return Err("découpe de la bulle caméra non retirée par Windows".to_string());
+    }
+    Ok(())
+}
+
 /// SAFETY : appel Win32 sans pointeur ; la région rendue est à confier à `SetWindowRgn` ou à libérer.
 unsafe fn create_region((width, height): (i32, i32), margin: i32, shape: BubbleShape) -> HRGN {
     // Les angles de la bulle (sa hauteur sans les marges), élargis de la marge de chaque côté.

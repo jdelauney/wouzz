@@ -20,6 +20,7 @@ pub mod bubble_tracking;
 
 pub mod domain {
     pub mod bubble_corner;
+    pub mod bubble_fullscreen;
     pub mod bubble_placement;
     pub mod bubble_rules;
     pub mod bubble_shape;
@@ -189,6 +190,16 @@ impl CameraBubble {
             return Ok(());
         }
         self.window.place_in_corner(corner)
+    }
+
+    /// Le raccourci du plein écran (US-032) : mêmes règles qu'un coin (bulle masquée ou en cours d'ouverture ou
+    /// de fermeture : rien). Déjà en plein écran, la fenêtre ne fait rien non plus. Hors du fil principal.
+    pub fn fullscreen(&self) -> Result<(), String> {
+        let is_shown = is_bubble_shown(self.is_switch_on(), self.effects.is_active());
+        if !accepts_corner_shortcut(is_shown, self.is_busy()) {
+            return Ok(());
+        }
+        self.window.fullscreen()
     }
 
     /// Un cran de molette sur la bulle. Sans bulle active, ne fait rien.

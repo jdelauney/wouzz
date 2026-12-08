@@ -30,7 +30,7 @@ use crate::features::camera::infrastructure::bubble_builder::build_hidden;
 use crate::features::camera::infrastructure::bubble_frame::{
     BubbleFrame, screen_area_of, work_area_of,
 };
-use crate::features::camera::infrastructure::bubble_look::current_look;
+use crate::features::camera::infrastructure::bubble_look::{BubbleLook, current_look};
 use crate::features::camera::infrastructure::debouncer::Debouncer;
 use crate::features::settings::SettingsService;
 use tauri::{AppHandle, Emitter, Manager, Monitor, WebviewWindow, WindowEvent};
@@ -146,6 +146,10 @@ impl BubbleWindow {
         let Some(window) = self.app.get_webview_window(CAMERA_BUBBLE_LABEL) else {
             return Ok(());
         };
+        // Plein écran : la molette n'y fait rien.
+        if self.frame.is_fullscreen() {
+            return Ok(());
+        }
         let current = self
             .frame
             .read_place(&window)
@@ -168,9 +172,25 @@ impl BubbleWindow {
 
     /// Un raccourci de coin : la bulle va dans ce coin de la zone de travail de son écran, ombre comprise, et
     /// sa place est gardée comme après un glisser. Sans bulle ouverte, ne fait rien. Hors du fil principal.
+    /// Depuis le plein écran, la bulle retrouve la taille d'avant et la page est prévenue.
     pub fn place_in_corner(&self, corner: BubbleCorner) -> Result<(), String> {
+        let was_fullscreen = self.frame.is_fullscreen();
         if self.frame.move_to_corner(corner, &self.spot)?.is_some() {
             self.saver.touch();
+            if was_fullscreen {
+                self.emit_look()?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Ctrl + Maj + 0 : la webcam couvre tout l'écran de la bulle, dans la vidéo aussi. Sa place d'avant est
+    /// gardée d'abord (un geste encore en attente ne serait plus écrit), puis plus rien ne l'est : le plein
+    /// écran n'est jamais gardé. Déjà en plein écran ou bulle fermée : rien. Hors du fil principal.
+    pub fn fullscreen(&self) -> Result<(), String> {
+        save_if_moved(&self.app, &self.frame, &self.last_saved);
+        if self.frame.enter_fullscreen(&self.spot)? {
+            self.emit_look()?;
         }
         Ok(())
     }
@@ -184,6 +204,10 @@ impl BubbleWindow {
             return Ok(());
         };
         let look = current_look(&self.app);
+        // Plein écran : la forme et l'ombre attendent le retour dans un coin.
+        if self.frame.is_fullscreen() {
+            return self.emit_look();
+        }
         if let (Some(place), Ok(size)) = (self.frame.read_place(&window), window.outer_size()) {
             let next = self.frame.fitted(
                 reshaped(place, self.frame.bubble_width(size.width), look.shape),
@@ -196,7 +220,16 @@ impl BubbleWindow {
                 .set(Some(next), look.shape.width_for(next.diameter));
             self.saver.touch();
         }
-        window
+        self.emit_look()
+    }
+
+    /// Envoie à la page ce qu'elle doit montrer : les Réglages, et si la webcam est en plein écran.
+    fn emit_look(&self) -> Result<(), String> {
+        let look = BubbleLook {
+            is_fullscreen: self.frame.is_fullscreen(),
+            ..current_look(&self.app)
+        };
+        self.app
             .emit_to(CAMERA_BUBBLE_LABEL, EVENT_BUBBLE_LOOK, look)
             .map_err(|error| format!("forme de la bulle caméra : {error}"))
     }
@@ -206,6 +239,7 @@ impl BubbleWindow {
     pub fn close(&self) {
         save_if_moved(&self.app, &self.frame, &self.last_saved);
         self.spot.set(None, 0);
+        self.frame.forget_fullscreen();
         if let Some(window) = self.app.get_webview_window(CAMERA_BUBBLE_LABEL) {
             let _ = window.destroy();
         }
@@ -242,11 +276,12 @@ impl BubbleWindow {
 }
 
 /// Écrit la place dans les réglages si la bulle a bougé depuis la dernière fois. Sans fenêtre
-/// (déjà fermée), ne fait rien.
+/// (déjà fermée) ou en plein écran (jamais gardé), ne fait rien.
 fn save_if_moved(app: &AppHandle, frame: &BubbleFrame, last_saved: &Mutex<Option<BubblePlace>>) {
     let Some(place) = app
         .get_webview_window(CAMERA_BUBBLE_LABEL)
         .and_then(|window| frame.read_place(&window))
+        .and_then(|place| frame.place_to_keep(place))
     else {
         return;
     };
