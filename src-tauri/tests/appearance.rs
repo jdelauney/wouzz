@@ -415,7 +415,8 @@ fn spotlight_zoom_and_annotations_are_kept_at_relaunch() {
         read.annotations,
         AnnotationsAppearance {
             color: PaletteColor::Bleu,
-            thickness: 8
+            thickness: 8,
+            ..AnnotationsAppearance::tutorial()
         }
     );
 }

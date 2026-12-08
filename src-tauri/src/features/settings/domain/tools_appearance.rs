@@ -5,10 +5,11 @@
 
 use std::ops::RangeInclusive;
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 
 use super::appearance::PaletteColor;
 use super::effects_appearance::clamp_to;
+use crate::features::overlay::domain::annotation_shape::AnnotationShape;
 
 /// Rayon du cercle clair du projecteur, en pixels.
 pub const SPOTLIGHT_RADIUS_RANGE: RangeInclusive<u16> = 100..=400;
@@ -102,6 +103,17 @@ pub struct AnnotationsAppearance {
     pub color: PaletteColor,
     /// Épaisseur du trait, en pixels (écran à 100 % d'échelle).
     pub thickness: u16,
+    /// La forme du prochain trait. Une valeur inconnue du fichier donne la forme libre, sans refuser
+    /// le reste des réglages.
+    #[serde(deserialize_with = "shape_or_free")]
+    pub shape: AnnotationShape,
+}
+
+/// Lit la forme sans confiance : un nom inconnu (fichier modifié à la main, ou écrit par une version
+/// plus récente) ou d'un autre genre donne « libre », jamais une erreur qui ferait perdre le fichier.
+fn shape_or_free<'de, D: Deserializer<'de>>(deserializer: D) -> Result<AnnotationShape, D::Error> {
+    let value = serde_json::Value::deserialize(deserializer)?;
+    Ok(serde_json::from_value(value).unwrap_or_default())
 }
 
 impl AnnotationsAppearance {
@@ -110,6 +122,7 @@ impl AnnotationsAppearance {
         Self {
             color: PaletteColor::Rouge,
             thickness: 4,
+            shape: AnnotationShape::Free,
         }
     }
 

@@ -15,6 +15,7 @@ use crate::features::overlay::{AnnotationsState, Effect, EffectsState};
 use crate::features::recording::infrastructure::toast_notifier::ToastNotifier;
 use crate::features::recording::{Notice, Notifier};
 use crate::features::settings::SettingsService;
+use crate::features::settings::infrastructure::shape_keeping::keep_chosen_shape;
 use crate::features::tray::{MenuCaptureGuard, StartupStatus};
 use crate::features::zoom::LiveZoomState;
 use crate::features::zoom::infrastructure::magnifier::Magnifier;
@@ -48,6 +49,7 @@ pub(crate) fn start_inputs_and_overlay(app: &tauri::App, effects: &EffectsState)
         clicks: click_receiver,
         keys: key_receiver,
         field,
+        shape_keeper: keep_shape_keeper(app.handle().clone()),
     };
     let overlay = start_overlay(app, feeds);
     app.manage(typing);
@@ -59,6 +61,14 @@ pub(crate) fn start_inputs_and_overlay(app: &tauri::App, effects: &EffectsState)
         keys,
         hotkey: true,
     }
+}
+
+/// La forme choisie aux touches est gardée sur un fil à part : le calque, lui, ne touche jamais au disque.
+fn keep_shape_keeper(app: tauri::AppHandle) -> Arc<dyn Fn() + Send + Sync> {
+    Arc::new(move || {
+        let app = app.clone();
+        tauri::async_runtime::spawn_blocking(move || keep_chosen_shape(&app));
+    })
 }
 
 /// Écoute des clics. Sans elle, les clics n'ont pas d'onde mais l'anneau et Wouzz continuent.

@@ -4,6 +4,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import {
+  type AnnotationShape,
   type Appearance,
   type AppearanceView,
   applySetting,
@@ -86,6 +87,10 @@ const SETTING_WRITERS: Record<SettingId, SettingWriter> = {
   annotations_thickness: (a, v) => ({
     ...a,
     annotations: { ...a.annotations, thickness: Number(v) },
+  }),
+  annotations_shape: (a, v) => ({
+    ...a,
+    annotations: { ...a.annotations, shape: String(v) as AnnotationShape },
   }),
   camera_shape: (a, v) => ({
     ...a,

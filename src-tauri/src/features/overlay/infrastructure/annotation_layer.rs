@@ -17,6 +17,7 @@ use super::screen_annotations::ScreenAnnotations;
 use crate::features::overlay::AnnotationsState;
 use crate::features::overlay::domain::annotation::{Annotations, Pen, ScreenArea, StrokePoint};
 use crate::features::overlay::domain::annotation_shape::AnnotationShape;
+use crate::features::overlay::domain::shape_link::{ShapeKeeper, ShapeLink};
 use crate::features::settings::AppearanceState;
 
 /// Délai entre deux relevés des écrans branchés (comme le projecteur).
@@ -38,18 +39,25 @@ pub struct AnnotationLayer {
     was_pointer_pressed: bool,
     /// La forme dont le crayon est montré (les touches 1 à 6 la changent pendant le maintien).
     shown_shape: AnnotationShape,
+    /// La forme choisie aux touches remonte aux Réglages ; celle des Réglages vient au calque.
+    shape_link: ShapeLink,
     // La classe est déclarée en dernier : elle est retirée une fois les fenêtres détruites.
     class: AnnotationClass,
 }
 
 impl AnnotationLayer {
     /// Enregistre la classe des fenêtres ; les fenêtres, une par écran, se créent au premier maintien.
-    pub fn create(state: AnnotationsState, appearance: AppearanceState) -> Result<Self> {
+    pub fn create(
+        state: AnnotationsState,
+        appearance: AppearanceState,
+        keeper: ShapeKeeper,
+    ) -> Result<Self> {
         // Le numéro d'abord, les valeurs ensuite : un changement entre les deux est relu au 1er trait.
         let pen_version = appearance.version();
         let pen = Pen::from_appearance(&appearance.current().annotations);
         Ok(Self {
             annotations: Annotations::default(),
+            shape_link: ShapeLink::new(state.clone(), appearance.clone(), keeper),
             state,
             appearance,
             pen,
@@ -67,6 +75,7 @@ impl AnnotationLayer {
     /// puis redessine si un trait a changé. Renvoie `true` quand une fenêtre vient d'apparaître
     /// (elle doit repasser sous l'anneau).
     pub fn update(&mut self, now: Instant) -> bool {
+        self.shape_link.follow_appearance();
         self.follow_chord();
         self.refresh_screens(now);
         if self.is_holding {
@@ -144,6 +153,7 @@ impl AnnotationLayer {
             self.shown_shape = shape;
             self.class.show_pencil(shape);
         }
+        self.shape_link.follow_keys();
     }
 
     fn begin_hold(&mut self) {
@@ -164,6 +174,7 @@ impl AnnotationLayer {
         self.was_pointer_pressed = false;
         self.state.set_holding(false);
         self.state.set_has_strokes(self.annotations.has_strokes());
+        self.shape_link.end_hold();
         self.mark_all_stale();
         self.class.show_arrow();
     }

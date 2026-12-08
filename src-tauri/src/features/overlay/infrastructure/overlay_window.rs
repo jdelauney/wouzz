@@ -48,6 +48,9 @@ pub struct Feeds {
     pub clicks: Receiver<ClickEvent>,
     pub keys: Receiver<KeyEvent>,
     pub field: SharedFieldState,
+    /// Prévenu au relâchement du raccourci quand une touche a changé la forme des annotations : il
+    /// la fait garder (sur un autre fil, jamais sur celui du calque).
+    pub shape_keeper: Arc<dyn Fn() + Send + Sync>,
 }
 
 /// Calque d'effets en marche. `stop` (ou la destruction de l'objet) arrête et attend son fil.
@@ -161,6 +164,10 @@ impl OverlayLoop {
             annotations: AnnotationLayer::create(
                 feeds.annotations.clone(),
                 feeds.appearance.clone(),
+                {
+                    let keeper = feeds.shape_keeper.clone();
+                    Box::new(move || keeper())
+                },
             )?,
             waves: WaveLayer::default(),
             keys,

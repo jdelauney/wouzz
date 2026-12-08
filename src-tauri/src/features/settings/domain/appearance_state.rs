@@ -6,6 +6,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use super::appearance::{Appearance, Section, Setting, SettingRefused, SettingValue};
+use crate::features::overlay::domain::annotation_shape::AnnotationShape;
 
 #[derive(Debug)]
 struct Shared {
@@ -51,6 +52,15 @@ impl AppearanceState {
         value: &SettingValue,
     ) -> Result<Appearance, SettingRefused> {
         self.change(|appearance| setting.apply(appearance, value))
+    }
+
+    /// La forme du prochain trait vient d'être choisie ailleurs que dans les Réglages (touches 1 à 6) :
+    /// les Réglages et les préréglages montrent la même.
+    pub fn set_annotation_shape(&self, shape: AnnotationShape) {
+        let _ = self.change(|appearance| {
+            appearance.annotations.shape = shape;
+            Ok(())
+        });
     }
 
     /// Ramène une rubrique, et elle seule, aux valeurs du « Tutoriel » ; rend les valeurs qui en résultent.

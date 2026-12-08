@@ -2,11 +2,24 @@
 // rectangle ou d'une ellipse dans tous les sens du glisser, forme trop petite écartée, pointe de
 // flèche bornée, touches 1 à 6 retenues seulement pendant le maintien.
 
-use wouzz_lib::features::overlay::AnnotationsState;
+mod common;
+
+use std::sync::Arc;
+
+use common::TempFolder;
+use wouzz_lib::features::captions::CaptionOption;
 use wouzz_lib::features::overlay::domain::annotation::{Annotations, Pen, ScreenArea, StrokePoint};
 use wouzz_lib::features::overlay::domain::annotation_shape::{
     AnnotationShape, PixelRect, arrow_head,
 };
+use wouzz_lib::features::overlay::{AnnotationsState, Effect, EffectsState};
+use wouzz_lib::features::recording::SystemSoundOption;
+use wouzz_lib::features::settings::domain::appearance::{Appearance, Setting, SettingValue};
+use wouzz_lib::features::settings::domain::appearance_state::AppearanceState;
+use wouzz_lib::features::settings::domain::preset_book::{EffectSwitches, PresetContent};
+use wouzz_lib::features::settings::infrastructure::presets_store::FilePresetsStore;
+use wouzz_lib::features::settings::preset_live::LiveSettings;
+use wouzz_lib::features::settings::preset_service::PresetService;
 
 const SCREEN: ScreenArea = ScreenArea {
     left: 0,
@@ -113,4 +126,121 @@ fn digit_keys_are_kept_only_while_holding() {
     state.set_holding(false);
     assert!(!state.keep_shape_key(0x31, true));
     assert_eq!(state.shape(), AnnotationShape::RoundedRectangle);
+}
+
+fn shape_choice(name: &str) -> SettingValue {
+    SettingValue::Choice(name.to_string())
+}
+
+// US-030 – Une valeur de forme inconnue dans settings.json donne « libre », sans perdre le reste
+#[test]
+fn unknown_shape_in_the_file_gives_free_and_keeps_the_rest() {
+    let folder = TempFolder::new();
+    folder.write_raw(
+        br#"{"version":1,"onboarding_done":true,"active_preset":"Tutoriel","captions_enabled":true,"appearance":{"annotations":{"color":"bleu","thickness":8,"shape":"spirale"}}}"#,
+    );
+
+    let service = folder.service();
+    let annotations = service.appearance_state().current().annotations;
+
+    assert_eq!(annotations.shape, AnnotationShape::Free);
+    assert_eq!(
+        annotations.thickness, 8,
+        "le reste de la rubrique est gardé"
+    );
+    assert!(service.captions_enabled(), "le reste du fichier est gardé");
+    assert!(!service.take_damage_to_report());
+}
+
+// US-030 – Une forme absente (fichier d'avant US-030) ou d'un autre genre donne aussi « libre »
+#[test]
+fn missing_or_mistyped_shape_gives_free() {
+    for annotations in [r#"{"thickness":6}"#, r#"{"thickness":6,"shape":42}"#] {
+        let folder = TempFolder::new();
+        folder.write_raw(
+            format!(
+                r#"{{"version":1,"onboarding_done":true,"active_preset":"Tutoriel","appearance":{{"annotations":{annotations}}}}}"#
+            )
+            .as_bytes(),
+        );
+        let loaded = folder.service().appearance_state().current().annotations;
+        assert_eq!((loaded.shape, loaded.thickness), (AnnotationShape::Free, 6));
+    }
+}
+
+// US-030-1 – La forme choisie dans les Réglages est gardée à la relance ; un nom inconnu est refusé
+#[test]
+fn chosen_shape_is_kept_at_relaunch_and_unknown_names_are_refused() {
+    let folder = TempFolder::new();
+    let service = folder.service();
+    let state = service.appearance_state();
+
+    let refused = [
+        state.apply(Setting::AnnotationsShape, &shape_choice("spirale")),
+        state.apply(Setting::AnnotationsShape, &SettingValue::Number(2)),
+    ];
+    assert!(refused.iter().all(Result::is_err));
+    assert_eq!(state.current().annotations.shape, AnnotationShape::Free);
+
+    state
+        .apply(Setting::AnnotationsShape, &shape_choice("rectangle"))
+        .unwrap();
+    service.save_appearance().expect("écriture");
+
+    let relaunched = folder.service().appearance_state().current();
+    assert_eq!(relaunched.annotations.shape, AnnotationShape::Rectangle);
+}
+
+fn live_with(appearance: Appearance) -> LiveSettings {
+    LiveSettings {
+        effects: EffectsState::new(),
+        system_sound: SystemSoundOption::default(),
+        captions: CaptionOption::new(false),
+        appearance: AppearanceState::new(appearance),
+    }
+}
+
+// US-030 – Un préréglage porte la forme ; la changer lève « (modifié) »
+#[test]
+fn a_preset_carries_the_shape() {
+    let folder = TempFolder::new();
+    let settings = folder.service();
+    let presets = PresetService::load(Arc::new(FilePresetsStore::new(folder.0.clone())));
+    let mut appearance = Appearance::tutorial();
+    appearance.annotations.shape = AnnotationShape::Ellipse;
+    let content = PresetContent {
+        effects: EffectSwitches {
+            ring: true,
+            click_effects: true,
+            key_display: false,
+            spotlight: false,
+            camera: false,
+        },
+        appearance,
+        system_sound: false,
+        captions: false,
+    };
+    presets.create("Ovale", content).expect("création");
+
+    let live = live_with(Appearance::tutorial());
+    live.effects.set_switch(Effect::Camera, false);
+    presets.choose("Ovale", &settings, &live, true);
+    assert_eq!(
+        live.appearance.current().annotations.shape,
+        AnnotationShape::Ellipse
+    );
+    assert!(!presets.is_modified(&live));
+
+    live.appearance.set_annotation_shape(AnnotationShape::Arrow);
+    assert!(
+        presets.is_modified(&live),
+        "une autre forme : « (modifié) »"
+    );
+    presets
+        .update_active(&settings, &live)
+        .expect("mise à jour");
+    let saved = PresetService::load(Arc::new(FilePresetsStore::new(folder.0.clone())))
+        .content_of("Ovale")
+        .expect("préréglage gardé");
+    assert_eq!(saved.appearance.annotations.shape, AnnotationShape::Arrow);
 }

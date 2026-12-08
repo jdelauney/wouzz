@@ -16,6 +16,7 @@ pub mod domain {
     pub mod keys_banner;
     pub mod keys_banner_layout;
     pub mod ring;
+    pub mod shape_link;
     pub mod spotlight;
     pub mod typed_line;
 }

@@ -45,6 +45,7 @@ pub mod infrastructure {
     pub mod presets_store;
     pub mod settings_store;
     pub mod settings_window;
+    pub mod shape_keeping;
     pub mod shortcut_commands;
 }
 

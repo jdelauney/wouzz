@@ -3,9 +3,11 @@
 
 use std::ops::RangeInclusive;
 
+use serde::de::IntoDeserializer;
 use serde::{Deserialize, Serialize};
 
 use crate::features::camera::domain::bubble_shape::BubbleShape;
+use crate::features::overlay::domain::annotation_shape::AnnotationShape;
 
 use super::appearance::{Appearance, RING_OPACITY_RANGE, RING_SIZE_RANGE, RING_THICKNESS_RANGE};
 use super::effects_appearance::{
@@ -37,6 +39,7 @@ pub enum Setting {
     ZoomStart,
     AnnotationsColor,
     AnnotationsThickness,
+    AnnotationsShape,
     CameraShape,
 }
 
@@ -80,6 +83,7 @@ impl Setting {
             Self::AnnotationsThickness => {
                 appearance.annotations.thickness = number_in(value, &ANNOTATION_THICKNESS_RANGE)?;
             }
+            Self::AnnotationsShape => appearance.annotations.shape = annotation_shape_from(value)?,
             Self::CameraShape => appearance.camera.shape = shape_from(value)?,
             _ => self.apply_effect(appearance, value)?,
         }
@@ -114,6 +118,7 @@ impl Setting {
             | Self::ZoomStart
             | Self::AnnotationsColor
             | Self::AnnotationsThickness
+            | Self::AnnotationsShape
             | Self::CameraShape => {}
         }
         Ok(())
@@ -137,6 +142,17 @@ fn position_from(value: &SettingValue) -> Result<KeysPosition, SettingRefused> {
 fn shape_from(value: &SettingValue) -> Result<BubbleShape, SettingRefused> {
     match value {
         SettingValue::Choice(id) => BubbleShape::from_id(id).ok_or(SettingRefused),
+        SettingValue::Number(_) => Err(SettingRefused),
+    }
+}
+
+fn annotation_shape_from(value: &SettingValue) -> Result<AnnotationShape, SettingRefused> {
+    match value {
+        SettingValue::Choice(id) => {
+            let named: Result<AnnotationShape, serde::de::value::Error> =
+                AnnotationShape::deserialize(id.as_str().into_deserializer());
+            named.map_err(|_| SettingRefused)
+        }
         SettingValue::Number(_) => Err(SettingRefused),
     }
 }

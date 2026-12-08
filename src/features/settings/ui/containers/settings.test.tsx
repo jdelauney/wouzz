@@ -67,7 +67,7 @@ const TUTORIAL_APPEARANCE: api.Appearance = {
   keys: { position: "bottom_center", text_size: 26, duration_ms: 2000 },
   spotlight: { radius: 160, darkness: 60 },
   zoom: { start_tenths: 20 },
-  annotations: { color: "rouge", thickness: 4 },
+  annotations: { color: "rouge", thickness: 4, shape: "free" },
   camera: { shape: "round" },
 };
 
@@ -79,13 +79,16 @@ class ResizeObserverStub {
 }
 vi.stubGlobal("ResizeObserver", ResizeObserverStub);
 
-async function showSettings(isRecording: boolean) {
+async function showSettings(
+  isRecording: boolean,
+  appearance: api.Appearance = TUTORIAL_APPEARANCE,
+) {
   vi.mocked(api.fetchSettingsState).mockResolvedValue({ isRecording });
   vi.mocked(api.fetchAppearance).mockResolvedValue({
-    appearance: TUTORIAL_APPEARANCE,
+    appearance,
     palette: PALETTE,
   });
-  vi.mocked(api.applySetting).mockResolvedValue(TUTORIAL_APPEARANCE);
+  vi.mocked(api.applySetting).mockResolvedValue(appearance);
   vi.mocked(api.commitAppearance).mockResolvedValue();
   vi.mocked(api.listenSettingsState).mockImplementation((onChange) => {
     pushState = onChange;
@@ -292,6 +295,47 @@ describe("Settings", () => {
 
       expect(screen.queryByRole("slider", { name: "Taille" })).toBeNull();
       expect(screen.queryByRole("button", { name: "Rétablir" })).toBeNull();
+    });
+  });
+
+  describe("rubrique Annotations", () => {
+    async function openAnnotations(shape: api.AnnotationShape) {
+      await showSettings(false, {
+        ...TUTORIAL_APPEARANCE,
+        annotations: { ...TUTORIAL_APPEARANCE.annotations, shape },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Annotations" }));
+      await screen.findByRole("radio", { name: "Flèche" });
+    }
+
+    it("propose les six formes et met en évidence la forme active", async () => {
+      await openAnnotations("rectangle");
+
+      const names = screen.getAllByRole("radio").map((r) => r.textContent);
+      expect(names.slice(0, 6)).toEqual([
+        "Libre",
+        "Ligne",
+        "Flèche",
+        "Rectangle",
+        "Rectangle arrondi",
+        "Ellipse",
+      ]);
+      const checked = screen
+        .getAllByRole("radio", { checked: true })
+        .map((r) => r.textContent);
+      expect(checked).toEqual(["Rectangle"]);
+    });
+
+    it("la forme choisie est appliquée puis gardée", async () => {
+      await openAnnotations("free");
+
+      fireEvent.click(screen.getByRole("radio", { name: "Flèche" }));
+
+      expect(api.applySetting).toHaveBeenCalledWith(
+        "annotations_shape",
+        "arrow",
+      );
+      expect(api.commitAppearance).toHaveBeenCalledTimes(1);
     });
   });
 

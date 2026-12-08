@@ -68,8 +68,21 @@ export type SpotlightAppearance = { radius: number; darkness: number };
 /** Les réglages de la rubrique « Zoom » : le grossissement de départ, en dixièmes (25 pour 2,5×). */
 export type ZoomAppearance = { start_tenths: number };
 
+/** Les six formes d'une annotation, dans l'ordre des touches 1 à 6 (`AnnotationShape` côté Rust). */
+export type AnnotationShape =
+  | "free"
+  | "line"
+  | "arrow"
+  | "rectangle"
+  | "rounded_rectangle"
+  | "ellipse";
+
 /** Les réglages de la rubrique « Annotations ». */
-export type AnnotationsAppearance = { color: string; thickness: number };
+export type AnnotationsAppearance = {
+  color: string;
+  thickness: number;
+  shape: AnnotationShape;
+};
 
 /** La forme de la bulle caméra : deux valeurs, comme `BubbleShape` côté Rust. */
 export type BubbleShape = "round" | "rounded_square";
@@ -111,6 +124,7 @@ export type SettingId =
   | "zoom_start"
   | "annotations_color"
   | "annotations_thickness"
+  | "annotations_shape"
   | "camera_shape";
 
 /** Les rubriques que « Rétablir » sait ramener (`Section` côté Rust). */
