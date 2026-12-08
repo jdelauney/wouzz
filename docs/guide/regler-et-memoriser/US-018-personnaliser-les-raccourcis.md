@@ -5,19 +5,19 @@
 
 ### T60 – Attribuer un raccourci à une action en le pressant
 
-Statut : ⬜ à faire · US-018
+Statut : ✅ terminée · US-018
 
 > rubrique « Raccourcis » des Réglages : une ligne par action avec sa capsule ; clic sur la capsule : « Pressez votre raccourci… », les raccourcis de Wouzz suspendus ; le raccourci pressé est attribué, marche dans toute application et reste à la relance ; Échap annule ; une combinaison non acceptée (lettre seule) : message, ancien gardé ; les libellés de Wouzz suivent
 
-- [ ] 🔵 Réaliser
+- [x] 🔵 Réaliser
   ```
   /pulse:implement US-018 T60
   ```
-- [ ] 🔵 Relire, puis tester vous-même
+- [x] 🔵 Relire, puis tester vous-même
   ```
   /pulse:review T60
   ```
-- [ ] 🔵 Enregistrer la version
+- [x] 🔵 Enregistrer la version
   ```
   /pulse:commit
   ```
@@ -28,20 +28,19 @@ Statut : ⬜ à faire · US-018
 
 ### T61 – Refuser un raccourci déjà pris et rétablir celui d'origine
 
-Statut : ⬜ à faire · US-018
+Statut : ✅ terminée · US-018
 
 > un raccourci déjà pris par une autre action de Wouzz (en le nommant), réservé par Windows ou pris par une autre application est refusé avec un message, l'ancien reste actif ; « Rétablir » ramène le raccourci d'origine
 
-- ⚠️ Avant : terminer et enregistrer T60 – Attribuer un raccourci à une action en le pressant.
-- [ ] 🔵 Réaliser
+- [x] 🔵 Réaliser
   ```
   /pulse:implement US-018 T61
   ```
-- [ ] 🔵 Relire, puis tester vous-même
+- [x] 🔵 Relire, puis tester vous-même
   ```
   /pulse:review T61
   ```
-- [ ] 🔵 Enregistrer la version
+- [x] 🔵 Enregistrer la version
   ```
   /pulse:commit
   ```
@@ -52,20 +51,19 @@ Statut : ⬜ à faire · US-018
 
 ### T62 – Mettre en place l'icône de Wouzz
 
-Statut : ⬜ à faire · demande du 2026-12-07
+Statut : ✅ terminée · demande du 2026-12-07
 
 > l'icône fournie (`src-tauri/icons/wouzz-source.png`, W dans un anneau avec un curseur) remplace l'icône actuelle près de l'horloge, dans l'installeur, la barre des tâches et les fenêtres ; les coins hors du carré arrondi sont transparents
 
-- ⚠️ Avant : terminer et enregistrer T61 – Refuser un raccourci déjà pris et rétablir celui d'origine.
-- [ ] 🔵 Réaliser
+- [x] 🔵 Réaliser
   ```
   /pulse:implement US-018 T62
   ```
-- [ ] 🔵 Relire, puis tester vous-même
+- [x] 🔵 Relire, puis tester vous-même
   ```
   /pulse:review T62
   ```
-- [ ] 🔵 Enregistrer la version
+- [x] 🔵 Enregistrer la version
   ```
   /pulse:commit
   ```

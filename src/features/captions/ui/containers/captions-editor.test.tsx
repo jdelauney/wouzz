@@ -13,6 +13,8 @@ import { CaptionsEditorWindow } from "./captions-editor";
 vi.mock("@/shared/lib/captions-api", () => ({
   fetchCaptionsEditor: vi.fn(),
   saveCaptions: vi.fn(),
+  replaceInCaptions: vi.fn(),
+  revertCaptionsToOrigin: vi.fn(),
   closeCaptionsEditor: vi.fn(() => Promise.resolve()),
   listenCloseRequested: vi.fn(() => Promise.resolve(() => {})),
   videoUrl: vi.fn((path: string) => `http://asset.localhost/${path}`),

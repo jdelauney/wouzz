@@ -5,19 +5,19 @@
 
 ### T45 – Ouvrir le panneau d'un clic gauche, au-dessus de l'icône, et le fermer
 
-Statut : ⬜ à faire · US-027
+Statut : ✅ terminée · US-027
 
 > clic gauche sur l'icône : le panneau s'ouvre au-dessus d'elle, entièrement visible, « Tutoriel » en tête, « Quitter » en bas ; il se ferme d'un clic ailleurs, par Échap ou d'un second clic sur l'icône ; il n'apparaît jamais dans la vidéo ; clic droit : menu de secours « Enregistrer » ou « Arrêter », « Quitter »
 
-- [ ] 🔵 Réaliser
+- [x] 🔵 Réaliser
   ```
   /pulse:implement US-027 T45
   ```
-- [ ] 🔵 Relire, puis tester vous-même
+- [x] 🔵 Relire, puis tester vous-même
   ```
   /pulse:review T45
   ```
-- [ ] 🔵 Enregistrer la version
+- [x] 🔵 Enregistrer la version
   ```
   /pulse:commit
   ```
@@ -28,20 +28,19 @@ Statut : ⬜ à faire · US-027
 
 ### T46 – Couper les effets, enregistrer ou arrêter, mettre en pause et afficher la frappe depuis le panneau, en direct
 
-Statut : ⬜ à faire · US-027
+Statut : ✅ terminée · US-027
 
 > l'interrupteur des effets, « Enregistrer » / « Arrêter » (écran du curseur à l'ouverture ; le panneau se ferme aussitôt), « Pause » pendant un enregistrement, « Afficher la frappe » et son avertissement ; tout changement, d'où qu'il vienne (raccourci, barre, panneau), se voit aussitôt dans le panneau
 
-- ⚠️ Avant : terminer et enregistrer T45 – Ouvrir le panneau d'un clic gauche, au-dessus de l'icône, et le fermer.
-- [ ] 🔵 Réaliser
+- [x] 🔵 Réaliser
   ```
   /pulse:implement US-027 T46
   ```
-- [ ] 🔵 Relire, puis tester vous-même
+- [x] 🔵 Relire, puis tester vous-même
   ```
   /pulse:review T46
   ```
-- [ ] 🔵 Enregistrer la version
+- [x] 🔵 Enregistrer la version
   ```
   /pulse:commit
   ```
@@ -52,21 +51,20 @@ Statut : ⬜ à faire · US-027
 
 ### T47 – Retrouver « Son du PC », « Sous-titres » et « Bulle caméra » dans le panneau, et le piloter au clavier
 
-Statut : ⬜ à faire · US-027
+Statut : ✅ terminée · US-027
 
 > les cases « Son du PC », « Sous-titres » et « Bulle caméra » quittent le menu pour le panneau, avec leurs règles (« au prochain enregistrement », téléchargement du modèle, messages de la caméra) ; tout le panneau se pilote au clavier (Tab, Espace, Entrée), focus visible
 
-- ⚠️ Avant : terminer et enregistrer T46 – Couper les effets, enregistrer ou arrêter, mettre en pause et afficher la frappe depuis le panneau, en direct.
 - ⚠️ Action de votre part : Tests : vitest : les cases présentes et cochées selon l'instantané, ordre du focus au clavier ; scénarios `@manuel` du clavier et des cases
-- [ ] 🔵 Réaliser
+- [x] 🔵 Réaliser
   ```
   /pulse:implement US-027 T47
   ```
-- [ ] 🔵 Relire, puis tester vous-même
+- [x] 🔵 Relire, puis tester vous-même
   ```
   /pulse:review T47
   ```
-- [ ] 🔵 Enregistrer la version
+- [x] 🔵 Enregistrer la version
   ```
   /pulse:commit
   ```

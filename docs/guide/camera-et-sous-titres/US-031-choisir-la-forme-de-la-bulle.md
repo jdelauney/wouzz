@@ -5,19 +5,19 @@
 
 ### T65 – Choisir une bulle ronde, carrée ou rectangulaire
 
-Statut : ⬜ à faire · US-031
+Statut : ✅ terminée · US-031
 
 > « Forme » dans Réglages > Bulle caméra ; la bulle prend la forme choisie aussitôt (carré et rectangle aux coins légèrement arrondis, rectangle en 16:9), image recadrée au centre ; place ramenée dans l'écran ; choix gardé à la relance et porté par les préréglages
 
-- [ ] 🔵 Réaliser
+- [x] 🔵 Réaliser
   ```
   /pulse:implement US-031 T65
   ```
-- [ ] 🔵 Relire, puis tester vous-même
+- [x] 🔵 Relire, puis tester vous-même
   ```
   /pulse:review T65
   ```
-- [ ] 🔵 Enregistrer la version
+- [x] 🔵 Enregistrer la version
   ```
   /pulse:commit
   ```
@@ -28,20 +28,19 @@ Statut : ⬜ à faire · US-031
 
 ### T66 – Ajouter une ombre à la bulle, toujours entière à l'écran
 
-Statut : ⬜ à faire · US-031
+Statut : ✅ terminée · US-031
 
 > « Ombre » dans Réglages > Bulle caméra ; une ombre portée douce autour de la bulle, à l'écran et dans la vidéo ; bulle et ombre restent entières à l'écran, même collées au bord
 
-- ⚠️ Avant : terminer et enregistrer T65 – Choisir une bulle ronde, carrée ou rectangulaire.
-- [ ] 🔵 Réaliser
+- [x] 🔵 Réaliser
   ```
   /pulse:implement US-031 T66
   ```
-- [ ] 🔵 Relire, puis tester vous-même
+- [x] 🔵 Relire, puis tester vous-même
   ```
   /pulse:review T66
   ```
-- [ ] 🔵 Enregistrer la version
+- [x] 🔵 Enregistrer la version
   ```
   /pulse:commit
   ```

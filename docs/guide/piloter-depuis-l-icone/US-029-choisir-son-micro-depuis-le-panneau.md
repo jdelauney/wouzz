@@ -5,19 +5,19 @@
 
 ### T50 – Choisir son micro dans le panneau et l'entendre dans la vidéo suivante
 
-Statut : ⬜ à faire · US-029
+Statut : ✅ terminée · US-029
 
 > la ligne « Micro » du panneau ouvre une liste déroulante, « Micro par défaut de Windows » en tête (choix de départ), puis les micros branchés ; le micro choisi enregistre la voix de l'enregistrement suivant ; choisi pendant un enregistrement : « au prochain enregistrement » ; gardé à la relance
 
-- [ ] 🔵 Réaliser
+- [x] 🔵 Réaliser
   ```
   /pulse:implement US-029 T50
   ```
-- [ ] 🔵 Relire, puis tester vous-même
+- [x] 🔵 Relire, puis tester vous-même
   ```
   /pulse:review T50
   ```
-- [ ] 🔵 Enregistrer la version
+- [x] 🔵 Enregistrer la version
   ```
   /pulse:commit
   ```
@@ -28,20 +28,19 @@ Statut : ⬜ à faire · US-029
 
 ### T51 – Voir la jauge du micro, une liste à jour, et être prévenu quand le micro manque
 
-Statut : ⬜ à faire · US-029
+Statut : ✅ terminée · US-029
 
 > panneau ouvert, une petite jauge montre le niveau du micro choisi et la liste suit les micros branchés ou débranchés ; micro choisi absent au démarrage : voix sur le micro par défaut et notification ; aucun micro : « Aucun micro trouvé », l'enregistrement sans voix passe par l'avertissement de US-005
 
-- ⚠️ Avant : terminer et enregistrer T50 – Choisir son micro dans le panneau et l'entendre dans la vidéo suivante.
-- [ ] 🔵 Réaliser
+- [x] 🔵 Réaliser
   ```
   /pulse:implement US-029 T51
   ```
-- [ ] 🔵 Relire, puis tester vous-même
+- [x] 🔵 Relire, puis tester vous-même
   ```
   /pulse:review T51
   ```
-- [ ] 🔵 Enregistrer la version
+- [x] 🔵 Enregistrer la version
   ```
   /pulse:commit
   ```

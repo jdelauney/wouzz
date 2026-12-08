@@ -29,6 +29,10 @@ interface CaptionsEditorCardProps {
   isListenDisabled: boolean;
   onChange: (id: number, text: string) => void;
   onListen: (id: number) => void;
+  /** La barre « Remplacer », entre la liste et le pied. */
+  replaceBar: ReactNode;
+  /** « Revenir au texte d'origine » : demande confirmation (la boîte est dans `dialog`). */
+  onRevert: () => void;
   onSave: () => void;
   onClose: () => void;
   /** La boîte « Vos corrections ne sont pas enregistrées » : posée par-dessus la fenêtre quand elle est ouverte. */
@@ -48,6 +52,8 @@ export function CaptionsEditorCard({
   isListenDisabled,
   onChange,
   onListen,
+  replaceBar,
+  onRevert,
   onSave,
   onClose,
   dialog,
@@ -98,25 +104,36 @@ export function CaptionsEditorCard({
           onChange={onChange}
           onListen={onListen}
         />
+        {replaceBar}
         <footer className="shrink-0 border-t border-(--filet) px-5 py-3">
           <FooterMessage message={message} />
-          <div className="mt-2 flex items-center justify-end gap-2">
+          <div className="mt-2 flex items-center justify-between gap-2">
             <Button
               type="button"
               variant="ghost"
-              onClick={onClose}
+              onClick={onRevert}
               className={BUTTON_CLASSES}
             >
-              Fermer
+              Revenir au texte d'origine
             </Button>
-            <Button
-              type="button"
-              disabled={isSaveDisabled}
-              onClick={onSave}
-              className={BUTTON_CLASSES}
-            >
-              Enregistrer
-            </Button>
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={onClose}
+                className={BUTTON_CLASSES}
+              >
+                Fermer
+              </Button>
+              <Button
+                type="button"
+                disabled={isSaveDisabled}
+                onClick={onSave}
+                className={BUTTON_CLASSES}
+              >
+                Enregistrer
+              </Button>
+            </div>
           </div>
         </footer>
       </section>

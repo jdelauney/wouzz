@@ -30,6 +30,10 @@ export interface EditorRows {
   /** Une phrase au moins a un texte qui ne convient pas. */
   hasProblem: boolean;
   edit: (id: number, text: string) => void;
+  /** Pose les textes d'un « Remplacer » : un par phrase, dans l'ordre. */
+  setDrafts: (texts: string[]) => void;
+  /** Met les phrases de la transcription de départ dans l'éditeur ; les différences avec le fichier restent à enregistrer. */
+  restore: (phrases: CaptionPhrase[]) => void;
   /** Remplace la liste par ce que le cœur a écrit (les phrases vidées ont disparu). */
   replace: (phrases: CaptionPhrase[]) => void;
   /** Garde les refus du cœur, phrase par phrase, jusqu'à la prochaine saisie. */
@@ -102,6 +106,31 @@ export function useEditorRows(): EditorRows {
     setRejected(({ [id]: _forgotten, ...others }) => others);
   }, []);
 
+  const setDrafts = useCallback((texts: string[]) => {
+    setRows(
+      (current) =>
+        current?.map((row, index) => ({
+          ...row,
+          draft: texts[index] ?? row.draft,
+        })) ?? null,
+    );
+    setRejected({});
+  }, []);
+
+  // Une phrase vidée depuis le dernier enregistrement n'est plus dans le fichier : sa version
+  // enregistrée est vide, donc sa reprise compte comme une correction. Les autres se retrouvent
+  // par leur heure de début, qui ne change jamais.
+  const restore = (phrases: CaptionPhrase[]) => {
+    const saved = new Map(rows?.map((row) => [row.startMs, row.savedText]));
+    setRows(
+      buildRows(phrases).map((row) => ({
+        ...row,
+        savedText: saved.get(row.startMs) ?? "",
+      })),
+    );
+    setRejected({});
+  };
+
   const reject = (problems: PhraseProblem[]) => {
     const found: Record<number, TextProblemReason> = {};
     for (const { index, reason } of problems) {
@@ -121,6 +150,8 @@ export function useEditorRows(): EditorRows {
     problemOf,
     hasProblem: rows?.some((row) => problemOf(row) !== null) ?? false,
     edit,
+    setDrafts,
+    restore,
     replace,
     reject,
   };

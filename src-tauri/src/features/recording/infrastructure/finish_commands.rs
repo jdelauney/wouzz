@@ -10,6 +10,7 @@ use super::finish_window::{FINISH_WIDTH, FinishWindows, video_id_of};
 pub use super::subtitled_commands::{
     cancel_subtitled_video, create_subtitled_video, open_subtitled_video,
 };
+use crate::features::captions::infrastructure::caption_origin_store::follow_video_rename;
 use crate::features::captions::jobs::CaptionStatus;
 use crate::features::recording::finish::VideoView;
 
@@ -84,6 +85,8 @@ pub async fn rename_finished_video(
     let recorded = finish.desk.recorded_path(id);
     if let (Some(recorded), Some(before), Some(after)) = (recorded, before, after) {
         finish.captions.video_renamed(&recorded, &before, &after);
+        // La transcription de départ garde le même chemin que la vidéo : un échec ne défait pas le renommage.
+        follow_video_rename(finish.origin.as_ref(), &before, &after);
     }
     Ok(view)
 }

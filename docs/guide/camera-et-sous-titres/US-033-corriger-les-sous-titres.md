@@ -5,19 +5,19 @@
 
 ### T69 – Corriger le texte des phrases et l'enregistrer dans le .srt
 
-Statut : ⬜ à faire · US-033
+Statut : ✅ terminée · US-033
 
 > « Corriger les sous-titres » dans la fenêtre de fin (si un `.srt` existe) ouvre la fenêtre de l'éditeur : une ligne par phrase, heure et texte ; « Enregistrer » écrit le `.srt` (deux lignes au plus, phrase vidée retirée, heures inchangées, échec sans dommage) ; « Fermer » avec des corrections non enregistrées : « Enregistrer », « Ne pas enregistrer », « Annuler »
 
-- [ ] 🔵 Réaliser
+- [x] 🔵 Réaliser
   ```
   /pulse:implement US-033 T69
   ```
-- [ ] 🔵 Relire, puis tester vous-même
+- [x] 🔵 Relire, puis tester vous-même
   ```
   /pulse:review T69
   ```
-- [ ] 🔵 Enregistrer la version
+- [x] 🔵 Enregistrer la version
   ```
   /pulse:commit
   ```
@@ -28,12 +28,11 @@ Statut : ⬜ à faire · US-033
 
 ### T70 – Réécouter une phrase dans le lecteur de l'éditeur
 
-Statut : ⬜ à faire · US-033
+Statut : 🔄 en cours · US-033
 
 > un lecteur de la vidéo en haut de l'éditeur ; cliquer une phrase y saute et lit la vidéo ; la vidéo est servie par le protocole `asset`, pour ce seul fichier
 
-- ⚠️ Avant : terminer et enregistrer T69 – Corriger le texte des phrases et l'enregistrer dans le .srt.
-- [ ] 🔵 Réaliser
+- [x] 🔵 Réaliser
   ```
   /pulse:implement US-033 T70
   ```

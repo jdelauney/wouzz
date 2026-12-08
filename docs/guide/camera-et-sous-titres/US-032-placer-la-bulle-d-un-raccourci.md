@@ -5,19 +5,19 @@
 
 ### T67 – Placer la bulle dans un coin par Ctrl + Maj + 1 à 4
 
-Statut : ⬜ à faire · US-032
+Statut : ✅ terminée · US-032
 
 > Ctrl + Maj + 1 à 4 placent la bulle (1 en haut à gauche, 2 en haut à droite, 3 en bas à gauche, 4 en bas à droite) sur l'écran où elle se trouve, dans la zone de travail, ombre comprise ; la place est gardée ; bulle masquée, rien ; les quatre raccourcis apparaissent dans la rubrique « Raccourcis » et sont réglables
 
-- [ ] 🔵 Réaliser
+- [x] 🔵 Réaliser
   ```
   /pulse:implement US-032 T67
   ```
-- [ ] 🔵 Relire, puis tester vous-même
+- [x] 🔵 Relire, puis tester vous-même
   ```
   /pulse:review T67
   ```
-- [ ] 🔵 Enregistrer la version
+- [x] 🔵 Enregistrer la version
   ```
   /pulse:commit
   ```
@@ -28,20 +28,19 @@ Statut : ⬜ à faire · US-032
 
 ### T68 – Mettre la webcam en plein écran par Ctrl + Maj + 0
 
-Statut : ⬜ à faire · US-032
+Statut : ✅ terminée · US-032
 
 > Ctrl + Maj + 0 met la webcam sur tout l'écran de la bulle (image recadrée), à l'écran et dans la vidéo ; seul Ctrl + Maj + 1 à 4 la ramène, dans ce coin, à sa taille ; Ctrl + Maj + 0 et Échap n'y font rien ; jamais gardé à la relance ; réglable dans la rubrique « Raccourcis »
 
-- ⚠️ Avant : terminer et enregistrer T67 – Placer la bulle dans un coin par Ctrl + Maj + 1 à 4.
-- [ ] 🔵 Réaliser
+- [x] 🔵 Réaliser
   ```
   /pulse:implement US-032 T68
   ```
-- [ ] 🔵 Relire, puis tester vous-même
+- [x] 🔵 Relire, puis tester vous-même
   ```
   /pulse:review T68
   ```
-- [ ] 🔵 Enregistrer la version
+- [x] 🔵 Enregistrer la version
   ```
   /pulse:commit
   ```

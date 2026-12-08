@@ -5,19 +5,19 @@
 
 ### T63 – Dessiner les six formes, choisies par les touches 1 à 6
 
-Statut : ⬜ à faire · US-030
+Statut : ✅ terminée · US-030
 
 > pendant le maintien du raccourci d'annotation, 1 à 6 choisissent la forme (sans parvenir à l'application) et le crayon en montre le signe ; la forme suit la souris pendant le glisser et reste au relâchement ; ellipse et rectangle inscrits dans la zone parcourue ; un clic sans glisser ne dessine rien
 
-- [ ] 🔵 Réaliser
+- [x] 🔵 Réaliser
   ```
   /pulse:implement US-030 T63
   ```
-- [ ] 🔵 Relire, puis tester vous-même
+- [x] 🔵 Relire, puis tester vous-même
   ```
   /pulse:review T63
   ```
-- [ ] 🔵 Enregistrer la version
+- [x] 🔵 Enregistrer la version
   ```
   /pulse:commit
   ```
@@ -28,20 +28,19 @@ Statut : ⬜ à faire · US-030
 
 ### T64 – Choisir la forme dans les Réglages, et la retrouver à la relance
 
-Statut : ⬜ à faire · US-030
+Statut : ✅ terminée · US-030
 
 > la rubrique « Annotations » propose les six formes ; la forme choisie (Réglages ou touches) est la même partout, gardée à la relance et portée par les préréglages
 
-- ⚠️ Avant : terminer et enregistrer T63 – Dessiner les six formes, choisies par les touches 1 à 6.
-- [ ] 🔵 Réaliser
+- [x] 🔵 Réaliser
   ```
   /pulse:implement US-030 T64
   ```
-- [ ] 🔵 Relire, puis tester vous-même
+- [x] 🔵 Relire, puis tester vous-même
   ```
   /pulse:review T64
   ```
-- [ ] 🔵 Enregistrer la version
+- [x] 🔵 Enregistrer la version
   ```
   /pulse:commit
   ```

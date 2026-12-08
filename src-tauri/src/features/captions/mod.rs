@@ -35,6 +35,7 @@ pub mod domain {
 }
 
 pub mod infrastructure {
+    pub mod caption_origin_store;
     pub mod caption_painter;
     pub mod captions_editor_window;
     pub mod captions_prompt_window;
@@ -327,12 +328,17 @@ fn write_srt(target: &Path, text: &str) -> io::Result<()> {
     result
 }
 
-/// `%LOCALAPPDATA%\Wouzz\models` ; sans cette variable (cas rare), le dossier temporaire.
-pub fn models_folder() -> PathBuf {
+/// `%LOCALAPPDATA%\Wouzz` ; sans cette variable (cas rare), le dossier temporaire.
+pub fn local_data_folder() -> PathBuf {
     let base = std::env::var_os("LOCALAPPDATA")
         .map(PathBuf::from)
         .unwrap_or_else(std::env::temp_dir);
-    base.join("Wouzz").join("models")
+    base.join("Wouzz")
+}
+
+/// `%LOCALAPPDATA%\Wouzz\models`.
+pub fn models_folder() -> PathBuf {
+    local_data_folder().join("models")
 }
 
 /// Un nom unique pour la copie de cet enregistrement : processus et instant.

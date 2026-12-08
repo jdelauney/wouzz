@@ -43,6 +43,27 @@ export type SaveCaptionsOutcome =
   | { status: "invalid"; problems: PhraseProblem[] }
   | { status: "write-failed" };
 
+/** Pourquoi le cœur refuse un « Remplacer » (voir `ReplaceError::code`). */
+export type ReplaceReason = "empty-search" | "same-text" | "control-character";
+
+/**
+ * Ce que donne « Remplacer » : les textes à afficher (rien n'est écrit), combien de phrases sont corrigées
+ * et lesquelles (leur rang) sont laissées telles quelles parce qu'elles dépasseraient deux lignes ;
+ * aucune phrase concernée ; ou un texte refusé.
+ */
+export type ReplaceCaptionsOutcome =
+  | { status: "replaced"; texts: string[]; replaced: number; skipped: number[] }
+  | { status: "nothing-found" }
+  | { status: "rejected"; reason: ReplaceReason };
+
+/**
+ * Ce que donne « Revenir au texte d'origine » : les phrases de la transcription de départ (rien n'est
+ * écrit avant « Enregistrer »), ou la transcription gardée qui ne se lit pas.
+ */
+export type RevertCaptionsOutcome =
+  | { status: "reverted"; phrases: CaptionPhrase[] }
+  | { status: "origin-unreadable" };
+
 // Nom de l'événement envoyé par le cœur (voir `captions_editor_window.rs`) : Alt + F4 sur la fenêtre.
 const CLOSE_REQUESTED_EVENT = "captions-editor-close-requested";
 
@@ -70,6 +91,27 @@ export function videoUrl(videoPath: string): string {
 /** « Enregistrer » : un texte par phrase, dans l'ordre ; le cœur revérifie chaque texte. */
 export function saveCaptions(texts: string[]): Promise<SaveCaptionsOutcome> {
   return invoke<SaveCaptionsOutcome>("save_captions", { texts });
+}
+
+/**
+ * « Remplacer » : le cœur change le texte exact (sensible à la casse) dans les textes affichés, un par
+ * phrase dans l'ordre, et rend le résultat à afficher comme une correction à enregistrer.
+ */
+export function replaceInCaptions(
+  texts: string[],
+  search: string,
+  replacement: string,
+): Promise<ReplaceCaptionsOutcome> {
+  return invoke<ReplaceCaptionsOutcome>("replace_in_captions", {
+    texts,
+    search,
+    replacement,
+  });
+}
+
+/** « Revenir au texte d'origine » (après confirmation) : le cœur rend les phrases de la transcription de départ. */
+export function revertCaptionsToOrigin(): Promise<RevertCaptionsOutcome> {
+  return invoke<RevertCaptionsOutcome>("revert_captions_to_origin");
 }
 
 /** Ferme l'éditeur ; les corrections non enregistrées sont perdues (à décider avant). */

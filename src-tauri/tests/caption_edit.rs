@@ -5,12 +5,14 @@ mod common;
 
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use common::TempFolder;
 use wouzz_lib::features::captions::domain::caption_edit::TextProblem;
 use wouzz_lib::features::captions::editing_session::{
     BeginError, Begun, CaptionsEditing, SaveResult,
 };
+use wouzz_lib::features::captions::infrastructure::caption_origin_store::FileCaptionOriginStore;
 
 const SRT: &str = "1\n00:01:24,300 --> 00:01:27,900\ntableau croisé dinamique\n\n\
 2\n00:02:10,000 --> 00:02:11,500\neuh voilà\n\n\
@@ -33,8 +35,18 @@ fn texts(values: &[&str]) -> Vec<String> {
     values.iter().map(ToString::to_string).collect()
 }
 
+/// Le dossier des transcriptions de départ d'un test : à côté de la vidéo, jamais le vrai `%LOCALAPPDATA%`.
+fn origin_store_for(video: &Path) -> Arc<FileCaptionOriginStore> {
+    let folder = video.parent().expect("dossier de la vidéo").join("origine");
+    Arc::new(FileCaptionOriginStore::new(folder))
+}
+
+fn editing_for(video: &Path) -> CaptionsEditing {
+    CaptionsEditing::new(origin_store_for(video))
+}
+
 fn opened(video: &Path) -> CaptionsEditing {
-    let editing = CaptionsEditing::default();
+    let editing = editing_for(video);
     assert_eq!(editing.begin(1, video.to_path_buf()), Ok(Begun::Started));
     editing
 }
@@ -215,7 +227,7 @@ fn the_srt_of_the_renamed_video_is_the_one_written() {
 fn the_editor_does_not_open_on_an_unreadable_srt_nor_on_two_videos() {
     let folder = TempFolder::new();
     let broken = video_with_srt(&folder, "rien de lisible ici");
-    let editing = CaptionsEditing::default();
+    let editing = editing_for(&broken);
 
     assert_eq!(
         editing.begin(1, broken),

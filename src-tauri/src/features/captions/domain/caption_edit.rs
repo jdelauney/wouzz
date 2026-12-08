@@ -172,13 +172,96 @@ impl EditedCaptions {
     }
 }
 
+/// Pourquoi un « Remplacer » n'est pas appliqué.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ReplaceError {
+    /// Rien à chercher.
+    EmptySearch,
+    /// Le texte cherché et le texte de remplacement sont les mêmes : rien ne changerait.
+    SameText,
+    /// Un caractère de contrôle (tabulation, caractère invisible…) que le `.srt` ne porte pas.
+    ControlCharacter,
+}
+
+impl ReplaceError {
+    /// Le mot que la page reçoit : une liste fermée, jamais un message brut.
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::EmptySearch => "empty-search",
+            Self::SameText => "same-text",
+            Self::ControlCharacter => "control-character",
+        }
+    }
+}
+
+/// Ce que donne « Remplacer » sur les textes affichés par l'éditeur (corrections en cours comprises).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Replacement {
+    /// Les textes après remplacement, dans le même ordre ; une phrase laissée telle quelle y est intacte.
+    pub texts: Vec<String>,
+    /// Combien de phrases ont été corrigées.
+    pub replaced: usize,
+    /// Les phrases qui contiennent le texte cherché mais dépasseraient deux lignes de 42 caractères
+    /// une fois remplacées : signalées et laissées telles quelles (leur rang dans la liste).
+    pub skipped: Vec<usize>,
+}
+
+impl Replacement {
+    /// Aucune phrase ne contient le texte cherché.
+    pub fn is_nothing_found(&self) -> bool {
+        self.replaced == 0 && self.skipped.is_empty()
+    }
+}
+
+/// Remplace `search` par `replacement` dans tous les textes. Choix : sensible à la casse, sur le texte
+/// exact (« dinamique » ne touche pas « Dinamique » ; un mot contenu dans un autre est remplacé aussi),
+/// car la spec ne dit rien de plus et c'est la règle la plus prévisible. Les textes sont ceux de l'écran,
+/// pas encore enregistrés : un texte déjà trop long y est permis, il ne bloque pas le remplacement
+/// des autres phrases.
+pub fn replace_everywhere(
+    texts: &[String],
+    search: &str,
+    replacement: &str,
+) -> Result<Replacement, ReplaceError> {
+    if search.is_empty() {
+        return Err(ReplaceError::EmptySearch);
+    }
+    if search == replacement {
+        return Err(ReplaceError::SameText);
+    }
+    if has_forbidden_control(search) || has_forbidden_control(replacement) {
+        return Err(ReplaceError::ControlCharacter);
+    }
+    let mut result = Replacement {
+        texts: Vec::with_capacity(texts.len()),
+        replaced: 0,
+        skipped: Vec::new(),
+    };
+    for (index, text) in texts.iter().enumerate() {
+        let candidate = text.replace(search, replacement);
+        let is_changed = candidate != *text;
+        if !is_changed {
+            result.texts.push(text.clone());
+        } else if clean_text(&candidate).is_ok() {
+            result.texts.push(candidate);
+            result.replaced += 1;
+        } else {
+            result.texts.push(text.clone());
+            result.skipped.push(index);
+        }
+    }
+    Ok(result)
+}
+
+fn has_forbidden_control(text: &str) -> bool {
+    text.chars()
+        .any(|letter| letter.is_control() && !matches!(letter, '\n' | '\r'))
+}
+
 /// Le texte rangé : fins de ligne unifiées, espaces de bord ôtés, lignes vides retirées ; vide si
 /// le créateur n'a rien laissé (la phrase sera retirée).
 fn clean_text(text: &str) -> Result<String, TextProblem> {
-    if text
-        .chars()
-        .any(|letter| letter.is_control() && !matches!(letter, '\n' | '\r'))
-    {
+    if has_forbidden_control(text) {
         return Err(TextProblem::ControlCharacter);
     }
     let lines: Vec<&str> = text

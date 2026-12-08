@@ -5,19 +5,19 @@
 
 ### T48 – Couper l'anneau, les effets de clic ou l'affichage des touches un à un dans le panneau
 
-Statut : ⬜ à faire · US-028
+Statut : ✅ terminée · US-028
 
 > sous l'interrupteur général, « Anneau », « Effets de clic », « Affichage des touches » ; chacun coupe ou rétablit son effet aussitôt, vidéo comprise ; le général coupé les grise sans changer leur position, et rétabli rend les mêmes effets ; à la relance, le préréglage actif décide
 
-- [ ] 🔵 Réaliser
+- [x] 🔵 Réaliser
   ```
   /pulse:implement US-028 T48
   ```
-- [ ] 🔵 Relire, puis tester vous-même
+- [x] 🔵 Relire, puis tester vous-même
   ```
   /pulse:review T48
   ```
-- [ ] 🔵 Enregistrer la version
+- [x] 🔵 Enregistrer la version
   ```
   /pulse:commit
   ```
@@ -28,20 +28,19 @@ Statut : ⬜ à faire · US-028
 
 ### T49 – Allumer le projecteur et la bulle caméra depuis le panneau, d'accord avec leur raccourci
 
-Statut : ⬜ à faire · US-028
+Statut : ✅ terminée · US-028
 
 > « Projecteur » et « Bulle caméra » dans le panneau, coupés au lancement ; Ctrl + Maj + S et l'interrupteur « Projecteur » montrent toujours le même état ; « Bulle caméra » remplace la case de US-027, avec les messages de US-011
 
-- ⚠️ Avant : terminer et enregistrer T48 – Couper l'anneau, les effets de clic ou l'affichage des touches un à un dans le panneau.
-- [ ] 🔵 Réaliser
+- [x] 🔵 Réaliser
   ```
   /pulse:implement US-028 T49
   ```
-- [ ] 🔵 Relire, puis tester vous-même
+- [x] 🔵 Relire, puis tester vous-même
   ```
   /pulse:review T49
   ```
-- [ ] 🔵 Enregistrer la version
+- [x] 🔵 Enregistrer la version
   ```
   /pulse:commit
   ```

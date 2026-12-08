@@ -1,22 +1,20 @@
 // La fenêtre « captions-editor » (US-033) : depuis la fenêtre de fin, le créateur relit les sous-titres
 // de sa vidéo, corrige le texte des phrases et les enregistre dans le `.srt`. Son contenu est en React
 // (`src/app/captions-editor/`) ; ce fichier la crée, la protège de la capture et porte ses commandes.
-// La vidéo et le `.srt` sont connus du cœur (`CaptionsEditing`, fenêtre de fin) : la page n'envoie
-// jamais de chemin, seulement les textes, que le cœur revérifie.
-//
-// Règle du projet : comme les autres fenêtres de contrôle, elle est protégée AVANT d'être montrée
-// (`ControlWindows::open_hidden`) ; si elle ne peut l'être, elle ne s'ouvre pas. Fermée par Alt + F4,
-// la fenêtre ne se ferme pas d'elle-même : la page décide (corrections non enregistrées ?).
+// La page n'envoie jamais de chemin, seulement les textes, que le cœur revérifie.
+// Protégée AVANT d'être montrée (`ControlWindows::open_hidden`) ; Alt + F4 ne la ferme pas : la page décide.
 
 use std::borrow::Cow;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use serde::Serialize;
 use tauri::{Emitter, Manager, State, WindowEvent};
 
 use crate::features::captions::domain::caption_edit::PhraseProblem;
 use crate::features::captions::editing_session::{
-    BeginError, Begun, CaptionsEditing, EditorView, PhraseView, SaveResult,
+    BeginError, Begun, CaptionOriginStore, CaptionsEditing, EditorView, PhraseView, ReplaceResult,
+    RevertResult, SaveResult,
 };
 use crate::features::recording::infrastructure::control_windows::{
     Anchor, ControlWindows, WindowSpec,
@@ -56,10 +54,10 @@ pub struct CaptionsEditorWindow {
 }
 
 impl CaptionsEditorWindow {
-    pub fn new(controls: ControlWindows) -> Self {
+    pub fn new(controls: ControlWindows, origin: Arc<dyn CaptionOriginStore>) -> Self {
         Self {
             controls,
-            editing: CaptionsEditing::default(),
+            editing: CaptionsEditing::new(origin),
         }
     }
 
@@ -107,6 +105,12 @@ impl CaptionsEditorWindow {
             let _ = window.set_focus();
         }
     }
+}
+
+/// La vidéo telle que la fenêtre de fin la voit (renommée depuis l'ouverture ?) ; `None` sans éditeur ouvert.
+fn video_now_of(editor: &CaptionsEditorWindow, finish: &FinishWindows) -> Option<PathBuf> {
+    let id = editor.editing.open_finish_id()?;
+    finish.current_video(id)
 }
 
 /// Seul l'éditeur peut appeler ses commandes ; son nom vient de Tauri.
@@ -205,10 +209,7 @@ pub async fn save_captions(
     if !is_editor(&window) {
         return Err(NOT_THE_EDITOR.to_string());
     }
-    let video_now = editor
-        .editing
-        .open_finish_id()
-        .and_then(|id| finish.current_video(id));
+    let video_now = video_now_of(&editor, &finish);
     match editor.editing.save(&texts, video_now) {
         SaveResult::Saved(phrases) => Ok(SaveOutcome::Saved { phrases }),
         SaveResult::Invalid(problems) => Ok(SaveOutcome::Invalid {
@@ -216,6 +217,78 @@ pub async fn save_captions(
         }),
         SaveResult::WriteFailed => Ok(SaveOutcome::WriteFailed),
         SaveResult::Refused => Err(OUT_OF_SYNC.to_string()),
+    }
+}
+
+/// Ce que donne « Remplacer » : jamais de détail technique, seulement l'issue.
+#[derive(Serialize)]
+#[serde(tag = "status", rename_all = "kebab-case")]
+pub enum ReplaceOutcome {
+    /// Textes à afficher, phrases corrigées, rang des phrases laissées (trop longues). Rien n'est écrit.
+    Replaced {
+        texts: Vec<String>,
+        replaced: usize,
+        skipped: Vec<usize>,
+    },
+    NothingFound,
+    /// Le texte cherché ou de remplacement ne convient pas (mot d'une liste fermée).
+    Rejected {
+        reason: &'static str,
+    },
+}
+
+/// « Remplacer » : le cœur change le texte exact (sensible à la casse) dans les textes affichés, un par phrase.
+#[tauri::command]
+pub async fn replace_in_captions(
+    window: tauri::Window,
+    texts: Vec<String>,
+    search: String,
+    replacement: String,
+    editor: State<'_, CaptionsEditorWindow>,
+) -> Result<ReplaceOutcome, String> {
+    if !is_editor(&window) {
+        return Err(NOT_THE_EDITOR.to_string());
+    }
+    match editor.editing.replace(&texts, &search, &replacement) {
+        ReplaceResult::Done(done) => Ok(ReplaceOutcome::Replaced {
+            texts: done.texts,
+            replaced: done.replaced,
+            skipped: done.skipped,
+        }),
+        ReplaceResult::NothingFound => Ok(ReplaceOutcome::NothingFound),
+        ReplaceResult::Rejected(error) => Ok(ReplaceOutcome::Rejected {
+            reason: error.code(),
+        }),
+        ReplaceResult::Refused => Err(OUT_OF_SYNC.to_string()),
+    }
+}
+
+/// Ce que donne « Revenir au texte d'origine ».
+#[derive(Serialize)]
+#[serde(tag = "status", rename_all = "kebab-case")]
+pub enum RevertOutcome {
+    /// Phrases de la transcription de départ ; rien n'est écrit avant « Enregistrer ».
+    Reverted {
+        phrases: Vec<PhraseView>,
+    },
+    OriginUnreadable,
+}
+
+/// « Revenir au texte d'origine » (confirmé par la page) : rend les phrases de la transcription de départ.
+#[tauri::command]
+pub async fn revert_captions_to_origin(
+    window: tauri::Window,
+    finish: State<'_, FinishWindows>,
+    editor: State<'_, CaptionsEditorWindow>,
+) -> Result<RevertOutcome, String> {
+    if !is_editor(&window) {
+        return Err(NOT_THE_EDITOR.to_string());
+    }
+    let video_now = video_now_of(&editor, &finish);
+    match editor.editing.revert_to_origin(video_now) {
+        RevertResult::Reverted(phrases) => Ok(RevertOutcome::Reverted { phrases }),
+        RevertResult::OriginUnreadable => Ok(RevertOutcome::OriginUnreadable),
+        RevertResult::Refused => Err(OUT_OF_SYNC.to_string()),
     }
 }
 

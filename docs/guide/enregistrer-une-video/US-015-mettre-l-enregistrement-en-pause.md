@@ -5,19 +5,19 @@
 
 ### T32 – Mettre en pause et reprendre depuis la barre, sans rien de la pause dans la vidéo
 
-Statut : ⬜ à faire · US-015
+Statut : ✅ terminée · US-015
 
 > bouton « Pause » dans la barre ; en pause : voyant ambre fixe, « PAUSE », chrono figé, bouton « Reprendre » ; la vidéo ne contient rien de la pause, dure le temps hors pauses, son calé ; « Arrêter » en pause donne la vidéo jusqu'à la pause
 
-- [ ] 🔵 Réaliser
+- [x] 🔵 Réaliser
   ```
   /pulse:implement US-015 T32
   ```
-- [ ] 🔵 Relire, puis tester vous-même
+- [x] 🔵 Relire, puis tester vous-même
   ```
   /pulse:review T32
   ```
-- [ ] 🔵 Enregistrer la version
+- [x] 🔵 Enregistrer la version
   ```
   /pulse:commit
   ```
@@ -28,21 +28,20 @@ Statut : ⬜ à faire · US-015
 
 ### T33 – Mettre en pause depuis le menu de l'icône, arrêter par Ctrl + Maj + R, reprendre après 3 secondes
 
-Statut : ⬜ à faire · US-015
+Statut : ✅ terminée · US-015
 
 > le menu de l'icône propose « Mettre en pause » ou « Reprendre » pendant un enregistrement ; Ctrl + Maj + R en pause arrête ; « Reprendre » lance un compte à rebours de 3 secondes, absent de la vidéo
 
-- ⚠️ Avant : terminer et enregistrer T32 – Mettre en pause et reprendre depuis la barre, sans rien de la pause dans la vidéo.
 - ⚠️ Action de votre part : Tests : aucun (rythme rapide : comportement visible, scénarios `@manuel`)
-- [ ] 🔵 Réaliser
+- [x] 🔵 Réaliser
   ```
   /pulse:implement US-015 T33
   ```
-- [ ] 🔵 Relire, puis tester vous-même
+- [x] 🔵 Relire, puis tester vous-même
   ```
   /pulse:review T33
   ```
-- [ ] 🔵 Enregistrer la version
+- [x] 🔵 Enregistrer la version
   ```
   /pulse:commit
   ```

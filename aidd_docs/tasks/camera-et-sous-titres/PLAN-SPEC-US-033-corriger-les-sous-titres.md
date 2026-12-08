@@ -138,7 +138,7 @@ Classes et patrons de conception : `EditedCaptions` (agrégat : phrases et règl
   - Vérification : US-033 critère 1 – clic sur la phrase de 01:24 : la vidéo s'y lit ; installeur : la lecture marche avec la CSP ; une autre vidéo du dossier n'est pas lisible par l'éditeur
   - Tests : vitest : un clic sur une phrase règle l'instant du lecteur
 
-- [ ] **T71 – Remplacer un mot partout et revenir au texte d'origine** · US-033
+- [x] **T71 – Remplacer un mot partout et revenir au texte d'origine** · US-033
   - Objectif : « Remplacer » un mot ou une expression dans toutes les phrases (phrase trop longue signalée et laissée) ; la transcription de départ gardée au premier enregistrement ; « Revenir au texte d'origine » la remet dans l'éditeur après confirmation ; l'origine suit le renommage de la vidéo
   - Dépend de : T69
   - Fichiers : à créer : `src-tauri/src/features/captions/infrastructure/caption_origin_store.rs` · à modifier : `src-tauri/src/features/captions/domain/caption_edit.rs`, `src/app/captions-editor/captions-editor.tsx`, `src-tauri/tests/caption_edit.rs`
@@ -170,3 +170,4 @@ Classes et patrons de conception : `EditedCaptions` (agrégat : phrases et règl
 | 2026-12-07 | — | — | plan validé ; avertissements gardés : T69 (8 fichiers), T70 (4), T71 (4) |
 | 2026-12-08 | T69 | (ce commit) | mode autonome · test reporté ; choix : bouton actif seulement quand les sous-titres sont créés ; un seul éditeur à la fois ; réécrire le .srt abandonne les blocs illisibles (UTF-8 sans BOM) |
 | 2026-12-09 | T70 | (ce commit) | mode autonome · test reporté ; fonction protocol-asset de tauri (entraîne http-range 0.1.5) ; portée asset non refermable (Q1) ; bouton « Écouter » par phrase ; lecture, CSP et portée à vérifier sur l installeur |
+| 2026-12-09 | T71 | (ce commit) | mode autonome · test reporté ; choix : « Remplacer » sensible à la casse, sous-chaîne exacte ; sans origine gardée, le .srt d ouverture sert d origine ; fichiers d origine jamais nettoyés (idée pour plus tard) |

@@ -20,6 +20,8 @@ use super::control_windows::{Anchor, ControlWindows, WindowSpec};
 use super::finish_folder::SystemVideoFolder;
 use super::pc_sound_notes::PcSoundNotes;
 use crate::features::captions::CaptionService;
+use crate::features::captions::editing_session::CaptionOriginStore;
+use crate::features::captions::infrastructure::caption_origin_store::FileCaptionOriginStore;
 use crate::features::captions::jobs::{CaptionJobs, CaptionStatus};
 use crate::features::captions::subtitled_versions::SubtitledVersions;
 use crate::features::recording::finish::FinishDesk;
@@ -52,6 +54,8 @@ pub struct FinishWindows {
     pub(super) folder: Arc<SystemVideoFolder>,
     /// Les transcriptions : la fenêtre en lit l'état et peut les annuler.
     pub(super) captions: CaptionJobs,
+    /// Les transcriptions de départ des sous-titres : elles suivent le renommage de la vidéo.
+    pub(super) origin: Arc<dyn CaptionOriginStore>,
     /// Le service de transcription : génère les sous-titres d'une vidéo qui n'en a pas.
     pub(super) caption_service: CaptionService,
     /// Les versions sous-titrées créées depuis ces fenêtres.
@@ -73,6 +77,7 @@ impl FinishWindows {
             desk,
             folder: Arc::new(folder),
             captions,
+            origin: Arc::new(FileCaptionOriginStore::for_app()),
             caption_service,
             subtitled: SubtitledVersions::default(),
             pc_sound: PcSoundNotes::default(),

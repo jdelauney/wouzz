@@ -5,19 +5,19 @@
 
 ### T30 – Cocher « Son du PC » et l'entendre dans la vidéo, mélangé à la voix
 
-Statut : ⬜ à faire · US-014
+Statut : ✅ terminée · US-014
 
 > la case « Son du PC » du menu de l'icône, décochée au lancement ; cochée au démarrage, la vidéo contient le son du PC mélangé à la voix, baissé quand elle parle, calé sur l'image ; décochée, rien du PC n'y entre
 
-- [ ] 🔵 Réaliser
+- [x] 🔵 Réaliser
   ```
   /pulse:implement US-014 T30
   ```
-- [ ] 🔵 Relire, puis tester vous-même
+- [x] 🔵 Relire, puis tester vous-même
   ```
   /pulse:review T30
   ```
-- [ ] 🔵 Enregistrer la version
+- [x] 🔵 Enregistrer la version
   ```
   /pulse:commit
   ```
@@ -28,21 +28,20 @@ Statut : ⬜ à faire · US-014
 
 ### T31 – Voir le son du PC dans la barre, et l'enregistrer sans voix ou sans sortie son
 
-Statut : ⬜ à faire · US-014
+Statut : ✅ terminée · US-014
 
 > icône de haut-parleur dans la barre d'enregistrement ; case changée pendant un enregistrement : « au prochain enregistrement » ; « Enregistrer sans voix » garde le son du PC ; sans sortie son : voix seule et notification
 
-- ⚠️ Avant : terminer et enregistrer T30 – Cocher « Son du PC » et l'entendre dans la vidéo, mélangé à la voix.
 - ⚠️ Action de votre part : Tests : aucun (rythme rapide : comportement visible, scénarios `@manuel`) ; les tests vitest de `recording-pill` restent verts
-- [ ] 🔵 Réaliser
+- [x] 🔵 Réaliser
   ```
   /pulse:implement US-014 T31
   ```
-- [ ] 🔵 Relire, puis tester vous-même
+- [x] 🔵 Relire, puis tester vous-même
   ```
   /pulse:review T31
   ```
-- [ ] 🔵 Enregistrer la version
+- [x] 🔵 Enregistrer la version
   ```
   /pulse:commit
   ```

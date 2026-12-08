@@ -6,11 +6,14 @@
 // Le lecteur de la vidéo est entre la barre de titre et la liste : « Écouter » une phrase y règle
 // l'instant et lance la lecture.
 //
-// À venir dans cette fenêtre (T71) : « Remplacer » et « Revenir au texte d'origine » dans le pied.
+// Entre la liste et le pied : la barre « Remplacer » ; « Revenir au texte d'origine » est dans le pied,
+// avec sa confirmation.
 
 import { useEffect } from "react";
 import { videoUrl } from "@/shared/lib/captions-api";
 import { notifyWindowReady } from "@/shared/lib/recording-api";
+import { ReplaceBar } from "../composites/replace-bar";
+import { RevertOriginDialog } from "../composites/revert-origin-dialog";
 import { UnsavedCorrectionsDialog } from "../composites/unsaved-corrections-dialog";
 import { VideoPlayerBox } from "../composites/video-player-box";
 import {
@@ -84,25 +87,46 @@ function rowViews(editor: CaptionsEditor, rows: EditorRow[]): EditorRowView[] {
   }));
 }
 
+// Échap : ferme la boîte ouverte (il vaut « Annuler »), sinon demande la fermeture de l'éditeur.
+function escapeAction(editor: CaptionsEditor): () => void {
+  if (editor.isAskingToClose) return editor.keepEditing;
+  if (editor.isAskingRevert) return editor.cancelRevert;
+  return editor.requestClose;
+}
+
+// Une seule boîte à la fois ; la fermeture passe devant (Alt + F4 pendant la confirmation du retour).
+function dialogOf(editor: CaptionsEditor) {
+  if (editor.isAskingToClose) {
+    return (
+      <UnsavedCorrectionsDialog
+        isSaving={editor.isSaving}
+        onSave={editor.saveAndClose}
+        onDiscard={editor.discardAndClose}
+        onKeepEditing={editor.keepEditing}
+      />
+    );
+  }
+  if (editor.isAskingRevert) {
+    return (
+      <RevertOriginDialog
+        onConfirm={editor.confirmRevert}
+        onCancel={editor.cancelRevert}
+      />
+    );
+  }
+  return null;
+}
+
 export function CaptionsEditorWindow() {
   const editor = useCaptionsEditor();
   const player = useVideoPlayer();
-  const { rows, isAskingToClose, keepEditing, requestClose } = editor;
+  const { rows, isAskingToClose, isAskingRevert } = editor;
 
   useNotifyReady(rows !== null);
-  useEscape(isAskingToClose ? keepEditing : requestClose);
-  useRestoreFocus(isAskingToClose);
+  useEscape(escapeAction(editor));
+  useRestoreFocus(isAskingToClose || isAskingRevert);
 
   if (rows === null) return null;
-
-  const dialog = isAskingToClose ? (
-    <UnsavedCorrectionsDialog
-      isSaving={editor.isSaving}
-      onSave={editor.saveAndClose}
-      onDiscard={editor.discardAndClose}
-      onKeepEditing={keepEditing}
-    />
-  ) : null;
 
   return (
     <main>
@@ -114,9 +138,16 @@ export function CaptionsEditorWindow() {
         isListenDisabled={player.hasFailed}
         onChange={editor.edit}
         onListen={(id) => player.listenTo(rows, id)}
+        replaceBar={
+          <ReplaceBar
+            isReplacing={editor.isReplacing}
+            onReplace={editor.replaceAll}
+          />
+        }
+        onRevert={editor.askRevert}
         onSave={() => void editor.save()}
-        onClose={requestClose}
-        dialog={dialog}
+        onClose={editor.requestClose}
+        dialog={dialogOf(editor)}
       />
     </main>
   );

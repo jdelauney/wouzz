@@ -5,19 +5,19 @@
 
 ### T52 – Ouvrir la fenêtre Réglages et parcourir ses huit rubriques
 
-Statut : ⬜ à faire · US-016
+Statut : ✅ terminée · US-016
 
 > « Réglages » dans le panneau et le menu de secours ouvre une fenêtre protégée de la capture : barre latérale à huit rubriques (vides pour l'instant, sauf leur titre), ligne d'état « Wouzz est actif » ; pendant un enregistrement : « Arrêtez l'enregistrement pour régler les effets », et un enregistrement lancé la ferme
 
-- [ ] 🔵 Réaliser
+- [x] 🔵 Réaliser
   ```
   /pulse:implement US-016 T52
   ```
-- [ ] 🔵 Relire, puis tester vous-même
+- [x] 🔵 Relire, puis tester vous-même
   ```
   /pulse:review T52
   ```
-- [ ] 🔵 Enregistrer la version
+- [x] 🔵 Enregistrer la version
   ```
   /pulse:commit
   ```
@@ -28,20 +28,19 @@ Statut : ⬜ à faire · US-016
 
 ### T53 – Régler l'anneau en direct, le retrouver à la relance, et le « Rétablir »
 
-Statut : ⬜ à faire · US-016
+Statut : ✅ terminée · US-016
 
 > rubrique Anneau : pastilles de couleur, taille, épaisseur, opacité (valeur affichée à droite) ; l'anneau change aussitôt ; gardé à la relance ; « Rétablir » ramène l'anneau du « Tutoriel » sans toucher aux autres rubriques
 
-- ⚠️ Avant : terminer et enregistrer T52 – Ouvrir la fenêtre Réglages et parcourir ses huit rubriques.
-- [ ] 🔵 Réaliser
+- [x] 🔵 Réaliser
   ```
   /pulse:implement US-016 T53
   ```
-- [ ] 🔵 Relire, puis tester vous-même
+- [x] 🔵 Relire, puis tester vous-même
   ```
   /pulse:review T53
   ```
-- [ ] 🔵 Enregistrer la version
+- [x] 🔵 Enregistrer la version
   ```
   /pulse:commit
   ```
@@ -52,20 +51,19 @@ Statut : ⬜ à faire · US-016
 
 ### T54 – Régler les effets de clic et l'affichage des touches, et retrouver le « Tutoriel » si le fichier est abîmé
 
-Statut : ⬜ à faire · US-016
+Statut : ✅ terminée · US-016
 
 > rubriques Effets de clic (couleurs gauche et droit, taille, durée) et Affichage des touches (position, taille du texte, durée), en direct, gardées, « Rétablir » ; fichier abîmé ou valeur hors bornes au lancement : réglages du « Tutoriel » et notification
 
-- ⚠️ Avant : terminer et enregistrer T53 – Régler l'anneau en direct, le retrouver à la relance, et le « Rétablir ».
-- [ ] 🔵 Réaliser
+- [x] 🔵 Réaliser
   ```
   /pulse:implement US-016 T54
   ```
-- [ ] 🔵 Relire, puis tester vous-même
+- [x] 🔵 Relire, puis tester vous-même
   ```
   /pulse:review T54
   ```
-- [ ] 🔵 Enregistrer la version
+- [x] 🔵 Enregistrer la version
   ```
   /pulse:commit
   ```
@@ -76,20 +74,19 @@ Statut : ⬜ à faire · US-016
 
 ### T55 – Régler le projecteur, le zoom et les annotations
 
-Statut : ⬜ à faire · US-016
+Statut : ✅ terminée · US-016
 
 > rubriques Projecteur (rayon, assombrissement), Zoom (grossissement de départ), Annotations (couleur, épaisseur), en direct (au prochain zoom, au prochain trait), gardées, « Rétablir »
 
-- ⚠️ Avant : terminer et enregistrer T54 – Régler les effets de clic et l'affichage des touches, et retrouver le « Tutoriel » si le fichier est abîmé.
-- [ ] 🔵 Réaliser
+- [x] 🔵 Réaliser
   ```
   /pulse:implement US-016 T55
   ```
-- [ ] 🔵 Relire, puis tester vous-même
+- [x] 🔵 Relire, puis tester vous-même
   ```
   /pulse:review T55
   ```
-- [ ] 🔵 Enregistrer la version
+- [x] 🔵 Enregistrer la version
   ```
   /pulse:commit
   ```
@@ -100,20 +97,19 @@ Statut : ⬜ à faire · US-016
 
 ### T56 – Choisir la caméra et la forme de la bulle, et le dossier des vidéos
 
-Statut : ⬜ à faire · US-016
+Statut : ✅ terminée · US-016
 
 > rubrique Bulle caméra (caméra utilisée parmi celles branchées, forme rond ou carré arrondi), rubrique Enregistrement (dossier des vidéos par la boîte « Choisir un dossier » de Windows, refusé s'il n'est pas inscriptible) ; caméra ou dossier absents plus tard : défaut et notification
 
-- ⚠️ Avant : terminer et enregistrer T55 – Régler le projecteur, le zoom et les annotations.
-- [ ] 🔵 Réaliser
+- [x] 🔵 Réaliser
   ```
   /pulse:implement US-016 T56
   ```
-- [ ] 🔵 Relire, puis tester vous-même
+- [x] 🔵 Relire, puis tester vous-même
   ```
   /pulse:review T56
   ```
-- [ ] 🔵 Enregistrer la version
+- [x] 🔵 Enregistrer la version
   ```
   /pulse:commit
   ```

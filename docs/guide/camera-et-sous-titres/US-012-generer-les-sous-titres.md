@@ -5,19 +5,19 @@
 
 ### T37 – Cocher « Sous-titres » et trouver le .srt de sa voix à côté de la vidéo
 
-Statut : ⬜ à faire · US-012
+Statut : ✅ terminée · US-012
 
 > la case « Sous-titres » du menu de l'icône, gardée d'un lancement à l'autre ; cochée, l'arrêt de l'enregistrement produit `<nom de la vidéo>.srt` en français, de la voix seule, répliques de deux lignes de 42 caractères au plus, de 1 à 7 s, calées sur la vidéo (modèle posé à la main pour cette tâche)
 
-- [ ] 🔵 Réaliser
+- [x] 🔵 Réaliser
   ```
   /pulse:implement US-012 T37
   ```
-- [ ] 🔵 Relire, puis tester vous-même
+- [x] 🔵 Relire, puis tester vous-même
   ```
   /pulse:review T37
   ```
-- [ ] 🔵 Enregistrer la version
+- [x] 🔵 Enregistrer la version
   ```
   /pulse:commit
   ```
@@ -28,21 +28,20 @@ Statut : ⬜ à faire · US-012
 
 ### T38 – Suivre « Transcription… 45 % » dans la fenêtre de fin, et pouvoir l'annuler
 
-Statut : ⬜ à faire · US-012
+Statut : ✅ terminée · US-012
 
 > la fenêtre de fin affiche sous le nom de la vidéo l'avancement de la transcription, puis « Sous-titres créés » ; « Annuler » l'arrête, aucun `.srt`, vidéo intacte ; une transcription en cours n'empêche pas un nouvel enregistrement ; Wouzz quitté : rien de partiel
 
-- ⚠️ Avant : terminer et enregistrer T37 – Cocher « Sous-titres » et trouver le .srt de sa voix à côté de la vidéo.
 - ⚠️ Action de votre part : Tests : les tests vitest de la fenêtre de fin restent verts ; un test vitest de l'affichage de l'avancement et du résultat ; scénario `@manuel` « Transcription annulée à 30 %… »
-- [ ] 🔵 Réaliser
+- [x] 🔵 Réaliser
   ```
   /pulse:implement US-012 T38
   ```
-- [ ] 🔵 Relire, puis tester vous-même
+- [x] 🔵 Relire, puis tester vous-même
   ```
   /pulse:review T38
   ```
-- [ ] 🔵 Enregistrer la version
+- [x] 🔵 Enregistrer la version
   ```
   /pulse:commit
   ```
@@ -53,21 +52,20 @@ Statut : ⬜ à faire · US-012
 
 ### T39 – À la première coche, télécharger le modèle une fois, annoncé avec sa taille
 
-Statut : ⬜ à faire · US-012
+Statut : ✅ terminée · US-012
 
 > modèle absent, cocher « Sous-titres » ouvre une petite fenêtre de Wouzz qui annonce le téléchargement et sa taille ; « Télécharger » le lance avec son avancement, empreinte vérifiée ; « Annuler », hors ligne, coupure ou empreinte fausse : message, rien de gardé, case décochée ; ensuite la transcription marche en mode Avion
 
-- ⚠️ Avant : terminer et enregistrer T38 – Suivre « Transcription… 45 % » dans la fenêtre de fin, et pouvoir l'annuler.
 - ⚠️ Action de votre part : Tests : intégration (doublure de `ModelSource`) : « téléchargement interrompu », « empreinte fausse refusée », « modèle présent : aucun téléchargement » ; scénarios `@manuel` « Première coche… »
-- [ ] 🔵 Réaliser
+- [x] 🔵 Réaliser
   ```
   /pulse:implement US-012 T39
   ```
-- [ ] 🔵 Relire, puis tester vous-même
+- [x] 🔵 Relire, puis tester vous-même
   ```
   /pulse:review T39
   ```
-- [ ] 🔵 Enregistrer la version
+- [x] 🔵 Enregistrer la version
   ```
   /pulse:commit
   ```
@@ -78,21 +76,20 @@ Statut : ⬜ à faire · US-012
 
 ### T40 – « Aucune parole détectée », .srt renommé avec la vidéo, et messages d'erreur
 
-Statut : ⬜ à faire · US-012
+Statut : ✅ terminée · US-012
 
 > sans voix ou sans parole, la fenêtre de fin dit « Aucune parole détectée » et aucun fichier n'est créé (inventions de whisper sur un silence écartées) ; renommer la vidéo renomme son `.srt` ; disque plein ou transcription impossible : message clair, vidéo intacte
 
-- ⚠️ Avant : terminer et enregistrer T39 – À la première coche, télécharger le modèle une fois, annoncé avec sa taille.
 - ⚠️ Action de votre part : Tests : unitaire : « segments vides ou de silence écartés », « aucune réplique : aucun fichier », « nom du .srt qui suit la vidéo » ; `video_rename` reste vert ; scénarios `@manuel` « Vidéo enregistrée sans voix… », « Une minute de silence… »
-- [ ] 🔵 Réaliser
+- [x] 🔵 Réaliser
   ```
   /pulse:implement US-012 T40
   ```
-- [ ] 🔵 Relire, puis tester vous-même
+- [x] 🔵 Relire, puis tester vous-même
   ```
   /pulse:review T40
   ```
-- [ ] 🔵 Enregistrer la version
+- [x] 🔵 Enregistrer la version
   ```
   /pulse:commit
   ```

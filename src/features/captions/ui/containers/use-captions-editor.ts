@@ -8,6 +8,11 @@ import {
 import { phraseFieldId } from "../composites/phrase-row";
 import type { EditorFooterMessage } from "../sections/captions-editor-card";
 import { type EditorRows, useEditorRows } from "./use-editor-rows";
+import {
+  type ReplaceAndRevert,
+  type ReplaceNotice,
+  useReplaceAndRevert,
+} from "./use-replace-and-revert";
 
 const SAVING = "Enregistrement…";
 const SAVED = "Corrections enregistrées.";
@@ -24,10 +29,11 @@ type SaveStatus =
   | { kind: "idle" }
   | { kind: "saving" }
   | { kind: "saved" }
+  | { kind: "info"; message: string }
   | { kind: "error"; message: string };
 
 /** Ce que l'éditeur sait faire : corriger, enregistrer, fermer (en prévenant des corrections perdues). */
-export interface CaptionsEditor extends EditorRows {
+export interface CaptionsEditor extends EditorRows, ReplaceAndRevert {
   isSaving: boolean;
   /** La boîte « Vos corrections ne sont pas enregistrées » est ouverte. */
   isAskingToClose: boolean;
@@ -111,6 +117,10 @@ export function useCaptionsEditor(): CaptionsEditor {
     }
   };
 
+  const say = (notice: ReplaceNotice) =>
+    setStatus({ kind: notice.kind, message: notice.text });
+  const replaceAndRevert = useReplaceAndRevert(editorRows, say);
+
   const edit = (id: number, text: string) => {
     editorRows.edit(id, text);
     setStatus({ kind: "idle" });
@@ -131,6 +141,7 @@ export function useCaptionsEditor(): CaptionsEditor {
 
   return {
     ...editorRows,
+    ...replaceAndRevert,
     edit,
     isSaving: status.kind === "saving",
     isAskingToClose,
@@ -148,6 +159,7 @@ function footerMessage(
   isDirty: boolean,
 ): EditorFooterMessage | null {
   if (status.kind === "error") return { kind: "error", text: status.message };
+  if (status.kind === "info") return { kind: "info", text: status.message };
   if (status.kind === "saving") return { kind: "info", text: SAVING };
   if (isDirty) return { kind: "info", text: UNSAVED };
   return {
