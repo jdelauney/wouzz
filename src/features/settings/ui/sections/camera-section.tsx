@@ -1,5 +1,5 @@
 // La rubrique « Bulle caméra » : la caméra utilisée parmi celles qui sont branchées (« Caméra par défaut de
-// Windows » en tête), la forme de la bulle (rond ou carré arrondi), et « Rétablir » qui ramène la bulle
+// Windows » en tête), la forme de la bulle (rond, carré ou rectangle), et « Rétablir » qui ramène la bulle
 // ronde et la caméra par défaut. La caméra est désignée par son nom : le cœur la garde, la bulle la retrouve
 // parmi celles que sa page voit. Une caméra choisie puis débranchée garde son nom, marqué « absente », et
 // la bulle prendra la caméra par défaut.
@@ -33,7 +33,8 @@ const MISSING_NOTE =
   "Introuvable : la bulle utilisera la caméra par défaut de Windows.";
 const SHAPES: readonly Choice[] = [
   { id: "round", label: "Rond" },
-  { id: "rounded_square", label: "Carré arrondi" },
+  { id: "rounded_square", label: "Carré" },
+  { id: "rectangle", label: "Rectangle" },
 ];
 
 type CameraSectionProps = {

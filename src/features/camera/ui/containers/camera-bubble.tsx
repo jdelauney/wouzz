@@ -1,5 +1,5 @@
 // La bulle caméra : la webcam du créateur dans un médaillon, en miroir. La fenêtre est découpée par le
-// cœur (disque ou carré arrondi, selon les Réglages) ; cette page remplit cette forme. Elle est visible
+// cœur (disque, carré ou rectangle, selon les Réglages) ; cette page remplit cette forme. Elle est visible
 // dans les vidéos. La forme et la caméra voulues viennent du cœur (les Réglages), jamais de la page :
 // la caméra est retrouvée par son nom parmi celles de la WebView ; absente, la caméra par défaut est
 // prise et le cœur prévient le créateur.

@@ -1,0 +1,46 @@
+// La découpe de la fenêtre de la bulle caméra selon sa forme (disque, carré ou rectangle aux angles
+// arrondis) : région Win32 posée par `SetWindowRgn`.
+
+use tauri::WebviewWindow;
+use windows::Win32::Foundation::HWND;
+use windows::Win32::Graphics::Gdi::{
+    CreateEllipticRgn, CreateRoundRectRgn, DeleteObject, HGDIOBJ, HRGN, SetWindowRgn,
+};
+
+use crate::features::camera::domain::bubble_shape::BubbleShape;
+
+/// Découpe la fenêtre de `size` = (largeur, hauteur) selon la forme (`SetWindowRgn`), comme le
+/// projecteur : tout ce qui est hors de la forme laisse passer la souris et ne s'affiche pas.
+pub(super) fn make_shape(
+    window: &WebviewWindow,
+    size: (i32, i32),
+    shape: BubbleShape,
+) -> Result<(), String> {
+    let handle = window
+        .hwnd()
+        .map_err(|error| format!("poignée de la bulle caméra : {error}"))?;
+    let hwnd = HWND(handle.0);
+    // SAFETY : région créée ici ; en cas de succès Windows en devient propriétaire, sinon on la libère.
+    unsafe {
+        let region = create_region(size, shape);
+        if SetWindowRgn(hwnd, Some(region), true) == 0 {
+            let _ = DeleteObject(HGDIOBJ(region.0));
+            return Err("découpe de la bulle caméra refusée par Windows".to_string());
+        }
+    }
+    Ok(())
+}
+
+/// SAFETY : appel Win32 sans pointeur ; la région rendue est à confier à `SetWindowRgn` ou à libérer.
+unsafe fn create_region((width, height): (i32, i32), shape: BubbleShape) -> HRGN {
+    let corner = shape.corner_diameter(height);
+    // SAFETY : voir la règle de la fonction.
+    unsafe {
+        match shape {
+            BubbleShape::Round => CreateEllipticRgn(0, 0, width, height),
+            BubbleShape::RoundedSquare | BubbleShape::Rectangle => {
+                CreateRoundRectRgn(0, 0, width, height, corner, corner)
+            }
+        }
+    }
+}

@@ -1,4 +1,4 @@
-// La bulle caméra : le visage du créateur dans un médaillon rond posé sur l'écran, visible dans les
+// La bulle caméra : le visage du créateur dans un médaillon (rond, carré ou rectangle) posé sur l'écran, visible dans les
 // vidéos. Ce module garde son état (interrupteur « Bulle caméra » allumé ou non, coupé à chaque lancement) ; la fenêtre et
 // la webcam vivent dans `infrastructure::bubble_window`.
 //
@@ -27,6 +27,7 @@ pub mod domain {
 
 pub mod infrastructure {
     pub mod bubble_commands;
+    pub mod bubble_region;
     pub mod bubble_window;
     pub mod camera_list;
     pub mod camera_warning_window;

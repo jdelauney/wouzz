@@ -361,7 +361,7 @@ describe("Settings", () => {
     it("la forme carré arrondi est appliquée puis gardée", async () => {
       await openCamera();
 
-      fireEvent.click(screen.getByRole("radio", { name: "Carré arrondi" }));
+      fireEvent.click(screen.getByRole("radio", { name: "Carré" }));
 
       expect(api.applySetting).toHaveBeenCalledWith(
         "camera_shape",

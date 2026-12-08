@@ -115,7 +115,7 @@ Classes et patrons de conception : `BubbleShape` (énumération) · `BubblePlace
 
 > US terminée quand : le créateur choisit rond, carré ou rectangle (16:9), avec ou sans ombre ; la bulle change aussitôt, à l'écran et dans la vidéo, image recadrée au centre ; bulle et ombre restent entières à l'écran ; le choix est gardé et porté par les préréglages.
 
-- [ ] **T65 – Choisir une bulle ronde, carrée ou rectangulaire** · US-031
+- [x] **T65 – Choisir une bulle ronde, carrée ou rectangulaire** · US-031
   - Objectif : « Forme » dans Réglages > Bulle caméra ; la bulle prend la forme choisie aussitôt (carré et rectangle aux coins légèrement arrondis, rectangle en 16:9), image recadrée au centre ; place ramenée dans l'écran ; choix gardé à la relance et porté par les préréglages
   - Dépend de : T36, T56, T59
   - Fichiers : à créer : `src-tauri/tests/bubble_shape.rs` · à modifier : `src-tauri/src/features/camera/domain/bubble_placement.rs`, `src-tauri/src/features/camera/infrastructure/bubble_window.rs`, `src/app/camera-bubble/camera-bubble.tsx`, `src-tauri/src/features/settings/domain/appearance.rs`, `src/features/settings/ui/sections/camera-section.tsx`
@@ -148,3 +148,4 @@ Classes et patrons de conception : `BubbleShape` (énumération) · `BubblePlace
 | Date | Tâche | Commit | Remarque (écart, limite connue, idée pour plus tard) |
 |---|---|---|---|
 | 2026-12-07 | — | — | plan validé ; avertissements gardés : T65 (6 fichiers), T66 (4) |
+| 2026-12-08 | T65 | feat(T65): choisit une bulle ronde, carrée ou rectangulaire | mode autonome · test reporté · rythme rapide · relecture de l'US à la fin ; écarts : identifiant du carré gardé `rounded_square` (fichiers existants), créés `bubble_region.rs` et `tests/bubble_shape.rs`, modifiés en plus `bubble_shape.rs`, `bubble_trace.rs`, `bubble_tracking.rs`, `bubble_sampler.rs`, `camera_appearance.rs`, `camera-api.ts`, `settings-api.ts` ; `camera-bubble.tsx` sans changement de fond (image déjà en `object-cover`) ; choix à confirmer : boutons radio comme les autres choix, rectangle 16:9 dont la taille est la hauteur, coins à 22 % de la hauteur, bulle ramenée dans l'écran entier (pas la zone de travail) à l'ouverture, au changement de forme et à la molette ; limites : glisser à la main non borné (critère 2, à faire avec T66), `bubble_window.rs` à 358 lignes (373 avant), rien vu à l'écran ; tests : bubble_shape 4, lib bubble 17, vitest 141, clippy sans avertissement |

@@ -97,6 +97,7 @@ describe("findCameraByName", () => {
 describe("shapeClasses", () => {
   it("arrondit en disque ou en carré arrondi", () => {
     expect(shapeClasses("round")).toBe("rounded-full");
-    expect(shapeClasses("rounded_square")).toBe("rounded-[22%]");
+    expect(shapeClasses("rounded_square")).toBe("rounded-[22vh]");
+    expect(shapeClasses("rectangle")).toBe("rounded-[22vh]");
   });
 });

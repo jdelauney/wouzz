@@ -80,8 +80,8 @@ export function openCameraSettings(): Promise<void> {
   return invoke<void>("open_camera_settings");
 }
 
-/** La forme de la bulle : deux valeurs, comme `BubbleShape` côté Rust. */
-export type BubbleShape = "round" | "rounded_square";
+/** La forme de la bulle : trois valeurs, comme `BubbleShape` côté Rust. */
+export type BubbleShape = "round" | "rounded_square" | "rectangle";
 
 /** Ce que la bulle doit montrer, décidé par les Réglages : sa forme et le nom de la caméra voulue (`null` : la caméra par défaut). */
 export type BubbleLook = { shape: BubbleShape; cameraName: string | null };
@@ -127,7 +127,10 @@ export function findCameraByName(
   );
 }
 
-/** Les coins de la page : ronds pour un disque, à 22 % du côté pour un carré arrondi (comme la découpe du cœur). */
+/**
+ * Les coins de la page : ronds pour un disque ; pour le carré et le rectangle, un rayon de 22 % de la
+ * hauteur (comme la découpe du cœur), le même sur les quatre coins. La page remplit la fenêtre : `vh`.
+ */
 export function shapeClasses(shape: BubbleShape): string {
-  return shape === "rounded_square" ? "rounded-[22%]" : "rounded-full";
+  return shape === "round" ? "rounded-full" : "rounded-[22vh]";
 }

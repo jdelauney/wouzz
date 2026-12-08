@@ -10,28 +10,29 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use super::domain::bubble_placement::BubblePlace;
 use super::domain::bubble_trace::BubbleTrace;
 
-/// La place de la bulle maintenant (pixels physiques du bureau) ; `None` quand elle est fermée.
+/// La place de la bulle maintenant et sa largeur (pixels physiques du bureau) ; `None` quand elle est
+/// fermée. La largeur diffère du diamètre pour un rectangle.
 #[derive(Clone, Default)]
-pub struct BubbleSpot(Arc<Mutex<Option<BubblePlace>>>);
+pub struct BubbleSpot(Arc<Mutex<Option<(BubblePlace, u32)>>>);
 
 impl BubbleSpot {
-    pub fn set(&self, place: Option<BubblePlace>) {
-        *self.lock() = place;
+    pub fn set(&self, place: Option<BubblePlace>, width: u32) {
+        *self.lock() = place.map(|place| (place, width));
     }
 
     /// La bulle a été glissée : même diamètre, nouveau coin. Sans bulle, ne fait rien.
     pub fn move_to(&self, x: i32, y: i32) {
-        if let Some(place) = self.lock().as_mut() {
+        if let Some((place, _)) = self.lock().as_mut() {
             place.x = x;
             place.y = y;
         }
     }
 
-    pub fn get(&self) -> Option<BubblePlace> {
+    pub fn get(&self) -> Option<(BubblePlace, u32)> {
         *self.lock()
     }
 
-    fn lock(&self) -> MutexGuard<'_, Option<BubblePlace>> {
+    fn lock(&self) -> MutexGuard<'_, Option<(BubblePlace, u32)>> {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }

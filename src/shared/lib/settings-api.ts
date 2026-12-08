@@ -84,8 +84,8 @@ export type AnnotationsAppearance = {
   shape: AnnotationShape;
 };
 
-/** La forme de la bulle caméra : deux valeurs, comme `BubbleShape` côté Rust. */
-export type BubbleShape = "round" | "rounded_square";
+/** La forme de la bulle caméra : trois valeurs, comme `BubbleShape` côté Rust. */
+export type BubbleShape = "round" | "rounded_square" | "rectangle";
 
 /** Les réglages de la rubrique « Bulle caméra » (la forme ; la caméra est gardée à part, par son nom). */
 export type CameraAppearance = { shape: BubbleShape };

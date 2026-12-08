@@ -1,8 +1,12 @@
 // Où se pose la bulle caméra et quelle taille elle a : en bas à droite de la zone de travail de
 // l'écran du curseur à la première activation (24 px des bords), puis là où le créateur l'a laissée.
-// Valeurs pures, en pixels physiques du bureau.
+// Valeurs pures, en pixels physiques du bureau. Le « diamètre » est la taille de la bulle : son
+// diamètre si elle est ronde, son côté si elle est carrée, sa hauteur si elle est rectangulaire (la
+// largeur en découle, voir `BubbleShape::width_for`).
 
 use serde::{Deserialize, Serialize};
+
+use super::bubble_shape::BubbleShape;
 
 /// Diamètre de la bulle à la première activation.
 pub const DEFAULT_DIAMETER: u32 = 200;
@@ -27,7 +31,7 @@ pub struct WorkArea {
     pub height: u32,
 }
 
-/// La place d'une bulle : coin haut gauche et diamètre. C'est aussi ce qui est gardé dans
+/// La place d'une bulle : coin haut gauche et diamètre (la hauteur). C'est aussi ce qui est gardé dans
 /// `settings.json` (champ facultatif `camera_bubble`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BubblePlace {
@@ -45,9 +49,12 @@ impl BubblePlace {
         }
     }
 
-    fn center(self) -> (i64, i64) {
-        let half = i64::from(self.diameter / 2);
-        (i64::from(self.x) + half, i64::from(self.y) + half)
+    /// Le centre d'une bulle large de `width` pixels.
+    fn center(self, width: u32) -> (i64, i64) {
+        (
+            i64::from(self.x) + i64::from(width / 2),
+            i64::from(self.y) + i64::from(self.diameter / 2),
+        )
     }
 }
 
@@ -68,28 +75,76 @@ pub fn wheel_diameter(current: u32, grow: bool) -> u32 {
 }
 
 /// La bulle au nouveau diamètre, autour du même centre.
-pub fn resized_around_center(place: BubblePlace, diameter: u32) -> BubblePlace {
-    let shift = (i64::from(diameter) - i64::from(place.diameter)) / 2;
+pub fn resized_around_center(place: BubblePlace, shape: BubbleShape, diameter: u32) -> BubblePlace {
+    let after = BubblePlace { diameter, ..place };
+    recentered(place, shape.width_for(place.diameter), after, shape)
+}
+
+/// La bulle qui prend une autre forme, à la même hauteur et autour du même centre : `old_width` est la
+/// largeur qu'elle avait. Peut dépasser de l'écran : `keep_inside` la ramène ensuite.
+pub fn reshaped(place: BubblePlace, old_width: u32, shape: BubbleShape) -> BubblePlace {
+    recentered(place, old_width, place, shape)
+}
+
+/// `after` (même hauteur ou non), décalée pour que son centre reste celui de `before` large de `old_width`.
+fn recentered(
+    before: BubblePlace,
+    old_width: u32,
+    after: BubblePlace,
+    shape: BubbleShape,
+) -> BubblePlace {
+    let shift_x = (i64::from(shape.width_for(after.diameter)) - i64::from(old_width)) / 2;
+    let shift_y = (i64::from(after.diameter) - i64::from(before.diameter)) / 2;
     BubblePlace {
-        x: (i64::from(place.x) - shift) as i32,
-        y: (i64::from(place.y) - shift) as i32,
-        diameter,
+        x: (i64::from(before.x) - shift_x) as i32,
+        y: (i64::from(before.y) - shift_y) as i32,
+        diameter: after.diameter,
     }
+}
+
+/// La bulle ramenée dans `screen`, au moins `margin` pixels des bords (la marge sert à l'ombre). Plus
+/// grande que l'écran, elle reste collée en haut à gauche plutôt que de sortir par l'autre côté.
+pub fn keep_inside(
+    place: BubblePlace,
+    shape: BubbleShape,
+    screen: WorkArea,
+    margin: i32,
+) -> BubblePlace {
+    let width = i64::from(shape.width_for(place.diameter));
+    BubblePlace {
+        x: clamp_axis(place.x, width, screen.left, screen.width, margin),
+        y: clamp_axis(
+            place.y,
+            i64::from(place.diameter),
+            screen.top,
+            screen.height,
+            margin,
+        ),
+        diameter: place.diameter,
+    }
+}
+
+fn clamp_axis(start: i32, size: i64, screen_start: i32, screen_size: u32, margin: i32) -> i32 {
+    let low = i64::from(screen_start) + i64::from(margin);
+    let high = i64::from(screen_start) + i64::from(screen_size) - size - i64::from(margin);
+    i64::from(start).min(high).max(low) as i32
 }
 
 /// Où ouvrir la bulle : la place gardée (diamètre borné) si son centre tombe sur un écran branché,
 /// sinon (jamais posée, ou écran débranché depuis) en bas à droite de `default_area`.
 pub fn initial_place(
     saved: Option<BubblePlace>,
+    shape: BubbleShape,
     screens: &[WorkArea],
     default_area: WorkArea,
 ) -> BubblePlace {
-    let kept = saved
-        .map(BubblePlace::clamped)
-        .filter(|place| screens.iter().any(|screen| screen.contains(place.center())));
+    let kept = saved.map(BubblePlace::clamped).filter(|place| {
+        let center = place.center(shape.width_for(place.diameter));
+        screens.iter().any(|screen| screen.contains(center))
+    });
     kept.unwrap_or_else(|| {
         let diameter = saved.map_or(DEFAULT_DIAMETER, |place| clamp_diameter(place.diameter));
-        let (x, y) = default_position(default_area, diameter);
+        let (x, y) = default_position(default_area, shape.width_for(diameter), diameter);
         BubblePlace { x, y, diameter }
     })
 }
@@ -104,11 +159,11 @@ impl WorkArea {
     }
 }
 
-/// Coin haut gauche d'une bulle de ce diamètre, en bas à droite de la zone de travail. On vise la
+/// Coin haut gauche d'une bulle de cette taille, en bas à droite de la zone de travail. On vise la
 /// zone de travail plutôt que l'écran entier : la barre des tâches ne doit pas cacher la bulle.
-pub fn default_position(area: WorkArea, diameter: u32) -> (i32, i32) {
-    let x = area.left + area.width as i32 - diameter as i32 - EDGE_MARGIN;
-    let y = area.top + area.height as i32 - diameter as i32 - EDGE_MARGIN;
+pub fn default_position(area: WorkArea, width: u32, height: u32) -> (i32, i32) {
+    let x = area.left + area.width as i32 - width as i32 - EDGE_MARGIN;
+    let y = area.top + area.height as i32 - height as i32 - EDGE_MARGIN;
     (x, y)
 }
 
@@ -124,7 +179,10 @@ mod tests {
             width: 1920,
             height: 1040,
         };
-        assert_eq!(default_position(area, DEFAULT_DIAMETER), (1696, 816));
+        assert_eq!(
+            default_position(area, DEFAULT_DIAMETER, DEFAULT_DIAMETER),
+            (1696, 816)
+        );
     }
 
     #[test]
@@ -135,7 +193,10 @@ mod tests {
             width: 1920,
             height: 1000,
         };
-        assert_eq!(default_position(area, DEFAULT_DIAMETER), (-224, 876));
+        assert_eq!(
+            default_position(area, DEFAULT_DIAMETER, DEFAULT_DIAMETER),
+            (-224, 876)
+        );
     }
 
     fn screen() -> WorkArea {
@@ -169,9 +230,9 @@ mod tests {
             y: 100,
             diameter: 200,
         };
-        let grown = resized_around_center(place, 300);
+        let grown = resized_around_center(place, BubbleShape::Round, 300);
         assert_eq!((grown.x, grown.y, grown.diameter), (50, 50, 300));
-        assert_eq!(grown.center(), place.center());
+        assert_eq!(grown.center(300), place.center(200));
     }
 
     #[test]
@@ -181,7 +242,7 @@ mod tests {
             y: 60,
             diameter: 999,
         };
-        let place = initial_place(Some(saved), &[screen()], screen());
+        let place = initial_place(Some(saved), BubbleShape::Round, &[screen()], screen());
         assert_eq!(
             place,
             BubblePlace {
@@ -200,7 +261,7 @@ mod tests {
             y: 40,
             diameter: 300,
         };
-        let place = initial_place(Some(saved), &[screen()], screen());
+        let place = initial_place(Some(saved), BubbleShape::Round, &[screen()], screen());
         assert_eq!(
             place,
             BubblePlace {
@@ -213,7 +274,7 @@ mod tests {
 
     #[test]
     fn no_saved_place_means_bottom_right_at_200_px() {
-        let place = initial_place(None, &[screen()], screen());
+        let place = initial_place(None, BubbleShape::Round, &[screen()], screen());
         assert_eq!(
             place,
             BubblePlace {

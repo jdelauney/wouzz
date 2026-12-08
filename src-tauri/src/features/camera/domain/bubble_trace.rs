@@ -35,15 +35,25 @@ pub fn to_image(
     view: DesktopView,
     image: (u32, u32),
 ) -> Option<ImageRect> {
+    let width = bubble.map(|place| place.diameter);
+    to_image_wide(bubble, width?, view, image)
+}
+
+/// Comme `to_image`, pour une bulle large de `width` pixels du bureau (le rectangle est plus large que haut).
+pub fn to_image_wide(
+    bubble: Option<BubblePlace>,
+    width: u32,
+    view: DesktopView,
+    image: (u32, u32),
+) -> Option<ImageRect> {
     let bubble = bubble?;
     if view.width == 0 || view.height == 0 {
         return None;
     }
-    let side = i64::from(bubble.diameter);
     let from_left = i64::from(bubble.x) - i64::from(view.left);
     let from_top = i64::from(bubble.y) - i64::from(view.top);
-    let (left, right) = axis_span(from_left, side, view.width, image.0);
-    let (top, bottom) = axis_span(from_top, side, view.height, image.1);
+    let (left, right) = axis_span(from_left, i64::from(width), view.width, image.0);
+    let (top, bottom) = axis_span(from_top, i64::from(bubble.diameter), view.height, image.1);
     let (left, right) = (left.max(0), right.min(i64::from(image.0)));
     let (top, bottom) = (top.max(0), bottom.min(i64::from(image.1)));
     if right <= left || bottom <= top {
@@ -120,6 +130,14 @@ mod tests {
                 height: 180
             })
         );
+    }
+
+    #[test]
+    fn a_wide_bubble_covers_more_of_the_image_than_it_is_high() {
+        // Rectangle de 300 px de haut, 533 de large, sur le même écran réduit à 60 %.
+        let rect = to_image_wide(place(1920 + 2000, 1200, 300), 533, SCREEN, (1728, 1080));
+
+        assert_eq!(rect.map(|rect| (rect.width, rect.height)), Some((319, 180)));
     }
 
     #[test]

@@ -4,7 +4,7 @@
 // pas dans `Appearance`, qui reste copiable et lue 60 fois par seconde par le calque.
 // Pur calcul, sans Windows ni disque.
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::features::camera::domain::bubble_shape::BubbleShape;
 
@@ -17,7 +17,17 @@ pub const VIDEO_FOLDER_MAX_CHARS: usize = 260;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct CameraAppearance {
+    /// La forme de la bulle. Une valeur inconnue du fichier donne la bulle ronde, sans refuser le reste
+    /// des réglages.
+    #[serde(deserialize_with = "shape_or_round")]
     pub shape: BubbleShape,
+}
+
+/// Lit la forme sans confiance : un nom inconnu (fichier modifié à la main, ou écrit par une version
+/// plus récente) ou d'un autre genre donne « rond », jamais une erreur qui ferait perdre le fichier.
+fn shape_or_round<'de, D: Deserializer<'de>>(deserializer: D) -> Result<BubbleShape, D::Error> {
+    let value = serde_json::Value::deserialize(deserializer)?;
+    Ok(serde_json::from_value(value).unwrap_or_default())
 }
 
 impl CameraAppearance {
