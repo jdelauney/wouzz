@@ -173,8 +173,12 @@ fn is_kept_for_shape(virtual_key: u32, message: u32) -> bool {
     };
     let is_press = is_key_down(message);
     // Un appui ne se retient que si les touches de modification du raccourci sont enfoncées : le calque
-    // peut s'être arrêté en plein maintien, et les chiffres ne doivent pas rester avalés.
-    if is_press && !are_shortcut_modifiers_held(annotations.hold_shortcut()) {
+    // peut s'être arrêté en plein maintien, et les chiffres ne doivent pas rester avalés. La répétition
+    // d'un appui déjà retenu suit cet appui, même si une modification a été relâchée entre-temps.
+    if is_press
+        && !annotations.is_shape_key_kept(virtual_key)
+        && !are_shortcut_modifiers_held(annotations.hold_shortcut())
+    {
         return false;
     }
     annotations.keep_shape_key(virtual_key, is_press)
