@@ -68,7 +68,7 @@ const TUTORIAL_APPEARANCE: api.Appearance = {
   spotlight: { radius: 160, darkness: 60 },
   zoom: { start_tenths: 20 },
   annotations: { color: "rouge", thickness: 4, shape: "free" },
-  camera: { shape: "round" },
+  camera: { shape: "round", shadow: false },
 };
 
 // Radix mesure la poignée du curseur avec ResizeObserver, absent de jsdom.
@@ -367,6 +367,15 @@ describe("Settings", () => {
         "camera_shape",
         "rounded_square",
       );
+      expect(api.commitAppearance).toHaveBeenCalledTimes(1);
+    });
+
+    it("l'ombre est appliquée puis gardée", async () => {
+      await openCamera();
+
+      fireEvent.click(screen.getByRole("switch", { name: "Ombre" }));
+
+      expect(api.applySetting).toHaveBeenCalledWith("camera_shadow", 1);
       expect(api.commitAppearance).toHaveBeenCalledTimes(1);
     });
 

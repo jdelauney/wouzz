@@ -18,6 +18,14 @@ pub const MAX_DIAMETER: u32 = 400;
 /// Ce que change un cran de molette.
 const WHEEL_STEP: u32 = 20;
 
+/// Largeur de la marge que la fenêtre ajoute autour de la bulle pour son ombre (pixels physiques).
+pub const SHADOW_MARGIN: i32 = 32;
+
+/// La marge à ajouter autour de la bulle : celle de l'ombre si elle est active, sinon rien.
+pub fn shadow_margin(has_shadow: bool) -> i32 {
+    if has_shadow { SHADOW_MARGIN } else { 0 }
+}
+
 /// Distance entre la bulle et les bords de la zone de travail.
 const EDGE_MARGIN: i32 = 24;
 

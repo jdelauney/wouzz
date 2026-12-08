@@ -84,8 +84,8 @@ pub async fn apply_setting(
         .appearance_state()
         .apply(setting, &value)
         .map_err(|_| REFUSED_VALUE_MESSAGE.to_string())?;
-    // La forme de la bulle n'est pas relue par le calque : la bulle ouverte est prévenue.
-    if setting == Setting::CameraShape {
+    // La forme et l'ombre de la bulle ne sont pas relues par le calque : la bulle ouverte est prévenue.
+    if matches!(setting, Setting::CameraShape | Setting::CameraShadow) {
         apply_bubble_look(&camera);
     }
     Ok(appearance)
@@ -177,7 +177,7 @@ mod tests {
         };
         let json = serde_json::to_string(&view).unwrap();
         assert!(json.starts_with(
-            r##"{"appearance":{"ring":{"color":"violet","size":56,"thickness":4,"opacity":100},"clicks":{"left_color":"violet","right_color":"ambre","size":76,"duration_ms":600},"keys":{"position":"bottom_center","text_size":26,"duration_ms":2000},"spotlight":{"radius":160,"darkness":60},"zoom":{"start_tenths":20},"annotations":{"color":"rouge","thickness":4,"shape":"free"},"camera":{"shape":"round"}},"palette":[{"id":"violet","label":"Violet","hex":"#b85df1"}"##
+            r##"{"appearance":{"ring":{"color":"violet","size":56,"thickness":4,"opacity":100},"clicks":{"left_color":"violet","right_color":"ambre","size":76,"duration_ms":600},"keys":{"position":"bottom_center","text_size":26,"duration_ms":2000},"spotlight":{"radius":160,"darkness":60},"zoom":{"start_tenths":20},"annotations":{"color":"rouge","thickness":4,"shape":"free"},"camera":{"shape":"round","shadow":false}},"palette":[{"id":"violet","label":"Violet","hex":"#b85df1"}"##
         ));
     }
 }

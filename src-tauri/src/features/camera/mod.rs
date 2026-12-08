@@ -27,6 +27,8 @@ pub mod domain {
 
 pub mod infrastructure {
     pub mod bubble_commands;
+    pub mod bubble_frame;
+    pub mod bubble_look;
     pub mod bubble_region;
     pub mod bubble_window;
     pub mod camera_list;

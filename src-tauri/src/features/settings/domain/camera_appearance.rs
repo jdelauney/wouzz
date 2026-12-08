@@ -1,4 +1,4 @@
-// Les réglages des rubriques « Bulle caméra » et « Enregistrement » : la forme de la bulle (une
+// Les réglages des rubriques « Bulle caméra » et « Enregistrement » : la forme et l'ombre de la bulle (une
 // valeur bornée, comme les autres rubriques) et les limites du nom de la caméra et du chemin du
 // dossier des vidéos. Ces deux derniers sont des textes : ils vivent dans `Settings` (comme le micro),
 // pas dans `Appearance`, qui reste copiable et lue 60 fois par seconde par le calque.
@@ -13,7 +13,7 @@ pub const CAMERA_NAME_MAX_CHARS: usize = 256;
 /// Longueur la plus longue du chemin du dossier des vidéos, en caractères (`MAX_PATH`).
 pub const VIDEO_FOLDER_MAX_CHARS: usize = 260;
 
-/// Rubrique « Bulle caméra » (la forme ; la caméra, un nom, est gardée à part).
+/// Rubrique « Bulle caméra » (la forme et l'ombre ; la caméra, un nom, est gardée à part).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct CameraAppearance {
@@ -21,6 +21,16 @@ pub struct CameraAppearance {
     /// des réglages.
     #[serde(deserialize_with = "shape_or_round")]
     pub shape: BubbleShape,
+    /// L'ombre portée autour de la bulle. Une valeur du fichier qui n'est pas vrai/faux donne « sans ombre ».
+    #[serde(deserialize_with = "bool_or_false")]
+    pub shadow: bool,
+}
+
+/// Lit l'ombre sans confiance : tout ce qui n'est pas un vrai/faux (fichier modifié à la main) donne
+/// « sans ombre », jamais une erreur qui ferait perdre le fichier.
+fn bool_or_false<'de, D: Deserializer<'de>>(deserializer: D) -> Result<bool, D::Error> {
+    let value = serde_json::Value::deserialize(deserializer)?;
+    Ok(value.as_bool().unwrap_or(false))
 }
 
 /// Lit la forme sans confiance : un nom inconnu (fichier modifié à la main, ou écrit par une version
@@ -31,10 +41,11 @@ fn shape_or_round<'de, D: Deserializer<'de>>(deserializer: D) -> Result<BubbleSh
 }
 
 impl CameraAppearance {
-    /// La bulle du préréglage « Tutoriel » : ronde, comme avant les Réglages.
+    /// La bulle du préréglage « Tutoriel » : ronde et sans ombre, comme avant les Réglages.
     pub const fn tutorial() -> Self {
         Self {
             shape: BubbleShape::Round,
+            shadow: false,
         }
     }
 }

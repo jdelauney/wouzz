@@ -7,9 +7,8 @@ use tauri::{AppHandle, State};
 
 use crate::features::camera::CameraBubble;
 use crate::features::camera::domain::camera_problem::CameraProblem;
-use crate::features::camera::infrastructure::bubble_window::{
-    BubbleLook, CAMERA_BUBBLE_LABEL, current_look,
-};
+use crate::features::camera::infrastructure::bubble_look::{BubbleLook, current_look};
+use crate::features::camera::infrastructure::bubble_window::CAMERA_BUBBLE_LABEL;
 use crate::features::camera::infrastructure::camera_warning_window::CameraWarningWindow;
 use crate::features::recording::infrastructure::toast_notifier::ToastNotifier;
 use crate::features::recording::{Notice, Notifier};

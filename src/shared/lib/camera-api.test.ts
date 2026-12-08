@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  type BubbleLook,
+  type BubbleShape,
+  bubbleFrame,
   CAMERA_MESSAGES,
   cameraProblemFrom,
   findCameraByName,
   labelMatches,
-  shapeClasses,
   wheelDirection,
 } from "./camera-api";
 
@@ -94,10 +96,30 @@ describe("findCameraByName", () => {
   });
 });
 
-describe("shapeClasses", () => {
+describe("bubbleFrame", () => {
+  const look = (shape: BubbleShape, shadowMargin: number): BubbleLook => ({
+    shape,
+    shadowMargin,
+    cameraName: null,
+  });
+
   it("arrondit en disque ou en carré arrondi", () => {
-    expect(shapeClasses("round")).toBe("rounded-full");
-    expect(shapeClasses("rounded_square")).toBe("rounded-[22vh]");
-    expect(shapeClasses("rectangle")).toBe("rounded-[22vh]");
+    expect(bubbleFrame(look("round", 0), 1).borderRadius).toBe("9999px");
+    expect(bubbleFrame(look("rectangle", 0), 1).borderRadius).toContain("0.22");
+  });
+
+  it("sans ombre : pas de marge et pas d'ombre", () => {
+    const frame = bubbleFrame(look("round", 0), 1) as Record<string, string>;
+    expect(frame["--marge-ombre"]).toBe("0px");
+    expect(frame.boxShadow).toBe("none");
+  });
+
+  it("avec l'ombre : la marge physique est convertie à l'échelle de l'écran", () => {
+    const frame = bubbleFrame(look("rounded_square", 32), 2) as Record<
+      string,
+      string
+    >;
+    expect(frame["--marge-ombre"]).toBe("16px");
+    expect(frame.boxShadow).toContain("var(--marge-ombre)");
   });
 });

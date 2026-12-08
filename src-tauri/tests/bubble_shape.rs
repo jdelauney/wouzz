@@ -5,7 +5,7 @@ mod common;
 
 use common::TempFolder;
 use wouzz_lib::features::camera::domain::bubble_placement::{
-    BubblePlace, MAX_DIAMETER, WorkArea, keep_inside, reshaped,
+    BubblePlace, MAX_DIAMETER, WorkArea, keep_inside, reshaped, shadow_margin,
 };
 use wouzz_lib::features::camera::domain::bubble_shape::BubbleShape;
 use wouzz_lib::features::settings::domain::appearance::{Setting, SettingValue};
@@ -98,4 +98,86 @@ fn chosen_shape_is_kept_at_relaunch_and_unknown_names_are_refused() {
 
     let relaunched = folder.service().appearance_state().current();
     assert_eq!(relaunched.camera.shape, BubbleShape::Rectangle);
+}
+
+// T66 – Ombre activée, bulle collée au bord : ombre entière à l'écran
+#[test]
+fn a_bubble_dragged_against_every_edge_keeps_its_shadow_inside_the_screen() {
+    let margin = shadow_margin(true);
+    assert_eq!(shadow_margin(false), 0);
+    for (x, y) in [
+        (1300, 100),
+        (-200, 100),
+        (500, -50),
+        (500, 900),
+        (9000, 9000),
+    ] {
+        let dragged = BubblePlace {
+            x,
+            y,
+            diameter: 300,
+        };
+        let kept = keep_inside(dragged, BubbleShape::Rectangle, LAPTOP, margin);
+        let right = i64::from(kept.x) + i64::from(BubbleShape::Rectangle.width_for(300));
+        let bottom = i64::from(kept.y) + 300;
+        assert!(
+            i64::from(kept.x) >= i64::from(margin),
+            "bord gauche : {x},{y}"
+        );
+        assert!(
+            i64::from(kept.y) >= i64::from(margin),
+            "bord haut : {x},{y}"
+        );
+        assert!(right + i64::from(margin) <= 1366, "bord droit : {x},{y}");
+        assert!(bottom + i64::from(margin) <= 768, "bord bas : {x},{y}");
+    }
+}
+
+// T66 – Valeur inconnue pour l'ombre : sans ombre, le reste du fichier est gardé
+#[test]
+fn unknown_shadow_in_the_file_means_no_shadow_and_keeps_the_rest() {
+    for shadow in [r#""oui""#, "1", "null"] {
+        let folder = TempFolder::new();
+        folder.write_raw(
+            format!(
+                r#"{{"version":1,"onboarding_done":true,"active_preset":"Tutoriel","captions_enabled":true,"appearance":{{"camera":{{"shape":"rectangle","shadow":{shadow}}}}}}}"#
+            )
+            .as_bytes(),
+        );
+
+        let service = folder.service();
+        let camera = service.appearance_state().current().camera;
+
+        assert!(!camera.shadow);
+        assert_eq!(camera.shape, BubbleShape::Rectangle);
+        assert!(service.captions_enabled());
+        assert!(!service.take_damage_to_report());
+    }
+}
+
+// US-031-3 – L'ombre choisie est gardée à la relance ; une valeur autre que 0 ou 1 est refusée
+#[test]
+fn chosen_shadow_is_kept_at_relaunch_and_other_values_are_refused() {
+    let folder = TempFolder::new();
+    let service = folder.service();
+    let state = service.appearance_state();
+
+    assert!(
+        state
+            .apply(Setting::CameraShadow, &SettingValue::Number(2))
+            .is_err()
+    );
+    assert!(
+        state
+            .apply(Setting::CameraShadow, &SettingValue::Choice("oui".into()))
+            .is_err()
+    );
+    assert!(!state.current().camera.shadow);
+
+    state
+        .apply(Setting::CameraShadow, &SettingValue::Number(1))
+        .unwrap();
+    service.save_appearance().expect("écriture");
+
+    assert!(folder.service().appearance_state().current().camera.shadow);
 }

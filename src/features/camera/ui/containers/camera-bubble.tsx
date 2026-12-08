@@ -1,5 +1,5 @@
 // La bulle caméra : la webcam du créateur dans un médaillon, en miroir. La fenêtre est découpée par le
-// cœur (disque, carré ou rectangle, selon les Réglages) ; cette page remplit cette forme. Elle est visible
+// cœur (disque, carré ou rectangle, avec ou sans ombre, selon les Réglages) ; cette page remplit cette forme. Elle est visible
 // dans les vidéos. La forme et la caméra voulues viennent du cœur (les Réglages), jamais de la page :
 // la caméra est retrouvée par son nom parmi celles de la WebView ; absente, la caméra par défaut est
 // prise et le cœur prévient le créateur.
@@ -7,6 +7,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   type BubbleLook,
+  bubbleFrame,
   type CameraProblem,
   cameraProblemFrom,
   fetchBubbleLook,
@@ -15,7 +16,6 @@ import {
   reportCameraChoiceMissing,
   reportCameraProblem,
   resizeCameraBubble,
-  shapeClasses,
   wheelDirection,
 } from "@/shared/lib/camera-api";
 
@@ -24,8 +24,12 @@ const WEBCAM_CONSTRAINTS: MediaStreamConstraints = {
   audio: false,
 };
 
-// La bulle d'avant les Réglages : ronde, caméra par défaut. Sert si le cœur ne répond pas.
-const DEFAULT_LOOK: BubbleLook = { shape: "round", cameraName: null };
+// La bulle d'avant les Réglages : ronde, sans ombre, caméra par défaut. Sert si le cœur ne répond pas.
+const DEFAULT_LOOK: BubbleLook = {
+  shape: "round",
+  shadowMargin: 0,
+  cameraName: null,
+};
 
 /** Prévient le cœur : il ferme la bulle, décoche la case et montre le message (fenêtre protégée). */
 function reportProblem(problem: CameraProblem) {
@@ -174,17 +178,31 @@ function resizeOnWheel(event: React.WheelEvent) {
   });
 }
 
+/** Le fond de la page est celui des autres fenêtres : ici il doit être transparent, l'ombre y est dessinée. */
+function useTransparentBackground() {
+  useEffect(() => {
+    const previous = document.body.style.background;
+    document.body.style.background = "transparent";
+    return () => {
+      document.body.style.background = previous;
+    };
+  }, []);
+}
+
 export function CameraBubbleWindow() {
   const video = useRef<HTMLVideoElement>(null);
   const look = useBubbleLook();
   useWebcam(video, look?.cameraName ?? null, look !== null);
+  useTransparentBackground();
   return (
     // `data-tauri-drag-region` : glisser la bulle la déplace (sur le disque comme sur la vidéo,
-    // qui reçoit l'attribut aussi : Tauri ne regarde que l'élément cliqué).
+    // qui reçoit l'attribut aussi : Tauri ne regarde que l'élément cliqué). La bulle est posée dans la
+    // fenêtre, à la marge d'ombre des bords ; l'ombre est son `box-shadow`, visible dans la vidéo.
     <div
       data-tauri-drag-region
       onWheel={resizeOnWheel}
-      className={`h-screen w-screen overflow-hidden border-[3px] border-(--graphite-900) bg-(--graphite-900) ${shapeClasses(look?.shape ?? "round")}`}
+      style={bubbleFrame(look ?? DEFAULT_LOOK, window.devicePixelRatio)}
+      className="absolute overflow-hidden border-[3px] border-(--graphite-900) bg-(--graphite-900)"
     >
       {/* Miroir (scaleX(-1)) : le créateur se voit comme dans une glace, vidéo comprise. */}
       <video

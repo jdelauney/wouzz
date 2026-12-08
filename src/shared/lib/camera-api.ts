@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import type { CSSProperties } from "react";
 
 // Seul point de passage entre la page de la bulle caméra et le cœur Rust. Le cœur vérifie
 // lui-même que l'appel vient de la fenêtre « camera-bubble ».
@@ -83,8 +84,13 @@ export function openCameraSettings(): Promise<void> {
 /** La forme de la bulle : trois valeurs, comme `BubbleShape` côté Rust. */
 export type BubbleShape = "round" | "rounded_square" | "rectangle";
 
-/** Ce que la bulle doit montrer, décidé par les Réglages : sa forme et le nom de la caméra voulue (`null` : la caméra par défaut). */
-export type BubbleLook = { shape: BubbleShape; cameraName: string | null };
+/** Ce que la bulle doit montrer, décidé par les Réglages : sa forme, son ombre et le nom de la caméra voulue (`null` : la caméra par défaut). */
+export type BubbleLook = {
+  shape: BubbleShape;
+  /** Marge d'ombre autour de la bulle, en pixels physiques (0 : sans ombre). */
+  shadowMargin: number;
+  cameraName: string | null;
+};
 
 // Nom de l'événement envoyé par le cœur quand la forme ou la caméra change dans les Réglages.
 const BUBBLE_LOOK_EVENT = "bubble-look";
@@ -128,9 +134,27 @@ export function findCameraByName(
 }
 
 /**
- * Les coins de la page : ronds pour un disque ; pour le carré et le rectangle, un rayon de 22 % de la
- * hauteur (comme la découpe du cœur), le même sur les quatre coins. La page remplit la fenêtre : `vh`.
+ * Le cadre de la bulle dans la page. La fenêtre déborde de la bulle de la marge d'ombre (`shadowMargin`,
+ * en pixels physiques, donc divisée par l'échelle de l'écran) ; la bulle est le cadre intérieur. Ses
+ * coins sont ronds pour un disque ; pour le carré et le rectangle, un rayon de 22 % de la hauteur de la
+ * bulle (comme la découpe du cœur), le même sur les quatre coins. L'ombre est proportionnelle à la marge :
+ * elle y tient toujours, à toute échelle.
  */
-export function shapeClasses(shape: BubbleShape): string {
-  return shape === "round" ? "rounded-full" : "rounded-[22vh]";
+export function bubbleFrame(
+  look: BubbleLook,
+  pixelRatio: number,
+): CSSProperties {
+  const margin = look.shadowMargin / pixelRatio;
+  return {
+    "--marge-ombre": `${margin}px`,
+    inset: "var(--marge-ombre)",
+    borderRadius:
+      look.shape === "round"
+        ? "9999px"
+        : "calc((100vh - 2 * var(--marge-ombre)) * 0.22)",
+    boxShadow:
+      look.shadowMargin > 0
+        ? "0 calc(var(--marge-ombre) * 0.15) calc(var(--marge-ombre) * 0.5) rgb(0 0 0 / 0.5)"
+        : "none",
+  } as CSSProperties;
 }

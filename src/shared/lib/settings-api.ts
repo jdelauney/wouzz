@@ -87,8 +87,8 @@ export type AnnotationsAppearance = {
 /** La forme de la bulle caméra : trois valeurs, comme `BubbleShape` côté Rust. */
 export type BubbleShape = "round" | "rounded_square" | "rectangle";
 
-/** Les réglages de la rubrique « Bulle caméra » (la forme ; la caméra est gardée à part, par son nom). */
-export type CameraAppearance = { shape: BubbleShape };
+/** Les réglages de la rubrique « Bulle caméra » (la forme et l'ombre ; la caméra est gardée à part, par son nom). */
+export type CameraAppearance = { shape: BubbleShape; shadow: boolean };
 
 /** Tous les réglages d'apparence ; une rubrique de plus s'ajoute ici avec sa sous-structure. */
 export type Appearance = {
@@ -125,7 +125,8 @@ export type SettingId =
   | "annotations_color"
   | "annotations_thickness"
   | "annotations_shape"
-  | "camera_shape";
+  | "camera_shape"
+  | "camera_shadow";
 
 /** Les rubriques que « Rétablir » sait ramener (`Section` côté Rust). */
 export type SectionId =

@@ -76,6 +76,7 @@ export function CameraPane({
         isLoaded={choices.isLoaded}
         chosen={choices.chosen}
         shape={camera.shape}
+        shadow={camera.shadow}
         onChooseCamera={choices.choose}
         onChange={onChange}
         onCommit={onCommit}

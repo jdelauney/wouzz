@@ -92,6 +92,10 @@ const SETTING_WRITERS: Record<SettingId, SettingWriter> = {
     ...a,
     annotations: { ...a.annotations, shape: String(v) as AnnotationShape },
   }),
+  camera_shadow: (a, v) => ({
+    ...a,
+    camera: { ...a.camera, shadow: Number(v) === 1 },
+  }),
   camera_shape: (a, v) => ({
     ...a,
     camera: { ...a.camera, shape: String(v) as BubbleShape },

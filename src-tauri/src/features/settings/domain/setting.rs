@@ -41,6 +41,7 @@ pub enum Setting {
     AnnotationsThickness,
     AnnotationsShape,
     CameraShape,
+    CameraShadow,
 }
 
 /// La valeur reçue de la page : un nombre (curseur) ou le nom d'une pastille.
@@ -85,6 +86,7 @@ impl Setting {
             }
             Self::AnnotationsShape => appearance.annotations.shape = annotation_shape_from(value)?,
             Self::CameraShape => appearance.camera.shape = shape_from(value)?,
+            Self::CameraShadow => appearance.camera.shadow = switch_from(value)?,
             _ => self.apply_effect(appearance, value)?,
         }
         Ok(())
@@ -119,7 +121,8 @@ impl Setting {
             | Self::AnnotationsColor
             | Self::AnnotationsThickness
             | Self::AnnotationsShape
-            | Self::CameraShape => {}
+            | Self::CameraShape
+            | Self::CameraShadow => {}
         }
         Ok(())
     }
@@ -143,6 +146,15 @@ fn shape_from(value: &SettingValue) -> Result<BubbleShape, SettingRefused> {
     match value {
         SettingValue::Choice(id) => BubbleShape::from_id(id).ok_or(SettingRefused),
         SettingValue::Number(_) => Err(SettingRefused),
+    }
+}
+
+/// Un interrupteur : 0 (éteint) ou 1 (allumé), rien d'autre.
+fn switch_from(value: &SettingValue) -> Result<bool, SettingRefused> {
+    match value {
+        SettingValue::Number(0) => Ok(false),
+        SettingValue::Number(1) => Ok(true),
+        _ => Err(SettingRefused),
     }
 }
 
