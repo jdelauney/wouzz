@@ -1,8 +1,5 @@
 import type { TextProblemReason } from "@/shared/lib/captions-api";
-import {
-  captionProblemMessage,
-  MAX_LINES,
-} from "../containers/caption-text-check";
+import { captionProblemMessage, MAX_LINES } from "../caption-text-check";
 
 interface PhraseRowProps {
   /** Identifie la phrase (jamais sa position : elle change quand des phrases sont retirées). */

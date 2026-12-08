@@ -68,8 +68,9 @@ fn covers(origin: &EditedCaptions, opened: &EditedCaptions) -> bool {
 
 impl CaptionOriginStore for FileCaptionOriginStore {
     fn keep_once(&self, video: &Path, captions: &EditedCaptions) -> io::Result<()> {
-        // Une origine qui vaut pour cette vidéo reste ; une origine étrangère est remplacée.
-        if matches!(self.load(video, captions), OriginLoad::Kept(_)) {
+        // Seule une origine absente, ou lisible mais étrangère, est écrite. Une origine valable reste, et une
+        // origine illisible (verrou passager, fichier abîmé) reste intacte : elle ne doit pas perdre la vraie transcription.
+        if !matches!(self.load(video, captions), OriginLoad::Absent) {
             return Ok(());
         }
         let target = self.file_of(video);

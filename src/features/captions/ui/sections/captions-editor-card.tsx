@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 import type { TextProblemReason } from "@/shared/lib/captions-api";
 import { Button } from "@/shared/ui/button";
+import { MAX_LINE_CHARS } from "../caption-text-check";
 import { PhraseRow } from "../composites/phrase-row";
-import { MAX_LINE_CHARS } from "../containers/caption-text-check";
 import "@/features/recording/ui/recording.css";
 
 /** Une phrase de la liste, prête à afficher. */

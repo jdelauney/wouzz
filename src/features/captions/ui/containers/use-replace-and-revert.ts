@@ -6,7 +6,7 @@ import {
   replaceInCaptions,
   revertCaptionsToOrigin,
 } from "@/shared/lib/captions-api";
-import { MAX_LINE_CHARS } from "./caption-text-check";
+import { MAX_LINE_CHARS } from "../caption-text-check";
 import type { EditorRows } from "./use-editor-rows";
 
 const REPLACE_FAILED =

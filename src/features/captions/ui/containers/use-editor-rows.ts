@@ -13,7 +13,7 @@ import {
   type PhraseProblem,
   type TextProblemReason,
 } from "@/shared/lib/captions-api";
-import { checkCaptionText } from "./caption-text-check";
+import { checkCaptionText } from "../caption-text-check";
 
 /** Une phrase en cours de correction : le texte enregistré, et celui que le créateur est en train de saisir. */
 export interface EditorRow {

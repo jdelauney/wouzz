@@ -64,7 +64,7 @@ Motifs : liste éditable en place ; boîte de confirmation de fermeture ; cherch
 
 #### Transcription de départ
 
-**Stockée** : `%LOCALAPPDATA%\Wouzz\captions-origin\<empreinte du chemin>.srt`, écrite seulement si elle n'existe pas ; suit le renommage de la vidéo (US-006)
+**Stockée** : `%LOCALAPPDATA%\Wouzz\captions-origin\<empreinte du chemin>.srt`, écrite si aucune origine valable (couvrant les heures du `.srt` ouvert) n'existe, jamais par-dessus une origine illisible ; suit le renommage de la vidéo (US-006), une origine orpheline sous le nouveau nom étant remplacée ou supprimée
 
 **Contrôle d'accès vérifié** : sans objet (PC du créateur) ; l'éditeur ne reçoit que le chemin de la vidéo de sa fenêtre de fin, jamais un chemin venu de la page
 
@@ -153,6 +153,7 @@ Classes et patrons de conception : `EditedCaptions` (agrégat : phrases et règl
 ## Questions en attente
 
 - [ ] Q1 · T70 · Tauri 2.13 ne sait pas retirer un fichier de la liste des fichiers lisibles par le lecteur : une vidéo ouverte dans l'éditeur reste lisible par les fenêtres de Wouzz jusqu'à leur fermeture (le plan disait « refermée à la fermeture de l'éditeur ») · Options : garder ainsi (la vidéo reste relisable en rouvrant l'éditeur) / l'interdire définitivement à la fermeture (rouvrir l'éditeur sur la même vidéo ne permet plus de la lire jusqu'au redémarrage de Wouzz) · Recommandé : garder ainsi
+- [ ] Q2 · audit de fin · `serde_json` 1.0.154 a trois failles connues (lecture de JSON malformé, exposition faible : seuls les fichiers de Wouzz et ses propres pages sont lus) ; la corriger télécharge une version plus récente de cette bibliothèque déjà utilisée (`cargo update -p serde_json`, ≥ 1.0.157) · Options : mettre à jour maintenant, avant l'installeur / plus tard · Recommandé : mettre à jour maintenant
 
 ## Points d'attention
 
