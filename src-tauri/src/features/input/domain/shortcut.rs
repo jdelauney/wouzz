@@ -9,6 +9,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 use super::reserved_shortcuts::is_reserved;
 
 pub use super::held_shortcut::HeldShortcut;
+pub use super::shortcut_action::ShortcutAction;
 
 const KEY_0: u32 = 0x30;
 const KEY_9: u32 = 0x39;
@@ -18,49 +19,6 @@ const KEY_F1: u32 = 0x70;
 const KEY_F5: u32 = 0x74;
 const KEY_F12: u32 = 0x7B;
 const KEY_F24: u32 = 0x87;
-
-/// Les actions de Wouzz qui ont un raccourci. Une énumération fermée et extensible : une action de plus
-/// (US-031) s'ajoute ici, dans `ALL`, et à son point d'appel.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum ShortcutAction {
-    Record,
-    Spotlight,
-    Zoom,
-    Annotate,
-}
-
-impl ShortcutAction {
-    /// Toutes les actions, dans l'ordre de la liste des Réglages.
-    pub const ALL: [Self; 4] = [Self::Record, Self::Spotlight, Self::Zoom, Self::Annotate];
-
-    /// Le nom de l'action dans les Réglages.
-    pub fn title(self) -> &'static str {
-        match self {
-            Self::Record => "Enregistrer ou arrêter",
-            Self::Spotlight => "Projecteur",
-            Self::Zoom => "Zoom en direct",
-            Self::Annotate => "Annoter (maintenir)",
-        }
-    }
-
-    /// Le raccourci d'origine, celui des specs des actions (US-004, 008, 009, 010).
-    pub fn origin(self) -> Shortcut {
-        let key = match self {
-            Self::Record => 0x52,    // R
-            Self::Spotlight => 0x53, // S
-            Self::Zoom => 0x47,      // G
-            Self::Annotate => 0x44,  // D
-        };
-        Shortcut {
-            ctrl: true,
-            alt: false,
-            shift: true,
-            win: false,
-            key,
-        }
-    }
-}
 
 /// Pourquoi un raccourci est refusé. Le message est en clair, sans détail technique.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

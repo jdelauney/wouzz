@@ -9,6 +9,7 @@ use std::sync::atomic::{AtomicI32, Ordering};
 use tauri::{AppHandle, Manager, Monitor, PhysicalPosition, PhysicalSize, WebviewWindow};
 
 use crate::features::camera::bubble_tracking::BubbleSpot;
+use crate::features::camera::domain::bubble_corner::{BubbleCorner, corner_place};
 use crate::features::camera::domain::bubble_placement::{BubblePlace, WorkArea, keep_inside};
 use crate::features::camera::domain::bubble_shape::BubbleShape;
 use crate::features::camera::infrastructure::bubble_look::current_look;
@@ -85,15 +86,45 @@ impl BubbleFrame {
         shape: BubbleShape,
         margin: i32,
     ) -> BubblePlace {
-        let center_x = f64::from(place.x) + f64::from(shape.width_for(place.diameter)) / 2.0;
-        let center_y = f64::from(place.y) + f64::from(place.diameter) / 2.0;
-        let monitor = match self.app.monitor_from_point(center_x, center_y) {
-            Ok(Some(monitor)) => Some(monitor),
-            _ => self.app.primary_monitor().ok().flatten(),
-        };
-        monitor.map_or(place, |monitor| {
+        self.monitor_of(place, shape).map_or(place, |monitor| {
             keep_inside(place, shape, screen_area_of(&monitor), margin)
         })
+    }
+
+    /// L'écran qui porte le centre de la bulle, sinon l'écran principal.
+    fn monitor_of(&self, place: BubblePlace, shape: BubbleShape) -> Option<Monitor> {
+        let center_x = f64::from(place.x) + f64::from(shape.width_for(place.diameter)) / 2.0;
+        let center_y = f64::from(place.y) + f64::from(place.diameter) / 2.0;
+        match self.app.monitor_from_point(center_x, center_y) {
+            Ok(Some(monitor)) => Some(monitor),
+            _ => self.app.primary_monitor().ok().flatten(),
+        }
+    }
+
+    /// Envoie la bulle ouverte dans ce coin de la zone de travail de son écran (hors barre des tâches),
+    /// ombre comprise ; même taille, même forme. Rend la nouvelle place, que l'appelant garde. Sans bulle
+    /// ouverte, ne fait rien.
+    pub(super) fn move_to_corner(
+        &self,
+        corner: BubbleCorner,
+        spot: &BubbleSpot,
+    ) -> Result<Option<BubblePlace>, String> {
+        let Some(window) = self.app.get_webview_window(CAMERA_BUBBLE_LABEL) else {
+            return Ok(None);
+        };
+        let place = self
+            .read_place(&window)
+            .ok_or("place de la bulle caméra illisible")?;
+        let look = current_look(&self.app);
+        let (shape, margin) = (look.shape, look.shadow_margin);
+        let monitor = self
+            .monitor_of(place, shape)
+            .ok_or("aucun écran trouvé pour la bulle caméra")?;
+        let area = work_area_of(&monitor);
+        let next = corner_place(corner, shape, place.diameter, area, margin);
+        self.shape_and_place(&window, next, shape, margin)?;
+        spot.set(Some(next), shape.width_for(next.diameter));
+        Ok(Some(next))
     }
 
     /// Remet la bulle à sa taille voulue après un changement d'échelle d'écran, puis refait la découpe.

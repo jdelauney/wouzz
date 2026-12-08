@@ -4,7 +4,15 @@ import { invoke } from "@tauri-apps/api/core";
 // Même passage que `settings-api.ts`, pour garder chaque fichier sous les 300 lignes.
 
 /** Les actions de Wouzz qui ont un raccourci (`ShortcutAction` côté Rust). */
-export type ShortcutActionId = "record" | "spotlight" | "zoom" | "annotate";
+export type ShortcutActionId =
+  | "record"
+  | "spotlight"
+  | "zoom"
+  | "annotate"
+  | "bubble_top_left"
+  | "bubble_top_right"
+  | "bubble_bottom_left"
+  | "bubble_bottom_right";
 
 /** Une ligne de la rubrique « Raccourcis » : l'action, son nom, son raccourci écrit en clair (« Ctrl + Maj + G »). */
 export type ShortcutRow = {

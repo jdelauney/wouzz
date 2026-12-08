@@ -20,36 +20,24 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use crate::features::camera::bubble_tracking::BubbleSpot;
+use crate::features::camera::domain::bubble_corner::BubbleCorner;
 use crate::features::camera::domain::bubble_placement::{
     BubblePlace, DEFAULT_DIAMETER, WorkArea, initial_place, reshaped, resized_around_center,
     wheel_diameter,
 };
 use crate::features::camera::domain::bubble_shape::BubbleShape;
+use crate::features::camera::infrastructure::bubble_builder::build_hidden;
 use crate::features::camera::infrastructure::bubble_frame::{
     BubbleFrame, screen_area_of, work_area_of,
 };
 use crate::features::camera::infrastructure::bubble_look::current_look;
 use crate::features::camera::infrastructure::debouncer::Debouncer;
 use crate::features::settings::SettingsService;
-use tauri::{
-    AppHandle, Emitter, Manager, Monitor, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
-    WindowEvent,
-};
+use tauri::{AppHandle, Emitter, Manager, Monitor, WebviewWindow, WindowEvent};
 
 pub const CAMERA_BUBBLE_LABEL: &str = "camera-bubble";
 /// Événement reçu par la page de la bulle quand la forme ou la caméra change (charge : `BubbleLook`).
 pub const EVENT_BUBBLE_LOOK: &str = "bubble-look";
-
-/// Sous-dossier des données locales de l'app réservé à la WebView2 de la bulle.
-const DATA_FOLDER: &str = "camera-bubble-webview";
-
-/// Les arguments par défaut de Tauri (écrasés dès qu'on en donne) plus l'acceptation d'office de
-/// la caméra, pour que WebView2 n'affiche pas sa demande dans la bulle (elle serait dans la vidéo) :
-/// `use-fake-ui-for-media-stream` (documenté par Microsoft) et `auto-accept-camera-and-microphone-capture`
-/// (celui que Microsoft recommande ; il accepte aussi le micro, jamais demandé : `audio: false`).
-/// Le choix entre les deux se confirmera au test sur le PC.
-const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection \
-     --use-fake-ui-for-media-stream --auto-accept-camera-and-microphone-capture";
 
 /// Silence qui marque la fin d'un glisser ou d'une série de crans de molette.
 const SAVE_DELAY: Duration = Duration::from_millis(600);
@@ -109,7 +97,7 @@ impl BubbleWindow {
         let place = self
             .frame
             .fitted(self.starting_place(shape)?, shape, margin);
-        let window = self.build_hidden()?;
+        let window = build_hidden(&self.app)?;
         if let Err(reason) = self.frame.shape_and_place(&window, place, shape, margin) {
             let _ = window.destroy();
             return Err(reason);
@@ -121,7 +109,7 @@ impl BubbleWindow {
         self.diameter.store(place.diameter, Ordering::SeqCst);
         self.spot.set(Some(place), shape.width_for(place.diameter));
         self.listen(&window);
-        // Montrée tout de suite : la page charge sur un fond sombre, puis l'image arrive.
+        // Montrée tout de suite : la page reste transparente jusqu'à la forme reçue, puis l'image arrive.
         window
             .show()
             .map_err(|error| format!("affichage de la bulle caméra : {error}"))
@@ -178,6 +166,15 @@ impl BubbleWindow {
         Ok(())
     }
 
+    /// Un raccourci de coin : la bulle va dans ce coin de la zone de travail de son écran, ombre comprise, et
+    /// sa place est gardée comme après un glisser. Sans bulle ouverte, ne fait rien. Hors du fil principal.
+    pub fn place_in_corner(&self, corner: BubbleCorner) -> Result<(), String> {
+        if self.frame.move_to_corner(corner, &self.spot)?.is_some() {
+            self.saver.touch();
+        }
+        Ok(())
+    }
+
     /// La forme ou la caméra a changé dans les Réglages : la fenêtre prend aussitôt sa nouvelle taille et
     /// sa découpe, autour du même centre et ramenée dans l'écran, et la page est prévenue (elle redessine
     /// ses coins et rouvre la caméra voulue). Sans bulle ouverte, ne fait rien : la bulle lira les
@@ -229,36 +226,6 @@ impl BubbleWindow {
             .try_state::<SettingsService>()
             .and_then(|settings| settings.camera_bubble());
         Ok(initial_place(saved, shape, &screens, default_area))
-    }
-
-    fn build_hidden(&self) -> Result<WebviewWindow, String> {
-        let data_directory = self
-            .app
-            .path()
-            .app_local_data_dir()
-            .map_err(|error| format!("dossier de données de la bulle caméra : {error}"))?
-            .join(DATA_FOLDER);
-        WebviewWindowBuilder::new(
-            &self.app,
-            CAMERA_BUBBLE_LABEL,
-            WebviewUrl::App("index.html".into()),
-        )
-        .title("Wouzz")
-        .inner_size(f64::from(DEFAULT_DIAMETER), f64::from(DEFAULT_DIAMETER))
-        .decorations(false)
-        .transparent(true)
-        .shadow(false)
-        .resizable(false)
-        .always_on_top(true)
-        .skip_taskbar(true)
-        // Ni focus à la création ni au clic : la bulle ne vole pas les touches du créateur.
-        .focused(false)
-        .focusable(false)
-        .visible(false)
-        .data_directory(data_directory)
-        .additional_browser_args(BROWSER_ARGS)
-        .build()
-        .map_err(|error| format!("création de la bulle caméra : {error}"))
     }
 
     /// L'écran qui porte le curseur, sinon l'écran principal.

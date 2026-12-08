@@ -31,7 +31,7 @@ pub fn shadow_margin(has_shadow: bool) -> i32 {
 }
 
 /// Distance entre la bulle et les bords de la zone de travail.
-const EDGE_MARGIN: i32 = 24;
+pub const EDGE_MARGIN: i32 = 24;
 
 /// Un rectangle de bureau : la zone de travail d'un écran (hors barre des tâches) ou l'écran
 /// entier. Coin haut gauche et taille.

@@ -113,7 +113,7 @@ Classes et patrons de conception : `BubbleCorner` (énumération) · `BubblePlac
 
 > US terminée quand : Ctrl + Maj + 1 à 4 placent la bulle dans un coin de son écran ; Ctrl + Maj + 0 met la webcam en plein écran, à l'écran et dans la vidéo, et un coin la ramène ; bulle masquée, rien ; le plein écran n'est jamais gardé ; les cinq raccourcis sont réglables.
 
-- [ ] **T67 – Placer la bulle dans un coin par Ctrl + Maj + 1 à 4** · US-032
+- [x] **T67 – Placer la bulle dans un coin par Ctrl + Maj + 1 à 4** · US-032
   - Objectif : Ctrl + Maj + 1 à 4 placent la bulle (1 en haut à gauche, 2 en haut à droite, 3 en bas à gauche, 4 en bas à droite) sur l'écran où elle se trouve, dans la zone de travail, ombre comprise ; la place est gardée ; bulle masquée, rien ; les quatre raccourcis apparaissent dans la rubrique « Raccourcis » et sont réglables
   - Dépend de : T61, T66
   - Fichiers : à modifier : `src-tauri/src/features/camera/domain/bubble_placement.rs`, `src-tauri/src/features/camera/mod.rs`, `src-tauri/src/features/camera/infrastructure/bubble_window.rs`, `src-tauri/src/features/input/domain/shortcut.rs`, `src/features/settings/ui/sections/shortcuts-section.tsx`, `src-tauri/tests/bubble_shape.rs`
@@ -146,3 +146,4 @@ Classes et patrons de conception : `BubbleCorner` (énumération) · `BubblePlac
 | Date | Tâche | Commit | Remarque (écart, limite connue, idée pour plus tard) |
 |---|---|---|---|
 | 2026-12-07 | — | — | plan validé ; avertissements gardés : T67 (6 fichiers), T68 (5) |
+| 2026-12-08 | T67 | feat(T67): place la bulle dans un coin par Ctrl + Maj + 1 à 4 | mode autonome · test reporté · rythme rapide · relecture de l'US à la fin ; écarts : créés `shortcut_action.rs` (sorti de `shortcut.rs`), `bubble_corner.rs` (domaine), `bubble_builder.rs` (sorti de `bubble_window.rs`), `tests/bubble_corner.rs` (au lieu de `bubble_shape.rs`) ; `shortcuts-section.tsx` inchangé (lignes envoyées par le cœur) ; modifiés en plus `bubble_rules.rs`, `bubble_frame.rs`, `startup.rs`, `notice.rs`, `shortcuts-api.ts` ; quatre actions ajoutées à la fin de `ALL` (identifiants Win32 inchangés) ; pas de conflit avec les chiffres de forme d'US-030 hors maintien ; choix à confirmer : 24 px du bord (ou la marge d'ombre si plus grande), raccourci ignoré pendant l'ouverture ou la fermeture de la bulle ; limites : un raccourci personnalisé existant sur Ctrl + Maj + 1 à 4 revient à son origine, deux coins pressés presque ensemble : le dernier gagne, rien vu à l'écran ; tests : bubble_corner 5, bubble_shape 7, shortcuts 12, shortcut_conflicts 6, lib 313, vitest 144 |

@@ -10,7 +10,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use crate::features::overlay::{Effect, EffectsState};
-use domain::bubble_rules::is_bubble_shown;
+use domain::bubble_corner::BubbleCorner;
+use domain::bubble_rules::{accepts_corner_shortcut, is_bubble_shown};
 use domain::camera_problem::CameraProblem;
 use infrastructure::bubble_window::BubbleWindow;
 use infrastructure::camera_warning_window::CameraWarningWindow;
@@ -18,6 +19,7 @@ use infrastructure::camera_warning_window::CameraWarningWindow;
 pub mod bubble_tracking;
 
 pub mod domain {
+    pub mod bubble_corner;
     pub mod bubble_placement;
     pub mod bubble_rules;
     pub mod bubble_shape;
@@ -26,6 +28,7 @@ pub mod domain {
 }
 
 pub mod infrastructure {
+    mod bubble_builder;
     pub mod bubble_commands;
     pub mod bubble_frame;
     pub mod bubble_look;
@@ -175,6 +178,17 @@ impl CameraBubble {
     /// La forme ou la caméra a changé dans les Réglages : la bulle ouverte suit (voir `BubbleWindow::apply_look`).
     pub fn apply_look(&self) -> Result<(), String> {
         self.window.apply_look()
+    }
+
+    /// Un raccourci de coin (US-032). Bulle masquée (interrupteur coupé ou effets coupés) ou en cours
+    /// d'ouverture ou de fermeture : rien. Lu sans le verrou de l'état (`is_busy`, atomique) : une ouverture
+    /// qui tient le verrou ne fait pas attendre le fil du raccourci. Hors du fil principal.
+    pub fn place_in_corner(&self, corner: BubbleCorner) -> Result<(), String> {
+        let is_shown = is_bubble_shown(self.is_switch_on(), self.effects.is_active());
+        if !accepts_corner_shortcut(is_shown, self.is_busy()) {
+            return Ok(());
+        }
+        self.window.place_in_corner(corner)
     }
 
     /// Un cran de molette sur la bulle. Sans bulle active, ne fait rien.

@@ -121,6 +121,12 @@ fn taken_consequence(action: ShortcutAction) -> &'static str {
         ShortcutAction::Spotlight => "Vous ne pourrez pas allumer le projecteur au clavier.",
         ShortcutAction::Annotate => "Vous ne pourrez pas dessiner à l'écran au clavier.",
         ShortcutAction::Zoom => "Vous ne pourrez pas zoomer au clavier.",
+        ShortcutAction::BubbleTopLeft
+        | ShortcutAction::BubbleTopRight
+        | ShortcutAction::BubbleBottomLeft
+        | ShortcutAction::BubbleBottomRight => {
+            "Vous ne pourrez pas placer la bulle caméra dans ce coin au clavier."
+        }
     }
 }
 

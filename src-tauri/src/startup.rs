@@ -2,6 +2,8 @@
 // l'icône et du raccourci. Un échec n'arrête jamais Wouzz : chaque fonction le dit dans le journal
 // et rend `false`, l'icône prévient ensuite le créateur (`StartupStatus`).
 
+use crate::features::camera::CameraBubble;
+use crate::features::camera::domain::bubble_corner::BubbleCorner;
 use crate::features::input::domain::field_state::SharedFieldState;
 use crate::features::input::domain::shortcut::ShortcutAction;
 use crate::features::input::domain::typing_option::TypingOption;
@@ -194,7 +196,25 @@ fn run_action(app: &tauri::AppHandle, action: ShortcutAction) {
         ShortcutAction::Spotlight => toggle_spotlight(app),
         ShortcutAction::Annotate => request_drawing(app),
         ShortcutAction::Zoom => toggle_zoom(app),
+        ShortcutAction::BubbleTopLeft => place_bubble(app, BubbleCorner::TopLeft),
+        ShortcutAction::BubbleTopRight => place_bubble(app, BubbleCorner::TopRight),
+        ShortcutAction::BubbleBottomLeft => place_bubble(app, BubbleCorner::BottomLeft),
+        ShortcutAction::BubbleBottomRight => place_bubble(app, BubbleCorner::BottomRight),
     }
+}
+
+/// Envoie la bulle caméra dans un coin de son écran. Le placement parle à la fenêtre (le fil principal
+/// répond) : il part sur un fil à part, pour ne bloquer ni le fil des raccourcis ni le fil principal.
+fn place_bubble(app: &tauri::AppHandle, corner: BubbleCorner) {
+    let app = app.clone();
+    std::thread::spawn(move || {
+        let Some(camera) = app.try_state::<CameraBubble>() else {
+            return;
+        };
+        if let Err(reason) = camera.place_in_corner(corner) {
+            eprintln!("bulle caméra : {reason}");
+        }
+    });
 }
 
 /// Change l'interrupteur « Projecteur » (le même que celui du panneau), puis prévient le panneau.

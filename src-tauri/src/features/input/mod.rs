@@ -14,6 +14,7 @@ pub mod domain {
     pub mod key_display_rules;
     pub mod reserved_shortcuts;
     pub mod shortcut;
+    pub mod shortcut_action;
     pub mod typing_option;
 }
 
