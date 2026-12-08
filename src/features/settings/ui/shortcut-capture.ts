@@ -1,4 +1,4 @@
-import type { ShortcutKeys } from "@/shared/lib/settings-api";
+import type { ShortcutKeys } from "@/shared/lib/shortcuts-api";
 
 // Ce que la page tire d'une touche pressée pendant « Pressez votre raccourci… » : seulement les
 // modificateurs et le code de touche virtuel. Le cœur valide la combinaison (liste blanche) : la page ne

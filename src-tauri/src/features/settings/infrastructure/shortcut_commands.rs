@@ -19,11 +19,10 @@ use crate::features::input::infrastructure::hotkey::{ApplyError, GlobalHotkeys};
 use crate::features::overlay::AnnotationsState;
 use crate::features::recording::RecordingService;
 use crate::features::settings::SettingsService;
+use crate::features::tray::refresh_base_tooltip;
 
 const NOT_ALLOWED: &str = "Réglage refusé.";
 const UNAVAILABLE: &str = "Les raccourcis ne sont pas disponibles pour le moment. Relancez Wouzz.";
-const TAKEN_ELSEWHERE: &str =
-    "Ce raccourci est déjà pris par une autre application. L'ancien est gardé.";
 const NOT_SET: &str = "Wouzz n'a pas pu poser ce raccourci. L'ancien est gardé.";
 const SAVE_FAILED: &str = "Wouzz n'a pas pu garder ce raccourci. L'ancien est gardé.";
 
@@ -145,8 +144,8 @@ fn assign(
         hotkeys.resume();
         error.message()
     })?;
-    hotkeys.apply(next.clone()).map_err(|error| match error {
-        ApplyError::Refused(_) => TAKEN_ELSEWHERE.to_string(),
+    let posed = hotkeys.apply(next.clone()).map_err(|error| match error {
+        ApplyError::Refused(refused) => taken_elsewhere(refused, &next),
         ApplyError::Unreachable => NOT_SET.to_string(),
     })?;
     if let Err(error) = settings.save_shortcuts(next.clone()) {
@@ -155,10 +154,21 @@ fn assign(
         let _ = hotkeys.apply(current);
         return Err(SAVE_FAILED.to_string());
     }
+    // L'infobulle de l'icône suit le raccourci de l'enregistrement, posé ou non maintenant.
+    refresh_base_tooltip(app, &next, &posed);
     if let Some(annotations) = app.try_state::<AnnotationsState>() {
         annotations.set_hold_shortcut(next.get(ShortcutAction::Annotate));
     }
     Ok(rows_of(&next))
+}
+
+/// Le refus de Windows nomme l'action refusée et le raccourci qu'elle devait avoir, en clair.
+fn taken_elsewhere(action: ShortcutAction, next: &ShortcutMap) -> String {
+    format!(
+        "Le raccourci de « {} » ({}) est déjà pris par une autre application. L'ancien est gardé.",
+        action.title(),
+        next.get(action).label()
+    )
 }
 
 /// Repose les raccourcis retirés par une capture ; sans effet s'ils sont en place.

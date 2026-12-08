@@ -19,7 +19,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 
 use super::hook_thread::thread_id_with_queue;
-use super::hotkey_table::{Command, Table, action_of, register_all, unregister_all};
+use super::hotkey_table::{Command, Table, action_of, posed_of, register_all, unregister_all};
 use crate::features::input::domain::shortcut::{ShortcutAction, ShortcutMap};
 
 /// Message de réveil : une commande attend dans la boîte aux lettres.
@@ -105,15 +105,15 @@ impl GlobalHotkeys {
     }
 
     /// Pose cette table à la place de l'actuelle. Si Windows en refuse un raccourci, l'ancienne table
-    /// est reposée et l'action fautive est nommée. Attend la réponse du fil : à ne pas appeler depuis
-    /// le fil principal.
-    pub fn apply(&self, table: ShortcutMap) -> Result<(), ApplyError> {
+    /// est reposée et l'action fautive est nommée. Rend les actions posées dans Windows. Attend la
+    /// réponse du fil : à ne pas appeler depuis le fil principal.
+    pub fn apply(&self, table: ShortcutMap) -> Result<Vec<ShortcutAction>, ApplyError> {
         let (reply, answer) = mpsc::channel();
         if !self.send(Command::Apply(table, reply)) {
             return Err(ApplyError::Unreachable);
         }
         match answer.recv_timeout(REPLY_LIMIT) {
-            Ok(Ok(())) => Ok(()),
+            Ok(Ok(posed)) => Ok(posed),
             Ok(Err(action)) => Err(ApplyError::Refused(action)),
             Err(_) => Err(ApplyError::Unreachable),
         }
@@ -166,11 +166,12 @@ fn run(
 ) {
     // La file de messages doit exister avant la pose : `WM_HOTKEY` y sera posté.
     let thread_id = thread_id_with_queue();
-    let status = HotkeyStatus {
-        results: register_all(&table),
-    };
+    let results = register_all(&table);
+    // Les actions posées au lancement : la table les garde pour refuser un changement qui les touche.
+    let posed = posed_of(&results);
+    let status = HotkeyStatus { results };
     let _ = ready.send(Ready { thread_id, status });
-    let mut state = Table::new(table);
+    let mut state = Table::new(table, posed);
     listen(&mut state, inbox, on_action);
     state.end_capture();
     unregister_all();

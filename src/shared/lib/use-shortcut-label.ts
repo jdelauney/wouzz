@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import {
   fetchShortcutLabel,
   type ShortcutActionId,
-} from "@/shared/lib/settings-api";
+} from "@/shared/lib/shortcuts-api";
 
 /**
  * Le raccourci en vigueur d'une action, écrit en clair. Tant que le cœur n'a pas répondu (ou s'il ne

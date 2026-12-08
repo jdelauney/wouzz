@@ -19,7 +19,7 @@ import {
   type ShortcutActionId,
   type ShortcutKeys,
   type ShortcutRow,
-} from "@/shared/lib/settings-api";
+} from "@/shared/lib/shortcuts-api";
 
 const READ_FAILED = "Les raccourcis n'ont pas pu être lus.";
 const REFUSED = "Le raccourci n'a pas pu être attribué.";
@@ -32,6 +32,9 @@ function messageOf(error: unknown): string {
 function logFailure(what: string) {
   return (error: unknown) => console.error(`réglages : ${what}`, error);
 }
+
+type RowsSetter = (rows: ShortcutRow[]) => void;
+type ProblemSetter = (problem: ShortcutProblem | null) => void;
 
 /** Lit la liste à l'ouverture. */
 function useShortcutRows() {
@@ -80,20 +83,50 @@ function useCaptureKeys(
   }, [isCapturing, onKeys, onStop]);
 }
 
-function useShortcutCapture(setRows: (rows: ShortcutRow[]) => void) {
+/** Attribue le raccourci pressé : rend la liste à jour, ou montre le refus du cœur (l'ancien reste). */
+function attributeShortcut(
+  action: ShortcutActionId,
+  keys: ShortcutKeys,
+  setRows: RowsSetter,
+  setProblem: ProblemSetter,
+) {
+  assignShortcut(action, keys)
+    .then((fresh) => {
+      setProblem(null);
+      setRows(fresh);
+    })
+    .catch((error: unknown) => {
+      console.error("réglages : raccourci refusé", error);
+      setProblem({ action, message: messageOf(error) });
+    });
+}
+
+/** « Rétablir » : ramène le raccourci d'origine, ou montre le refus du cœur (le raccourci actuel reste). */
+function restoreDefault(
+  action: ShortcutActionId,
+  setRows: RowsSetter,
+  setProblem: ProblemSetter,
+) {
+  setProblem(null);
+  restoreShortcut(action)
+    .then(setRows)
+    .catch((error: unknown) => {
+      console.error("réglages : raccourci non rétabli", error);
+      setProblem({ action, message: messageOf(error) });
+    });
+}
+
+/** Capture d'un raccourci : début, fin (Échap, perte du focus, changement de rubrique) et attribution. Le cœur repose les raccourcis après chaque attribution. */
+function useShortcutCapture(setRows: RowsSetter, setProblem: ProblemSetter) {
   const [capturing, setCapturing] = useState<ShortcutActionId | null>(null);
-  const [problem, setProblem] = useState<ShortcutProblem | null>(null);
-  // La capture en cours, lisible par le nettoyage de fin de vie (changement de rubrique).
   const current = useRef<ShortcutActionId | null>(null);
   current.current = capturing;
-
   const stop = () => {
     if (current.current === null) return;
     current.current = null;
     setCapturing(null);
     endShortcutCapture().catch(logFailure("reprise des raccourcis impossible"));
   };
-
   const start = (action: ShortcutActionId) => {
     setProblem(null);
     beginShortcutCapture()
@@ -102,45 +135,23 @@ function useShortcutCapture(setRows: (rows: ShortcutRow[]) => void) {
         setProblem({ action, message: messageOf(error) }),
       );
   };
-
   const assign = (keys: ShortcutKeys) => {
     const action = current.current;
     if (action === null) return;
-    // Le cœur repose les raccourcis dans tous les cas (attribué ou refusé) : la capture est finie.
     current.current = null;
     setCapturing(null);
-    assignShortcut(action, keys)
-      .then((fresh) => {
-        setProblem(null);
-        setRows(fresh);
-      })
-      .catch((error: unknown) => {
-        console.error("réglages : raccourci refusé", error);
-        setProblem({ action, message: messageOf(error) });
-      });
+    attributeShortcut(action, keys, setRows, setProblem);
   };
-
-  const restore = (action: ShortcutActionId) => {
-    setProblem(null);
-    restoreShortcut(action)
-      .then(setRows)
-      .catch((error: unknown) => {
-        console.error("réglages : raccourci non rétabli", error);
-        setProblem({ action, message: messageOf(error) });
-      });
-  };
-
-  // Quitter la rubrique en pleine capture : les raccourcis reviennent.
   // biome-ignore lint/correctness/useExhaustiveDependencies: nettoyage de fin de vie seulement.
   useEffect(() => stop, []);
-
   useCaptureKeys(capturing !== null, assign, stop);
-  return { capturing, problem, start, restore };
+  return { capturing, start };
 }
 
 export function ShortcutsPane() {
   const { rows, setRows, readProblem } = useShortcutRows();
-  const capture = useShortcutCapture(setRows);
+  const [problem, setProblem] = useState<ShortcutProblem | null>(null);
+  const capture = useShortcutCapture(setRows, setProblem);
   if (rows === null) {
     return readProblem === null ? null : (
       <p role="alert" className="text-sm text-(--erreur)">
@@ -152,9 +163,9 @@ export function ShortcutsPane() {
     <ShortcutsSection
       rows={rows}
       capturing={capture.capturing}
-      problem={capture.problem}
+      problem={problem}
       onStart={capture.start}
-      onRestore={capture.restore}
+      onRestore={(action) => restoreDefault(action, setRows, setProblem)}
     />
   );
 }

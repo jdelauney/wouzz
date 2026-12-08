@@ -1,5 +1,4 @@
 import { formatChrono } from "@/shared/lib/format-chrono";
-import { useShortcutLabel } from "@/shared/lib/use-shortcut-label";
 import { cn } from "@/shared/lib/utils";
 import { PillButton } from "../elements/pill-button";
 import "../recording.css";
@@ -7,8 +6,6 @@ import "../recording.css";
 const MIC_LABEL_ACTIVE = "Micro actif";
 const MIC_LABEL_MUTED = "Sans voix";
 const SYSTEM_SOUND_LABEL = "Son du PC enregistré";
-/** Avant la réponse du cœur : le raccourci d'origine de « Enregistrer ou arrêter ». */
-const RECORD_SHORTCUT_ORIGIN = "Ctrl + Maj + R";
 
 interface RecordingPillProps {
   elapsedSeconds: number;
@@ -19,6 +16,8 @@ interface RecordingPillProps {
   /** L'enregistrement est-il en pause ? Voyant ambre fixe, « PAUSE », chrono figé par l'appelant. */
   isPaused: boolean;
   isStopping: boolean;
+  /** Le raccourci réglé dans « Raccourcis » pour arrêter, écrit en clair (lu par le container). */
+  stopShortcut: string;
   onPause: () => void;
   onResume: () => void;
   onStop: () => void;
@@ -34,13 +33,12 @@ export function RecordingPill({
   hasSystemSound = false,
   isPaused,
   isStopping,
+  stopShortcut,
   onPause,
   onResume,
   onStop,
 }: RecordingPillProps) {
   const micLabel = hasVoice ? MIC_LABEL_ACTIVE : MIC_LABEL_MUTED;
-  // Le raccourci réglé dans « Raccourcis », pas celui d'origine.
-  const stopShortcut = useShortcutLabel("record", RECORD_SHORTCUT_ORIGIN);
   return (
     <div
       role="toolbar"

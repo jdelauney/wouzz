@@ -5,10 +5,12 @@ import { STEP_INTRO_ID, STEP_TITLE_ID } from "../step-ids";
 interface MicStepProps {
   /** Le bloc du micro (nom, jauge, états), posé entre le titre et le rappel ; vide tant qu'il n'existe pas. */
   children?: ReactNode;
+  /** Le raccourci d'enregistrement en vigueur, pour le rappel. */
+  recordShortcut: string;
 }
 
 // Étape 2 : le micro, puis le rappel de démarrage sous un filet.
-export function MicStep({ children }: MicStepProps) {
+export function MicStep({ children, recordShortcut }: MicStepProps) {
   return (
     <>
       <h1
@@ -27,7 +29,7 @@ export function MicStep({ children }: MicStepProps) {
       <div data-slot="mic-check" className="empty:hidden">
         {children}
       </div>
-      <StartReminder />
+      <StartReminder recordShortcut={recordShortcut} />
     </>
   );
 }

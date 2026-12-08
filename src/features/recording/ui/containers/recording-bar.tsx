@@ -10,9 +10,12 @@ import {
   requestResumeRecording,
   requestStopRecording,
 } from "@/shared/lib/recording-api";
+import { useShortcutLabel } from "@/shared/lib/use-shortcut-label";
 import { RecordingPill } from "../composites/recording-pill";
 
 const TICK_MILLISECONDS = 250;
+/** Avant la réponse du cœur : le raccourci d'origine de « Enregistrer ou arrêter ». */
+const RECORD_SHORTCUT_ORIGIN = "Ctrl + Maj + R";
 
 /**
  * Secondes écoulées depuis `startedAt` (millisecondes depuis 1970), remises à jour en continu, sauf
@@ -45,6 +48,8 @@ export function RecordingBar() {
   // Durée enregistrée au moment de la pause ; `null` tant que l'enregistrement tourne.
   const [frozenSeconds, setFrozenSeconds] = useState<number | null>(null);
   const elapsedSeconds = useElapsedSeconds(startedAt, frozenSeconds);
+  // Le raccourci réglé dans « Raccourcis », pas celui d'origine.
+  const stopShortcut = useShortcutLabel("record", RECORD_SHORTCUT_ORIGIN);
 
   useEffect(() => {
     let isCancelled = false;
@@ -108,6 +113,7 @@ export function RecordingBar() {
         hasSystemSound={hasSystemSound}
         isPaused={frozenSeconds !== null}
         isStopping={isStopping}
+        stopShortcut={stopShortcut}
         onPause={() => sendOrReport(requestPauseRecording, "pause")}
         onResume={() => sendOrReport(requestResumeRecording, "reprise")}
         onStop={stop}

@@ -3,7 +3,7 @@
 // Les noms et les raccourcis viennent du cœur et s'affichent comme du texte. Présentation seule : l'état
 // de la capture et les callbacks viennent du container.
 
-import type { ShortcutActionId, ShortcutRow } from "@/shared/lib/settings-api";
+import type { ShortcutActionId, ShortcutRow } from "@/shared/lib/shortcuts-api";
 import { Button } from "@/shared/ui/button";
 
 const WAITING_TEXT = "Pressez votre raccourci…";
@@ -103,7 +103,7 @@ export function ShortcutsSection({
       </ul>
       <p className="text-xs text-(--texte-secondaire)">
         Ctrl ou Alt, avec une lettre, un chiffre ou une touche F ; ou une touche
-        F5 à F12 seule. Échap annule.
+        F5 à F11 seule. Échap annule.
       </p>
     </div>
   );

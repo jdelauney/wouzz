@@ -11,6 +11,7 @@ function renderPill(hasVoice: boolean, isPaused = false) {
       hasVoice={hasVoice}
       isPaused={isPaused}
       isStopping={false}
+      stopShortcut="Ctrl + Maj + R"
       onPause={noop}
       onResume={noop}
       onStop={noop}
@@ -52,6 +53,7 @@ describe("RecordingPill : voyant du son du PC", () => {
         hasSystemSound
         isPaused={false}
         isStopping={false}
+        stopShortcut="Ctrl + Maj + R"
         onPause={noop}
         onResume={noop}
         onStop={noop}
@@ -112,7 +114,12 @@ describe("RecordingPill : pause", () => {
     const onPause = vi.fn();
     const onResume = vi.fn();
     const onStop = vi.fn();
-    const props = { elapsedSeconds: 1, hasVoice: true, isStopping: false };
+    const props = {
+      elapsedSeconds: 1,
+      hasVoice: true,
+      isStopping: false,
+      stopShortcut: "Ctrl + Maj + R",
+    };
     const { rerender } = render(
       <RecordingPill
         {...props}

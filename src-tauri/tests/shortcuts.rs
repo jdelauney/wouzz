@@ -273,6 +273,19 @@ fn a_shortcuts_field_of_the_wrong_shape_or_with_duplicates_gives_the_origins() {
     );
 }
 
+// US-018 – deux actions qui échangent leurs raccourcis (Enregistrer prend Ctrl + Maj + G, le zoom prend
+// Ctrl + Maj + R) : retrouvées à la relance, quel que soit l'ordre des entrées du fichier
+#[test]
+fn a_swap_of_shortcuts_between_two_actions_survives_a_relaunch() {
+    let folder = TempFolder::new();
+    folder.write_raw(&settings_with(
+        r#"{"zoom": {"ctrl": true, "shift": true, "key": 82}, "record": {"ctrl": true, "shift": true, "key": 71}}"#,
+    ));
+    let table = folder.service().shortcuts();
+    assert_eq!(table.get(ShortcutAction::Record).label(), "Ctrl + Maj + G");
+    assert_eq!(table.get(ShortcutAction::Zoom).label(), "Ctrl + Maj + R");
+}
+
 // US-018 – un fichier d'avant les raccourcis : les raccourcis d'origine
 #[test]
 fn a_file_without_shortcuts_gives_the_origins() {

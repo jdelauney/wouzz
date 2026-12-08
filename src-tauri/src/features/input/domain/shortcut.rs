@@ -67,7 +67,7 @@ impl ShortcutAction {
 pub enum ShortcutError {
     /// La touche n'est ni une lettre, ni un chiffre, ni une touche F.
     KeyNotAllowed,
-    /// Une lettre, un chiffre ou une touche F sans Ctrl ni Alt (hors F5 à F12 seule).
+    /// Une lettre, un chiffre ou une touche F sans Ctrl ni Alt (hors F5 à F11 seule).
     NeedsCtrlOrAlt,
     /// Une combinaison que Windows garde pour lui (Win + L, Alt + Tab, F12 seule…).
     ReservedByWindows,
@@ -104,7 +104,7 @@ pub struct Shortcut {
 
 impl Shortcut {
     /// Le raccourci s'il est accepté : une lettre, un chiffre ou une touche F, avec au moins Ctrl ou Alt ;
-    /// ou une touche F5 à F12 seule, hors combinaisons réservées par Windows. Échap, Entrée, Tab, Suppr et toute autre touche sont refusés.
+    /// ou une touche F5 à F11 seule, hors combinaisons réservées par Windows (F12 seule l'est). Échap, Entrée, Tab, Suppr et toute autre touche sont refusés.
     pub fn checked(self) -> Result<Self, ShortcutError> {
         // Les réservées d'abord : Win + L ou Alt + Tab doivent dire « réservé », pas « touche non permise ».
         if is_reserved(self) {
@@ -207,27 +207,61 @@ impl ShortcutMap {
         self.with(action, action.origin())
     }
 
-    /// Lecture sans confiance : chaque action est lue seule ; un raccourci absent, mal formé, refusé
-    /// ou en double fait reprendre l'origine pour cette action, sans toucher aux autres.
+    /// Lecture sans confiance : chaque entrée est lue seule (absente, mal formée ou refusée, elle donne
+    /// l'origine). Puis une action dont le raccourci tombe sur celui d'une autre repasse à l'origine ;
+    /// l'ordre des entrées dans le fichier ne compte pas.
     pub fn from_untrusted(value: &serde_json::Value) -> Self {
-        let mut map = Self::default();
         let Some(entries) = value.as_object() else {
-            return map;
+            return Self::default();
         };
+        let mut chosen = BTreeMap::new();
         for action in ShortcutAction::ALL {
-            let name = serde_json::to_value(action).ok();
-            let entry = name
-                .as_ref()
-                .and_then(|name| name.as_str())
-                .and_then(|name| entries.get(name));
-            let shortcut =
-                entry.and_then(|entry| serde_json::from_value::<Shortcut>(entry.clone()).ok());
-            if let Some(next) = shortcut.and_then(|shortcut| map.with(action, shortcut).ok()) {
-                map = next;
+            if let Some(shortcut) = read_entry(entries, action) {
+                chosen.insert(action, shortcut);
             }
         }
-        map
+        let mut clashing = clashing_choices(&chosen);
+        while !clashing.is_empty() {
+            for action in clashing {
+                chosen.remove(&action);
+            }
+            clashing = clashing_choices(&chosen);
+        }
+        Self { chosen }
     }
+}
+
+/// Le choix d'une action dans le fichier, s'il est valide et différent de l'origine.
+fn read_entry(
+    entries: &serde_json::Map<String, serde_json::Value>,
+    action: ShortcutAction,
+) -> Option<Shortcut> {
+    let name = serde_json::to_value(action).ok()?;
+    let entry = entries.get(name.as_str()?)?;
+    let shortcut = serde_json::from_value::<Shortcut>(entry.clone())
+        .ok()?
+        .checked()
+        .ok()?;
+    (shortcut != action.origin()).then_some(shortcut)
+}
+
+/// Les actions qui ont un choix et dont le raccourci final (choix, ou origine) est aussi celui d'une autre action.
+fn clashing_choices(chosen: &BTreeMap<ShortcutAction, Shortcut>) -> Vec<ShortcutAction> {
+    let effective = |action: ShortcutAction| {
+        chosen
+            .get(&action)
+            .copied()
+            .unwrap_or_else(|| action.origin())
+    };
+    ShortcutAction::ALL
+        .into_iter()
+        .filter(|action| chosen.contains_key(action))
+        .filter(|action| {
+            ShortcutAction::ALL
+                .into_iter()
+                .any(|other| other != *action && effective(other) == effective(*action))
+        })
+        .collect()
 }
 
 impl Serialize for ShortcutMap {

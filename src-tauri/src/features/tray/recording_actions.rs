@@ -2,14 +2,15 @@
 // l'action se lance sur un fil à part, puis l'entrée du menu de secours et l'infobulle sont remises à
 // jour, puis le panneau reçoit l'état (`PanelController::recording`).
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
 
 use tauri::{AppHandle, Manager, Runtime};
 
 use super::menu_items::recording_label;
 use super::panel_state::PanelController;
-use super::{MenuControls, TOOLTIP_RECORDING, TRAY_ID};
+use super::{MenuControls, StartupStatus, TOOLTIP_RECORDING, TRAY_ID, tooltip};
+use crate::features::input::domain::shortcut::{ShortcutAction, ShortcutMap};
 use crate::features::input::infrastructure::hotkey::GlobalHotkeys;
 use crate::features::recording::{
     RecorderError, RecordingService, ScreenTarget, SessionError, ToggleOutcome,
@@ -109,6 +110,70 @@ impl PanelController {
     }
 }
 
+/// L'infobulle de base, relue à chaque besoin : ce qui a démarré au lancement, et le raccourci de
+/// l'enregistrement tel qu'il est maintenant (posé ou non). Une attribution réussie le met à jour.
+#[derive(Clone)]
+pub(super) struct BaseTooltip(Arc<Mutex<BaseState>>);
+
+struct BaseState {
+    startup: StartupStatus,
+    record_label: String,
+    record_posed: bool,
+}
+
+impl BaseTooltip {
+    /// Au lancement, le raccourci de l'enregistrement est posé selon ce que le démarrage a constaté.
+    pub(super) fn new(startup: StartupStatus, record_label: String) -> Self {
+        let record_posed = startup.hotkey;
+        let state = BaseState {
+            startup,
+            record_label,
+            record_posed,
+        };
+        Self(Arc::new(Mutex::new(state)))
+    }
+
+    /// L'infobulle de base telle qu'elle est maintenant.
+    pub(super) fn text(&self) -> String {
+        let state = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let status = StartupStatus {
+            hotkey: state.record_posed,
+            ..state.startup
+        };
+        tooltip(status, &state.record_label)
+    }
+
+    fn set_record(&self, record_label: &str, record_posed: bool) {
+        let mut state = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        state.record_label = record_label.to_string();
+        state.record_posed = record_posed;
+    }
+}
+
+/// Après une attribution ou un « Rétablir » réussi : l'infobulle de base suit le raccourci de
+/// l'enregistrement (posé ou non). Pendant un enregistrement, l'infobulle reste celle de l'enregistrement.
+/// Appelée hors du fil principal (la commande des Réglages), comme le reste de la pose.
+pub fn refresh_base_tooltip<R: Runtime>(
+    app: &AppHandle<R>,
+    table: &ShortcutMap,
+    posed: &[ShortcutAction],
+) {
+    let Some(base) = app.try_state::<BaseTooltip>() else {
+        return;
+    };
+    let record_label = table.get(ShortcutAction::Record).label();
+    base.set_record(&record_label, posed.contains(&ShortcutAction::Record));
+    let is_recording = app
+        .try_state::<RecordingService>()
+        .is_some_and(|service| service.is_recording());
+    if is_recording {
+        return;
+    }
+    if let Some(tray) = app.tray_by_id(TRAY_ID) {
+        let _ = tray.set_tooltip(Some(base.text()));
+    }
+}
+
 /// Remet à jour l'entrée du menu et l'infobulle selon l'état et ce qui vient de se passer.
 pub(super) fn update_tray<R: Runtime>(controls: &MenuControls<R>, outcome: &ToggleOutcome) {
     let is_recording = controls.service.is_recording();
@@ -119,11 +184,12 @@ pub(super) fn update_tray<R: Runtime>(controls: &MenuControls<R>, outcome: &Togg
     {
         eprintln!("Mise à jour du menu impossible : {error}");
     }
+    let base = controls.base_tooltip.text();
     let tooltip: &str = match outcome {
-        ToggleOutcome::Failed(error) => failure_tooltip(error).unwrap_or(&controls.base_tooltip),
+        ToggleOutcome::Failed(error) => failure_tooltip(error).unwrap_or(base.as_str()),
         _ if is_recording && controls.service.is_paused() => TOOLTIP_PAUSED,
         _ if is_recording => TOOLTIP_RECORDING,
-        _ => &controls.base_tooltip,
+        _ => base.as_str(),
     };
     if let Some(tray) = controls.app.tray_by_id(TRAY_ID) {
         let _ = tray.set_tooltip(Some(tooltip));

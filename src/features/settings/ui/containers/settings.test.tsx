@@ -38,6 +38,8 @@ vi.mock("@/shared/lib/settings-api", () => ({
   renamePreset: vi.fn(),
   deletePreset: vi.fn(),
   listenPresetsChanged: vi.fn(() => Promise.resolve(() => {})),
+}));
+vi.mock("@/shared/lib/shortcuts-api", () => ({
   fetchShortcuts: vi.fn(() => Promise.resolve([])),
   beginShortcutCapture: vi.fn(() => Promise.resolve()),
   endShortcutCapture: vi.fn(() => Promise.resolve()),

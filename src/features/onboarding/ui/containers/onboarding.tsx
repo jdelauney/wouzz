@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { notifyOnboardingReady } from "@/shared/lib/onboarding-api";
+import { useShortcutLabel } from "@/shared/lib/use-shortcut-label";
 import { OnboardingFooter } from "../composites/onboarding-footer";
 import { OnboardingProgress } from "../composites/onboarding-progress";
 import { OnboardingTitleBar } from "../composites/onboarding-title-bar";
@@ -14,6 +15,8 @@ import "../onboarding.css";
 
 const STEP_NAMES = ["Le préréglage", "Le micro"];
 const STEP_COUNT = STEP_NAMES.length;
+/** Avant la réponse du cœur : le raccourci d'origine de « Enregistrer ou arrêter ». */
+const RECORD_SHORTCUT_ORIGIN = "Ctrl + Maj + R";
 
 // Orchestration de l'accueil du premier lancement : l'étape en cours, « Suivant » et « Précédent »,
 // puis « Terminer » (le cœur mémorise l'accueil, montre l'icône et ferme la fenêtre) ou la croix
@@ -23,6 +26,8 @@ export function Onboarding() {
   const [step, setStep] = useState(1);
   const [isShown, setIsShown] = useState(false);
   const { isBusy, finish, quit, openSettings } = useOnboardingCommands();
+  // Le raccourci réglé dans « Raccourcis », pas celui d'origine.
+  const recordShortcut = useShortcutLabel("record", RECORD_SHORTCUT_ORIGIN);
 
   // Le cœur montre la fenêtre une fois le contenu affiché : jamais de fenêtre vide ; l'animation
   // d'ouverture démarre à ce moment, pas pendant que la fenêtre est encore cachée.
@@ -52,7 +57,7 @@ export function Onboarding() {
       />
       <main className="grid content-start gap-4 overflow-y-auto px-6 pt-5 pb-6">
         {isLast ? (
-          <MicStep>
+          <MicStep recordShortcut={recordShortcut}>
             <MicCheck
               state={mic}
               onRecheck={recheck}

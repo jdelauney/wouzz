@@ -15,7 +15,10 @@ use crate::features::input::domain::shortcut::{ShortcutAction, ShortcutMap};
 const CAPTURE_LIMIT_MS: u32 = 120_000;
 
 pub(super) enum Command {
-    Apply(ShortcutMap, Sender<Result<(), ShortcutAction>>),
+    Apply(
+        ShortcutMap,
+        Sender<Result<Vec<ShortcutAction>, ShortcutAction>>,
+    ),
     Suspend,
     Resume,
 }
@@ -26,14 +29,17 @@ pub(super) struct Table {
     is_suspended: bool,
     /// Le minuteur de reprise d'office (0 : aucun).
     pub(super) timer: usize,
+    /// Les actions posées dans Windows, telles que le fil les connaît (au lancement, celles que `run` a posées).
+    posed: Vec<ShortcutAction>,
 }
 
 impl Table {
-    pub(super) fn new(current: ShortcutMap) -> Self {
+    pub(super) fn new(current: ShortcutMap, posed: Vec<ShortcutAction>) -> Self {
         Self {
             current,
             is_suspended: false,
             timer: 0,
+            posed,
         }
     }
 
@@ -47,21 +53,27 @@ impl Table {
         }
     }
 
-    /// Pose la nouvelle table ; au moindre refus de Windows, repose l'ancienne. Dans les deux cas la
-    /// capture, s'il y en avait une, est finie : les raccourcis sont posés.
-    fn apply(&mut self, next: ShortcutMap) -> Result<(), ShortcutAction> {
+    /// Pose la nouvelle table. Si Windows refuse une action qui change (ou qui était posée), repose l'ancienne
+    /// et nomme l'action. Un raccourci déjà bloqué par une autre application, inchangé, est seulement
+    /// journalisé. Dans les deux cas la capture, s'il y en avait une, est finie. Rend les actions posées.
+    fn apply(&mut self, next: ShortcutMap) -> Result<Vec<ShortcutAction>, ShortcutAction> {
+        let was_posed = self.posed.clone();
         unregister_all();
-        let refused = register_all(&next)
-            .into_iter()
-            .find_map(|(action, result)| result.err().map(|why| (action, why)));
+        let outcome = register_all(&next);
         self.end_capture();
-        let Some((action, why)) = refused else {
+        for (_, result) in &outcome {
+            if let Err(why) = result {
+                eprintln!("raccourci refusé par Windows : {why}");
+            }
+        }
+        self.posed = posed_of(&outcome);
+        let Some(action) = refused_by(&self.current, &next, &was_posed, &failed_of(&outcome))
+        else {
             self.current = next;
-            return Ok(());
+            return Ok(self.posed.clone());
         };
-        eprintln!("raccourci refusé par Windows : {why}");
         unregister_all();
-        register_all(&self.current);
+        self.posed = posed_of(&register_all(&self.current));
         Err(action)
     }
 
@@ -69,7 +81,7 @@ impl Table {
         if self.is_suspended {
             return;
         }
-        unregister_all();
+        self.posed = unregister_all();
         self.is_suspended = true;
         // SAFETY : minuteur du fil, sans fenêtre ; son numéro est rendu par Windows.
         self.timer = unsafe { SetTimer(None, 0, CAPTURE_LIMIT_MS, None) };
@@ -80,11 +92,13 @@ impl Table {
             return;
         }
         self.end_capture();
-        for (_, result) in register_all(&self.current) {
+        let outcome = register_all(&self.current);
+        for (_, result) in &outcome {
             if let Err(why) = result {
                 eprintln!("raccourci non reposé : {why}");
             }
         }
+        self.posed = posed_of(&outcome);
     }
 
     pub(super) fn end_capture(&mut self) {
@@ -118,11 +132,47 @@ pub(super) fn register_all(table: &ShortcutMap) -> Vec<(ShortcutAction, Result<(
         .collect()
 }
 
-pub(super) fn unregister_all() {
-    for action in ShortcutAction::ALL {
-        // SAFETY : raccourcis posés par ce fil (certains peuvent ne pas exister : l'erreur est sans objet).
-        let _ = unsafe { UnregisterHotKey(None, id_of(action)) };
-    }
+/// Retire les raccourcis posés par ce fil ; rend les actions qui l'étaient.
+pub(super) fn unregister_all() -> Vec<ShortcutAction> {
+    ShortcutAction::ALL
+        .into_iter()
+        .filter(|action| {
+            // SAFETY : raccourci posé par ce fil ; un raccourci absent donne une erreur, sans objet ici.
+            unsafe { UnregisterHotKey(None, id_of(*action)) }.is_ok()
+        })
+        .collect()
+}
+
+/// Les actions que Windows a acceptées dans cette pose.
+pub(super) fn posed_of(outcome: &[(ShortcutAction, Result<(), String>)]) -> Vec<ShortcutAction> {
+    outcome
+        .iter()
+        .filter(|(_, result)| result.is_ok())
+        .map(|(action, _)| *action)
+        .collect()
+}
+
+fn failed_of(outcome: &[(ShortcutAction, Result<(), String>)]) -> Vec<ShortcutAction> {
+    outcome
+        .iter()
+        .filter(|(_, result)| result.is_err())
+        .map(|(action, _)| *action)
+        .collect()
+}
+
+/// La décision après une pose, sans Windows : l'action qui fait refuser la nouvelle table, ou `None` si elle
+/// est acceptée. Refus si Windows refuse une action dont le raccourci change, ou une action qui était posée ;
+/// un raccourci bloqué par une autre application, inchangé et jamais posé, ne bloque pas les autres changements.
+fn refused_by(
+    current: &ShortcutMap,
+    next: &ShortcutMap,
+    was_posed: &[ShortcutAction],
+    failed: &[ShortcutAction],
+) -> Option<ShortcutAction> {
+    failed
+        .iter()
+        .copied()
+        .find(|action| current.get(*action) != next.get(*action) || was_posed.contains(action))
 }
 
 fn register(action: ShortcutAction, table: &ShortcutMap) -> Result<(), String> {
@@ -146,6 +196,7 @@ fn register(action: ShortcutAction, table: &ShortcutMap) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::features::input::domain::shortcut::Shortcut;
 
     #[test]
     fn every_action_has_its_own_id_and_is_found_again() {
@@ -154,5 +205,77 @@ mod tests {
         }
         assert_eq!(action_of(0), None);
         assert_eq!(action_of(99), None);
+    }
+
+    /// Le zoom passe de Ctrl + Maj + G à Ctrl + Alt + Z.
+    fn zoom_moved() -> ShortcutMap {
+        let ctrl_alt_z = Shortcut {
+            ctrl: true,
+            alt: true,
+            shift: false,
+            win: false,
+            key: 0x5A,
+        };
+        ShortcutMap::default()
+            .with(ShortcutAction::Zoom, ctrl_alt_z)
+            .unwrap()
+    }
+
+    #[test]
+    fn an_unchanged_action_blocked_at_launch_does_not_block_another_change() {
+        let posed = [
+            ShortcutAction::Record,
+            ShortcutAction::Zoom,
+            ShortcutAction::Annotate,
+        ];
+        let refused = refused_by(
+            &ShortcutMap::default(),
+            &zoom_moved(),
+            &posed,
+            &[ShortcutAction::Spotlight],
+        );
+        assert_eq!(refused, None);
+    }
+
+    #[test]
+    fn a_changed_action_refused_by_windows_refuses_the_table_and_is_named() {
+        let refused = refused_by(
+            &ShortcutMap::default(),
+            &zoom_moved(),
+            &[],
+            &[ShortcutAction::Zoom],
+        );
+        assert_eq!(refused, Some(ShortcutAction::Zoom));
+    }
+
+    #[test]
+    fn an_unchanged_action_that_was_posed_and_is_now_refused_refuses_the_table() {
+        let refused = refused_by(
+            &ShortcutMap::default(),
+            &zoom_moved(),
+            &[ShortcutAction::Spotlight],
+            &[ShortcutAction::Spotlight],
+        );
+        assert_eq!(refused, Some(ShortcutAction::Spotlight));
+    }
+
+    #[test]
+    fn without_any_refusal_the_table_is_accepted() {
+        let refused = refused_by(
+            &ShortcutMap::default(),
+            &zoom_moved(),
+            &[ShortcutAction::Zoom],
+            &[],
+        );
+        assert_eq!(refused, None);
+    }
+
+    #[test]
+    fn posed_of_keeps_only_the_actions_windows_accepted() {
+        let outcome = [
+            (ShortcutAction::Record, Err("déjà pris".to_string())),
+            (ShortcutAction::Zoom, Ok(())),
+        ];
+        assert_eq!(posed_of(&outcome), vec![ShortcutAction::Zoom]);
     }
 }

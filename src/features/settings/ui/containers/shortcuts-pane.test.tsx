@@ -7,10 +7,10 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readCapture } from "@/features/settings/ui/shortcut-capture";
-import * as api from "@/shared/lib/settings-api";
+import * as api from "@/shared/lib/shortcuts-api";
 import { ShortcutsPane } from "./shortcuts-pane";
 
-vi.mock("@/shared/lib/settings-api", () => ({
+vi.mock("@/shared/lib/shortcuts-api", () => ({
   fetchShortcuts: vi.fn(),
   beginShortcutCapture: vi.fn(),
   endShortcutCapture: vi.fn(),

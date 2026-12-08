@@ -23,7 +23,7 @@ use panel_mic_watch::PanelMicWatch;
 use panel_placement::{PixelRect, panel_position};
 use panel_state::{AppPanelSink, PanelController};
 use panel_window::PANEL_WIDTH;
-use recording_actions::RecordingOp;
+use recording_actions::{BaseTooltip, RecordingOp};
 use tauri::menu::{Menu, MenuEvent};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager, Monitor, PhysicalPosition, PhysicalSize, Runtime, WebviewWindow};
@@ -35,6 +35,7 @@ pub use panel_state::{
 };
 pub use panel_toggles::refresh_camera_switch;
 pub use panel_window::{PanelWindow, close_panel, panel_resize, quit_from_panel};
+pub use recording_actions::refresh_base_tooltip;
 
 mod menu_items;
 mod menu_protection;
@@ -107,7 +108,7 @@ struct MenuControls<R: Runtime> {
     service: RecordingService,
     panel: PanelWindow,
     settings: SettingsWindow,
-    base_tooltip: String,
+    base_tooltip: BaseTooltip,
     items: MenuItems<R>,
 }
 
@@ -121,7 +122,7 @@ pub fn start(app: &AppHandle, status: StartupStatus) -> tauri::Result<()> {
         .shortcuts()
         .get(ShortcutAction::Record)
         .label();
-    let base_tooltip = tooltip(status, &recording_shortcut);
+    let base_tooltip = BaseTooltip::new(status, recording_shortcut);
     let controls = MenuControls {
         app: app.clone(),
         effects: app.state::<EffectsState>().inner().clone(),
@@ -143,7 +144,9 @@ pub fn start(app: &AppHandle, status: StartupStatus) -> tauri::Result<()> {
     // Les contrôles restent dans l'état de l'app : la barre d'enregistrement passe par eux aussi.
     let sink = AppPanelSink { app: app.clone() };
     app.manage(PanelController::new(Arc::new(controls), Arc::new(sink)));
-    build_tray_icon(app, &menu, &base_tooltip)?;
+    // L'infobulle de base est relue après chaque attribution (`refresh_base_tooltip`) : elle est gardée dans l'app.
+    app.manage(base_tooltip.clone());
+    build_tray_icon(app, &menu, &base_tooltip.text())?;
     // Le panneau se charge caché dès maintenant : le premier clic l'ouvre sans attendre.
     if let Some(panel) = app.try_state::<PanelWindow>() {
         panel.preload();
