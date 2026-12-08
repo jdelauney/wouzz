@@ -2,7 +2,8 @@
 // (`docs/design.md` § 9 : rouge corail bordé d'un liseré sombre par défaut). Pur calcul, sans Windows :
 // liste de traits, regroupement des points trop proches, écran d'origine, tout effacer.
 // Un trait a une forme (US-030) : le tracé libre suit tous les points, les autres formes n'en gardent
-// que deux (l'appui et la position courante) et la zone qu'ils délimitent. Les traits vivent en mémoire seulement ; chacun reste sur l'écran où il a commencé et garde la
+// que deux (l'appui et la position courante) et la zone qu'ils délimitent.
+// Les traits vivent en mémoire seulement ; chacun reste sur l'écran où il a commencé et garde la
 // couleur et l'épaisseur réglées quand il a commencé (un réglage change le prochain trait seulement).
 
 use super::annotation_shape::AnnotationShape;

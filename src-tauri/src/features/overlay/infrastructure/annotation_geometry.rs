@@ -52,37 +52,57 @@ fn closed_shape(
     rect: PixelRect,
     thickness: f32,
 ) -> Result<ID2D1Geometry> {
-    let bounds = D2D_RECT_F {
+    match shape {
+        AnnotationShape::Ellipse => ellipse_geometry(factory, rect),
+        AnnotationShape::RoundedRectangle => rounded_rectangle_geometry(factory, rect, thickness),
+        _ => rectangle_geometry(factory, rect),
+    }
+}
+
+/// Le rectangle `rect` aux coins vifs.
+fn rectangle_geometry(factory: &ID2D1Factory, rect: PixelRect) -> Result<ID2D1Geometry> {
+    let area = bounds(rect);
+    // SAFETY : la structure vit jusqu'au retour de l'appel, qui en copie le contenu.
+    unsafe { factory.CreateRectangleGeometry(&area)?.cast() }
+}
+
+/// L'ellipse inscrite dans `rect`.
+fn ellipse_geometry(factory: &ID2D1Factory, rect: PixelRect) -> Result<ID2D1Geometry> {
+    let ellipse = D2D1_ELLIPSE {
+        point: Vector2 {
+            x: (rect.left + rect.right) / 2.0,
+            y: (rect.top + rect.bottom) / 2.0,
+        },
+        radiusX: rect.width() / 2.0,
+        radiusY: rect.height() / 2.0,
+    };
+    // SAFETY : la structure vit jusqu'au retour de l'appel, qui en copie le contenu.
+    unsafe { factory.CreateEllipseGeometry(&ellipse)?.cast() }
+}
+
+/// Le rectangle `rect` aux coins arrondis, dont le rayon suit l'épaisseur du trait.
+fn rounded_rectangle_geometry(
+    factory: &ID2D1Factory,
+    rect: PixelRect,
+    thickness: f32,
+) -> Result<ID2D1Geometry> {
+    let radius = rect.corner_radius(thickness);
+    let rounded = D2D1_ROUNDED_RECT {
+        rect: bounds(rect),
+        radiusX: radius,
+        radiusY: radius,
+    };
+    // SAFETY : la structure vit jusqu'au retour de l'appel, qui en copie le contenu.
+    unsafe { factory.CreateRoundedRectangleGeometry(&rounded)?.cast() }
+}
+
+/// La zone `rect` au format Direct2D.
+fn bounds(rect: PixelRect) -> D2D_RECT_F {
+    D2D_RECT_F {
         left: rect.left,
         top: rect.top,
         right: rect.right,
         bottom: rect.bottom,
-    };
-    // SAFETY : les structures vivent jusqu'au retour de chaque appel, qui en copie le contenu.
-    unsafe {
-        match shape {
-            AnnotationShape::Ellipse => factory
-                .CreateEllipseGeometry(&D2D1_ELLIPSE {
-                    point: Vector2 {
-                        x: (rect.left + rect.right) / 2.0,
-                        y: (rect.top + rect.bottom) / 2.0,
-                    },
-                    radiusX: rect.width() / 2.0,
-                    radiusY: rect.height() / 2.0,
-                })?
-                .cast(),
-            AnnotationShape::RoundedRectangle => {
-                let radius = rect.corner_radius(thickness);
-                factory
-                    .CreateRoundedRectangleGeometry(&D2D1_ROUNDED_RECT {
-                        rect: bounds,
-                        radiusX: radius,
-                        radiusY: radius,
-                    })?
-                    .cast()
-            }
-            _ => factory.CreateRectangleGeometry(&bounds)?.cast(),
-        }
     }
 }
 

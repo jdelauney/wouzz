@@ -36,6 +36,7 @@ use crate::features::input::domain::field_state::{FieldState, FocusProbe, Shared
 use crate::features::input::domain::key_display_rules::{
     KeyDecision, KeyDisplayRules, KeyPress, Modifiers, TypingEdit, TypingPress,
 };
+use crate::features::input::domain::shortcut::Shortcut;
 use crate::features::input::domain::typing_option::TypingOption;
 use crate::features::overlay::AnnotationsState;
 
@@ -167,9 +168,26 @@ fn is_key_down(message: u32) -> bool {
 /// Touches 1 à 6 pendant le maintien du raccourci d'annotation : elles changent la forme (appui et
 /// répétitions) et l'application ne reçoit ni l'appui ni le relâchement. Hors maintien, rien n'est retenu.
 fn is_kept_for_shape(virtual_key: u32, message: u32) -> bool {
-    ANNOTATIONS
-        .get()
-        .is_some_and(|annotations| annotations.keep_shape_key(virtual_key, is_key_down(message)))
+    let Some(annotations) = ANNOTATIONS.get() else {
+        return false;
+    };
+    let is_press = is_key_down(message);
+    // Un appui ne se retient que si les touches de modification du raccourci sont enfoncées : le calque
+    // peut s'être arrêté en plein maintien, et les chiffres ne doivent pas rester avalés.
+    if is_press && !are_shortcut_modifiers_held(annotations.hold_shortcut()) {
+        return false;
+    }
+    annotations.keep_shape_key(virtual_key, is_press)
+}
+
+/// Ctrl, Alt, Maj et Win du raccourci sont enfoncés (ceux qu'il n'a pas ne comptent pas). Gauche et droite
+/// comptent tous les deux, comme pour le calque : un Alt droit (AltGr) reste un Alt.
+fn are_shortcut_modifiers_held(shortcut: Shortcut) -> bool {
+    let held = read_held_modifiers();
+    (!shortcut.ctrl || held.left_ctrl || held.right_ctrl)
+        && (!shortcut.alt || held.left_alt || held.right_alt)
+        && (!shortcut.shift || held.shift)
+        && (!shortcut.win || held.win)
 }
 
 /// Échap seul (ni Ctrl, ni Alt, ni Maj, ni Win : Ctrl + Échap ouvre le menu Démarrer) avec des traits

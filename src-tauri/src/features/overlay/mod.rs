@@ -92,6 +92,11 @@ impl AnnotationsState {
         let Some(shape) = AnnotationShape::from_key(virtual_key) else {
             return false;
         };
+        // Un chiffre du raccourci d'annotation (ex. Ctrl + Alt + 4) reste à l'application : sa répétition
+        // ne doit pas écraser le choix des Réglages.
+        if virtual_key == self.hold_shortcut().key {
+            return false;
+        }
         if !self.is_holding() {
             return false;
         }
@@ -233,6 +238,27 @@ mod tests {
         assert_eq!(state.shape(), AnnotationShape::Arrow);
         assert!(!state.keep_shape_key(0x37, true));
         assert!(!state.keep_shape_key(0x41, true));
+    }
+
+    #[test]
+    fn annotation_shortcut_on_a_digit_keeps_its_key_out_of_the_shape_choice() {
+        let state = AnnotationsState::default();
+        // Ctrl + Alt + 4 : le 4 du raccourci ne choisit pas la forme, même pendant le maintien.
+        state.set_hold_shortcut(Shortcut {
+            ctrl: true,
+            alt: true,
+            shift: false,
+            win: false,
+            key: 0x34,
+        });
+        state.set_holding(true);
+        state.set_shape(AnnotationShape::Ellipse);
+        assert!(!state.keep_shape_key(0x34, true));
+        assert!(!state.keep_shape_key(0x34, false));
+        assert_eq!(state.shape(), AnnotationShape::Ellipse);
+        // Un autre chiffre reste une touche de forme.
+        assert!(state.keep_shape_key(0x31, true));
+        assert_eq!(state.shape(), AnnotationShape::Free);
     }
 
     #[test]

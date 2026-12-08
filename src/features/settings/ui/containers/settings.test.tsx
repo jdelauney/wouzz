@@ -311,19 +311,27 @@ describe("Settings", () => {
     it("propose les six formes et met en évidence la forme active", async () => {
       await openAnnotations("rectangle");
 
-      const names = screen.getAllByRole("radio").map((r) => r.textContent);
+      // Le premier span de chaque forme est son libellé ; le chiffre est un autre span.
+      const names = screen
+        .getAllByRole("radio")
+        .map((r) => r.querySelector("span")?.textContent);
       expect(names.slice(0, 6)).toEqual([
         "Libre",
         "Ligne",
         "Flèche",
         "Rectangle",
         "Rectangle arrondi",
-        "Ellipse",
+        "Cercle ou ellipse",
       ]);
       const checked = screen
         .getAllByRole("radio", { checked: true })
-        .map((r) => r.textContent);
+        .map((r) => r.querySelector("span")?.textContent);
       expect(checked).toEqual(["Rectangle"]);
+      expect(
+        screen
+          .getByRole("radio", { name: "Rectangle" })
+          .getAttribute("aria-description"),
+      ).toBe("touche 4");
     });
 
     it("la forme choisie est appliquée puis gardée", async () => {
