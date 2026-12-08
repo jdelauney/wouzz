@@ -142,6 +142,9 @@ unsafe extern "system" fn hook_procedure(code: i32, wparam: WPARAM, lparam: LPAR
         // SAFETY : pour WH_KEYBOARD_LL et HC_ACTION, `lparam` pointe sur une `KBDLLHOOKSTRUCT`
         // valide pendant cet appel.
         let info = unsafe { &*(lparam.0 as *const KBDLLHOOKSTRUCT) };
+        if is_kept_for_shape(info.vkCode, message) {
+            return LRESULT(1);
+        }
         if is_key_down(message) {
             if is_escape_kept_for_annotations(info.vkCode, message) {
                 return LRESULT(1);
@@ -159,6 +162,14 @@ unsafe extern "system" fn hook_procedure(code: i32, wparam: WPARAM, lparam: LPAR
 /// ne sert qu'à suivre un Échap retenu (voir `is_kept_escape_release`).
 fn is_key_down(message: u32) -> bool {
     matches!(message, WM_KEYDOWN | WM_SYSKEYDOWN)
+}
+
+/// Touches 1 à 6 pendant le maintien du raccourci d'annotation : elles changent la forme (appui et
+/// répétitions) et l'application ne reçoit ni l'appui ni le relâchement. Hors maintien, rien n'est retenu.
+fn is_kept_for_shape(virtual_key: u32, message: u32) -> bool {
+    ANNOTATIONS
+        .get()
+        .is_some_and(|annotations| annotations.keep_shape_key(virtual_key, is_key_down(message)))
 }
 
 /// Échap seul (ni Ctrl, ni Alt, ni Maj, ni Win : Ctrl + Échap ouvre le menu Démarrer) avec des traits

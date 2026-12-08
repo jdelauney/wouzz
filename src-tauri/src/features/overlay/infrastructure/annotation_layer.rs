@@ -16,6 +16,7 @@ use super::screen::{all_monitor_bounds, cursor_position, monitor_bounds};
 use super::screen_annotations::ScreenAnnotations;
 use crate::features::overlay::AnnotationsState;
 use crate::features::overlay::domain::annotation::{Annotations, Pen, ScreenArea, StrokePoint};
+use crate::features::overlay::domain::annotation_shape::AnnotationShape;
 use crate::features::settings::AppearanceState;
 
 /// Délai entre deux relevés des écrans branchés (comme le projecteur).
@@ -35,6 +36,8 @@ pub struct AnnotationLayer {
     is_holding: bool,
     /// Le bouton principal était enfoncé à l'image précédente.
     was_pointer_pressed: bool,
+    /// La forme dont le crayon est montré (les touches 1 à 6 la changent pendant le maintien).
+    shown_shape: AnnotationShape,
     // La classe est déclarée en dernier : elle est retirée une fois les fenêtres détruites.
     class: AnnotationClass,
 }
@@ -55,6 +58,7 @@ impl AnnotationLayer {
             last_screens_refresh: None,
             is_holding: false,
             was_pointer_pressed: false,
+            shown_shape: AnnotationShape::default(),
             class: AnnotationClass::register()?,
         })
     }
@@ -66,6 +70,7 @@ impl AnnotationLayer {
         self.follow_chord();
         self.refresh_screens(now);
         if self.is_holding {
+            self.follow_shape();
             self.follow_pointer();
         }
         if !self.screens.iter().any(ScreenAnnotations::is_stale) {
@@ -73,7 +78,7 @@ impl AnnotationLayer {
         }
         let appeared = self.sync_windows();
         if appeared && self.is_holding {
-            self.class.show_pencil();
+            self.class.show_pencil(self.shown_shape);
         }
         appeared
     }
@@ -132,8 +137,19 @@ impl AnnotationLayer {
         self.state.set_has_strokes(false);
     }
 
+    /// Une touche 1 à 6 a changé la forme (retenue par le hook clavier) : le crayon en montre le signe.
+    fn follow_shape(&mut self) {
+        let shape = self.state.shape();
+        if shape != self.shown_shape {
+            self.shown_shape = shape;
+            self.class.show_pencil(shape);
+        }
+    }
+
     fn begin_hold(&mut self) {
         self.is_holding = true;
+        self.shown_shape = self.state.shape();
+        self.class.select_pencil(self.shown_shape);
         // Un bouton déjà enfoncé avant le raccourci ne commence pas un trait.
         self.was_pointer_pressed = is_pointer_pressed();
         self.last_screens_refresh = None;
@@ -187,7 +203,7 @@ impl AnnotationLayer {
         if let Some(screen) = monitor_bounds(cursor) {
             self.refresh_pen();
             self.annotations
-                .begin_stroke(to_area(screen), point, self.pen);
+                .begin_stroke(to_area(screen), point, self.pen, self.shown_shape);
         }
     }
 

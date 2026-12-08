@@ -120,7 +120,7 @@ Classes et patrons de conception : `AnnotationShape` (énumération) · `Annotat
 
 > US terminée quand : le créateur choisit une des six formes (touches 1 à 6 pendant le maintien, ou Réglages > Annotations) et la dessine d'un glisser ; elle suit la souris et reste affichée, à l'écran et dans la vidéo ; la forme est gardée à la relance ; un clic sans glisser ne dessine rien.
 
-- [ ] **T63 – Dessiner les six formes, choisies par les touches 1 à 6** · US-030
+- [x] **T63 – Dessiner les six formes, choisies par les touches 1 à 6** · US-030
   - Objectif : pendant le maintien du raccourci d'annotation, 1 à 6 choisissent la forme (sans parvenir à l'application) et le crayon en montre le signe ; la forme suit la souris pendant le glisser et reste au relâchement ; ellipse et rectangle inscrits dans la zone parcourue ; un clic sans glisser ne dessine rien
   - Dépend de : T29, T56, T61
   - Fichiers : à créer : `src-tauri/tests/annotation_shapes.rs` · à modifier : `src-tauri/src/features/overlay/domain/annotation.rs`, `src-tauri/src/features/overlay/infrastructure/annotation_layer.rs`, `src-tauri/src/features/input/infrastructure/keyboard_hook.rs`, `src-tauri/src/features/overlay/mod.rs`
@@ -153,3 +153,4 @@ Classes et patrons de conception : `AnnotationShape` (énumération) · `Annotat
 | Date | Tâche | Commit | Remarque (écart, limite connue, idée pour plus tard) |
 |---|---|---|---|
 | 2026-12-07 | — | — | plan validé ; avertissements gardés : T63 (5 fichiers), T64 (4) |
+| 2026-12-08 | T63 | feat(T63): dessine les six formes, choisies par les touches 1 à 6 | mode autonome · test reporté · rythme rapide · relecture de l'US à la fin ; écarts : créés `annotation_shape.rs`, `annotation_tests.rs` (tests sortis, `annotation.rs` était à 370 lignes), `annotation_geometry.rs`, `annotation_sign.rs` ; `AnnotationShape` déjà sérialisable pour T64 ; six curseurs crayon, `ACTIVE_PENCIL` global (un seul calque) ; choix à confirmer : chiffres de la rangée du haut seulement (pavé numérique transmis), relâchement de 1 à 6 retenu pendant le maintien, touche retenue ni publiée ni affichée, pointe de flèche max(4 × épaisseur, 14 px) bornée par le trait à 28°, rayon des coins 3 × épaisseur, forme gardée à partir de 3 px ; limites : rien vu à l'écran ; tests : 6 d'intégration, 3 unitaires, overlay 44 verts, clippy sans avertissement |

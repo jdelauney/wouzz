@@ -3,21 +3,19 @@
 // le fond n'est pas tout à fait transparent (alpha 1, invisible) : une fenêtre en couches laisse
 // passer la souris sur ses pixels totalement transparents, et la fenêtre doit la prendre.
 
-use windows::Foundation::Numerics::Vector2;
-use windows::Win32::Graphics::Direct2D::Common::{
-    D2D1_COLOR_F, D2D1_FIGURE_BEGIN_HOLLOW, D2D1_FIGURE_END_OPEN,
-};
+use windows::Win32::Graphics::Direct2D::Common::D2D1_COLOR_F;
 use windows::Win32::Graphics::Direct2D::{
     D2D1_CAP_STYLE_ROUND, D2D1_DASH_STYLE_SOLID, D2D1_LINE_JOIN_ROUND,
-    D2D1_STROKE_STYLE_PROPERTIES, ID2D1DCRenderTarget, ID2D1Factory, ID2D1PathGeometry,
+    D2D1_STROKE_STYLE_PROPERTIES, ID2D1DCRenderTarget, ID2D1Factory, ID2D1Geometry,
     ID2D1SolidColorBrush, ID2D1StrokeStyle,
 };
 use windows::Win32::Graphics::Gdi::HDC;
 use windows::core::Result;
 
+use super::annotation_geometry::stroke_geometry;
 use super::pixel_surface::PixelSurface;
 use super::ring_bitmap::{TRANSPARENT, to_d2d_color};
-use crate::features::overlay::domain::annotation::{Annotations, ScreenArea, Stroke, StrokeLook};
+use crate::features::overlay::domain::annotation::{Annotations, ScreenArea, StrokeLook};
 
 /// Alpha de 1/255 : invisible, mais assez pour que la fenêtre reçoive la souris.
 const MOUSE_CATCHING_BACKGROUND: D2D1_COLOR_F = D2D1_COLOR_F {
@@ -83,7 +81,7 @@ impl AnnotationCanvas {
     }
 
     /// Efface la surface puis dessine les traits de cet écran : tous les liserés d'abord, puis les
-    /// traits par-dessus, pour qu'un trait ne recouvre pas le liseré d'un autre.
+    /// traits par-dessus, pour qu'un trait ne recouvre pas le liseré d'un autre (chacun selon sa forme).
     pub fn draw(
         &self,
         annotations: &Annotations,
@@ -92,7 +90,12 @@ impl AnnotationCanvas {
     ) -> Result<()> {
         let geometries = annotations
             .drawable_on(self.area)
-            .map(|stroke| Ok((self.path_of(stroke)?, stroke.pen())))
+            .map(|stroke| {
+                let pen = stroke.pen();
+                let geometry =
+                    stroke_geometry(&self.factory, stroke, self.area, look.thickness(&pen))?;
+                Ok((geometry, pen))
+            })
             .collect::<Result<Vec<_>>>()?;
         let background = if is_catching_mouse {
             &MOUSE_CATCHING_BACKGROUND
@@ -118,32 +121,12 @@ impl AnnotationCanvas {
         unsafe { self.target.EndDraw(None, None) }
     }
 
-    fn stroke(&self, geometry: &ID2D1PathGeometry, brush: &ID2D1SolidColorBrush, width: f32) {
+    fn stroke(&self, geometry: &ID2D1Geometry, brush: &ID2D1SolidColorBrush, width: f32) {
         // SAFETY : la cible, la géométrie et le pinceau sont valides pendant le dessin ouvert.
         unsafe {
             self.target
                 .DrawGeometry(geometry, brush, width, &self.style)
         };
-    }
-
-    /// Ligne brisée du trait, en pixels de cet écran.
-    fn path_of(&self, stroke: &Stroke) -> Result<ID2D1PathGeometry> {
-        let mut points = stroke.points().iter().map(|point| Vector2 {
-            x: (point.x - self.area.left) as f32,
-            y: (point.y - self.area.top) as f32,
-        });
-        let first = points.next().unwrap_or_default();
-        let rest: Vec<Vector2> = points.collect();
-        // SAFETY : la géométrie et son récepteur sont créés ici, le récepteur est fermé avant le retour.
-        unsafe {
-            let geometry = self.factory.CreatePathGeometry()?;
-            let sink = geometry.Open()?;
-            sink.BeginFigure(first, D2D1_FIGURE_BEGIN_HOLLOW);
-            sink.AddLines(&rest);
-            sink.EndFigure(D2D1_FIGURE_END_OPEN);
-            sink.Close()?;
-            Ok(geometry)
-        }
     }
 }
 

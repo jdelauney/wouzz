@@ -1,5 +1,6 @@
 // Le curseur « crayon » du dessin : une petite image BGRA calculée ici (pointe en bas à gauche,
-// corps rouge corail bordé du liseré sombre), puis donnée à Windows. Aucune ressource externe.
+// corps rouge corail bordé du liseré sombre) portant dans son coin bas droit le signe de la forme
+// active (US-030), puis donnée à Windows. Aucune ressource externe.
 
 use std::ptr::null_mut;
 
@@ -9,6 +10,9 @@ use windows::Win32::Graphics::Gdi::{
 };
 use windows::Win32::UI::WindowsAndMessaging::{CreateIconIndirect, HCURSOR, ICONINFO};
 use windows::core::Result;
+
+use super::annotation_sign::paint_sign;
+use crate::features::overlay::domain::annotation_shape::AnnotationShape;
 
 /// Côté de l'image du curseur, en pixels.
 const SIZE: usize = 32;
@@ -22,8 +26,8 @@ const BODY_COLOR: u32 = 0xFFE9_504D;
 const OUTLINE_COLOR: u32 = 0xFF09_090B;
 
 /// Pixels du crayon (BGRA, ligne du haut d'abord) : la pointe est à `(0, SIZE - 1)`, le corps monte
-/// en diagonale vers le coin haut droit.
-pub fn pencil_pixels() -> Vec<u32> {
+/// en diagonale vers le coin haut droit ; le signe de `shape` est dans le coin bas droit.
+pub fn pencil_pixels(shape: AnnotationShape) -> Vec<u32> {
     let last = (SIZE - 1) as f32;
     let mut pixels = vec![0; SIZE * SIZE];
     for y in 0..SIZE {
@@ -34,6 +38,7 @@ pub fn pencil_pixels() -> Vec<u32> {
             pixels[y * SIZE + x] = pencil_color(along, across);
         }
     }
+    paint_sign(&mut pixels, SIZE, shape, BODY_COLOR, OUTLINE_COLOR);
     pixels
 }
 
@@ -50,9 +55,9 @@ fn pencil_color(along: f32, across: f32) -> u32 {
     }
 }
 
-/// Crée le curseur crayon ; la pointe est le point actif. Windows en garde une copie des images.
-pub fn create_pencil_cursor() -> Result<HCURSOR> {
-    let color = create_color_bitmap(&pencil_pixels())?;
+/// Crée le curseur crayon de `shape` ; la pointe est le point actif. Windows en garde une copie des images.
+pub fn create_pencil_cursor(shape: AnnotationShape) -> Result<HCURSOR> {
+    let color = create_color_bitmap(&pencil_pixels(shape))?;
     // Le masque est exigé par Windows mais ignoré : l'image couleur porte son propre alpha.
     let mask_bits = [0u8; SIZE * SIZE / 8];
     // SAFETY : `mask_bits` vit jusqu'au retour ; GDI en copie le contenu.
@@ -109,13 +114,13 @@ mod tests {
 
     #[test]
     fn the_pencil_tip_is_drawn_at_the_bottom_left_corner() {
-        let pixels = pencil_pixels();
+        let pixels = pencil_pixels(AnnotationShape::Free);
         assert_ne!(pixels[(SIZE - 1) * SIZE], 0);
     }
 
     #[test]
     fn the_corner_opposite_the_tip_is_transparent() {
-        let pixels = pencil_pixels();
+        let pixels = pencil_pixels(AnnotationShape::Arrow);
         assert_eq!(pixels[(SIZE - 1) * SIZE + SIZE - 1], 0);
     }
 

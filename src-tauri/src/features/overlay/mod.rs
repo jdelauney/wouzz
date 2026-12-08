@@ -3,12 +3,14 @@
 // et le dessin Direct2D sont dans `infrastructure`.
 
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 
 use crate::features::input::domain::shortcut::{HeldShortcut, Shortcut};
+use domain::annotation_shape::AnnotationShape;
 
 pub mod domain {
     pub mod annotation;
+    pub mod annotation_shape;
     pub mod click_wave;
     pub mod effects_state;
     pub mod keys_banner;
@@ -21,7 +23,9 @@ pub mod domain {
 pub mod infrastructure {
     pub mod annotation_canvas;
     pub mod annotation_cursor;
+    pub mod annotation_geometry;
     pub mod annotation_layer;
+    pub mod annotation_sign;
     pub mod annotation_window;
     pub mod banner_canvas;
     pub mod dark_window;
@@ -54,6 +58,8 @@ pub struct AnnotationsState {
     clear_requested: Arc<AtomicBool>,
     is_holding: Arc<AtomicBool>,
     escape_held: Arc<AtomicBool>,
+    /// La forme active (rang de `AnnotationShape`) : choisie par les touches 1 à 6 pendant le maintien.
+    shape: Arc<AtomicU8>,
     /// Le raccourci du dessin (US-018) : le calque relit ses touches pendant le maintien.
     hold_shortcut: HeldShortcut,
 }
@@ -67,6 +73,31 @@ impl AnnotationsState {
     /// Le créateur a changé le raccourci du dessin : le maintien suit les nouvelles touches.
     pub fn set_hold_shortcut(&self, shortcut: Shortcut) {
         self.hold_shortcut.set(shortcut);
+    }
+
+    /// La forme que dessinera le prochain trait.
+    pub fn shape(&self) -> AnnotationShape {
+        AnnotationShape::from_index(self.shape.load(Ordering::Relaxed))
+    }
+
+    pub fn set_shape(&self, shape: AnnotationShape) {
+        self.shape.store(shape.index(), Ordering::Relaxed);
+    }
+
+    /// Règle des touches 1 à 6, lue par le hook clavier (sans verrou) : pendant le maintien du
+    /// raccourci seulement, elles changent la forme et `true` dit que la touche est retenue (appui,
+    /// répétition et relâchement). Hors maintien, l'application les reçoit comme d'habitude.
+    pub fn keep_shape_key(&self, virtual_key: u32, is_press: bool) -> bool {
+        let Some(shape) = AnnotationShape::from_key(virtual_key) else {
+            return false;
+        };
+        if !self.is_holding() {
+            return false;
+        }
+        if is_press {
+            self.set_shape(shape);
+        }
+        true
     }
 
     /// Au moins un trait est à l'écran.
@@ -187,6 +218,20 @@ mod tests {
         // Un nouvel Échap sans trait passe à l'application.
         assert!(!state.request_clear_if_strokes());
         assert!(!state.take_escape_release());
+    }
+
+    #[test]
+    fn digit_keys_choose_the_shape_only_while_holding() {
+        let state = AnnotationsState::default();
+        assert!(!state.keep_shape_key(0x33, true));
+        assert_eq!(state.shape(), AnnotationShape::Free);
+        state.set_holding(true);
+        assert!(state.keep_shape_key(0x33, true));
+        assert_eq!(state.shape(), AnnotationShape::Arrow);
+        assert!(state.keep_shape_key(0x36, false));
+        assert_eq!(state.shape(), AnnotationShape::Arrow);
+        assert!(!state.keep_shape_key(0x37, true));
+        assert!(!state.keep_shape_key(0x41, true));
     }
 
     #[test]
