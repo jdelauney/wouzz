@@ -14,9 +14,10 @@ export interface VideoPlayer {
 }
 
 // Le lecteur est un `<video>` : le saut et la lecture lui sont demandés, sans copier son état.
-export function useVideoPlayer(): VideoPlayer {
+// L'échec se note pour une adresse : une vidéo renommée (nouveau chemin) repart sans erreur.
+export function useVideoPlayer(videoPath: string | null): VideoPlayer {
   const videoRef = useRef<HTMLVideoElement>(null);
-  const [hasFailed, setHasFailed] = useState(false);
+  const [failedPath, setFailedPath] = useState<string | null>(null);
 
   const listenTo = useCallback((rows: EditorRow[], id: number) => {
     const video = videoRef.current;
@@ -31,8 +32,8 @@ export function useVideoPlayer(): VideoPlayer {
 
   return {
     videoRef,
-    hasFailed,
+    hasFailed: videoPath !== null && failedPath === videoPath,
     listenTo,
-    onError: () => setHasFailed(true),
+    onError: () => setFailedPath(videoPath),
   };
 }

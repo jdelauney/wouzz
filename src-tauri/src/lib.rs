@@ -23,6 +23,7 @@ use features::camera::infrastructure::bubble_window::BubbleWindow;
 use features::camera::infrastructure::camera_warning_window::{
     CameraWarningWindow, camera_warning_problem, close_camera_warning, open_camera_settings,
 };
+use features::captions::editing_session::CaptionOriginStore;
 use features::captions::infrastructure::caption_origin_store::FileCaptionOriginStore;
 use features::captions::infrastructure::captions_editor_window::{
     CaptionsEditorWindow, captions_editor_state, close_captions_editor, open_captions_editor,
@@ -158,9 +159,11 @@ fn manage_recording(app: &tauri::App, notifier: &Arc<dyn Notifier>, bubble: Bubb
     // La fenêtre de fin génère elle-même les sous-titres d'une vidéo qui n'en a pas (US-013).
     let caption_service = captions.clone();
     app.manage(CaptionsPromptWindow::new(windows.clone()));
+    // Une seule transcription de départ par vidéo : l'éditeur et les fenêtres de fin la partagent.
+    let origin: Arc<dyn CaptionOriginStore> = Arc::new(FileCaptionOriginStore::for_app());
     app.manage(CaptionsEditorWindow::new(
         windows.clone(),
-        Arc::new(FileCaptionOriginStore::for_app()),
+        Arc::clone(&origin),
     ));
     let shared = SharedRecording::for_screen(
         guard,
@@ -178,7 +181,7 @@ fn manage_recording(app: &tauri::App, notifier: &Arc<dyn Notifier>, bubble: Bubb
     );
     // À l'arrêt, la fenêtre de fin s'ouvre : le service passe par `FinishWindows`, qui enveloppe les
     // fenêtres de contrôle. La commande `window_ready` les lit dans l'état de l'app ; le service en tient une copie.
-    let finish = FinishWindows::new(windows.clone(), caption_service);
+    let finish = FinishWindows::new(windows.clone(), caption_service, origin);
     // Le dossier des vidéos choisi dans les Réglages est relu à chaque démarrage d'un enregistrement.
     let handle = app.handle().clone();
     let folder_source: FolderSource =

@@ -37,6 +37,7 @@ pub mod domain {
 pub mod infrastructure {
     pub mod caption_origin_store;
     pub mod caption_painter;
+    pub mod captions_editor_outcomes;
     pub mod captions_editor_window;
     pub mod captions_prompt_window;
     pub mod file_flags;

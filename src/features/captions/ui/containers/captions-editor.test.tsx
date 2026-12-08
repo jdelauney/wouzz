@@ -137,6 +137,7 @@ describe("CaptionsEditorWindow", () => {
     typeInto("Phrase de 01:24", "tableau croisé dynamique");
     vi.mocked(api.saveCaptions).mockResolvedValue({
       status: "saved",
+      videoPath: "C:/Videos/demo.mp4",
       phrases: [
         { ...PHRASES[0], text: "tableau croisé dynamique" },
         PHRASES[1],
@@ -227,5 +228,49 @@ describe("CaptionsEditorWindow", () => {
         }) as HTMLTextAreaElement
       ).value,
     ).toBe("tableau croisé dynamique");
+  });
+
+  it("pendant un enregistrement, la saisie et les boutons de correction sont inactifs", async () => {
+    await showEditor();
+    typeInto("Phrase de 01:24", "tableau croisé dynamique");
+    // L'enregistrement ne répond pas encore : la page reste dans l'état « en cours ».
+    vi.mocked(api.saveCaptions).mockReturnValue(new Promise<never>(() => {}));
+
+    fireEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+
+    const field = screen.getByRole("textbox", {
+      name: "Phrase de 01:24",
+    }) as HTMLTextAreaElement;
+    expect(field.disabled).toBe(true);
+    const replace = screen.getByRole("button", {
+      name: "Remplacer partout",
+    }) as HTMLButtonElement;
+    expect(replace.disabled).toBe(true);
+    const revert = screen.getByRole("button", {
+      name: "Revenir au texte d'origine",
+    }) as HTMLButtonElement;
+    expect(revert.disabled).toBe(true);
+  });
+
+  it("une vidéo renommée pendant la correction : le lecteur charge la nouvelle adresse et l'erreur de l'ancienne disparaît", async () => {
+    await showEditor();
+    fireEvent.error(videoElement());
+    await screen.findByRole("alert");
+    typeInto("Phrase de 01:24", "tableau croisé dynamique");
+    vi.mocked(api.saveCaptions).mockResolvedValue({
+      status: "saved",
+      videoPath: "C:/Videos/renamed.mp4",
+      phrases: [
+        { ...PHRASES[0], text: "tableau croisé dynamique" },
+        PHRASES[1],
+      ],
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+    expect(videoElement().src).toBe(
+      "http://asset.localhost/C:/Videos/renamed.mp4",
+    );
   });
 });

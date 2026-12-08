@@ -35,11 +35,12 @@ export interface PhraseProblem {
 }
 
 /**
- * Ce que donne « Enregistrer » : écrit (avec les phrases qui restent, les phrases vidées sont retirées),
- * textes refusés (rien n'est écrit), ou `.srt` impossible à remplacer (il est intact).
+ * Ce que donne « Enregistrer » : écrit (avec les phrases qui restent, les phrases vidées sont retirées, et
+ * la vidéo telle que le cœur la tient : elle a pu être renommée), textes refusés (rien n'est écrit), ou
+ * `.srt` impossible à remplacer (il est intact).
  */
 export type SaveCaptionsOutcome =
-  | { status: "saved"; phrases: CaptionPhrase[] }
+  | { status: "saved"; phrases: CaptionPhrase[]; videoPath: string }
   | { status: "invalid"; problems: PhraseProblem[] }
   | { status: "write-failed" };
 
@@ -58,10 +59,11 @@ export type ReplaceCaptionsOutcome =
 
 /**
  * Ce que donne « Revenir au texte d'origine » : les phrases de la transcription de départ (rien n'est
- * écrit avant « Enregistrer »), ou la transcription gardée qui ne se lit pas.
+ * écrit avant « Enregistrer »), avec la vidéo telle que le cœur la tient ; ou la transcription gardée
+ * qui ne se lit pas.
  */
 export type RevertCaptionsOutcome =
-  | { status: "reverted"; phrases: CaptionPhrase[] }
+  | { status: "reverted"; phrases: CaptionPhrase[]; videoPath: string }
   | { status: "origin-unreadable" };
 
 // Nom de l'événement envoyé par le cœur (voir `captions_editor_window.rs`) : Alt + F4 sur la fenêtre.

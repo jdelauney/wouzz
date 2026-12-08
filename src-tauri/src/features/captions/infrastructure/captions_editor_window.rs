@@ -8,13 +8,14 @@ use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use serde::Serialize;
 use tauri::{Emitter, Manager, State, WindowEvent};
 
-use crate::features::captions::domain::caption_edit::PhraseProblem;
 use crate::features::captions::editing_session::{
-    BeginError, Begun, CaptionOriginStore, CaptionsEditing, EditorView, PhraseView, ReplaceResult,
+    BeginError, Begun, CaptionOriginStore, CaptionsEditing, EditorView, ReplaceResult,
     RevertResult, SaveResult,
+};
+use crate::features::captions::infrastructure::captions_editor_outcomes::{
+    ReplaceOutcome, RevertOutcome, SaveOutcome, problem_view,
 };
 use crate::features::recording::infrastructure::control_windows::{
     Anchor, ControlWindows, WindowSpec,
@@ -89,6 +90,35 @@ impl CaptionsEditorWindow {
             .map_err(|error| format!("focus de l'éditeur des sous-titres : {error}"))
     }
 
+    /// Crée la fenêtre hors du fil principal (elle bloque) ; un échec referme l'éditeur et rend le message.
+    async fn open_window_off_main_thread(&self) -> Result<(), String> {
+        let this = self.clone();
+        let opened = tauri::async_runtime::spawn_blocking(move || {
+            let result = this.open_window();
+            if result.is_err() {
+                this.editing.end();
+            }
+            result
+        })
+        .await;
+        match opened {
+            Ok(Ok(())) => Ok(()),
+            Ok(Err(reason)) => {
+                eprintln!("éditeur des sous-titres : {reason}");
+                Err(OPEN_FAILED.to_string())
+            }
+            Err(_) => Err(OPEN_FAILED.to_string()),
+        }
+    }
+
+    /// Le chemin de la vidéo telle que l'éditeur la tient après une action (elle a pu être renommée).
+    fn current_video_path(&self) -> String {
+        self.editing
+            .view()
+            .map(|view| view.video_path)
+            .unwrap_or_default()
+    }
+
     /// Ouvre la portée du protocole `asset` pour ce seul fichier : le lecteur de l'éditeur ne peut lire
     /// aucune autre vidéo. Tauri 2.13 ne sait pas retirer un fichier de la portée (`forbid_file` est
     /// définitif et l'emporterait aussi à la réouverture de la même vidéo) : le fichier reste donc
@@ -108,9 +138,12 @@ impl CaptionsEditorWindow {
 }
 
 /// La vidéo telle que la fenêtre de fin la voit (renommée depuis l'ouverture ?) ; `None` sans éditeur ouvert.
+/// Le lecteur de l'éditeur doit pouvoir lire la vidéo sous son nouveau nom : sa portée s'ouvre ici.
 fn video_now_of(editor: &CaptionsEditorWindow, finish: &FinishWindows) -> Option<PathBuf> {
     let id = editor.editing.open_finish_id()?;
-    finish.current_video(id)
+    let video = finish.current_video(id)?;
+    editor.allow_video(&video);
+    Some(video)
 }
 
 /// Seul l'éditeur peut appeler ses commandes ; son nom vient de Tauri.
@@ -139,23 +172,7 @@ pub async fn open_captions_editor(
         Err(BeginError::Unreadable) => return Err(UNREADABLE.to_string()),
         Err(BeginError::OtherVideoOpen) => return Err(OTHER_VIDEO_OPEN.to_string()),
     }
-    let this = (*editor).clone();
-    let opened = tauri::async_runtime::spawn_blocking(move || {
-        let result = this.open_window();
-        if result.is_err() {
-            this.editing.end();
-        }
-        result
-    })
-    .await;
-    match opened {
-        Ok(Ok(())) => Ok(()),
-        Ok(Err(reason)) => {
-            eprintln!("éditeur des sous-titres : {reason}");
-            Err(OPEN_FAILED.to_string())
-        }
-        Err(_) => Err(OPEN_FAILED.to_string()),
-    }
+    editor.open_window_off_main_thread().await
 }
 
 /// Les phrases à afficher ; `None` hors de l'éditeur ou sans correction en cours.
@@ -169,32 +186,6 @@ pub async fn captions_editor_state(
     } else {
         None
     })
-}
-
-/// Un texte refusé, tel que la page le reçoit : le rang de la phrase et la raison (mot d'une liste fermée).
-#[derive(Serialize)]
-pub struct ProblemView {
-    index: usize,
-    reason: &'static str,
-}
-
-/// Ce que donne « Enregistrer » : jamais de détail technique, seulement l'issue.
-#[derive(Serialize)]
-#[serde(tag = "status", rename_all = "kebab-case")]
-pub enum SaveOutcome {
-    /// Écrit ; les phrases qui restent (les phrases vidées sont retirées).
-    Saved { phrases: Vec<PhraseView> },
-    /// Des textes ne respectent pas les règles ; rien n'est écrit.
-    Invalid { problems: Vec<ProblemView> },
-    /// Le `.srt` n'a pas pu être remplacé (ouvert ailleurs, disque plein) : il est intact.
-    WriteFailed,
-}
-
-fn problem_view(problem: PhraseProblem) -> ProblemView {
-    ProblemView {
-        index: problem.index,
-        reason: problem.problem.code(),
-    }
 }
 
 /// « Enregistrer » : le cœur valide les textes (un par phrase, dans l'ordre), puis remplace le `.srt`
@@ -211,30 +202,16 @@ pub async fn save_captions(
     }
     let video_now = video_now_of(&editor, &finish);
     match editor.editing.save(&texts, video_now) {
-        SaveResult::Saved(phrases) => Ok(SaveOutcome::Saved { phrases }),
+        SaveResult::Saved(phrases) => Ok(SaveOutcome::Saved {
+            phrases,
+            video_path: editor.current_video_path(),
+        }),
         SaveResult::Invalid(problems) => Ok(SaveOutcome::Invalid {
             problems: problems.into_iter().map(problem_view).collect(),
         }),
         SaveResult::WriteFailed => Ok(SaveOutcome::WriteFailed),
         SaveResult::Refused => Err(OUT_OF_SYNC.to_string()),
     }
-}
-
-/// Ce que donne « Remplacer » : jamais de détail technique, seulement l'issue.
-#[derive(Serialize)]
-#[serde(tag = "status", rename_all = "kebab-case")]
-pub enum ReplaceOutcome {
-    /// Textes à afficher, phrases corrigées, rang des phrases laissées (trop longues). Rien n'est écrit.
-    Replaced {
-        texts: Vec<String>,
-        replaced: usize,
-        skipped: Vec<usize>,
-    },
-    NothingFound,
-    /// Le texte cherché ou de remplacement ne convient pas (mot d'une liste fermée).
-    Rejected {
-        reason: &'static str,
-    },
 }
 
 /// « Remplacer » : le cœur change le texte exact (sensible à la casse) dans les textes affichés, un par phrase.
@@ -263,17 +240,6 @@ pub async fn replace_in_captions(
     }
 }
 
-/// Ce que donne « Revenir au texte d'origine ».
-#[derive(Serialize)]
-#[serde(tag = "status", rename_all = "kebab-case")]
-pub enum RevertOutcome {
-    /// Phrases de la transcription de départ ; rien n'est écrit avant « Enregistrer ».
-    Reverted {
-        phrases: Vec<PhraseView>,
-    },
-    OriginUnreadable,
-}
-
 /// « Revenir au texte d'origine » (confirmé par la page) : rend les phrases de la transcription de départ.
 #[tauri::command]
 pub async fn revert_captions_to_origin(
@@ -286,7 +252,10 @@ pub async fn revert_captions_to_origin(
     }
     let video_now = video_now_of(&editor, &finish);
     match editor.editing.revert_to_origin(video_now) {
-        RevertResult::Reverted(phrases) => Ok(RevertOutcome::Reverted { phrases }),
+        RevertResult::Reverted(phrases) => Ok(RevertOutcome::Reverted {
+            phrases,
+            video_path: editor.current_video_path(),
+        }),
         RevertResult::OriginUnreadable => Ok(RevertOutcome::OriginUnreadable),
         RevertResult::Refused => Err(OUT_OF_SYNC.to_string()),
     }

@@ -14,7 +14,7 @@ use crate::features::captions::domain::srt_reader::SrtReader;
 /// Ce qui empêche de lire ou d'écrire le `.srt`. Le détail va au journal, jamais au créateur.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SrtFileError {
-    /// Absent, vide ou sans aucune phrase lisible : rien à corriger.
+    /// Absent ou illisible (le fichier ne s'ouvre pas) : rien à lire.
     Unreadable,
     /// Le fichier n'a pas pu être remplacé (ouvert ailleurs, disque plein, accès refusé).
     CannotWrite,
@@ -32,16 +32,14 @@ impl SrtFile {
         }
     }
 
-    /// Les phrases du fichier, dans l'ordre du temps.
+    /// Les phrases du fichier, dans l'ordre du temps. Un fichier vide donne zéro phrase : c'est à
+    /// l'appelant de dire si cela suffit (une origine peut permettre d'y revenir).
     pub fn read(&self) -> Result<EditedCaptions, SrtFileError> {
         let bytes = fs::read(&self.path).map_err(|error| {
             log_failure("lecture", &error);
             SrtFileError::Unreadable
         })?;
         let cues = SrtReader::read_bytes(&bytes);
-        if cues.is_empty() {
-            return Err(SrtFileError::Unreadable);
-        }
         Ok(EditedCaptions::from_cues(&cues))
     }
 

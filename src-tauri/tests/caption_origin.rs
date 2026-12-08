@@ -11,7 +11,7 @@ use std::sync::Arc;
 use common::TempFolder;
 use wouzz_lib::features::captions::domain::caption_edit::ReplaceError;
 use wouzz_lib::features::captions::editing_session::{
-    Begun, CaptionsEditing, PhraseView, ReplaceResult, RevertResult, SaveResult,
+    BeginError, Begun, CaptionsEditing, PhraseView, ReplaceResult, RevertResult, SaveResult,
 };
 use wouzz_lib::features::captions::infrastructure::caption_origin_store::{
     FileCaptionOriginStore, follow_video_rename,
@@ -20,6 +20,9 @@ use wouzz_lib::features::captions::infrastructure::caption_origin_store::{
 const SRT: &str = "1\n00:01:24,300 --> 00:01:27,900\ntableau croisé dinamique\n\n\
 2\n00:02:10,000 --> 00:02:11,500\neuh voilà\n\n\
 3\n00:02:12,000 --> 00:02:14,000\nà demain\n\n";
+
+/// Une autre vidéo, aux heures qui ne sont pas celles de `SRT`.
+const FOREIGN_SRT: &str = "1\n00:09:00,000 --> 00:09:02,000\nune autre vidéo\n\n";
 
 fn video_with_srt(folder: &TempFolder) -> PathBuf {
     fs::create_dir_all(&folder.0).expect("dossier de test");
@@ -220,9 +223,9 @@ fn the_origin_follows_the_renamed_video() {
     assert_eq!(texts_of(&phrases), ORIGINAL_TEXTS);
 }
 
-// Une origine déjà là sous le nouveau nom n'est jamais écrasée, et le renommage n'échoue pas
+// Le nouveau nom était libre : une origine orpheline restée sous ce nom est remplacée par celle de la vidéo
 #[test]
-fn an_origin_already_under_the_new_name_is_never_overwritten() {
+fn an_orphan_origin_under_the_new_name_is_replaced_by_the_renamed_video_origin() {
     let folder = TempFolder::new();
     let video = video_with_srt(&folder);
     let store = origin_store(&folder);
@@ -239,5 +242,56 @@ fn an_origin_already_under_the_new_name_is_never_overwritten() {
     follow_video_rename(store.as_ref(), &video, &other);
 
     let phrases = reverted(opened(&folder, &other).revert_to_origin(None));
-    assert_eq!(phrases[0].text, "tableau croisé autre");
+    assert_eq!(phrases[0].text, "tableau croisé dinamique");
+}
+
+// Une origine étrangère (autres heures, reste d'une vidéo supprimée sous ce nom) : le retour ignore
+// cette origine, et le premier enregistrement la remplace par la transcription de la vidéo
+#[test]
+fn a_foreign_origin_is_ignored_then_replaced_at_the_first_save() {
+    let folder = TempFolder::new();
+    fs::create_dir_all(&folder.0).expect("dossier de test");
+    let store = origin_store(&folder);
+    let old = folder.0.join("ancienne.mp4");
+    fs::write(&old, b"video").expect("ancienne vidéo");
+    fs::write(old.with_extension("srt"), FOREIGN_SRT).expect("srt de l'ancienne vidéo");
+    opened(&folder, &old).save(&texts(&["une autre vidéo"]), None);
+    let video = video_with_srt(&folder);
+    follow_video_rename(store.as_ref(), &old, &video);
+
+    let reopened = opened(&folder, &video);
+    let phrases = reverted(reopened.revert_to_origin(None));
+    assert_eq!(texts_of(&phrases), ORIGINAL_TEXTS);
+
+    reopened.save(&texts(&["corrigé", "euh voilà", "à demain"]), None);
+    reopened.end();
+    let phrases = reverted(opened(&folder, &video).revert_to_origin(None));
+    assert_eq!(texts_of(&phrases), ORIGINAL_TEXTS);
+}
+
+// Toutes les phrases vidées et enregistrées : le `.srt` est vide, l'éditeur s'ouvre quand même grâce à
+// l'origine, et « Revenir au texte d'origine » rend les trois phrases
+#[test]
+fn an_emptied_srt_reopens_when_an_origin_is_kept() {
+    let folder = TempFolder::new();
+    let video = video_with_srt(&folder);
+    let editing = opened(&folder, &video);
+    let saved = editing.save(&texts(&["", "", ""]), None);
+    assert!(matches!(saved, SaveResult::Saved(ref kept) if kept.is_empty()));
+    editing.end();
+
+    let reopened = opened(&folder, &video);
+    let phrases = reverted(reopened.revert_to_origin(None));
+    assert_eq!(texts_of(&phrases), ORIGINAL_TEXTS);
+}
+
+// Un `.srt` vide sans origine gardée : l'éditeur ne s'ouvre pas, comme avant
+#[test]
+fn an_empty_srt_without_origin_does_not_open() {
+    let folder = TempFolder::new();
+    let video = video_with_srt(&folder);
+    fs::write(video.with_extension("srt"), "").expect("srt vide");
+    let editing = CaptionsEditing::new(origin_store(&folder));
+
+    assert_eq!(editing.begin(1, video), Err(BeginError::Unreadable));
 }

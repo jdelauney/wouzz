@@ -1,5 +1,8 @@
 import type { TextProblemReason } from "@/shared/lib/captions-api";
-import { captionProblemMessage, MAX_LINES } from "./caption-text-check";
+import {
+  captionProblemMessage,
+  MAX_LINES,
+} from "../containers/caption-text-check";
 
 interface PhraseRowProps {
   /** Identifie la phrase (jamais sa position : elle change quand des phrases sont retirées). */
@@ -12,6 +15,8 @@ interface PhraseRowProps {
   problem: TextProblemReason | null;
   /** La vidéo ne s'ouvre pas : on ne peut plus écouter la phrase. */
   isListenDisabled: boolean;
+  /** Un enregistrement est en cours : le texte ne se modifie plus, le temps qu'il finisse. */
+  isEditDisabled: boolean;
   onChange: (id: number, text: string) => void;
   /** « Écouter » : le lecteur saute au début de la phrase et la lit. */
   onListen: (id: number) => void;
@@ -36,6 +41,7 @@ export function PhraseRow({
   draft,
   problem,
   isListenDisabled,
+  isEditDisabled,
   onChange,
   onListen,
 }: PhraseRowProps) {
@@ -77,6 +83,7 @@ export function PhraseRow({
           rows={MAX_LINES}
           spellCheck={false}
           autoComplete="off"
+          disabled={isEditDisabled}
           aria-invalid={problem !== null}
           aria-describedby={problem === null ? undefined : messageId}
           onChange={(event) => onChange(id, event.target.value)}

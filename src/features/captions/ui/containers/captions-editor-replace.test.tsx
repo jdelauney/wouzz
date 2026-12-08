@@ -113,6 +113,7 @@ describe("« Remplacer » et « Revenir au texte d'origine »", () => {
     await showEditor();
     vi.mocked(api.revertCaptionsToOrigin).mockResolvedValue({
       status: "reverted",
+      videoPath: "C:/Videos/demo.mp4",
       phrases: [
         { startMs: 84_300, time: "01:24", text: "tableau croisé dinamique" },
         { startMs: 130_000, time: "02:10", text: "euh voilà" },

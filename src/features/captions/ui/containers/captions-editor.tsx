@@ -119,7 +119,7 @@ function dialogOf(editor: CaptionsEditor) {
 
 export function CaptionsEditorWindow() {
   const editor = useCaptionsEditor();
-  const player = useVideoPlayer();
+  const player = useVideoPlayer(editor.videoPath);
   const { rows, isAskingToClose, isAskingRevert } = editor;
 
   useNotifyReady(rows !== null);
@@ -134,6 +134,7 @@ export function CaptionsEditorWindow() {
         rows={rowViews(editor, rows)}
         message={editor.message}
         isSaveDisabled={editor.isSaving || !editor.isDirty}
+        isSaving={editor.isSaving}
         player={<PlayerSlot videoPath={editor.videoPath} player={player} />}
         isListenDisabled={player.hasFailed}
         onChange={editor.edit}
@@ -141,6 +142,7 @@ export function CaptionsEditorWindow() {
         replaceBar={
           <ReplaceBar
             isReplacing={editor.isReplacing}
+            isSaving={editor.isSaving}
             onReplace={editor.replaceAll}
           />
         }

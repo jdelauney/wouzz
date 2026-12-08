@@ -6,7 +6,7 @@ import {
   replaceInCaptions,
   revertCaptionsToOrigin,
 } from "@/shared/lib/captions-api";
-import { MAX_LINE_CHARS } from "../composites/caption-text-check";
+import { MAX_LINE_CHARS } from "./caption-text-check";
 import type { EditorRows } from "./use-editor-rows";
 
 const REPLACE_FAILED =
@@ -42,6 +42,8 @@ export interface ReplaceAndRevert {
   confirmRevert: () => void;
   cancelRevert: () => void;
 }
+
+type Say = (notice: ReplaceNotice) => void;
 
 function correctedSentence(replaced: number): string {
   if (replaced === 0) return "Aucune phrase corrigée.";
@@ -93,17 +95,20 @@ function noticeOfRevert(outcome: RevertCaptionsOutcome): ReplaceNotice {
     : { kind: "error", text: ORIGIN_UNREADABLE };
 }
 
-/**
- * Le cœur applique les deux actions (il fait foi) ; la page affiche le résultat comme une correction
- * en attente d'enregistrement. `say` écrit dans le pied de la fenêtre.
- */
-export function useReplaceAndRevert(
-  editor: EditorRows,
-  say: (notice: ReplaceNotice) => void,
-): ReplaceAndRevert {
+// Un échec du cœur : son message s'il est lisible, sinon le message de repli ; le détail va dans la console.
+function failureNotice(
+  what: string,
+  error: unknown,
+  fallback: string,
+): ReplaceNotice {
+  console.error(`éditeur des sous-titres : ${what}`, error);
+  return { kind: "error", text: typeof error === "string" ? error : fallback };
+}
+
+// « Remplacer » partout : le cœur applique, la page montre les textes comme des corrections en attente.
+function useReplace(editor: EditorRows, say: Say) {
   const [isReplacing, setIsReplacing] = useState(false);
-  const [isAskingRevert, setIsAskingRevert] = useState(false);
-  const { rows, setDrafts, restore } = editor;
+  const { rows, setDrafts } = editor;
 
   const replaceAll = (search: string, replacement: string) => {
     if (rows === null || isReplacing) return;
@@ -123,41 +128,52 @@ export function useReplaceAndRevert(
           ),
         );
       })
-      .catch((error) => {
-        console.error(
-          "éditeur des sous-titres : remplacement impossible",
-          error,
-        );
-        say({
-          kind: "error",
-          text: typeof error === "string" ? error : REPLACE_FAILED,
-        });
-      })
+      .catch((error) =>
+        say(failureNotice("remplacement impossible", error, REPLACE_FAILED)),
+      )
       .finally(() => setIsReplacing(false));
   };
+
+  return { isReplacing, replaceAll };
+}
+
+// « Revenir au texte d'origine » : la boîte de confirmation, puis le cœur reprend la transcription.
+function useRevert(editor: EditorRows, say: Say) {
+  const [isAskingRevert, setIsAskingRevert] = useState(false);
+  const { restore, followVideoPath } = editor;
 
   const confirmRevert = () => {
     setIsAskingRevert(false);
     revertCaptionsToOrigin()
       .then((outcome) => {
-        if (outcome.status === "reverted") restore(outcome.phrases);
+        if (outcome.status === "reverted") {
+          restore(outcome.phrases);
+          followVideoPath(outcome.videoPath);
+        }
         say(noticeOfRevert(outcome));
       })
-      .catch((error) => {
-        console.error("éditeur des sous-titres : retour impossible", error);
-        say({
-          kind: "error",
-          text: typeof error === "string" ? error : REVERT_FAILED,
-        });
-      });
+      .catch((error) =>
+        say(failureNotice("retour impossible", error, REVERT_FAILED)),
+      );
   };
 
   return {
-    isReplacing,
     isAskingRevert,
-    replaceAll,
     askRevert: () => setIsAskingRevert(true),
     confirmRevert,
     cancelRevert: () => setIsAskingRevert(false),
   };
+}
+
+/**
+ * Le cœur applique les deux actions (il fait foi) ; la page affiche le résultat comme une correction
+ * en attente d'enregistrement. `say` écrit dans le pied de la fenêtre.
+ */
+export function useReplaceAndRevert(
+  editor: EditorRows,
+  say: Say,
+): ReplaceAndRevert {
+  const replacing = useReplace(editor, say);
+  const reverting = useRevert(editor, say);
+  return { ...replacing, ...reverting };
 }

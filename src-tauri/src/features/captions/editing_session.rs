@@ -29,7 +29,8 @@ pub trait CaptionOriginStore: Send + Sync {
     /// Garde ces phrases comme transcription de départ de la vidéo, sauf si une l'est déjà.
     fn keep_once(&self, video: &Path, captions: &EditedCaptions) -> io::Result<()>;
 
-    fn load(&self, video: &Path) -> OriginLoad;
+    /// Ce qui est gardé pour la vidéo, s'il vaut pour les phrases `opened` (lues à l'ouverture) ; sinon absent.
+    fn load(&self, video: &Path, opened: &EditedCaptions) -> OriginLoad;
 
     /// La vidéo change de nom : son origine la suit.
     fn follow_rename(&self, from: &Path, to: &Path) -> io::Result<()>;
@@ -59,7 +60,7 @@ pub struct EditorView {
 /// Pourquoi l'éditeur ne s'ouvre pas.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BeginError {
-    /// Le `.srt` est absent, vide ou sans phrase lisible.
+    /// Le `.srt` est absent ou illisible, ou vide sans origine à laquelle revenir.
     Unreadable,
     /// L'éditeur est déjà ouvert pour une autre vidéo.
     OtherVideoOpen,
@@ -152,6 +153,12 @@ impl CaptionsEditing {
         let captions = SrtFile::of_video(&video)
             .read()
             .map_err(|_| BeginError::Unreadable)?;
+        // Toutes les phrases vidées et enregistrées : le `.srt` est vide, mais son origine permet d'y revenir.
+        if captions.is_empty()
+            && !matches!(self.origin.load(&video, &captions), OriginLoad::Kept(_))
+        {
+            return Err(BeginError::Unreadable);
+        }
         let mut slot = self.slot();
         if slot.is_some() {
             return Err(BeginError::OtherVideoOpen);
@@ -228,7 +235,7 @@ impl CaptionsEditing {
             return RevertResult::Refused;
         };
         let video = video_now.unwrap_or(before.video);
-        let origin = match self.origin.load(&video) {
+        let origin = match self.origin.load(&video, &before.loaded) {
             OriginLoad::Kept(origin) => origin,
             OriginLoad::Absent => before.loaded,
             OriginLoad::Unreadable => return RevertResult::OriginUnreadable,

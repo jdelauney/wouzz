@@ -21,7 +21,6 @@ use super::finish_folder::SystemVideoFolder;
 use super::pc_sound_notes::PcSoundNotes;
 use crate::features::captions::CaptionService;
 use crate::features::captions::editing_session::CaptionOriginStore;
-use crate::features::captions::infrastructure::caption_origin_store::FileCaptionOriginStore;
 use crate::features::captions::jobs::{CaptionJobs, CaptionStatus};
 use crate::features::captions::subtitled_versions::SubtitledVersions;
 use crate::features::recording::finish::FinishDesk;
@@ -65,7 +64,12 @@ pub struct FinishWindows {
 }
 
 impl FinishWindows {
-    pub fn new(controls: ControlWindows, caption_service: CaptionService) -> Self {
+    /// `origin` : les transcriptions de départ, partagées avec l'éditeur des sous-titres (une seule instance).
+    pub fn new(
+        controls: ControlWindows,
+        caption_service: CaptionService,
+        origin: Arc<dyn CaptionOriginStore>,
+    ) -> Self {
         let folder = SystemVideoFolder {
             app: controls.app.clone(),
         };
@@ -77,7 +81,7 @@ impl FinishWindows {
             desk,
             folder: Arc::new(folder),
             captions,
-            origin: Arc::new(FileCaptionOriginStore::for_app()),
+            origin,
             caption_service,
             subtitled: SubtitledVersions::default(),
             pc_sound: PcSoundNotes::default(),

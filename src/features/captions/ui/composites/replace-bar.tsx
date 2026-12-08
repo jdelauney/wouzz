@@ -5,6 +5,8 @@ import "@/features/recording/ui/recording.css";
 interface ReplaceBarProps {
   /** Un « Remplacer » est en cours : le bouton attend pour ne partir qu'une fois. */
   isReplacing: boolean;
+  /** Un enregistrement est en cours : « Remplacer partout » attend qu'il finisse. */
+  isSaving: boolean;
   /** Demande le remplacement (le cœur fait foi) ; le texte cherché peut être vide, le cœur le dit. */
   onReplace: (search: string, replacement: string) => void;
 }
@@ -16,7 +18,11 @@ const LABEL_CLASS = "mb-1 block text-sm text-(--texte-secondaire)";
 
 // La barre « Remplacer » : le texte cherché, son remplaçant (vide pour le retirer), puis le bouton.
 // Le texte cherché vide ramène le focus sur son champ ; le message vient du cœur, comme tout refus.
-export function ReplaceBar({ isReplacing, onReplace }: ReplaceBarProps) {
+export function ReplaceBar({
+  isReplacing,
+  isSaving,
+  onReplace,
+}: ReplaceBarProps) {
   const [search, setSearch] = useState("");
   const [replacement, setReplacement] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
@@ -65,7 +71,7 @@ export function ReplaceBar({ isReplacing, onReplace }: ReplaceBarProps) {
       <Button
         type="submit"
         variant="outline"
-        disabled={isReplacing}
+        disabled={isReplacing || isSaving}
         className="h-(--cible) cursor-pointer px-4 text-sm"
       >
         Remplacer partout

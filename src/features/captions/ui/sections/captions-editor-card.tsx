@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 import type { TextProblemReason } from "@/shared/lib/captions-api";
 import { Button } from "@/shared/ui/button";
-import { MAX_LINE_CHARS } from "../composites/caption-text-check";
 import { PhraseRow } from "../composites/phrase-row";
+import { MAX_LINE_CHARS } from "../containers/caption-text-check";
 import "@/features/recording/ui/recording.css";
 
 /** Une phrase de la liste, prête à afficher. */
@@ -23,6 +23,8 @@ interface CaptionsEditorCardProps {
   message: EditorFooterMessage | null;
   /** « Enregistrer » est inactif : rien n'a changé (dit dans le pied) ou l'enregistrement est en cours. */
   isSaveDisabled: boolean;
+  /** Un enregistrement est en cours : la saisie, « Remplacer partout » et « Revenir au texte d'origine » sont inactifs. */
+  isSaving: boolean;
   /** Le lecteur de la vidéo, entre la barre de titre et la liste. */
   player: ReactNode;
   /** La vidéo ne s'ouvre pas : « Écouter » est inactif. */
@@ -48,6 +50,7 @@ export function CaptionsEditorCard({
   rows,
   message,
   isSaveDisabled,
+  isSaving,
   player,
   isListenDisabled,
   onChange,
@@ -101,6 +104,7 @@ export function CaptionsEditorCard({
         <PhraseList
           rows={rows}
           isListenDisabled={isListenDisabled}
+          isEditDisabled={isSaving}
           onChange={onChange}
           onListen={onListen}
         />
@@ -111,6 +115,7 @@ export function CaptionsEditorCard({
             <Button
               type="button"
               variant="ghost"
+              disabled={isSaving}
               onClick={onRevert}
               className={BUTTON_CLASSES}
             >
@@ -145,6 +150,7 @@ export function CaptionsEditorCard({
 interface PhraseListProps {
   rows: EditorRowView[];
   isListenDisabled: boolean;
+  isEditDisabled: boolean;
   onChange: (id: number, text: string) => void;
   onListen: (id: number) => void;
 }
@@ -152,6 +158,7 @@ interface PhraseListProps {
 function PhraseList({
   rows,
   isListenDisabled,
+  isEditDisabled,
   onChange,
   onListen,
 }: PhraseListProps) {
@@ -178,6 +185,7 @@ function PhraseList({
               draft={row.draft}
               problem={row.problem}
               isListenDisabled={isListenDisabled}
+              isEditDisabled={isEditDisabled}
               onChange={onChange}
               onListen={onListen}
             />
