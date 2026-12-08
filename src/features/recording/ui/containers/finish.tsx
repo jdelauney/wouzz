@@ -33,6 +33,8 @@ export function Finish() {
         onCreateSubtitled={controller.subtitled.create}
         onCancelSubtitled={controller.subtitled.cancel}
         onOpenSubtitled={controller.subtitled.open}
+        hasCaptions={controller.captions.status?.kind === "created"}
+        onCorrectCaptions={controller.correctCaptions}
         isRenaming={controller.isRenaming}
         nameFeedback={controller.nameFeedback}
         onRename={controller.rename}

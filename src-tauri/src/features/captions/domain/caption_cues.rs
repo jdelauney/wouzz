@@ -59,6 +59,12 @@ impl CaptionCues {
         Self { cues }
     }
 
+    /// Des répliques déjà prêtes (relues d'un `.srt` puis corrigées) : aucun redécoupage, les heures
+    /// sont reprises telles quelles. Le format écrit reste celui de `to_srt`.
+    pub fn from_cues(cues: Vec<Cue>) -> Self {
+        Self { cues }
+    }
+
     pub fn cues(&self) -> &[Cue] {
         &self.cues
     }

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { openCaptionsEditor } from "@/shared/lib/captions-api";
 import {
   openFinishedVideo,
   openVideosFolder,
@@ -40,5 +41,6 @@ export function useVideoActions({
     open: () => run(openFinishedVideo),
     reveal: () => run(revealFinishedVideo),
     openFolder: () => run(openVideosFolder),
+    correctCaptions: () => run(openCaptionsEditor),
   };
 }

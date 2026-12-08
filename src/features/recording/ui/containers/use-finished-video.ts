@@ -28,6 +28,8 @@ export interface FinishedVideoController extends VideoRename {
   open: () => void;
   reveal: () => void;
   openFolder: () => void;
+  /** « Corriger les sous-titres » : ouvre l'éditeur des sous-titres de la vidéo. */
+  correctCaptions: () => void;
   close: () => void;
 }
 

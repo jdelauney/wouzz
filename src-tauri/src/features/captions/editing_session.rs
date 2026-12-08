@@ -1,0 +1,159 @@
+// L'éditeur des sous-titres en cours (US-033) : une seule correction à la fois, pour la vidéo d'une
+// fenêtre de fin. Le cœur garde ici la vidéo et les phrases lues dans le `.srt` ; la page n'envoie
+// jamais de chemin, seulement les textes (elle est un confort, le cœur revérifie tout). Rien ici ne
+// dépend de Tauri : la fenêtre est dans `infrastructure/captions_editor_window.rs`.
+
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+
+use serde::Serialize;
+
+use super::domain::caption_edit::{EditError, EditedCaptions, PhraseProblem};
+use super::infrastructure::srt_file::SrtFile;
+
+/// Une phrase telle que la page l'affiche.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PhraseView {
+    /// Pour sauter à cet instant dans la vidéo.
+    pub start_ms: i64,
+    /// L'heure lisible (« 01:24 »).
+    pub time: String,
+    pub text: String,
+}
+
+/// Ce que la page reçoit à l'ouverture : les phrases, dans l'ordre du temps.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct EditorView {
+    pub phrases: Vec<PhraseView>,
+}
+
+/// Pourquoi l'éditeur ne s'ouvre pas.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BeginError {
+    /// Le `.srt` est absent, vide ou sans phrase lisible.
+    Unreadable,
+    /// L'éditeur est déjà ouvert pour une autre vidéo.
+    OtherVideoOpen,
+}
+
+/// Ce que donne une demande d'ouverture réussie.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Begun {
+    Started,
+    /// L'éditeur de cette vidéo est déjà ouvert : on le remet devant.
+    AlreadyOpen,
+}
+
+/// Ce que donne « Enregistrer ».
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SaveResult {
+    /// Le `.srt` est écrit ; les phrases restantes (les phrases vidées sont retirées).
+    Saved(Vec<PhraseView>),
+    /// Des textes ne respectent pas les règles : rien n'est écrit.
+    Invalid(Vec<PhraseProblem>),
+    /// Le `.srt` n'a pas pu être remplacé : il est intact.
+    WriteFailed,
+    /// Les textes reçus ne correspondent pas aux phrases (page désynchronisée) ou aucun éditeur ouvert.
+    Refused,
+}
+
+struct Session {
+    /// La fenêtre de fin d'où vient l'éditeur : elle dit où est la vidéo, même renommée.
+    finish_id: u32,
+    video: PathBuf,
+    captions: EditedCaptions,
+}
+
+#[derive(Clone, Default)]
+pub struct CaptionsEditing {
+    slot: Arc<Mutex<Option<Session>>>,
+}
+
+impl CaptionsEditing {
+    /// Lit le `.srt` de la vidéo et ouvre la correction. Une autre vidéo déjà en correction : refus.
+    pub fn begin(&self, finish_id: u32, video: PathBuf) -> Result<Begun, BeginError> {
+        match self.open_finish_id() {
+            Some(open) if open == finish_id => return Ok(Begun::AlreadyOpen),
+            Some(_) => return Err(BeginError::OtherVideoOpen),
+            None => {}
+        }
+        let captions = SrtFile::of_video(&video)
+            .read()
+            .map_err(|_| BeginError::Unreadable)?;
+        let mut slot = self.slot();
+        if slot.is_some() {
+            return Err(BeginError::OtherVideoOpen);
+        }
+        *slot = Some(Session {
+            finish_id,
+            video,
+            captions,
+        });
+        Ok(Begun::Started)
+    }
+
+    /// La fenêtre de fin de la vidéo en correction, s'il y en a une.
+    pub fn open_finish_id(&self) -> Option<u32> {
+        self.slot().as_ref().map(|session| session.finish_id)
+    }
+
+    /// Les phrases à afficher ; `None` sans correction en cours.
+    pub fn view(&self) -> Option<EditorView> {
+        self.slot().as_ref().map(|session| EditorView {
+            phrases: phrase_views(&session.captions),
+        })
+    }
+
+    /// « Enregistrer » : applique les textes (validés ici), remplace le `.srt` d'un coup. `video_now`
+    /// est la vidéo telle que la fenêtre de fin la voit (renommée depuis l'ouverture, le `.srt` l'a
+    /// suivie) ; sans réponse, la dernière connue.
+    pub fn save(&self, texts: &[String], video_now: Option<PathBuf>) -> SaveResult {
+        let Some((before, known_video)) = self.snapshot() else {
+            return SaveResult::Refused;
+        };
+        let video = video_now.unwrap_or(known_video);
+        let kept = match before.with_texts(texts) {
+            Ok(corrected) => corrected.without_emptied(),
+            Err(EditError::Invalid(problems)) => return SaveResult::Invalid(problems),
+            Err(EditError::WrongCount) => return SaveResult::Refused,
+        };
+        if SrtFile::of_video(&video).write(&kept).is_err() {
+            return SaveResult::WriteFailed;
+        }
+        let views = phrase_views(&kept);
+        if let Some(session) = self.slot().as_mut() {
+            session.captions = kept;
+            session.video = video;
+        }
+        SaveResult::Saved(views)
+    }
+
+    /// La correction est finie (fenêtre fermée) : on oublie la vidéo.
+    pub fn end(&self) {
+        self.slot().take();
+    }
+
+    /// Une copie de ce qui sert à écrire : la lecture du disque se fait sans tenir le verrou.
+    fn snapshot(&self) -> Option<(EditedCaptions, PathBuf)> {
+        self.slot()
+            .as_ref()
+            .map(|session| (session.captions.clone(), session.video.clone()))
+    }
+
+    fn slot(&self) -> MutexGuard<'_, Option<Session>> {
+        self.slot.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+fn phrase_views(captions: &EditedCaptions) -> Vec<PhraseView> {
+    captions
+        .cues()
+        .iter()
+        .map(|cue| PhraseView {
+            start_ms: cue.start_ms(),
+            time: cue.time_label(),
+            text: cue.text().to_string(),
+        })
+        .collect()
+}

@@ -9,7 +9,7 @@
 // Focus donné seulement si Wouzz est au repos ; sinon activable dès qu'elle est prête (clavier : nom, Échap).
 
 use std::borrow::Cow;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::thread;
 use std::time::Duration;
@@ -77,6 +77,18 @@ impl FinishWindows {
             subtitled: SubtitledVersions::default(),
             pc_sound: PcSoundNotes::default(),
         }
+    }
+
+    /// La vidéo de la fenêtre de fin de ce nom (`finish-3`) : son numéro et son fichier d'aujourd'hui
+    /// (il suit les renommages). Pour l'éditeur des sous-titres : le nom vient de Tauri, jamais de la page.
+    pub fn video_of_window(&self, label: &str) -> Option<(u32, PathBuf)> {
+        let id = video_id_of(label)?;
+        Some((id, self.desk.current_path(id)?))
+    }
+
+    /// Le fichier de la vidéo de cette fenêtre de fin ; `None` si la fenêtre est fermée.
+    pub fn current_video(&self, id: u32) -> Option<PathBuf> {
+        self.desk.current_path(id)
     }
 
     /// Ouvre la fenêtre cachée, protégée, puis la montre sans lui donner le focus.

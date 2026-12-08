@@ -52,6 +52,16 @@
       "permissions": []
     },
     {
+      "identifier": "captions-editor",
+      "description": "Éditeur des sous-titres : écouter la demande de fermeture (Alt + F4) et déplacer la fenêtre, rien d'autre ; ses commandes (état, enregistrer, fermer) sont celles de l'app, réservées à cette fenêtre par son nom",
+      "windows": ["captions-editor"],
+      "permissions": [
+        "core:event:allow-listen",
+        "core:event:allow-unlisten",
+        "core:window:allow-start-dragging"
+      ]
+    },
+    {
       "identifier": "panel",
       "description": "Panneau de l'icône (clic gauche) : écouter les changements d'état, rien d'autre ; ses commandes (fermer, quitter, préréglage, hauteur) sont celles de l'app, réservées à cette fenêtre par son nom",
       "windows": ["panel"],

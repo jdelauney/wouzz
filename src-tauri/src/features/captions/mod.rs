@@ -21,6 +21,7 @@ use jobs::{CaptionJobs, CaptionStatus, move_srt};
 use crate::features::recording::infrastructure::system_context::videos_folder;
 use crate::features::recording::infrastructure::video_folder::wouzz_folder;
 
+pub mod editing_session;
 mod generate;
 pub mod jobs;
 pub mod subtitled_versions;
@@ -28,12 +29,14 @@ pub mod subtitled_versions;
 pub mod domain {
     pub mod burn_layout;
     pub mod caption_cues;
+    pub mod caption_edit;
     pub mod srt_reader;
     pub mod subtitled_name;
 }
 
 pub mod infrastructure {
     pub mod caption_painter;
+    pub mod captions_editor_window;
     pub mod captions_prompt_window;
     pub mod file_flags;
     pub mod media_session;
@@ -42,6 +45,7 @@ pub mod infrastructure {
     pub mod model_download;
     pub mod model_window;
     pub mod sha256;
+    pub mod srt_file;
     pub mod subtitled_files;
     pub mod subtitled_video;
     pub mod video_reader;

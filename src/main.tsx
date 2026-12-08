@@ -5,6 +5,7 @@ import { App } from "@/app/app";
 import { CameraBubbleWindow } from "@/app/camera-bubble/camera-bubble";
 import { CameraWarningWindow } from "@/app/camera-warning/camera-warning";
 import { CaptionModelWindow } from "@/app/caption-model/caption-model";
+import { CaptionsEditorWindow } from "@/app/captions-editor/captions-editor";
 import { CaptionsPromptWindow } from "@/app/captions-prompt/captions-prompt";
 import { FinishWindow } from "@/app/finish/finish";
 import { MicWarningWindow } from "@/app/mic-warning/mic-warning";
@@ -27,6 +28,7 @@ const CONTROL_SCREENS: Record<string, React.ComponentType> = {
   "camera-warning": CameraWarningWindow,
   "caption-model": CaptionModelWindow,
   "captions-prompt": CaptionsPromptWindow,
+  "captions-editor": CaptionsEditorWindow,
   onboarding: OnboardingWindow,
   panel: PanelWindow,
   settings: SettingsWindow,

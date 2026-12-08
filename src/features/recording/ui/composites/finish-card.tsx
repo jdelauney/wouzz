@@ -33,6 +33,9 @@ interface FinishCardProps {
   onCreateSubtitled: () => void;
   onCancelSubtitled: () => void;
   onOpenSubtitled: () => void;
+  /** Un `.srt` existe à côté de la vidéo : « Corriger les sous-titres » est proposé. */
+  hasCaptions: boolean;
+  onCorrectCaptions: () => void;
   onOpen: () => void;
   onReveal: () => void;
   onOpenFolder: () => void;
@@ -55,6 +58,8 @@ export function FinishCard({
   onCreateSubtitled,
   onCancelSubtitled,
   onOpenSubtitled,
+  hasCaptions,
+  onCorrectCaptions,
   onOpen,
   onReveal,
   onOpenFolder,
@@ -99,6 +104,8 @@ export function FinishCard({
           subtitled={subtitled}
           onCreateSubtitled={onCreateSubtitled}
           onOpenSubtitled={onOpenSubtitled}
+          hasCaptions={hasCaptions}
+          onCorrectCaptions={onCorrectCaptions}
         />
         {/* Pendant la transcription, sa propre barre dit l'avancement : une seule à la fois. */}
         {captions?.kind !== "transcribing" && (

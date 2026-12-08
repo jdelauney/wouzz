@@ -1,0 +1,115 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  type CaptionPhrase,
+  fetchCaptionsEditor,
+  type PhraseProblem,
+  type TextProblemReason,
+} from "@/shared/lib/captions-api";
+import { checkCaptionText } from "../composites/caption-text-check";
+
+/** Une phrase en cours de correction : le texte enregistré, et celui que le créateur est en train de saisir. */
+export interface EditorRow {
+  id: number;
+  startMs: number;
+  time: string;
+  savedText: string;
+  draft: string;
+}
+
+/** Les phrases en cours de correction et leurs textes refusés. */
+export interface EditorRows {
+  /** `null` tant que le cœur n'a pas répondu. */
+  rows: EditorRow[] | null;
+  /** Des corrections sont en attente d'enregistrement. */
+  isDirty: boolean;
+  /** Pourquoi le texte de cette phrase ne convient pas (règle de la page, ou refus du cœur), ou `null`. */
+  problemOf: (row: EditorRow) => TextProblemReason | null;
+  /** Une phrase au moins a un texte qui ne convient pas. */
+  hasProblem: boolean;
+  edit: (id: number, text: string) => void;
+  /** Remplace la liste par ce que le cœur a écrit (les phrases vidées ont disparu). */
+  replace: (phrases: CaptionPhrase[]) => void;
+  /** Garde les refus du cœur, phrase par phrase, jusqu'à la prochaine saisie. */
+  reject: (problems: PhraseProblem[]) => void;
+}
+
+// Chaque phrase reçoit un numéro à elle : sa position change quand des phrases sont retirées.
+function useRowBuilder() {
+  const counter = useRef(0);
+  return useCallback(
+    (phrases: CaptionPhrase[]): EditorRow[] =>
+      phrases.map((phrase) => ({
+        id: counter.current++,
+        startMs: phrase.startMs,
+        time: phrase.time,
+        savedText: phrase.text,
+        draft: phrase.text,
+      })),
+    [],
+  );
+}
+
+// Lit les phrases auprès du cœur une fois, à l'ouverture.
+function useLoadedPhrases(onLoaded: (phrases: CaptionPhrase[]) => void) {
+  useEffect(() => {
+    let isCancelled = false;
+    fetchCaptionsEditor()
+      .then((view) => {
+        if (!isCancelled && view !== null) onLoaded(view.phrases);
+      })
+      .catch((error) => {
+        console.error("éditeur des sous-titres : phrases introuvables", error);
+      });
+    return () => {
+      isCancelled = true;
+    };
+  }, [onLoaded]);
+}
+
+export function useEditorRows(): EditorRows {
+  const [rows, setRows] = useState<EditorRow[] | null>(null);
+  const [rejected, setRejected] = useState<Record<number, TextProblemReason>>(
+    {},
+  );
+  const buildRows = useRowBuilder();
+
+  const replace = useCallback(
+    (phrases: CaptionPhrase[]) => {
+      setRows(buildRows(phrases));
+      setRejected({});
+    },
+    [buildRows],
+  );
+  useLoadedPhrases(replace);
+
+  const edit = useCallback((id: number, draft: string) => {
+    setRows(
+      (current) =>
+        current?.map((row) => (row.id === id ? { ...row, draft } : row)) ??
+        null,
+    );
+    setRejected(({ [id]: _forgotten, ...others }) => others);
+  }, []);
+
+  const reject = (problems: PhraseProblem[]) => {
+    const found: Record<number, TextProblemReason> = {};
+    for (const { index, reason } of problems) {
+      const row = rows?.[index];
+      if (row !== undefined) found[row.id] = reason;
+    }
+    setRejected(found);
+  };
+
+  const problemOf = (row: EditorRow) =>
+    checkCaptionText(row.draft) ?? rejected[row.id] ?? null;
+
+  return {
+    rows,
+    isDirty: rows?.some((row) => row.draft !== row.savedText) ?? false,
+    problemOf,
+    hasProblem: rows?.some((row) => problemOf(row) !== null) ?? false,
+    edit,
+    replace,
+    reject,
+  };
+}

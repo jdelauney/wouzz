@@ -7,6 +7,7 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import * as captionsApi from "@/shared/lib/captions-api";
 import type { CaptionStatus, FinishedVideo } from "@/shared/lib/finish-api";
 import * as api from "@/shared/lib/finish-api";
 import { Finish } from "./finish";
@@ -23,6 +24,9 @@ vi.mock("@/shared/lib/finish-api", () => ({
   renameFinishedVideo: vi.fn(),
   closeFinish: vi.fn(() => Promise.resolve()),
   fitFinishWindow: vi.fn(() => Promise.resolve()),
+}));
+vi.mock("@/shared/lib/captions-api", () => ({
+  openCaptionsEditor: vi.fn(() => Promise.resolve()),
 }));
 vi.mock("@/shared/lib/recording-api", () => ({
   notifyWindowReady: vi.fn(() => Promise.resolve()),
@@ -166,5 +170,38 @@ describe("Finish – sous-titres", () => {
 
     await screen.findByText("Sous-titres créés");
     expect(screen.queryByRole("progressbar")).toBeNull();
+  });
+
+  it("« Corriger les sous-titres » n'apparaît qu'avec un .srt, et ouvre l'éditeur", async () => {
+    await showWith({ kind: "created" });
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Corriger les sous-titres" }),
+    );
+
+    await waitFor(() =>
+      expect(captionsApi.openCaptionsEditor).toHaveBeenCalledOnce(),
+    );
+  });
+
+  it("sans .srt, pas de « Corriger les sous-titres »", async () => {
+    await showWith({ kind: "no-speech" });
+
+    expect(
+      screen.queryByRole("button", { name: "Corriger les sous-titres" }),
+    ).toBeNull();
+  });
+
+  it("un .srt illisible : le message du cœur s'affiche, l'éditeur n'est pas ouvert", async () => {
+    vi.mocked(captionsApi.openCaptionsEditor).mockRejectedValueOnce(
+      "Les sous-titres de cette vidéo n'ont pas pu être lus.",
+    );
+    await showWith({ kind: "created" });
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Corriger les sous-titres" }),
+    );
+
+    await screen.findByText(/n'ont pas pu être lus/);
   });
 });

@@ -23,6 +23,10 @@ use features::camera::infrastructure::bubble_window::BubbleWindow;
 use features::camera::infrastructure::camera_warning_window::{
     CameraWarningWindow, camera_warning_problem, close_camera_warning, open_camera_settings,
 };
+use features::captions::infrastructure::captions_editor_window::{
+    CaptionsEditorWindow, captions_editor_state, close_captions_editor, open_captions_editor,
+    save_captions,
+};
 use features::captions::infrastructure::captions_prompt_window::{
     CaptionsPromptWindow, answer_captions_prompt, captions_prompt_state,
 };
@@ -153,6 +157,7 @@ fn manage_recording(app: &tauri::App, notifier: &Arc<dyn Notifier>, bubble: Bubb
     // La fenêtre de fin génère elle-même les sous-titres d'une vidéo qui n'en a pas (US-013).
     let caption_service = captions.clone();
     app.manage(CaptionsPromptWindow::new(windows.clone()));
+    app.manage(CaptionsEditorWindow::new(windows.clone()));
     let shared = SharedRecording::for_screen(
         guard,
         zoom,
@@ -349,6 +354,10 @@ pub fn run() {
             cancel_caption_model,
             captions_prompt_state,
             answer_captions_prompt,
+            open_captions_editor,
+            captions_editor_state,
+            save_captions,
+            close_captions_editor,
             onboarding_ready,
             finish_onboarding,
             quit_onboarding,

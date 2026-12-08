@@ -1,0 +1,69 @@
+// Le `.srt` d'une vidéo, lu et écrit pour l'éditeur des sous-titres (US-033). Lecture tolérante (celle de
+// `srt_reader.rs`, US-013) ; écriture sûre : le texte va d'abord dans un fichier voisin, renommé
+// ensuite sur le `.srt`. Un `.srt` verrouillé par un autre logiciel, ou un disque plein, fait échouer
+// l'écriture sans toucher au `.srt` : le créateur ne perd jamais l'ancien fichier.
+
+use std::fs;
+use std::io;
+use std::path::{Path, PathBuf};
+
+use crate::features::captions::domain::caption_cues::srt_path_of;
+use crate::features::captions::domain::caption_edit::EditedCaptions;
+use crate::features::captions::domain::srt_reader::SrtReader;
+
+/// Ce qui empêche de lire ou d'écrire le `.srt`. Le détail va au journal, jamais au créateur.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SrtFileError {
+    /// Absent, vide ou sans aucune phrase lisible : rien à corriger.
+    Unreadable,
+    /// Le fichier n'a pas pu être remplacé (ouvert ailleurs, disque plein, accès refusé).
+    CannotWrite,
+}
+
+pub struct SrtFile {
+    path: PathBuf,
+}
+
+impl SrtFile {
+    /// Le `.srt` à côté de cette vidéo (même nom, extension `.srt`).
+    pub fn of_video(video: &Path) -> Self {
+        Self {
+            path: srt_path_of(video),
+        }
+    }
+
+    /// Les phrases du fichier, dans l'ordre du temps.
+    pub fn read(&self) -> Result<EditedCaptions, SrtFileError> {
+        let bytes = fs::read(&self.path).map_err(|error| {
+            log_failure("lecture", &error);
+            SrtFileError::Unreadable
+        })?;
+        let cues = SrtReader::read_bytes(&bytes);
+        if cues.is_empty() {
+            return Err(SrtFileError::Unreadable);
+        }
+        Ok(EditedCaptions::from_cues(&cues))
+    }
+
+    /// Remplace le `.srt` par ces phrases (vidées retirées). Échec : l'ancien fichier reste tel quel.
+    pub fn write(&self, captions: &EditedCaptions) -> Result<(), SrtFileError> {
+        let temp = self.path.with_extension("srt.tmp");
+        let written =
+            fs::write(&temp, captions.to_srt()).and_then(|()| fs::rename(&temp, &self.path));
+        if let Err(error) = written {
+            // Le fichier voisin n'a plus de raison d'être ; s'il reste, le prochain essai le réécrit.
+            let _ = fs::remove_file(&temp);
+            log_failure("écriture", &error);
+            return Err(SrtFileError::CannotWrite);
+        }
+        Ok(())
+    }
+}
+
+/// Seule la nature de l'échec va au journal : le chemin contient le nom de la personne.
+fn log_failure(action: &str, error: &io::Error) {
+    eprintln!(
+        "éditeur des sous-titres : {action} du .srt impossible ({:?})",
+        error.kind()
+    );
+}

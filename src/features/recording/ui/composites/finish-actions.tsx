@@ -13,6 +13,9 @@ interface FinishActionsProps {
   subtitled: SubtitledVersion;
   onCreateSubtitled: () => void;
   onOpenSubtitled: () => void;
+  /** Un `.srt` existe à côté de la vidéo : « Corriger les sous-titres » est proposé. */
+  hasCaptions: boolean;
+  onCorrectCaptions: () => void;
   onOpen: () => void;
   onReveal: () => void;
   onOpenFolder: () => void;
@@ -30,6 +33,8 @@ export function FinishActions({
   subtitled,
   onCreateSubtitled,
   onOpenSubtitled,
+  hasCaptions,
+  onCorrectCaptions,
   onOpen,
   onReveal,
   onOpenFolder,
@@ -78,6 +83,15 @@ export function FinishActions({
               onClick={onCreateSubtitled}
             >
               Créer une version sous-titrée
+            </FinishButton>
+          )}
+          {hasCaptions && (
+            <FinishButton
+              variant="secondary"
+              disabled={isDisabled || subtitled.kind === "creating"}
+              onClick={onCorrectCaptions}
+            >
+              Corriger les sous-titres
             </FinishButton>
           )}
         </>

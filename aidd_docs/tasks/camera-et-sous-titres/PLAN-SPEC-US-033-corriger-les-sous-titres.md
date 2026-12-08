@@ -124,7 +124,7 @@ Classes et patrons de conception : `EditedCaptions` (agrégat : phrases et règl
 
 > US terminée quand : « Corriger les sous-titres » ouvre l'éditeur ; le créateur relit avec le lecteur, corrige, remplace un mot partout, revient au texte d'origine s'il le veut ; il enregistre : le `.srt` et la version sous-titrée reprennent ses corrections ; une phrase vidée disparaît ; fermer sans enregistrer avertit ; un échec laisse le `.srt` intact.
 
-- [ ] **T69 – Corriger le texte des phrases et l'enregistrer dans le .srt** · US-033
+- [x] **T69 – Corriger le texte des phrases et l'enregistrer dans le .srt** · US-033
   - Objectif : « Corriger les sous-titres » dans la fenêtre de fin (si un `.srt` existe) ouvre la fenêtre de l'éditeur : une ligne par phrase, heure et texte ; « Enregistrer » écrit le `.srt` (deux lignes au plus, phrase vidée retirée, heures inchangées, échec sans dommage) ; « Fermer » avec des corrections non enregistrées : « Enregistrer », « Ne pas enregistrer », « Annuler »
   - Dépend de : T44
   - Fichiers : à créer : `src-tauri/src/features/captions/domain/caption_edit.rs`, `src-tauri/src/features/captions/infrastructure/captions_editor_window.rs`, `src/app/captions-editor/captions-editor.tsx`, `src/shared/lib/captions-api.ts`, `src-tauri/tests/caption_edit.rs` · à modifier : `src/features/recording/ui/containers/finish.tsx`, `src-tauri/capabilities/default.json`, `src/main.tsx`
@@ -164,3 +164,4 @@ Classes et patrons de conception : `EditedCaptions` (agrégat : phrases et règl
 | Date | Tâche | Commit | Remarque (écart, limite connue, idée pour plus tard) |
 |---|---|---|---|
 | 2026-12-07 | — | — | plan validé ; avertissements gardés : T69 (8 fichiers), T70 (4), T71 (4) |
+| 2026-12-08 | T69 | (ce commit) | mode autonome · test reporté ; choix : bouton actif seulement quand les sous-titres sont créés ; un seul éditeur à la fois ; réécrire le .srt abandonne les blocs illisibles (UTF-8 sans BOM) |
