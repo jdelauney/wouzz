@@ -31,6 +31,10 @@ const DEFAULT_LOOK: BubbleLook = {
   cameraName: null,
 };
 
+// Le cadre de la bulle, une fois sa forme reçue : bordure et fond de la couleur du graphite.
+const FRAME_CLASSES =
+  "absolute overflow-hidden border-[3px] border-(--graphite-900) bg-(--graphite-900)";
+
 /** Prévient le cœur : il ferme la bulle, décoche la case et montre le message (fenêtre protégée). */
 function reportProblem(problem: CameraProblem) {
   reportCameraProblem(problem).catch((error: unknown) => {
@@ -178,31 +182,36 @@ function resizeOnWheel(event: React.WheelEvent) {
   });
 }
 
-/** Le fond de la page est celui des autres fenêtres : ici il doit être transparent, l'ombre y est dessinée. */
-function useTransparentBackground() {
+/**
+ * L'échelle de l'écran où est la bulle. Elle change quand la fenêtre passe sur un écran d'une autre échelle :
+ * la requête `(resolution: …dppx)` cesse alors de correspondre ; on relit l'échelle et on se réabonne.
+ */
+function useDevicePixelRatio(): number {
+  const [ratio, setRatio] = useState(() => window.devicePixelRatio);
   useEffect(() => {
-    const previous = document.body.style.background;
-    document.body.style.background = "transparent";
-    return () => {
-      document.body.style.background = previous;
-    };
-  }, []);
+    const query = window.matchMedia(`(resolution: ${ratio}dppx)`);
+    const onChange = () => setRatio(window.devicePixelRatio);
+    query.addEventListener("change", onChange);
+    return () => query.removeEventListener("change", onChange);
+  }, [ratio]);
+  return ratio;
 }
 
 export function CameraBubbleWindow() {
   const video = useRef<HTMLVideoElement>(null);
   const look = useBubbleLook();
+  const pixelRatio = useDevicePixelRatio();
   useWebcam(video, look?.cameraName ?? null, look !== null);
-  useTransparentBackground();
   return (
     // `data-tauri-drag-region` : glisser la bulle la déplace (sur le disque comme sur la vidéo,
     // qui reçoit l'attribut aussi : Tauri ne regarde que l'élément cliqué). La bulle est posée dans la
     // fenêtre, à la marge d'ombre des bords ; l'ombre est son `box-shadow`, visible dans la vidéo.
+    // Tant que la forme n'est pas reçue, rien ne se dessine (`hidden`) : pas de flash au premier affichage.
     <div
       data-tauri-drag-region
       onWheel={resizeOnWheel}
-      style={bubbleFrame(look ?? DEFAULT_LOOK, window.devicePixelRatio)}
-      className="absolute overflow-hidden border-[3px] border-(--graphite-900) bg-(--graphite-900)"
+      style={look ? bubbleFrame(look, pixelRatio) : undefined}
+      className={look ? FRAME_CLASSES : "hidden"}
     >
       {/* Miroir (scaleX(-1)) : le créateur se voit comme dans une glace, vidéo comprise. */}
       <video

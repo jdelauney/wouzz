@@ -114,21 +114,22 @@ function ShadowSwitch({
   );
 }
 
-export function CameraSection({
+type CameraFieldProps = Pick<
+  CameraSectionProps,
+  "cameras" | "isLoaded" | "chosen" | "onChooseCamera"
+>;
+
+/** La caméra choisie, avec le message quand aucune caméra n'est branchée ou quand la choisie est absente. */
+function CameraField({
   cameras,
   isLoaded,
   chosen,
-  shape,
-  shadow,
   onChooseCamera,
-  onChange,
-  onCommit,
-  onReset,
-}: CameraSectionProps) {
+}: CameraFieldProps) {
   const hasNoCamera = isLoaded && cameras.length === 0 && chosen === null;
   const isMissing = chosen !== null && isLoaded && !cameras.includes(chosen);
   return (
-    <div className="flex flex-col gap-2">
+    <>
       {hasNoCamera ? (
         <p className="text-sm text-(--texte-secondaire)">{NO_CAMERA}</p>
       ) : (
@@ -141,6 +142,19 @@ export function CameraSection({
       {isMissing ? (
         <p className="text-xs text-(--texte-secondaire)">{MISSING_NOTE}</p>
       ) : null}
+    </>
+  );
+}
+
+type LookFieldsProps = Pick<
+  CameraSectionProps,
+  "shape" | "shadow" | "onChange" | "onCommit"
+>;
+
+/** La forme et l'ombre de la bulle : chaque choix s'enregistre aussitôt. */
+function LookFields({ shape, shadow, onChange, onCommit }: LookFieldsProps) {
+  return (
+    <>
       <ChoiceRadios
         label="Forme"
         choices={SHAPES}
@@ -157,16 +171,52 @@ export function CameraSection({
           onCommit();
         }}
       />
-      <div className="mt-4">
-        <Button
-          type="button"
-          variant="outline"
-          onClick={onReset}
-          className={BUTTON_CLASSES}
-        >
-          Rétablir
-        </Button>
-      </div>
+    </>
+  );
+}
+
+/** « Rétablir » : ramène la bulle à sa forme et à sa caméra d'origine. */
+function ResetButton({ onReset }: Pick<CameraSectionProps, "onReset">) {
+  return (
+    <div className="mt-4">
+      <Button
+        type="button"
+        variant="outline"
+        onClick={onReset}
+        className={BUTTON_CLASSES}
+      >
+        Rétablir
+      </Button>
+    </div>
+  );
+}
+
+export function CameraSection({
+  cameras,
+  isLoaded,
+  chosen,
+  shape,
+  shadow,
+  onChooseCamera,
+  onChange,
+  onCommit,
+  onReset,
+}: CameraSectionProps) {
+  return (
+    <div className="flex flex-col gap-2">
+      <CameraField
+        cameras={cameras}
+        isLoaded={isLoaded}
+        chosen={chosen}
+        onChooseCamera={onChooseCamera}
+      />
+      <LookFields
+        shape={shape}
+        shadow={shadow}
+        onChange={onChange}
+        onCommit={onCommit}
+      />
+      <ResetButton onReset={onReset} />
     </div>
   );
 }

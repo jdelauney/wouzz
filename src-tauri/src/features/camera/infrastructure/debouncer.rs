@@ -1,6 +1,7 @@
-// « Écrire une seule fois à la fin du geste ». La fenêtre de la bulle n'a pas le focus, donc aucun
-// événement ne dit « le glisser est fini » : on le déduit d'un silence. Chaque déplacement ou cran
-// de molette appelle `touch` ; l'action part quand plus rien n'est arrivé depuis `delay`.
+// Le minuteur qui attend la fin d'un geste : l'action part une seule fois, quand le geste s'arrête. La
+// fenêtre de la bulle n'a pas le focus, donc aucun événement ne dit « le glisser est fini » : on le déduit
+// d'un silence. Chaque déplacement ou cran de molette appelle `touch` ; l'action part quand plus rien n'est
+// arrivé depuis `delay`.
 
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
@@ -14,13 +15,13 @@ struct Pending {
 }
 
 #[derive(Clone)]
-pub struct DebouncedSave {
+pub struct Debouncer {
     delay: Duration,
     action: Action,
     pending: Arc<Mutex<Pending>>,
 }
 
-impl DebouncedSave {
+impl Debouncer {
     pub fn new(delay: Duration, action: impl Fn() + Send + Sync + 'static) -> Self {
         Self {
             delay,
@@ -66,7 +67,7 @@ mod tests {
     fn a_burst_of_touches_runs_the_action_once_after_the_silence() {
         let count = Arc::new(AtomicU32::new(0));
         let counted = Arc::clone(&count);
-        let save = DebouncedSave::new(Duration::from_millis(40), move || {
+        let save = Debouncer::new(Duration::from_millis(40), move || {
             counted.fetch_add(1, Ordering::SeqCst);
         });
         for _ in 0..20 {

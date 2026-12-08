@@ -26,11 +26,10 @@ use crate::features::camera::domain::bubble_placement::{
 };
 use crate::features::camera::domain::bubble_shape::BubbleShape;
 use crate::features::camera::infrastructure::bubble_frame::{
-    applied_margin, bring_back_inside, bubble_width, fitted, read_place, restore_diameter,
-    screen_area_of, shape_and_place, work_area_of,
+    BubbleFrame, screen_area_of, work_area_of,
 };
 use crate::features::camera::infrastructure::bubble_look::current_look;
-use crate::features::camera::infrastructure::debounced_save::DebouncedSave;
+use crate::features::camera::infrastructure::debouncer::Debouncer;
 use crate::features::settings::SettingsService;
 use tauri::{
     AppHandle, Emitter, Manager, Monitor, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
@@ -62,12 +61,14 @@ const KEEP_INSIDE_DELAY: Duration = Duration::from_millis(80);
 #[derive(Clone)]
 pub struct BubbleWindow {
     app: AppHandle,
+    /// Le cadre de la bulle ouverte : sa place, sa taille et la marge de son ombre.
+    frame: BubbleFrame,
     /// La dernière place connue des réglages (ou posée à l'ouverture) : une écriture n'a lieu que
     /// si la bulle en est partie.
     last_saved: Arc<Mutex<Option<BubblePlace>>>,
-    saver: DebouncedSave,
+    saver: Debouncer,
     /// Ramène la bulle et son ombre dans l'écran quand le glisser marque une pause.
-    keeper: DebouncedSave,
+    keeper: Debouncer,
     /// Le diamètre voulu par le créateur (pixels physiques), rendu après un changement d'échelle d'écran.
     diameter: Arc<AtomicU32>,
     /// Où est la bulle maintenant : lu par la capture pour noter sa place dans la vidéo.
@@ -76,17 +77,21 @@ pub struct BubbleWindow {
 
 impl BubbleWindow {
     pub fn new(app: AppHandle, spot: BubbleSpot) -> Self {
+        let frame = BubbleFrame::new(app.clone());
         let keeper = {
-            let (app, spot) = (app.clone(), spot.clone());
-            DebouncedSave::new(KEEP_INSIDE_DELAY, move || bring_back_inside(&app, &spot))
+            let (frame, spot) = (frame.clone(), spot.clone());
+            Debouncer::new(KEEP_INSIDE_DELAY, move || frame.bring_back_inside(&spot))
         };
         let last_saved = Arc::new(Mutex::new(None));
         let saver = {
-            let (app, last_saved) = (app.clone(), Arc::clone(&last_saved));
-            DebouncedSave::new(SAVE_DELAY, move || save_if_moved(&app, &last_saved))
+            let (app, frame, last_saved) = (app.clone(), frame.clone(), Arc::clone(&last_saved));
+            Debouncer::new(SAVE_DELAY, move || {
+                save_if_moved(&app, &frame, &last_saved);
+            })
         };
         Self {
             app,
+            frame,
             last_saved,
             saver,
             keeper,
@@ -101,9 +106,11 @@ impl BubbleWindow {
     pub fn open(&self) -> Result<(), String> {
         let look = current_look(&self.app);
         let (shape, margin) = (look.shape, look.shadow_margin);
-        let place = fitted(&self.app, self.starting_place(shape)?, shape, margin);
+        let place = self
+            .frame
+            .fitted(self.starting_place(shape)?, shape, margin);
         let window = self.build_hidden()?;
-        if let Err(reason) = shape_and_place(&window, place, shape, margin) {
+        if let Err(reason) = self.frame.shape_and_place(&window, place, shape, margin) {
             let _ = window.destroy();
             return Err(reason);
         }
@@ -125,12 +132,12 @@ impl BubbleWindow {
     fn listen(&self, window: &WebviewWindow) {
         let saver = self.saver.clone();
         let keeper = self.keeper.clone();
-        let app = self.app.clone();
+        let frame = self.frame.clone();
         let diameter = Arc::clone(&self.diameter);
         let spot = self.spot.clone();
         window.on_window_event(move |event| match event {
             WindowEvent::Moved(position) => {
-                let margin = applied_margin();
+                let margin = frame.margin();
                 spot.move_to(position.x + margin, position.y + margin);
                 saver.touch();
                 keeper.touch();
@@ -138,8 +145,8 @@ impl BubbleWindow {
             // Windows garde la taille logique, donc la physique change : fil à part, une fois par changement.
             WindowEvent::ScaleFactorChanged { .. } => {
                 let wanted = diameter.load(Ordering::SeqCst);
-                let app = app.clone();
-                std::thread::spawn(move || restore_diameter(&app, wanted));
+                let frame = frame.clone();
+                std::thread::spawn(move || frame.restore_diameter(wanted));
             }
             _ => {}
         });
@@ -151,20 +158,20 @@ impl BubbleWindow {
         let Some(window) = self.app.get_webview_window(CAMERA_BUBBLE_LABEL) else {
             return Ok(());
         };
-        let current = read_place(&window).ok_or("place de la bulle caméra illisible")?;
+        let current = self
+            .frame
+            .read_place(&window)
+            .ok_or("place de la bulle caméra illisible")?;
         let look = current_look(&self.app);
         let (shape, margin) = (look.shape, look.shadow_margin);
         let wanted = wheel_diameter(current.diameter, grow);
         if wanted == current.diameter {
             return Ok(());
         }
-        let next = fitted(
-            &self.app,
-            resized_around_center(current, shape, wanted),
-            shape,
-            margin,
-        );
-        shape_and_place(&window, next, shape, margin)?;
+        let next = self
+            .frame
+            .fitted(resized_around_center(current, shape, wanted), shape, margin);
+        self.frame.shape_and_place(&window, next, shape, margin)?;
         self.diameter.store(next.diameter, Ordering::SeqCst);
         self.spot.set(Some(next), shape.width_for(next.diameter));
         self.saver.touch();
@@ -180,14 +187,14 @@ impl BubbleWindow {
             return Ok(());
         };
         let look = current_look(&self.app);
-        if let (Some(place), Ok(size)) = (read_place(&window), window.outer_size()) {
-            let next = fitted(
-                &self.app,
-                reshaped(place, bubble_width(size.width), look.shape),
+        if let (Some(place), Ok(size)) = (self.frame.read_place(&window), window.outer_size()) {
+            let next = self.frame.fitted(
+                reshaped(place, self.frame.bubble_width(size.width), look.shape),
                 look.shape,
                 look.shadow_margin,
             );
-            shape_and_place(&window, next, look.shape, look.shadow_margin)?;
+            self.frame
+                .shape_and_place(&window, next, look.shape, look.shadow_margin)?;
             self.spot
                 .set(Some(next), look.shape.width_for(next.diameter));
             self.saver.touch();
@@ -200,7 +207,7 @@ impl BubbleWindow {
     /// Garde la place d'un geste encore en attente, puis détruit la fenêtre : WebView2 relâche la
     /// webcam, le voyant s'éteint.
     pub fn close(&self) {
-        save_if_moved(&self.app, &self.last_saved);
+        save_if_moved(&self.app, &self.frame, &self.last_saved);
         self.spot.set(None, 0);
         if let Some(window) = self.app.get_webview_window(CAMERA_BUBBLE_LABEL) {
             let _ = window.destroy();
@@ -269,10 +276,10 @@ impl BubbleWindow {
 
 /// Écrit la place dans les réglages si la bulle a bougé depuis la dernière fois. Sans fenêtre
 /// (déjà fermée), ne fait rien.
-fn save_if_moved(app: &AppHandle, last_saved: &Mutex<Option<BubblePlace>>) {
+fn save_if_moved(app: &AppHandle, frame: &BubbleFrame, last_saved: &Mutex<Option<BubblePlace>>) {
     let Some(place) = app
         .get_webview_window(CAMERA_BUBBLE_LABEL)
-        .and_then(|window| read_place(&window))
+        .and_then(|window| frame.read_place(&window))
     else {
         return;
     };

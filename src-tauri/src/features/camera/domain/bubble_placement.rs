@@ -18,8 +18,12 @@ pub const MAX_DIAMETER: u32 = 400;
 /// Ce que change un cran de molette.
 const WHEEL_STEP: u32 = 20;
 
-/// Largeur de la marge que la fenêtre ajoute autour de la bulle pour son ombre (pixels physiques).
-pub const SHADOW_MARGIN: i32 = 32;
+/// Marge que la fenêtre ajoute autour de la bulle pour son ombre (pixels physiques). La page dessine l'ombre
+/// en proportion de cette marge (`bubbleFrame`, `camera-api.ts`) : décalage vers le bas de 0,15 × marge et
+/// flou de 0,5 × marge, soit au plus 0,15 + 0,5 = 0,65 × marge hors de la bulle. Ce débord tient dans la
+/// marge ; 21 px couvrent le débord de l'ombre d'avant (0,65 × 32 ≈ 21). Si la page change ces
+/// proportions, revoir cette valeur.
+pub const SHADOW_MARGIN: i32 = 21;
 
 /// La marge à ajouter autour de la bulle : celle de l'ombre si elle est active, sinon rien.
 pub fn shadow_margin(has_shadow: bool) -> i32 {

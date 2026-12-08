@@ -33,7 +33,7 @@ pub mod infrastructure {
     pub mod bubble_window;
     pub mod camera_list;
     pub mod camera_warning_window;
-    pub mod debounced_save;
+    pub mod debouncer;
 }
 
 /// Ce qui existe : la fenêtre. Ce que le créateur veut est l'interrupteur de `EffectsState`.
