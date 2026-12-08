@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   type CaptionPhrase,
+  type CaptionsEditorView,
   fetchCaptionsEditor,
   type PhraseProblem,
   type TextProblemReason,
@@ -20,6 +21,8 @@ export interface EditorRow {
 export interface EditorRows {
   /** `null` tant que le cœur n'a pas répondu. */
   rows: EditorRow[] | null;
+  /** Le chemin de la vidéo donné par le cœur ; `null` tant qu'il n'a pas répondu. */
+  videoPath: string | null;
   /** Des corrections sont en attente d'enregistrement. */
   isDirty: boolean;
   /** Pourquoi le texte de cette phrase ne convient pas (règle de la page, ou refus du cœur), ou `null`. */
@@ -50,12 +53,12 @@ function useRowBuilder() {
 }
 
 // Lit les phrases auprès du cœur une fois, à l'ouverture.
-function useLoadedPhrases(onLoaded: (phrases: CaptionPhrase[]) => void) {
+function useLoadedView(onLoaded: (view: CaptionsEditorView) => void) {
   useEffect(() => {
     let isCancelled = false;
     fetchCaptionsEditor()
       .then((view) => {
-        if (!isCancelled && view !== null) onLoaded(view.phrases);
+        if (!isCancelled && view !== null) onLoaded(view);
       })
       .catch((error) => {
         console.error("éditeur des sous-titres : phrases introuvables", error);
@@ -80,7 +83,15 @@ export function useEditorRows(): EditorRows {
     },
     [buildRows],
   );
-  useLoadedPhrases(replace);
+  const [videoPath, setVideoPath] = useState<string | null>(null);
+  const showView = useCallback(
+    (view: CaptionsEditorView) => {
+      setVideoPath(view.videoPath);
+      replace(view.phrases);
+    },
+    [replace],
+  );
+  useLoadedView(showView);
 
   const edit = useCallback((id: number, draft: string) => {
     setRows(
@@ -105,6 +116,7 @@ export function useEditorRows(): EditorRows {
 
   return {
     rows,
+    videoPath,
     isDirty: rows?.some((row) => row.draft !== row.savedText) ?? false,
     problemOf,
     hasProblem: rows?.some((row) => problemOf(row) !== null) ?? false,

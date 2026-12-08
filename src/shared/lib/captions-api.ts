@@ -1,4 +1,4 @@
-import { invoke } from "@tauri-apps/api/core";
+import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 
 // Seul point de passage entre l'éditeur des sous-titres (et le bouton « Corriger les sous-titres » de la
@@ -18,6 +18,8 @@ export interface CaptionPhrase {
 /** Ce que l'éditeur affiche à l'ouverture. */
 export interface CaptionsEditorView {
   phrases: CaptionPhrase[];
+  /** Le chemin de la vidéo, donné par le cœur (jamais choisi par la page) : voir `videoUrl`. */
+  videoPath: string;
 }
 
 /** Pourquoi le cœur refuse le texte d'une phrase (voir `TextProblem::code`). */
@@ -55,6 +57,14 @@ export function openCaptionsEditor(): Promise<void> {
 /** Les phrases à corriger ; `null` sans correction en cours. */
 export function fetchCaptionsEditor(): Promise<CaptionsEditorView | null> {
   return invoke<CaptionsEditorView | null>("captions_editor_state");
+}
+
+/**
+ * L'adresse du lecteur pour la vidéo du cœur : protocole `asset` de Tauri, dont la portée est ouverte
+ * par le cœur pour ce seul fichier (une autre vidéo n'est pas lisible).
+ */
+export function videoUrl(videoPath: string): string {
+  return convertFileSrc(videoPath);
 }
 
 /** « Enregistrer » : un texte par phrase, dans l'ordre ; le cœur revérifie chaque texte. */

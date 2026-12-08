@@ -9,6 +9,7 @@
 // la fenêtre ne se ferme pas d'elle-même : la page décide (corrections non enregistrées ?).
 
 use std::borrow::Cow;
+use std::path::Path;
 
 use serde::Serialize;
 use tauri::{Emitter, Manager, State, WindowEvent};
@@ -37,7 +38,7 @@ const OPEN_FAILED: &str = "L'éditeur des sous-titres n'a pas pu s'ouvrir. Rées
 const OUT_OF_SYNC: &str =
     "Les sous-titres affichés ne correspondent plus au fichier. Fermez l'éditeur, puis rouvrez-le.";
 
-// Une fenêtre à part : le lecteur de la vidéo (T70) en haut, la liste des phrases dessous.
+// Une fenêtre à part : le lecteur de la vidéo en haut, la liste des phrases dessous.
 const CAPTIONS_EDITOR_WINDOW: WindowSpec = WindowSpec {
     label: Cow::Borrowed(CAPTIONS_EDITOR_LABEL),
     width: 720.0,
@@ -90,6 +91,17 @@ impl CaptionsEditorWindow {
             .map_err(|error| format!("focus de l'éditeur des sous-titres : {error}"))
     }
 
+    /// Ouvre la portée du protocole `asset` pour ce seul fichier : le lecteur de l'éditeur ne peut lire
+    /// aucune autre vidéo. Tauri 2.13 ne sait pas retirer un fichier de la portée (`forbid_file` est
+    /// définitif et l'emporterait aussi à la réouverture de la même vidéo) : le fichier reste donc
+    /// permis jusqu'à la fin du programme, et la portée ne contient jamais que des vidéos corrigées.
+    /// Un échec n'empêche pas de corriger le texte : le lecteur affichera son message.
+    fn allow_video(&self, video: &Path) {
+        if let Err(error) = self.controls.app.asset_protocol_scope().allow_file(video) {
+            eprintln!("éditeur des sous-titres : lecteur sans accès à la vidéo : {error}");
+        }
+    }
+
     fn bring_to_front(&self) {
         if let Some(window) = self.controls.app.get_webview_window(CAPTIONS_EDITOR_LABEL) {
             let _ = window.set_focus();
@@ -114,8 +126,8 @@ pub async fn open_captions_editor(
     let (id, video) = finish
         .video_of_window(window.label())
         .ok_or_else(|| NOT_A_VIDEO.to_string())?;
-    match editor.editing.begin(id, video) {
-        Ok(Begun::Started) => {}
+    match editor.editing.begin(id, video.clone()) {
+        Ok(Begun::Started) => editor.allow_video(&video),
         Ok(Begun::AlreadyOpen) => {
             editor.bring_to_front();
             return Ok(());

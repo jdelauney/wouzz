@@ -131,7 +131,7 @@ Classes et patrons de conception : `EditedCaptions` (agrégat : phrases et règl
   - Vérification : US-033 critère 1 – « dinamique » corrigé, enregistré : `.srt` corrigé, version sous-titrée qui le montre ; US-033 critère 2 – « euh voilà » vidé : phrase absente ; US-033 critère 3 – fermeture sans enregistrer : avertissement ; `.srt` ouvert dans un autre logiciel : message, corrections gardées
   - Tests : intégration : « deux lignes au plus », « toutes vidées », « écriture sûre », « heures inchangées » ; vitest : avertissement de fermeture
 
-- [ ] **T70 – Réécouter une phrase dans le lecteur de l'éditeur** · US-033
+- [x] **T70 – Réécouter une phrase dans le lecteur de l'éditeur** · US-033
   - Objectif : un lecteur de la vidéo en haut de l'éditeur ; cliquer une phrase y saute et lit la vidéo ; la vidéo est servie par le protocole `asset`, pour ce seul fichier
   - Dépend de : T69
   - Fichiers : à modifier : `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, `src-tauri/src/features/captions/infrastructure/captions_editor_window.rs`, `src/app/captions-editor/captions-editor.tsx`
@@ -150,6 +150,10 @@ Classes et patrons de conception : `EditedCaptions` (agrégat : phrases et règl
 - T71 · transcription de départ rangée dans `%LOCALAPPDATA%\Wouzz\captions-origin\` · Autre possibilité : un second fichier à côté de la vidéo · Raison : le dossier des vidéos du créateur ne reçoit que ses vidéos et leurs `.srt`.
 - T70 · lecture par le protocole `asset`, portée d'un seul fichier ouverte à l'exécution · Autre possibilité : une portée sur tout le dossier des vidéos · Raison : la WebView ne lit que la vidéo en cours de correction.
 
+## Questions en attente
+
+- [ ] Q1 · T70 · Tauri 2.13 ne sait pas retirer un fichier de la liste des fichiers lisibles par le lecteur : une vidéo ouverte dans l'éditeur reste lisible par les fenêtres de Wouzz jusqu'à leur fermeture (le plan disait « refermée à la fermeture de l'éditeur ») · Options : garder ainsi (la vidéo reste relisable en rouvrant l'éditeur) / l'interdire définitivement à la fermeture (rouvrir l'éditeur sur la même vidéo ne permet plus de la lire jusqu'au redémarrage de Wouzz) · Recommandé : garder ainsi
+
 ## Points d'attention
 
 | Risque | Tâche | Ce qu'on prévoit |
@@ -165,3 +169,4 @@ Classes et patrons de conception : `EditedCaptions` (agrégat : phrases et règl
 |---|---|---|---|
 | 2026-12-07 | — | — | plan validé ; avertissements gardés : T69 (8 fichiers), T70 (4), T71 (4) |
 | 2026-12-08 | T69 | (ce commit) | mode autonome · test reporté ; choix : bouton actif seulement quand les sous-titres sont créés ; un seul éditeur à la fois ; réécrire le .srt abandonne les blocs illisibles (UTF-8 sans BOM) |
+| 2026-12-09 | T70 | (ce commit) | mode autonome · test reporté ; fonction protocol-asset de tauri (entraîne http-range 0.1.5) ; portée asset non refermable (Q1) ; bouton « Écouter » par phrase ; lecture, CSP et portée à vérifier sur l installeur |

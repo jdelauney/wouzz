@@ -15,6 +15,7 @@ vi.mock("@/shared/lib/captions-api", () => ({
   saveCaptions: vi.fn(),
   closeCaptionsEditor: vi.fn(() => Promise.resolve()),
   listenCloseRequested: vi.fn(() => Promise.resolve(() => {})),
+  videoUrl: vi.fn((path: string) => `http://asset.localhost/${path}`),
 }));
 vi.mock("@/shared/lib/recording-api", () => ({
   notifyWindowReady: vi.fn(() => Promise.resolve()),
@@ -26,7 +27,10 @@ const PHRASES = [
 ];
 
 async function showEditor() {
-  vi.mocked(api.fetchCaptionsEditor).mockResolvedValue({ phrases: PHRASES });
+  vi.mocked(api.fetchCaptionsEditor).mockResolvedValue({
+    phrases: PHRASES,
+    videoPath: "C:/Videos/demo.mp4",
+  });
   render(<CaptionsEditorWindow />);
   await screen.findByRole("list", { name: "Phrases des sous-titres" });
 }
@@ -45,8 +49,16 @@ function closeButton() {
   return screen.getByRole("button", { name: "Fermer" });
 }
 
+function videoElement() {
+  return screen.getByLabelText("Vidéo à relire") as HTMLVideoElement;
+}
+
 describe("CaptionsEditorWindow", () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    // jsdom ne lit pas de vidéo : la lecture est simulée.
+    vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue(undefined);
+  });
   afterEach(cleanup);
 
   it("affiche une ligne par phrase : son heure et son texte", async () => {
@@ -176,5 +188,42 @@ describe("CaptionsEditorWindow", () => {
         }) as HTMLTextAreaElement
       ).value,
     ).toBe("un\ndeux\ntrois");
+  });
+
+  it("un clic sur « Écouter » règle l'instant du lecteur au début de la phrase et lance la lecture", async () => {
+    await showEditor();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Écouter la phrase de 01:24" }),
+    );
+
+    expect(videoElement().currentTime).toBe(84.3);
+    expect(HTMLMediaElement.prototype.play).toHaveBeenCalledOnce();
+  });
+
+  it("le lecteur lit la vidéo donnée par le cœur", async () => {
+    await showEditor();
+
+    expect(videoElement().src).toBe(
+      "http://asset.localhost/C:/Videos/demo.mp4",
+    );
+  });
+
+  it("une vidéo qui ne s'ouvre pas affiche un message et laisse corriger le texte", async () => {
+    await showEditor();
+
+    fireEvent.error(videoElement());
+
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "La vidéo ne peut pas être lue",
+    );
+    typeInto("Phrase de 01:24", "tableau croisé dynamique");
+    expect(
+      (
+        screen.getByRole("textbox", {
+          name: "Phrase de 01:24",
+        }) as HTMLTextAreaElement
+      ).value,
+    ).toBe("tableau croisé dynamique");
   });
 });

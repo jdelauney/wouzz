@@ -3,14 +3,23 @@
 // capture avant de la montrer (jamais dans la vidéo). Échap ferme, avec un avertissement s'il reste
 // des corrections non enregistrées.
 //
-// À venir dans cette fenêtre (T70, T71) : le lecteur de la vidéo entre la barre de titre et la liste,
-// « Remplacer » et « Revenir au texte d'origine » dans le pied.
+// Le lecteur de la vidéo est entre la barre de titre et la liste : « Écouter » une phrase y règle
+// l'instant et lance la lecture.
+//
+// À venir dans cette fenêtre (T71) : « Remplacer » et « Revenir au texte d'origine » dans le pied.
 
 import { useEffect } from "react";
+import { videoUrl } from "@/shared/lib/captions-api";
 import { notifyWindowReady } from "@/shared/lib/recording-api";
 import { UnsavedCorrectionsDialog } from "../composites/unsaved-corrections-dialog";
-import { CaptionsEditorCard } from "../sections/captions-editor-card";
-import { useCaptionsEditor } from "./use-captions-editor";
+import { VideoPlayerBox } from "../composites/video-player-box";
+import {
+  CaptionsEditorCard,
+  type EditorRowView,
+} from "../sections/captions-editor-card";
+import { type CaptionsEditor, useCaptionsEditor } from "./use-captions-editor";
+import type { EditorRow } from "./use-editor-rows";
+import { useVideoPlayer, type VideoPlayer } from "./use-video-player";
 
 // Le cœur montre la fenêtre une fois sa liste affichée : jamais de fenêtre vide.
 function useNotifyReady(isReady: boolean) {
@@ -47,8 +56,37 @@ function useRestoreFocus(isActive: boolean) {
   }, [isActive]);
 }
 
+// Le lecteur n'existe qu'une fois le chemin de la vidéo reçu du cœur.
+function PlayerSlot({
+  videoPath,
+  player,
+}: {
+  videoPath: string | null;
+  player: VideoPlayer;
+}) {
+  if (videoPath === null) return null;
+  return (
+    <VideoPlayerBox
+      src={videoUrl(videoPath)}
+      videoRef={player.videoRef}
+      hasFailed={player.hasFailed}
+      onError={player.onError}
+    />
+  );
+}
+
+function rowViews(editor: CaptionsEditor, rows: EditorRow[]): EditorRowView[] {
+  return rows.map((row) => ({
+    id: row.id,
+    time: row.time,
+    draft: row.draft,
+    problem: editor.problemOf(row),
+  }));
+}
+
 export function CaptionsEditorWindow() {
   const editor = useCaptionsEditor();
+  const player = useVideoPlayer();
   const { rows, isAskingToClose, keepEditing, requestClose } = editor;
 
   useNotifyReady(rows !== null);
@@ -69,15 +107,13 @@ export function CaptionsEditorWindow() {
   return (
     <main>
       <CaptionsEditorCard
-        rows={rows.map((row) => ({
-          id: row.id,
-          time: row.time,
-          draft: row.draft,
-          problem: editor.problemOf(row),
-        }))}
+        rows={rowViews(editor, rows)}
         message={editor.message}
         isSaveDisabled={editor.isSaving || !editor.isDirty}
+        player={<PlayerSlot videoPath={editor.videoPath} player={player} />}
+        isListenDisabled={player.hasFailed}
         onChange={editor.edit}
+        onListen={(id) => player.listenTo(rows, id)}
         onSave={() => void editor.save()}
         onClose={requestClose}
         dialog={dialog}

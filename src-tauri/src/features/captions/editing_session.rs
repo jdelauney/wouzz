@@ -24,8 +24,12 @@ pub struct PhraseView {
 
 /// Ce que la page reçoit à l'ouverture : les phrases, dans l'ordre du temps.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct EditorView {
     pub phrases: Vec<PhraseView>,
+    /// Le chemin de la vidéo, décidé par le cœur : la page en tire l'adresse du lecteur (protocole
+    /// `asset`, dont la portée est limitée à ce seul fichier).
+    pub video_path: String,
 }
 
 /// Pourquoi l'éditeur ne s'ouvre pas.
@@ -102,6 +106,7 @@ impl CaptionsEditing {
     pub fn view(&self) -> Option<EditorView> {
         self.slot().as_ref().map(|session| EditorView {
             phrases: phrase_views(&session.captions),
+            video_path: session.video.to_string_lossy().into_owned(),
         })
     }
 
