@@ -23,7 +23,7 @@
 3. Ouvrez le `.srt` de la vidéo (`Vidéos\Wouzz\`) dans le Bloc-notes.
 4. Dans la fenêtre de fin, cliquez **Créer une version sous-titrée**, puis ouvrez la vidéo produite.
 
-**Vous devez voir** : 1. une fenêtre à part : le lecteur en haut, une ligne par phrase (heure et texte modifiable) ; 2. « Corrections enregistrées. » ; 3. la correction, les mêmes heures qu'avant ; 4. le mot corrigé incrusté dans l'image.
+**Vous devez voir** : 1. une fenêtre à part : le lecteur en haut, une ligne par phrase (heure et texte modifiable) ; 2. « Corrections enregistrées. » ; 3. la correction, les mêmes heures qu'avant ; 4. le mot corrigé incrusté dans l'image (le retard de 2 à 3 s des sous-titres incrustés est connu et en cours d'analyse : ne notez que le texte).
 
 ### Étape 2 – Réécouter une phrase (critère 1)
 
@@ -96,7 +96,7 @@ Rapport : [audit du 2026-12-09](../../securite/2026-12-09-US-008-a-US-033.md).
 
 | # | Test | Résultat attendu |
 |---|---|---|
-| 1 | Affichage des touches avec « Afficher aussi la frappe », enregistrer ; taper un mot de passe fictif dans le champ mot de passe d'une page de connexion du navigateur ; chiffres 1 à 6 en maintenant le raccourci d'annotation, puis Échap avec des traits à l'écran. | Aucun caractère du mot de passe dans le MP4 ; les chiffres changent la forme sans s'afficher ; Échap efface ; hors de Wouzz les touches arrivent normalement. |
+| 1 | Affichage des touches avec « Afficher aussi la frappe », enregistrer ; taper un mot de passe fictif dans le champ mot de passe d'une page de connexion du navigateur ; molette en maintenant le raccourci d'annotation (Ctrl + Maj + D), puis Échap avec des traits à l'écran. | Aucun caractère du mot de passe dans le MP4 ; la molette change la forme sans s'afficher ni faire défiler ; Échap efface ; hors de Wouzz les touches arrivent normalement. |
 | 2 | Pendant un enregistrement, ouvrir le panneau de l'icône, les Réglages, « Choisir un dossier », la fenêtre du modèle de sous-titres ; après l'arrêt, ouvrir l'éditeur des sous-titres avec la bulle caméra visible et enregistrer à nouveau. | Aucune fenêtre de contrôle ni boîte Windows dans le MP4 ; seuls la bulle et les effets. |
 | 3 | Wouzz fermé, renommer `%LOCALAPPDATA%\Wouzz\models` en `models.garde` (ne pas l'effacer). Lancer le téléchargement du modèle, couper le Wi-Fi vers 30 % ; recommencer et laisser finir (Moniteur de ressources, onglet Réseau). Puis, Wouzz fermé, supprimer le nouveau dossier `models` et renommer `models.garde` en `models`. | Coupure : message « interrompu », ni `.bin` ni `.bin.part` ; fin : un seul `ggml-small-q5_1.bin` de 190 085 487 octets, hôtes Hugging Face / CDN en HTTPS seulement. |
 

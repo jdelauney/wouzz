@@ -3,14 +3,15 @@
 > À faire par vous, dans l'application, comme un futur utilisateur. Durée : environ 15 minutes.
 > L'assistant a déjà lancé les contrôles automatiques (règles du code et types : 0 erreur · toute la suite de tests : verte, dont le masquage des mots de passe) : vous n'avez aucune commande à taper.
 
-- **Ce que cette US apporte** : Ctrl + Maj + D maintenu, vous dessinez en rouge corail sur n'importe quel écran ; relâché, les clics passent et les traits restent ; Échap les efface ; la vidéo les montre.
+- **Ce que cette US apporte** : effets allumés, Ctrl + Maj + D maintenu, vous dessinez en rouge corail sur n'importe quel écran ; relâché, les clics passent et les traits restent ; Échap les efface ; la vidéo les montre.
 - **Date** : 2026-12-07
 - **Documents** : [la spec](SPEC-US-010-annoter-l-ecran.md) · [le plan](PLAN-SPEC-US-010-annoter-l-ecran.md) · [le rapport de relecture](revues/PLAN-SPEC-US-010-annoter-l-ecran/US-2026-12-07.md)
 
 ## Avant de commencer
 
-- **Ouvrir l'application** : l'assistant l'a lancée pour vous (`npm run tauri dev`). Attendez l'icône Wouzz près de l'horloge et l'anneau autour du curseur.
-- **Si l'application n'est pas ouverte** : dans un terminal du dossier du projet, tapez `npm run tauri dev` puis **Entrée** (aucun autre cargo en cours). Pour l'arrêter : **Ctrl + C** dans ce terminal.
+- **Ouvrir l'application** : Wouzz installé depuis l'installeur du 2026-12-09 (12:41). Attendez l'icône Wouzz près de l'horloge.
+- **Au lancement, les effets sont coupés** : allumez-les depuis l'icône avant l'étape 1.
+- **Réglages > Annotations > « Effacer après »** doit valoir **Jamais** pour cette fiche (l'effacement automatique se teste avec l'US-030).
 - **Compte à utiliser** : aucun
 - **Ce qu'il vous faut** : un classeur Excel fictif « Ventes 2026 » (un total en F12, un titre en ligne 1) ; un site de test avec un champ de mot de passe ; si possible un second écran.
 
@@ -22,7 +23,7 @@
 2. Dans Excel, maintenez **Ctrl + Maj + D**.
 3. Sans relâcher, maintenez le bouton gauche et entourez la cellule **F12**.
 
-**Vous devez voir** : le curseur devient un crayon ; un cercle rouge corail bordé de sombre suit la souris ; F12 n'est pas sélectionnée ; aucune onde de clic n'apparaît au début du trait.
+**Vous devez voir** : le curseur devient un crayon ; un cercle rouge corail bordé de sombre suit la souris ; F12 n'est pas sélectionnée ; aucune onde de clic n'apparaît au début du trait ; « Ctrl + Maj + D » n'apparaît pas dans le bandeau des touches.
 
 - [ ] C'est bien ce que je vois
 

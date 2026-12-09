@@ -3,14 +3,14 @@
 > À faire par vous, dans l'application, comme un futur utilisateur. Durée : environ 15 minutes.
 > L'assistant a déjà lancé les contrôles automatiques (règles du code et types : 0 erreur · toute la suite de tests : verte) : vous n'avez aucune commande à taper.
 
-- **Ce que cette US apporte** : Ctrl + Maj + G grossit l'écran du curseur en douceur ; la zone grossie suit la souris ; un clic ramène l'écran à la normale (votre décision Q1) ; la molette avec Ctrl + Maj règle de 1,5 à 4 fois ; la vidéo montre le zoom comme à l'écran.
+- **Ce que cette US apporte** : effets allumés, Ctrl + Maj + G grossit l'écran du curseur en douceur ; la zone grossie suit la souris ; un clic ramène l'écran à la normale (votre décision Q1) ; la molette avec Ctrl + Maj règle de 1,5 à 4 fois ; la vidéo montre le zoom comme à l'écran.
 - **Date** : 2026-12-07
 - **Documents** : [la spec](SPEC-US-009-zoomer-en-direct.md) · [le plan](PLAN-SPEC-US-009-zoomer-en-direct.md) · [le rapport de relecture](revues/PLAN-SPEC-US-009-zoomer-en-direct/US-2026-12-07.md)
 
 ## Avant de commencer
 
-- **Ouvrir l'application** : l'assistant l'a lancée pour vous (`npm run tauri dev`). Attendez l'icône Wouzz près de l'horloge et l'anneau autour du curseur.
-- **Si l'application n'est pas ouverte** : dans un terminal du dossier du projet, tapez `npm run tauri dev` puis **Entrée** (aucun autre cargo en cours). Pour l'arrêter : **Ctrl + C** dans ce terminal.
+- **Ouvrir l'application** : Wouzz installé depuis l'installeur du 2026-12-09 (12:41). Attendez l'icône Wouzz près de l'horloge.
+- **Au lancement, les effets sont coupés** : allumez-les depuis l'icône avant l'étape 1.
 - **Compte à utiliser** : aucun
 - **Ce qu'il vous faut** : Word (Fichier > Options > Affichage), une page web longue, l'Explorateur de fichiers ; si possible un second écran placé **à gauche** de l'écran principal.
 
@@ -78,10 +78,20 @@
 ### Étape 7 – Effets coupés, sortie, annotations
 
 1. Zoom actif, coupez les effets depuis l'icône près de l'horloge, puis pressez **Ctrl + Maj + G**.
-2. Réactivez les effets. Zoom actif, maintenez **Ctrl + Maj + D** et cliquez.
+2. Réactivez les effets. Zoom actif, maintenez **Ctrl + Maj + D** et tournez la molette, puis cliquez.
 3. Zoom actif, quittez Wouzz par le menu de l'icône, puis relancez-le.
 
-**Vous devez voir** : effets coupés, l'écran revient à la normale et Ctrl + Maj + G ne fait rien ; avec Ctrl + Maj + D, le clic arrête le zoom (dites si ce comportement vous convient) ; après « Quitter », l'écran est normal, et il le reste au relancement.
+**Vous devez voir** : effets coupés, l'écran revient à la normale et Ctrl + Maj + G ne fait rien ; avec Ctrl + Maj + D tenus, la molette change la forme d'annotation (pas le niveau du zoom) ; le clic arrête le zoom (dites si ce comportement vous convient) ; après « Quitter », l'écran est normal, et il le reste au relancement, effets coupés.
+
+- [ ] C'est bien ce que je vois
+
+### Étape 7 bis – La bulle caméra pendant le zoom (ajout T77)
+
+1. Allumez la bulle (**Ctrl + Maj + C**) et placez-la en bas à droite (**Ctrl + Alt + pavé 3**, Verr Num allumé).
+2. Pressez **Ctrl + Maj + G**, déplacez la souris, puis montez le zoom à 3 fois avec **Ctrl + Maj + molette**.
+3. Arrêtez le zoom.
+
+**Vous devez voir** : pendant le zoom, la bulle reste en bas à droite, à sa taille habituelle, image un peu plus floue ; elle suit sans tremblement gênant ; à l'arrêt du zoom, elle ne bouge pas.
 
 - [ ] C'est bien ce que je vois
 

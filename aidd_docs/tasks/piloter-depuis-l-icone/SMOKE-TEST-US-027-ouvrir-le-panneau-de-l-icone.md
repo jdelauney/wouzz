@@ -9,7 +9,8 @@
 
 ## Avant de commencer
 
-- **Ouvrir l'application** : dans un terminal du dossier du projet, tapez `npm run tauri dev` puis **Entrée** (aucun autre cargo en cours). Attendez l'icône Wouzz près de l'horloge. Pour l'arrêter : **Ctrl + C** dans ce terminal.
+- **Ouvrir l'application** : Wouzz installé depuis l'installeur du 2026-12-09 (12:41). Attendez l'icône Wouzz près de l'horloge.
+- **Au lancement, les effets sont coupés** (décision du test groupé) : à l'étape 1, l'interrupteur **Effets** est éteint ; allumez-le avant l'étape 4. Les US-028 et US-029 ont ajouté au panneau un interrupteur par effet et le choix du micro : leur présence est normale.
 - **Compte à utiliser** : aucun
 - **Ce qu'il vous faut** : un micro ; une webcam ; un second écran pour l'étape 9 (sinon, passez-la) ; un lecteur vidéo (VLC ou Films et TV).
 
@@ -54,16 +55,16 @@
 
 ### Étape 6 – Bulle caméra : aucun gel (point corrigé, critique)
 
-1. Ouvrez le panneau, cochez **Bulle caméra**, puis, dans la seconde, basculez **Son du PC** et **Effets**.
+1. Ouvrez le panneau, allumez **Bulle caméra**, puis, dans la seconde, basculez **Son du PC** et **Effets**.
 2. Recommencez pendant un enregistrement, puis arrêtez-le.
 
-**Vous devez voir** : pendant l'ouverture de la bulle (environ 1 s), la case **Bulle caméra** est grisée et ne réagit plus ; Wouzz ne se fige jamais ; la bulle apparaît ; l'enregistrement s'arrête normalement et la vidéo se lit. Un gel de Wouzz est à noter en priorité.
+**Vous devez voir** : pendant l'ouverture de la bulle (environ 1 s), l'interrupteur **Bulle caméra** est grisé et ne réagit plus ; Wouzz ne se fige jamais ; la bulle apparaît ; l'enregistrement s'arrête normalement et la vidéo se lit. Un gel de Wouzz est à noter en priorité.
 
 ### Étape 7 – Les autres cases (critère 1)
 
-1. Cochez puis décochez **Afficher la frappe**, **Son du PC**, **Sous-titres**.
+1. Allumez puis éteignez **Afficher la frappe**, **Son du PC**, **Sous-titres**.
 
-**Vous devez voir** : chaque case garde son état à la réouverture du panneau, avec les mêmes règles que leurs US (avertissement de la frappe, avertissement du son du PC).
+**Vous devez voir** : chaque interrupteur garde son état à la réouverture du panneau, avec les mêmes règles que leurs US (avertissement de la frappe, avertissement du son du PC).
 
 ### Étape 8 – Le menu de secours (critère 3)
 
@@ -71,7 +72,7 @@
 2. Cliquez **Enregistrer**, puis refaites un clic droit.
 3. Cliquez **Arrêter**.
 
-**Vous devez voir** : 1. un petit menu « Enregistrer », « Quitter » ; 2. il propose « Arrêter », « Quitter » ; 3. la fenêtre de fin s'ouvre. (Si le raccourci Ctrl + Maj + R est pris par une autre application, l'infobulle de l'icône renvoie au « panneau de l'icône ».)
+**Vous devez voir** : 1. un petit menu « Enregistrer », « Réglages », « Quitter » ; 2. il propose « Arrêter », « Réglages », « Quitter » ; 3. la fenêtre de fin s'ouvre. (Si le raccourci Ctrl + Maj + R est pris par une autre application, l'infobulle de l'icône renvoie au « panneau de l'icône ».)
 
 ### Étape 9 – Deux écrans (critère 4)
 

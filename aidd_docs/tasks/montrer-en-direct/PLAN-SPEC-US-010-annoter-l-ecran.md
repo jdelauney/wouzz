@@ -157,3 +157,4 @@ Classes et patrons de conception : `Annotations` (domaine : liste de traits, rè
 | 2026-12-07 | T29 | feat(T29): efface les annotations par échap et aux effets coupés | mode autonome · test reporté · rythme rapide · relecture de l'US à la fin ; écarts : `overlay/mod.rs`, `screen_annotations.rs`, `overlay_window.rs` ; tests lib (96) et `password_masking` (13) verts |
 | 2026-12-07 | US-010 | fix(US-010): affiche les traits et allège le dessin des annotations | correction : 7 constats de la relecture de l'US (1 Critique, 2 Moyenne, 4 Basse) ; relecture de contrôle validée ; test groupé à venir |
 | 2026-12-07 | US-010 | fix(US-010): retient les répétitions d'un échap qui a effacé | correction : constat Basse de la relecture de contrôle (second cycle) ; tests lib (100) et `password_masking` (13) verts |
+| 2026-12-09 | US-010 | e435355 | test groupé conforme sur l'installeur du 2026-12-09 (12:41) ; raccourci d'annotation masqué dans le bandeau |

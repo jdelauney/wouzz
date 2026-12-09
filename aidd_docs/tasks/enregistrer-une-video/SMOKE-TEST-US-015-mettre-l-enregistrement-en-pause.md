@@ -3,14 +3,14 @@
 > À faire par vous, dans l'application, comme un futur utilisateur. Durée : environ 20 minutes.
 > L'assistant a déjà lancé les contrôles automatiques (règles du code et types : 0 erreur · toute la suite de tests : verte) : vous n'avez aucune commande à taper.
 
-- **Ce que cette US apporte** : un bouton « Pause » dans la barre et une entrée « Mettre en pause » dans le menu de l'icône ; en pause, « PAUSE », voyant ambre fixe, chrono figé ; « Reprendre » relance après un « 3, 2, 1 » ; la vidéo ne contient rien des pauses et dure le temps enregistré ; « Arrêter » ou Ctrl + Maj + R en pause donne la vidéo jusqu'à la pause.
+- **Ce que cette US apporte** : un bouton « Pause » dans la barre et un bouton « Pause » dans le panneau de l'icône ; en pause, « PAUSE », voyant ambre fixe, chrono figé ; « Reprendre » relance après un « 3, 2, 1 » ; la vidéo ne contient rien des pauses et dure le temps enregistré ; « Arrêter » ou Ctrl + Maj + R en pause donne la vidéo jusqu'à la pause.
 - **Date** : 2026-12-07
 - **Documents** : [la spec](SPEC-US-015-mettre-l-enregistrement-en-pause.md) · [le plan](PLAN-SPEC-US-015-mettre-l-enregistrement-en-pause.md) · [le rapport de relecture](revues/PLAN-SPEC-US-015-mettre-l-enregistrement-en-pause/US-2026-12-07.md)
 
 ## Avant de commencer
 
-- **Ouvrir l'application** : l'assistant l'a lancée pour vous (`npm run tauri dev`). Attendez l'icône Wouzz près de l'horloge.
-- **Si l'application n'est pas ouverte** : dans un terminal du dossier du projet, tapez `npm run tauri dev` puis **Entrée** (aucun autre cargo en cours). Pour l'arrêter : **Ctrl + C** dans ce terminal.
+- **Ouvrir l'application** : Wouzz installé depuis l'installeur du 2026-12-09 (12:41). Attendez l'icône Wouzz près de l'horloge.
+- **Depuis les US-027 à US-029**, la pause du menu de l'icône est passée dans le **panneau** qui s'ouvre au clic sur l'icône : l'étape 5 a été mise à jour.
 - **Compte à utiliser** : aucun
 - **Ce qu'il vous faut** : deux classeurs fictifs (« Ventes 2026 », « Budget 2027 »), un micro ; pour l'étape 6, une vidéo qui joue dans le navigateur.
 
@@ -53,19 +53,19 @@
 
 - [ ] C'est bien ce que je vois
 
-### Étape 5 – Menu de l'icône, barre cachée
+### Étape 5 – Panneau de l'icône, barre cachée
 
-1. Pendant un enregistrement, cachez la barre sous une fenêtre. Clic droit sur l'icône : **Mettre en pause**.
-2. Survolez l'icône, puis rouvrez le menu et choisissez **Reprendre**.
-3. Arrêtez, puis rouvrez le menu.
+1. Pendant un enregistrement, cachez la barre sous une fenêtre. Cliquez sur l'icône pour ouvrir son panneau, puis sur **Pause**.
+2. Survolez l'icône, puis rouvrez le panneau et cliquez sur **Reprendre**.
+3. Arrêtez, puis rouvrez le panneau.
 
-**Vous devez voir** : l'infobulle dit « Wouzz – enregistrement en pause » ; le menu propose « Reprendre » ; « Reprendre » montre le « 3, 2, 1 » ; après l'arrêt, l'entrée redevient « Mettre en pause », grisée. Dites si vous préférez que cette entrée disparaisse hors enregistrement.
+**Vous devez voir** : l'infobulle dit « Wouzz – enregistrement en pause » ; le panneau propose « Reprendre » ; « Reprendre » montre le « 3, 2, 1 » ; après l'arrêt, le bouton « Pause » n'apparaît plus dans le panneau (il ne sert que pendant un enregistrement).
 
 - [ ] C'est bien ce que je vois
 
 ### Étape 6 – Son du PC et fluidité
 
-1. « Son du PC » coché, une vidéo joue. Enregistrez, mettez en pause 30 s, reprenez, puis bougez beaucoup la souris pendant 1 min.
+1. « Son du PC » allumé, une vidéo joue. Enregistrez, mettez en pause 30 s, reprenez, puis bougez beaucoup la souris pendant 1 min.
 
 **Vous devez voir** : rien du son de la pause dans la vidéo ; après la reprise, le son du PC est calé sur l'image et la vidéo reste fluide.
 

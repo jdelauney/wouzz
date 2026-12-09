@@ -9,7 +9,7 @@
 
 ## Avant de commencer
 
-- **Ouvrir l'application** : l'installeur généré, ou `npm run tauri dev` dans un terminal du dossier du projet (aucun autre cargo en cours). Attendez l'icône Wouzz près de l'horloge.
+- **Ouvrir l'application** : Wouzz installé depuis l'installeur du 2026-12-09 (12:41). Attendez l'icône Wouzz près de l'horloge, puis allumez le général **Effets** dans le panneau (coupé au lancement). La bulle s'allume aussi par **Ctrl + Maj + C**.
 - **Mettre vos vrais fichiers de côté** : Wouzz fermé, renommez dans `%APPDATA%\Wouzz\` `settings.json` en `settings.garde.json` et `presets.json` (s'il existe) en `presets.garde.json`. Au lancement, terminez l'accueil.
 - **Compte à utiliser** : aucun
 - **Ce qu'il vous faut** : une webcam ; un lecteur vidéo ; un second écran si possible (d'une autre échelle, idéalement).
@@ -51,7 +51,7 @@
 
 ### Étape 6 – Relance (critère 3)
 
-1. Carré + Ombre. Icône > **Quitter**, relancez.
+1. Carré + Ombre. Icône > **Quitter**, relancez, allumez **Effets** puis la bulle (Ctrl + Maj + C).
 
 **Vous devez voir** : la bulle carrée et ombrée, à la même place.
 

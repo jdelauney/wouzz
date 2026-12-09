@@ -9,7 +9,8 @@
 
 ## Avant de commencer
 
-- **Ouvrir l'application** : dans un terminal du dossier du projet, tapez `npm run tauri dev` puis **Entrée** (aucun autre cargo en cours). Attendez l'icône Wouzz près de l'horloge. Pour l'arrêter : **Ctrl + C** dans ce terminal.
+- **Ouvrir l'application** : Wouzz installé depuis l'installeur du 2026-12-09 (12:41). Attendez l'icône Wouzz près de l'horloge.
+- **Effets coupés au lancement** (décision du test groupé) : allumez le général **Effets** dans le panneau avant l'étape 2, et après chaque relance. La fenêtre Réglages fait 600 px de haut : la liste des rubriques et la zone de droite défilent. La rubrique **Annotations** a aussi « Effacer après » (US-030), et la rubrique **Bulle caméra** liste les caméras DirectShow : leur présence est normale.
 - **Mettre vos vrais réglages de côté** : Wouzz fermé, copiez `%APPDATA%\Wouzz\settings.json` en `settings.garde.json` dans le même dossier. Vous le remettrez à la fin.
 - **Compte à utiliser** : aucun
 - **Ce qu'il vous faut** : une webcam (deux si possible, dont une USB) ; une clé USB ; un dossier fictif `D:\Tutoriels` (ou un autre lecteur) ; un lecteur vidéo.

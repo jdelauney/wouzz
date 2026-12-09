@@ -9,7 +9,8 @@
 
 ## Avant de commencer
 
-- **Ouvrir l'application** : dans un terminal du dossier du projet, tapez `npm run tauri dev` puis **Entrée** (aucun autre cargo en cours). Attendez l'icône Wouzz près de l'horloge, cliquez dessus pour ouvrir le panneau. Pour l'arrêter : **Ctrl + C** dans ce terminal.
+- **Ouvrir l'application** : Wouzz installé depuis l'installeur du 2026-12-09 (12:41). Attendez l'icône Wouzz près de l'horloge, cliquez dessus pour ouvrir le panneau.
+- **Étape 1** : renommer `settings.json` remet aussi à zéro vos autres réglages (caméra choisie, raccourcis, délai d'effacement…) ; remettez `settings.garde.json` à la fin.
 - **Compte à utiliser** : aucun
 - **Ce qu'il vous faut** : deux micros branchés, par exemple le micro d'une webcam (ici « Micro de la webcam ») et un micro USB ou un casque (ici « Micro USB ») ; un lecteur vidéo.
 

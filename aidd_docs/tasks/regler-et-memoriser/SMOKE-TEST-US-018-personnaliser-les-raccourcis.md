@@ -9,7 +9,7 @@
 
 ## Avant de commencer
 
-- **Ouvrir l'application** : dans un terminal du dossier du projet, tapez `npm run tauri dev` puis **Entrée** (aucun autre cargo en cours ; la première compilation reprend la nouvelle icône). Attendez l'icône Wouzz près de l'horloge. Pour l'arrêter : **Ctrl + C** dans ce terminal.
+- **Ouvrir l'application** : Wouzz installé depuis l'installeur du 2026-12-09 (12:41). Attendez l'icône Wouzz près de l'horloge. Allumez le général **Effets** dans le panneau (coupé au lancement) pour voir le zoom et le projecteur.
 - **Mettre vos vrais fichiers de côté** : Wouzz fermé, renommez `%APPDATA%\Wouzz\settings.json` en `settings.garde.json`. Au lancement, terminez l'accueil.
 - **Compte à utiliser** : aucun
 - **Ce qu'il vous faut** : le Bloc-notes ; pour l'étape 5, un logiciel qui pose un raccourci global (outil de capture d'écran, gestionnaire de presse-papiers…).
@@ -26,7 +26,7 @@
 
 1. Icône > **Réglages** > rubrique **Raccourcis** (la dernière).
 
-**Vous devez voir** : quatre lignes, « Enregistrer ou arrêter » (Ctrl + Maj + R), « Projecteur » (Ctrl + Maj + S), « Zoom en direct » (Ctrl + Maj + G), « Annoter (maintenir) » (Ctrl + Maj + D), chacune dans une capsule ; chaque « Rétablir » grisé ; le texte d'aide parle de « F5 à F11 seule ».
+**Vous devez voir** : en tête, « Enregistrer ou arrêter » (Ctrl + Maj + R), « Projecteur » (Ctrl + Maj + S), « Zoom en direct » (Ctrl + Maj + G), « Annoter (maintenir) » (Ctrl + Maj + D) ; puis les lignes ajoutées par les US-032 et suivantes : « Bulle caméra » (Ctrl + Maj + C) et les cinq places de la bulle (Ctrl + Alt + pavé 7, 9, 1, 3, 0) ; chacune dans une capsule ; chaque « Rétablir » grisé ; le texte d'aide parle de « F5 à F11 seule ».
 
 ### Étape 3 – Changer le zoom (critère 1)
 

@@ -140,9 +140,9 @@ Classes et patrons de conception : `Spotlight` (domaine : allumé, fondu, opacit
 
 ## Choix faits par Pulse
 
-- T23 · projecteur : cercle de 160 px de rayon (à 100 %), reste de l'écran en graphite-950 à 60 % · Autre possibilité : un rayon plus petit (120 px) ou un voile plus léger (40 %) · Raison : ni la spec ni `docs/design.md` § 9 ne fixent ces valeurs ; ce sont deux constantes de `spotlight.rs`, faciles à changer
-- T23 · bord du cercle à pixels francs (région Windows), sans lissage · Autre possibilité : bord lissé par une image redessinée à chaque mouvement · Raison : l'approche retenue par le plan (fluidité en 4K)
-- T24 · écrans branchés ou débranchés relevés toutes les 0,5 s tant que le projecteur est visible · Autre possibilité : écouter le message Windows de changement d'affichage · Raison : plus simple, sans fenêtre de messages en plus ; délai de 0,5 s au plus
+- T23 · projecteur : cercle de 160 px de rayon (à 100 %), reste de l'écran en graphite-950 à 60 % · Autre possibilité : un rayon plus petit (120 px) ou un voile plus léger (40 %) · Raison : ni la spec ni `docs/design.md` § 9 ne fixent ces valeurs ; ce sont deux constantes de `spotlight.rs`, faciles à changer · **Gardé par la personne (2026-12-09)**
+- T23 · bord du cercle à pixels francs (région Windows), sans lissage · Autre possibilité : bord lissé par une image redessinée à chaque mouvement · Raison : l'approche retenue par le plan (fluidité en 4K) · **Gardé par la personne (2026-12-09)**
+- T24 · écrans branchés ou débranchés relevés toutes les 0,5 s tant que le projecteur est visible · Autre possibilité : écouter le message Windows de changement d'affichage · Raison : plus simple, sans fenêtre de messages en plus ; délai de 0,5 s au plus · **Gardé par la personne (2026-12-09)**
 
 ## Journal
 
@@ -154,3 +154,4 @@ Classes et patrons de conception : `Spotlight` (domaine : allumé, fondu, opacit
 | 2026-12-07 | T23 | feat(T23): allume le projecteur par ctrl + maj + s | mode autonome · test reporté · rythme rapide · relecture de l'US à la fin ; écart : `screen.rs` (bornes complètes de l'écran) |
 | 2026-12-07 | T24 | feat(T24): assombrit tous les écrans en fondu | mode autonome · test reporté · rythme rapide · relecture de l'US à la fin ; écarts : `screen.rs` (liste des écrans), `overlay_window.rs` (fondu à la coupure des effets) |
 | 2026-12-07 | US-008 | fix(US-008): garde le projecteur sous le bandeau et chaque raccourci à part | correction : 6 constats de la relecture de l'US (3 Haute, 1 Moyenne, 2 Basse) ; relecture de contrôle validée ; test groupé à venir |
+| 2026-12-09 | US-008 | 2863011…e435355 | test groupé conforme sur l'installeur du 2026-12-09 (12:41) ; 3 choix faits par Pulse gardés ; corrections du test groupé : Réglages plus hauts, effets coupés au lancement, raccourcis de Wouzz masqués dans le bandeau |

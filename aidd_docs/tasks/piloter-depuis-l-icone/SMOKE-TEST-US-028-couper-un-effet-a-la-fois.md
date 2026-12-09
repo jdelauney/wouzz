@@ -9,7 +9,8 @@
 
 ## Avant de commencer
 
-- **Ouvrir l'application** : dans un terminal du dossier du projet, tapez `npm run tauri dev` puis **Entrée** (aucun autre cargo en cours). Attendez l'icône Wouzz près de l'horloge, puis cliquez dessus pour ouvrir le panneau. Pour l'arrêter : **Ctrl + C** dans ce terminal.
+- **Ouvrir l'application** : Wouzz installé depuis l'installeur du 2026-12-09 (12:41). Attendez l'icône Wouzz près de l'horloge, puis cliquez dessus pour ouvrir le panneau.
+- **Au lancement, le général « Effets » est coupé** (décision du test groupé) : allumez-le avant l'étape 1. Les interrupteurs par effet, eux, suivent toujours le préréglage.
 - **Compte à utiliser** : aucun
 - **Ce qu'il vous faut** : une webcam (étape 5) ; un lecteur vidéo (VLC ou Films et TV).
 
@@ -65,7 +66,7 @@
 1. Laissez **Effets de clic** coupé, **Projecteur** et **Bulle caméra** actifs.
 2. **Quitter** depuis le panneau, relancez Wouzz, ouvrez le panneau.
 
-**Vous devez voir** : **Anneau**, **Effets de clic**, **Affichage des touches** actifs (préréglage « Tutoriel ») ; **Projecteur** et **Bulle caméra** coupés ; ni projecteur ni bulle à l'écran.
+**Vous devez voir** : le général **Effets** coupé ; **Anneau**, **Effets de clic**, **Affichage des touches** actifs (préréglage « Tutoriel »), grisés tant que le général est coupé ; **Projecteur** et **Bulle caméra** coupés ; ni projecteur ni bulle à l'écran.
 
 ## Choix faits par Pulse, à confirmer
 

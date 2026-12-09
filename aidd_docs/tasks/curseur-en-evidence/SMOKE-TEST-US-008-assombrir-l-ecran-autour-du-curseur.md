@@ -3,14 +3,14 @@
 > À faire par vous, dans l'application, comme un futur utilisateur. Durée : environ 15 minutes.
 > L'assistant a déjà lancé les contrôles automatiques (règles du code et types : 0 erreur · toute la suite de tests : verte) : vous n'avez aucune commande à taper.
 
-- **Ce que cette US apporte** : Ctrl + Maj + S assombrit tous les écrans sauf un cercle autour du curseur, qui le suit, avec un fondu bref ; les clics traversent ; un enregistrement continue et montre le projecteur.
+- **Ce que cette US apporte** : effets allumés, Ctrl + Maj + S assombrit tous les écrans sauf un cercle autour du curseur, qui le suit, avec un fondu bref ; les clics traversent ; un enregistrement continue et montre le projecteur.
 - **Date** : 2026-12-07
 - **Documents** : [la spec](SPEC-US-008-assombrir-l-ecran-autour-du-curseur.md) · [le plan](PLAN-SPEC-US-008-assombrir-l-ecran-autour-du-curseur.md) · [le rapport de relecture](revues/PLAN-SPEC-US-008-assombrir-l-ecran-autour-du-curseur/US-2026-12-07.md)
 
 ## Avant de commencer
 
-- **Ouvrir l'application** : l'assistant l'a lancée pour vous (`npm run tauri dev`). Attendez l'icône Wouzz près de l'horloge et l'anneau autour du curseur.
-- **Si l'application n'est pas ouverte** : dans un terminal du dossier du projet, tapez `npm run tauri dev` puis **Entrée** (aucun autre cargo en cours). Pour l'arrêter : **Ctrl + C** dans ce terminal.
+- **Ouvrir l'application** : Wouzz installé depuis l'installeur du 2026-12-09 (12:41). Attendez l'icône Wouzz près de l'horloge.
+- **Au lancement, les effets sont coupés** (décision du test groupé, 2026-12-09) : allumez-les depuis l'icône avant l'étape 1.
 - **Compte à utiliser** : aucun
 - **Ce qu'il vous faut** : un classeur Excel fictif « Ventes 2026 » avec quelques chiffres ; si possible un second écran.
 
@@ -31,7 +31,7 @@
 1. Projecteur allumé, cliquez dans une cellule d'Excel et pressez **Ctrl + C**.
 2. Pendant que « Ctrl + C » s'affiche en bas de l'écran, bougez la souris en rond.
 
-**Vous devez voir** : le bandeau des touches reste clair et net, sans clignoter sous le voile sombre.
+**Vous devez voir** : le bandeau des touches reste clair et net, sans clignoter sous le voile sombre ; Ctrl + Maj + S lui-même, raccourci de Wouzz, n'y apparaît jamais.
 
 - [ ] C'est bien ce que je vois
 
@@ -95,7 +95,7 @@
 
 1. Allumez le projecteur, quittez Wouzz depuis l'icône, puis relancez-le.
 
-**Vous devez voir** : écran normal, sans projecteur.
+**Vous devez voir** : écran normal, sans projecteur, et les effets coupés.
 
 - [ ] C'est bien ce que je vois
 
