@@ -140,7 +140,7 @@ Classes et patrons de conception : `VideoName` (objet de valeur : un nom accept�
   - Tests : US-006-2, US-006-3, « Renommer en « TCD – épisode 1 » : le fichier porte le nouveau nom », « Nom déjà pris : refusé, la vidéo garde son ancien nom », « Nom avec un caractère interdit : refusé, ancien nom gardé », « Nom vide : refusé, ancien nom gardé » (intégration)
   - Attention : jamais de vérification « existe ? » suivie d'un renommage qui écrase : le renommage lui-même doit échouer si la cible existe
 
-- [ ] **T22 – Mettre en ligne la première version** · US-006
+- [x] **T22 – Mettre en ligne la première version** · US-006
   - Objectif : construire l'installeur `Wouzz_0.1.0_x64-setup.exe` et l'installer sur un PC Windows 11 : de l'installation au premier enregistrement en moins de 2 minutes (définition de la première version du PRD)
   - Dépend de : T1 à T21, et toutes les autres US du projet : **à faire en tout dernier**, quand toutes les US seront réalisées (décision de la personne, 2026-12-07)
   - Fichiers : à modifier : `src-tauri/tauri.conf.json`
@@ -184,3 +184,4 @@ Classes et patrons de conception : `VideoName` (objet de valeur : un nom accept�
 | 2026-12-07 | — | 016e13d, f688e4a | audit de sécurité de fin de série : 🟠, 0 bloquant, 2 corrigés (S12 CSP, S9 avertissement sur la frappe) · aidd_docs/securite/2026-12-07-US-001-US-002-US-003-US-004-US-005-US-007-US-006.md ; mention de confidentialité avant T22 |
 | 2026-12-07 | — | (ce commit) | test groupé concluant (fiche SMOKE-TEST de l'US, app en développement) |
 | 2026-12-07 | T22 | (ce commit) | reportée par la personne : à faire en tout dernier, quand toutes les US seront réalisées ; avant elle, mention de confidentialité (README) et `cargo audit` |
+| 2026-12-09 | T22 | (ce commit) | première version validée par la personne : installeur du 2026-12-09 (14:57, commit 832e992, T78 comprise) installé, de l'installation au premier enregistrement en moins de 2 minutes, vidéo avec anneau, clics, touches et voix ; avant elle : mention de confidentialité ajoutée au README, `npm audit` 0 vulnérabilité, `cargo audit` 0 vulnérabilité et 4 avertissements « non maintenu » (chrono, zbus_names, zvariant, zvariant_derive ; aucune version corrigée) ; installeur non signé (SmartScreen) ; installeur précédent gardé (12:41, e435355) |
