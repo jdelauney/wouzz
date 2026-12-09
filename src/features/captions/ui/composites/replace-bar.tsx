@@ -50,6 +50,7 @@ export function ReplaceBar({
           value={search}
           spellCheck={false}
           autoComplete="off"
+          maxLength={84}
           onChange={(event) => setSearch(event.target.value)}
           className={`${FIELD_CLASS} w-full`}
         />
@@ -64,6 +65,7 @@ export function ReplaceBar({
           value={replacement}
           spellCheck={false}
           autoComplete="off"
+          maxLength={84}
           onChange={(event) => setReplacement(event.target.value)}
           className={`${FIELD_CLASS} w-full`}
         />

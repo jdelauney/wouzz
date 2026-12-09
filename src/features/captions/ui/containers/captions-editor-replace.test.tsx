@@ -149,4 +149,19 @@ describe("« Remplacer » et « Revenir au texte d'origine »", () => {
     expect(api.revertCaptionsToOrigin).toHaveBeenCalledOnce();
     expect(api.saveCaptions).not.toHaveBeenCalled();
   });
+
+  it("dit que le texte cherché ou le remplacement est trop long, avec la limite", async () => {
+    await showEditor();
+    vi.mocked(api.replaceInCaptions).mockResolvedValue({
+      status: "rejected",
+      reason: "too-long",
+    });
+
+    replaceWith("dinamique", "dynamique");
+
+    expect((await screen.findByRole("status")).textContent).toBe(
+      "Le texte cherché ou le remplacement est trop long (84 caractères au plus).",
+    );
+    expect(api.saveCaptions).not.toHaveBeenCalled();
+  });
 });

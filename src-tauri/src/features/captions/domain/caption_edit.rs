@@ -9,6 +9,8 @@ use super::caption_cues::{CaptionCues, Cue, MAX_LINE_CHARS, MAX_LINES};
 
 const SECONDS_PER_MINUTE: i64 = 60;
 const MINUTES_PER_HOUR: i64 = 60;
+/// Longueur maximale, en caractères, du texte cherché et du texte de remplacement.
+const MAX_REPLACE_CHARS: usize = 84;
 
 /// Une phrase : ses heures (lues dans le `.srt`, jamais modifiées) et son texte, lignes séparées par `\n`.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -181,6 +183,8 @@ pub enum ReplaceError {
     SameText,
     /// Un caractère de contrôle (tabulation, caractère invisible…) que le `.srt` ne porte pas.
     ControlCharacter,
+    /// Le texte cherché ou le remplacement dépasse `MAX_REPLACE_CHARS` caractères.
+    TooLong,
 }
 
 impl ReplaceError {
@@ -190,6 +194,7 @@ impl ReplaceError {
             Self::EmptySearch => "empty-search",
             Self::SameText => "same-text",
             Self::ControlCharacter => "control-character",
+            Self::TooLong => "too-long",
         }
     }
 }
@@ -232,6 +237,9 @@ pub fn replace_everywhere(
     if has_forbidden_control(search) || has_forbidden_control(replacement) {
         return Err(ReplaceError::ControlCharacter);
     }
+    if is_too_long(search) || is_too_long(replacement) {
+        return Err(ReplaceError::TooLong);
+    }
     let mut result = Replacement {
         texts: Vec::with_capacity(texts.len()),
         replaced: 0,
@@ -251,6 +259,10 @@ pub fn replace_everywhere(
         }
     }
     Ok(result)
+}
+
+fn is_too_long(text: &str) -> bool {
+    text.chars().count() > MAX_REPLACE_CHARS
 }
 
 fn has_forbidden_control(text: &str) -> bool {

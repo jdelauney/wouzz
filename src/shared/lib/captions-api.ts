@@ -45,7 +45,11 @@ export type SaveCaptionsOutcome =
   | { status: "write-failed" };
 
 /** Pourquoi le cœur refuse un « Remplacer » (voir `ReplaceError::code`). */
-export type ReplaceReason = "empty-search" | "same-text" | "control-character";
+export type ReplaceReason =
+  | "empty-search"
+  | "same-text"
+  | "control-character"
+  | "too-long";
 
 /**
  * Ce que donne « Remplacer » : les textes à afficher (rien n'est écrit), combien de phrases sont corrigées

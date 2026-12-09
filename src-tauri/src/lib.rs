@@ -116,6 +116,17 @@ fn is_first_instance() -> bool {
     created.is_err() || !already_exists
 }
 
+/// Efface, sur un fil à part, les origines des sous-titres dont la vidéo n'existe plus : le lancement
+/// n'attend pas le disque.
+fn clean_origins_in_background(store: FileCaptionOriginStore) {
+    let spawned = std::thread::Builder::new()
+        .name("nettoyage-origines-sous-titres".to_string())
+        .spawn(move || store.clean_orphans());
+    if let Err(error) = spawned {
+        eprintln!("nettoyage des origines des sous-titres impossible : {error}");
+    }
+}
+
 /// L'enregistrement : sa session (avec la surveillance du disque) et ses fenêtres de contrôle.
 fn manage_recording(app: &tauri::App, notifier: &Arc<dyn Notifier>, bubble: BubbleTracking) {
     let guard = DiskGuard::new(
@@ -160,7 +171,9 @@ fn manage_recording(app: &tauri::App, notifier: &Arc<dyn Notifier>, bubble: Bubb
     let caption_service = captions.clone();
     app.manage(CaptionsPromptWindow::new(windows.clone()));
     // Une seule transcription de départ par vidéo : l'éditeur et les fenêtres de fin la partagent.
-    let origin: Arc<dyn CaptionOriginStore> = Arc::new(FileCaptionOriginStore::for_app());
+    let origin_store = FileCaptionOriginStore::for_app();
+    clean_origins_in_background(origin_store.clone());
+    let origin: Arc<dyn CaptionOriginStore> = Arc::new(origin_store);
     app.manage(CaptionsEditorWindow::new(
         windows.clone(),
         Arc::clone(&origin),

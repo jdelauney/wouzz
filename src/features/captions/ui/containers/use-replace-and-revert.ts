@@ -24,6 +24,8 @@ const REPLACE_REJECTIONS: Record<ReplaceReason, string> = {
   "same-text": "Les deux textes sont identiques : rien à remplacer.",
   "control-character":
     "Ce texte contient un caractère que les sous-titres ne peuvent pas afficher.",
+  "too-long":
+    "Le texte cherché ou le remplacement est trop long (84 caractères au plus).",
 };
 
 /** Ce que le pied de la fenêtre dit après un « Remplacer » ou un retour à l'origine. */
