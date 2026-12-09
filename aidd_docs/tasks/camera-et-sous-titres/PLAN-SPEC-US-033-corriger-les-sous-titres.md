@@ -152,8 +152,8 @@ Classes et patrons de conception : `EditedCaptions` (agrégat : phrases et règl
 
 ## Questions en attente
 
-- [ ] Q1 · T70 · Tauri 2.13 ne sait pas retirer un fichier de la liste des fichiers lisibles par le lecteur : une vidéo ouverte dans l'éditeur reste lisible par les fenêtres de Wouzz jusqu'à leur fermeture (le plan disait « refermée à la fermeture de l'éditeur ») · Options : garder ainsi (la vidéo reste relisable en rouvrant l'éditeur) / l'interdire définitivement à la fermeture (rouvrir l'éditeur sur la même vidéo ne permet plus de la lire jusqu'au redémarrage de Wouzz) · Recommandé : garder ainsi
-- [ ] Q2 · audit de fin · `serde_json` 1.0.154 a trois failles connues (lecture de JSON malformé, exposition faible : seuls les fichiers de Wouzz et ses propres pages sont lus) ; la corriger télécharge une version plus récente de cette bibliothèque déjà utilisée (`cargo update -p serde_json`, ≥ 1.0.157) · Options : mettre à jour maintenant, avant l'installeur / plus tard · Recommandé : mettre à jour maintenant
+- [x] Q1 · T70 · Tauri 2.13 ne sait pas retirer un fichier de la liste des fichiers lisibles par le lecteur : une vidéo ouverte dans l'éditeur reste lisible par les fenêtres de Wouzz jusqu'à leur fermeture (le plan disait « refermée à la fermeture de l'éditeur ») · Options : garder ainsi (la vidéo reste relisable en rouvrant l'éditeur) / l'interdire définitivement à la fermeture (rouvrir l'éditeur sur la même vidéo ne permet plus de la lire jusqu'au redémarrage de Wouzz) · Recommandé : garder ainsi · Réponse : garder ainsi (2026-12-09)
+- [x] Q2 · audit de fin · `serde_json` 1.0.154 a trois failles connues (lecture de JSON malformé, exposition faible : seuls les fichiers de Wouzz et ses propres pages sont lus) ; la corriger télécharge une version plus récente de cette bibliothèque déjà utilisée (`cargo update -p serde_json`, ≥ 1.0.157) · Options : mettre à jour maintenant, avant l'installeur / plus tard · Recommandé : mettre à jour maintenant · Réponse : mettre à jour maintenant (2026-12-09)
 
 ## Points d'attention
 
@@ -173,3 +173,4 @@ Classes et patrons de conception : `EditedCaptions` (agrégat : phrases et règl
 | 2026-12-09 | T70 | (ce commit) | mode autonome · test reporté ; fonction protocol-asset de tauri (entraîne http-range 0.1.5) ; portée asset non refermable (Q1) ; bouton « Écouter » par phrase ; lecture, CSP et portée à vérifier sur l installeur |
 | 2026-12-09 | T71 | (ce commit) | mode autonome · test reporté ; choix : « Remplacer » sensible à la casse, sous-chaîne exacte ; sans origine gardée, le .srt d ouverture sert d origine ; fichiers d origine jamais nettoyés (idée pour plus tard) |
 | 2026-12-09 | US-033 | (ce commit) | correction de la relecture : constats 1 à 5, 7, 9 et remarque corrigés ; 8 gardé ; limite connue : quitter Wouzz depuis l icône avec des corrections non enregistrées ne prévient pas (constat 6) |
+| 2026-12-09 | — | e719a09 | audit de sécurité de fin (série US-008 à US-033) : À améliorer, 0 bloquant, 4 corrigés (S5, S8, S9, S12) · aidd_docs/securite/2026-12-09-US-008-a-US-033.md ; relectures de l expérience et de la simplicité : rythme complet seulement |

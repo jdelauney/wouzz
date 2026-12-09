@@ -90,6 +90,23 @@
 
 **Vous devez voir** : l'éditeur absent de la vidéo.
 
+## Fiche du cambrioleur (audit de sécurité de fin de série)
+
+Rapport : [audit du 2026-12-09](../../securite/2026-12-09-US-008-a-US-033.md).
+
+| # | Test | Résultat attendu |
+|---|---|---|
+| 1 | Affichage des touches avec « Afficher aussi la frappe », enregistrer ; taper un mot de passe fictif dans le champ mot de passe d'une page de connexion du navigateur ; chiffres 1 à 6 en maintenant le raccourci d'annotation, puis Échap avec des traits à l'écran. | Aucun caractère du mot de passe dans le MP4 ; les chiffres changent la forme sans s'afficher ; Échap efface ; hors de Wouzz les touches arrivent normalement. |
+| 2 | Pendant un enregistrement, ouvrir le panneau de l'icône, les Réglages, « Choisir un dossier », la fenêtre du modèle de sous-titres ; après l'arrêt, ouvrir l'éditeur des sous-titres avec la bulle caméra visible et enregistrer à nouveau. | Aucune fenêtre de contrôle ni boîte Windows dans le MP4 ; seuls la bulle et les effets. |
+| 3 | Wouzz fermé, renommer `%LOCALAPPDATA%\Wouzz\models` en `models.garde` (ne pas l'effacer). Lancer le téléchargement du modèle, couper le Wi-Fi vers 30 % ; recommencer et laisser finir (Moniteur de ressources, onglet Réseau). Puis, Wouzz fermé, supprimer le nouveau dossier `models` et renommer `models.garde` en `models`. | Coupure : message « interrompu », ni `.bin` ni `.bin.part` ; fin : un seul `ggml-small-q5_1.bin` de 190 085 487 octets, hôtes Hugging Face / CDN en HTTPS seulement. |
+
+## Gestes à vérifier après l'audit
+
+1. **Bulle caméra** (garde de navigation ajoutée) : allumez la bulle caméra. **Vous devez voir** : l'image de la webcam, comme avant.
+2. **Transcriptions de départ effacées** : corrigez et enregistrez les sous-titres d'une vidéo de test, fermez Wouzz, supprimez cette vidéo et son `.srt`, relancez Wouzz. **Vous devez voir** : dans `%LOCALAPPDATA%\Wouzz\captions-origin\` et `captions-origin-videos\`, plus aucun fichier pour cette vidéo.
+3. **Remplacement trop long** : dans l'éditeur, essayez de taper plus de 84 caractères dans « Chercher ». **Vous devez voir** : la saisie s'arrête à 84 caractères.
+4. **Désinstallation** : à la toute fin des tests, désinstallez Wouzz (Paramètres > Applications). **Notez** ce qui reste dans `%APPDATA%\Wouzz` et `%LOCALAPPDATA%\Wouzz` (le modèle compris) : à décider ensuite.
+
 ## Choix faits par Pulse, à confirmer
 
 - « Écouter » est un bouton par phrase : cliquer le texte sert à le corriger.
@@ -98,7 +115,7 @@
 - Un seul éditeur à la fois ; le bouton n'apparaît qu'une fois les sous-titres créés.
 - Réécrire le `.srt` abandonne les blocs illisibles et l'écrit en UTF-8.
 - Quitter Wouzz depuis l'icône avec des corrections non enregistrées ne prévient pas.
-- Question en attente (Q1) : une vidéo ouverte dans l'éditeur reste lisible par les fenêtres de Wouzz jusqu'à leur fermeture (Tauri ne sait pas la retirer).
+- Décidé par vous (Q1) : une vidéo ouverte dans l'éditeur reste lisible par les fenêtres de Wouzz jusqu'à leur fermeture (Tauri ne sait pas la retirer).
 
 ## Résultat
 
