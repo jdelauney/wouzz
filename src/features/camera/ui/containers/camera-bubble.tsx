@@ -223,6 +223,7 @@ export function CameraBubbleWindow() {
   const look = useBubbleLook();
   const pixelRatio = useDevicePixelRatio();
   useWebcam(video, look?.cameraName ?? null, look !== null);
+  const frame = look ? bubbleFrame(look, pixelRatio) : undefined;
   return (
     // `data-tauri-drag-region` : glisser la bulle la déplace (sur le disque comme sur la vidéo,
     // qui reçoit l'attribut aussi : Tauri ne regarde que l'élément cliqué). La bulle est posée dans la
@@ -232,16 +233,18 @@ export function CameraBubbleWindow() {
     <div
       data-tauri-drag-region={look?.isFullscreen ? undefined : true}
       onWheel={resizeOnWheel}
-      style={look ? bubbleFrame(look, pixelRatio) : undefined}
+      style={frame}
       className={look ? FRAME_CLASSES : "hidden"}
     >
-      {/* Miroir (scaleX(-1)) : le créateur se voit comme dans une glace, vidéo comprise. */}
+      {/* Miroir (scaleX(-1)) : le créateur se voit comme dans une glace, vidéo comprise. La vidéo porte
+          aussi le rayon du cadre : WebView2 ne découpe pas une vidéo par le `overflow-hidden` du parent. */}
       <video
         data-tauri-drag-region={look?.isFullscreen ? undefined : true}
         ref={video}
         autoPlay
         muted
         playsInline
+        style={{ borderRadius: frame?.borderRadius }}
         className="h-full w-full -scale-x-100 object-cover"
       />
     </div>

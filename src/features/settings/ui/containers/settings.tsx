@@ -221,7 +221,7 @@ function SettingsBody({
   const selected =
     CATEGORIES.find((category) => category.id === selectedId) ?? CATEGORIES[0];
   return (
-    <div className="grid min-h-0 grid-cols-[14rem_minmax(0,1fr)]">
+    <div className="grid min-h-0 grid-cols-[14rem_minmax(0,1fr)] grid-rows-[minmax(0,1fr)]">
       <SettingsSidebar
         categories={CATEGORIES}
         selectedId={selected.id}
