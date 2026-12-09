@@ -9,7 +9,8 @@
 
 ## Avant de commencer
 
-- **Ouvrir l'application** : dans un terminal du dossier du projet, tapez `npm run tauri dev` puis **Entrée** (aucun autre cargo en cours). Attendez l'icône Wouzz près de l'horloge. Pour l'arrêter : **Ctrl + C** dans ce terminal.
+- **Ouvrir l'application** : Wouzz installé depuis l'installeur du 2026-12-09 (12:41). Attendez l'icône Wouzz près de l'horloge.
+- **Les interrupteurs** (Sous-titres, Son du PC, Bulle caméra, Effets) sont dans le **panneau** qui s'ouvre au clic sur l'icône ; allumez les effets pour la bulle caméra (étape 8).
 - **Compte à utiliser** : aucun
 - **Ce qu'il vous faut** : un micro ; une webcam ; un tableur à fond blanc avec des données fictives ; le Bloc-notes ; un lecteur vidéo (VLC ou Films et TV) ; le dossier `Vidéos\Wouzz` ouvert dans l'Explorateur, avec les fichiers cachés visibles (**Affichage > Afficher > Éléments masqués**) ; le modèle des sous-titres déjà présent (US-012).
 
@@ -17,7 +18,7 @@
 
 ### Étape 1 – Créer une version sous-titrée (critère 1)
 
-1. **Sous-titres** coché, ouvrez le tableur, enregistrez au moins 1 min 20 en parlant ; vers 1 min 12, dites « On insère un tableau croisé dynamique. ». Arrêtez, attendez **Sous-titres créés**.
+1. **Sous-titres** allumé, ouvrez le tableur, enregistrez au moins 1 min 20 en parlant ; vers 1 min 12, dites « On insère un tableau croisé dynamique. ». Arrêtez, attendez **Sous-titres créés**.
 2. Dans la fenêtre de fin, cliquez **Créer une version sous-titrée**.
 
 **Vous devez voir** : **Version sous-titrée… n %** qui monte, puis un bouton pour ouvrir la version ; dans le dossier, `<nom> (sous-titres).mp4` à côté de l'original, et aucun fichier `.part` caché. **Notez la durée de création.**
@@ -63,14 +64,14 @@
 
 ### Étape 8 – Bulle caméra et sous-titres (critère 2)
 
-1. **Sous-titres** et **Bulle caméra** cochés, bulle en bas à droite. Enregistrez en parlant ; à mi-chemin, glissez la bulle en bas à gauche et parlez encore. Arrêtez.
+1. **Sous-titres** et **Bulle caméra** allumés (panneau de l'icône, ou Ctrl + Maj + C pour la bulle), bulle en bas à droite. Enregistrez en parlant ; à mi-chemin, glissez la bulle en bas à gauche et parlez encore. Arrêtez.
 2. Créez la version sous-titrée et lisez-la.
 
 **Vous devez voir** : chaque réplique entièrement visible, centrée, juste au-dessus de la bulle quand elle la croiserait, et qui suit la bulle après son déplacement. Limite connue : après un redémarrage de Wouzz, la place de la bulle n'est plus connue et les sous-titres restent en bas.
 
 ### Étape 9 – Vidéo sans `.srt` : la proposition (critère 3)
 
-1. **Sous-titres** et **Son du PC** décochés, enregistrez quelques secondes en parlant. Cliquez **Créer une version sous-titrée**.
+1. **Sous-titres** et **Son du PC** éteints, enregistrez quelques secondes en parlant. Cliquez **Créer une version sous-titrée**.
 2. Cliquez **Annuler** dans la petite fenêtre.
 3. Recommencez, cliquez **Générer les sous-titres**.
 
@@ -78,11 +79,11 @@
 
 ### Étape 10 – Proposition avec le son du PC, et cas voisins (critère 3)
 
-1. Enregistrez avec **Son du PC** coché, sans `.srt`, cliquez **Créer une version sous-titrée**.
+1. Enregistrez avec **Son du PC** allumé, sans `.srt`, cliquez **Créer une version sous-titrée**.
 2. Ouvrez deux fenêtres de fin de deux vidéos sans `.srt` ; cliquez **Créer une version sous-titrée** dans la première, puis dans la seconde.
 3. Mettez le modèle de côté (renommez `ggml-small-q5_1.bin` en `.garde` dans `%LOCALAPPDATA%\Wouzz\models`, Wouzz fermé), relancez, demandez une version d'une vidéo sans `.srt`, **Générer les sous-titres**, puis **Annuler** dans la fenêtre du modèle. Remettez le nom du modèle ensuite.
 
-**Vous devez voir** : 1. la proposition prévient que les paroles du son du PC peuvent entrer dans les sous-titres ; 2. la seconde fenêtre de fin dit « Une autre proposition de sous-titres est déjà ouverte. » ; 3. la fenêtre du modèle parle de « Créer une version sous-titrée » (et non de la case « Sous-titres »), et rien n'est créé.
+**Vous devez voir** : 1. la proposition prévient que les paroles du son du PC peuvent entrer dans les sous-titres ; 2. la seconde fenêtre de fin dit « Une autre proposition de sous-titres est déjà ouverte. » ; 3. la fenêtre du modèle parle de « Créer une version sous-titrée » (et non de l'interrupteur « Sous-titres »), et rien n'est créé.
 
 ## Choix faits par Pulse, à confirmer
 

@@ -23,10 +23,10 @@ use super::srt_file::read_srt_bytes;
 use super::subtitled_files::disk_or_encoder_error;
 use super::video_reader::{Decoded, VideoReader};
 use crate::features::camera::domain::bubble_trace::BubbleTrace;
+use crate::features::captions::domain::burn_timeline::{cue_index_for_frame, milliseconds_since};
 use crate::features::captions::domain::caption_cues::{Cue, srt_path_of};
-use crate::features::captions::domain::srt_reader::{SrtReader, cue_index_at};
+use crate::features::captions::domain::srt_reader::SrtReader;
 use crate::features::captions::domain::subtitled_name::SubtitledName;
-use crate::features::recording::domain::av_clock::TICKS_PER_SECOND;
 use crate::features::recording::finish::MoveRefused;
 use crate::features::recording::infrastructure::video_encoding::create_encoder;
 use crate::features::recording::infrastructure::video_move::move_without_replacing;
@@ -34,7 +34,6 @@ use crate::features::recording::infrastructure::video_move::move_without_replaci
 // Le nettoyage des `.part` est dans `subtitled_files.rs` ; réexporté ici, là où on le cherchait.
 pub use super::subtitled_files::clean_leftover_parts;
 
-const TICKS_PER_MILLISECOND: i64 = TICKS_PER_SECOND / 1_000;
 /// Le renommage final peut buter sur un antivirus ou un indexeur qui regarde le fichier neuf.
 const RENAME_ATTEMPTS: u32 = 20;
 const RENAME_WAIT: Duration = Duration::from_millis(500);
@@ -194,6 +193,8 @@ struct Burner<'a> {
     budget: MemoryBudget,
     /// Durée de la vidéo (centaines de nanosecondes) ; 0 si le fichier ne l'annonce pas.
     duration: i64,
+    /// Horodatage de la première image lue : le zéro des répliques (`None` tant qu'aucune image).
+    origin: Option<i64>,
     control: &'a mut SubtitledControl,
 }
 
@@ -217,6 +218,7 @@ impl<'a> Burner<'a> {
             bubble: job.bubble,
             budget: MemoryBudget::start(),
             duration: reader.duration,
+            origin: None,
             control,
         })
     }
@@ -252,11 +254,12 @@ impl<'a> Burner<'a> {
         Ok(())
     }
 
-    /// Écrit la réplique de cet instant, s'il y en a une.
+    /// Écrit la réplique de cet instant, s'il y en a une. Le zéro est la première image lue, comme celui
+    /// de l'encodeur qui écrit l'image : sans lui, le texte suivrait un autre zéro que la vidéo.
     fn burn(&mut self, pixels: &mut [u8], timestamp: i64) {
-        let milliseconds = timestamp / TICKS_PER_MILLISECOND;
-        if let Some(index) = cue_index_at(self.cues, milliseconds) {
-            let bubble = self.bubble.at(milliseconds);
+        let origin = *self.origin.get_or_insert(timestamp);
+        if let Some(index) = cue_index_for_frame(self.cues, origin, timestamp) {
+            let bubble = self.bubble.at(milliseconds_since(origin, timestamp));
             self.painter
                 .paint(pixels, index, &self.cues[index].lines, bubble);
         }

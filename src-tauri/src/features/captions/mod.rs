@@ -28,6 +28,7 @@ pub mod subtitled_versions;
 
 pub mod domain {
     pub mod burn_layout;
+    pub mod burn_timeline;
     pub mod caption_cues;
     pub mod caption_edit;
     pub mod srt_reader;
