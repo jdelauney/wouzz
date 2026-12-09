@@ -8,8 +8,8 @@ import type { AnnotationShape } from "@/shared/lib/settings-api";
 
 type ShapeEntry = { id: AnnotationShape; label: string };
 
-/** Les six formes, dans l'ordre des touches 1 à 6 : le chiffre affiché est celui de la touche. */
-const SHAPES: readonly ShapeEntry[] = [
+/** Les six formes, dans l'ordre des touches 1 à 6 : le chiffre affiché est celui de la touche. Exportées pour la rubrique « Raccourcis ». */
+export const SHAPES: readonly ShapeEntry[] = [
   { id: "free", label: "Libre" },
   { id: "line", label: "Ligne" },
   { id: "arrow", label: "Flèche" },

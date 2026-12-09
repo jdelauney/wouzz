@@ -62,6 +62,33 @@ describe("ShortcutsPane", () => {
     expect(screen.getByText("Ctrl + Maj + R")).toBeDefined();
   });
 
+  it("sous Annoter, les six formes sont listées en lecture seule avec leur chiffre", async () => {
+    vi.mocked(api.fetchShortcuts).mockResolvedValue([
+      ...ROWS,
+      {
+        action: "annotate",
+        title: "Annoter (maintenir)",
+        label: "Ctrl + Maj + D",
+        isDefault: true,
+      },
+    ]);
+    render(<ShortcutsPane />);
+
+    const annotate = await screen.findByRole("button", {
+      name: /^Enregistrer un raccourci : Annoter/,
+    });
+    const firstShape = screen.getByText("Forme : Libre — 1");
+    expect(screen.getByText("Forme : Cercle ou ellipse — 6")).toBeDefined();
+    expect(
+      annotate.compareDocumentPosition(firstShape) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Forme :/ })).toBeNull();
+    expect(
+      screen.getByText(/Pendant le maintien d'Annoter, chiffre de la rangée/),
+    ).toBeDefined();
+  });
+
   it("Échap pendant la capture : rien ne change, les raccourcis sont reposés", async () => {
     await startZoomCapture();
     expect(api.beginShortcutCapture).toHaveBeenCalledTimes(1);

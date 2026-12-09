@@ -77,12 +77,12 @@ fn fullscreen_is_never_kept_and_the_place_from_before_stays() {
     assert_eq!(folder.service().camera_bubble(), Some(BUBBLE));
 }
 
-// T68 – raccourci d'origine Ctrl + Maj + 0, protégé par la règle des conflits
+// T68 – raccourci d'origine Ctrl + Maj + Inser, protégé par la règle des conflits
 #[test]
-fn fullscreen_shortcut_starts_on_ctrl_shift_0_and_is_protected_by_the_conflict_rule() {
+fn fullscreen_shortcut_starts_on_ctrl_shift_insert_and_is_protected_by_the_conflict_rule() {
     assert_eq!(
         ShortcutAction::BubbleFullscreen.origin().label(),
-        "Ctrl + Maj + 0"
+        "Ctrl + Maj + Inser"
     );
     let taken = ShortcutMap::default().with(
         ShortcutAction::Zoom,

@@ -7,6 +7,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Deserializer, Serialize};
 
 use super::reserved_shortcuts::is_reserved;
+use super::shortcut_action::{VK_END, VK_HOME, VK_INSERT, VK_NEXT, VK_PRIOR};
 
 pub use super::held_shortcut::HeldShortcut;
 pub use super::shortcut_action::ShortcutAction;
@@ -19,6 +20,8 @@ const KEY_F1: u32 = 0x70;
 const KEY_F5: u32 = 0x74;
 const KEY_F12: u32 = 0x7B;
 const KEY_F24: u32 = 0x87;
+/// Les touches de navigation admises (pavé numérique avec Maj, ou bloc Début/Fin), en plus des lettres et chiffres.
+const NAVIGATION_KEYS: [u32; 5] = [VK_PRIOR, VK_NEXT, VK_END, VK_HOME, VK_INSERT];
 
 /// Pourquoi un raccourci est refusé. Le message est en clair, sans détail technique.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -36,7 +39,7 @@ pub enum ShortcutError {
 impl ShortcutError {
     pub fn message(self) -> String {
         match self {
-            Self::KeyNotAllowed => "Cette touche ne peut pas servir de raccourci. Choisissez une lettre, un chiffre ou une touche F.".to_string(),
+            Self::KeyNotAllowed => "Cette touche ne peut pas servir de raccourci. Choisissez une lettre, un chiffre, une touche F ou une touche Début, Fin, Page préc., Page suiv., Inser.".to_string(),
             Self::NeedsCtrlOrAlt => "Ajoutez Ctrl ou Alt à cette touche.".to_string(),
             Self::ReservedByWindows => "Ce raccourci est réservé par Windows.".to_string(),
             Self::TakenBy(action) => {
@@ -61,8 +64,9 @@ pub struct Shortcut {
 }
 
 impl Shortcut {
-    /// Le raccourci s'il est accepté : une lettre, un chiffre ou une touche F, avec au moins Ctrl ou Alt ;
-    /// ou une touche F5 à F11 seule, hors combinaisons réservées par Windows (F12 seule l'est). Échap, Entrée, Tab, Suppr et toute autre touche sont refusés.
+    /// Le raccourci s'il est accepté : une lettre, un chiffre, une touche F ou une touche de navigation (Début,
+    /// Fin, Page préc., Page suiv., Inser), avec au moins Ctrl ou Alt ; ou une touche F5 à F11 seule, hors
+    /// combinaisons réservées par Windows (F12 seule l'est). Échap, Entrée, Tab, Suppr et toute autre touche sont refusés.
     pub fn checked(self) -> Result<Self, ShortcutError> {
         // Les réservées d'abord : Win + L ou Alt + Tab doivent dire « réservé », pas « touche non permise ».
         if is_reserved(self) {
@@ -102,11 +106,18 @@ fn is_allowed_key(key: u32) -> bool {
     (KEY_0..=KEY_9).contains(&key)
         || (KEY_A..=KEY_Z).contains(&key)
         || (KEY_F1..=KEY_F24).contains(&key)
+        || NAVIGATION_KEYS.contains(&key)
 }
 
+/// Le nom affiché de la touche, en français (Réglages, notifications, info-bulles).
 fn key_name(key: u32) -> String {
     match key {
         KEY_F1..=KEY_F24 => format!("F{}", key - KEY_F1 + 1),
+        VK_HOME => "Début".to_string(),
+        VK_END => "Fin".to_string(),
+        VK_PRIOR => "Page préc.".to_string(),
+        VK_NEXT => "Page suiv.".to_string(),
+        VK_INSERT => "Inser".to_string(),
         _ => char::from_u32(key).map_or_else(String::new, |letter| letter.to_string()),
     }
 }
@@ -189,7 +200,8 @@ impl ShortcutMap {
     }
 }
 
-/// Le choix d'une action dans le fichier, s'il est valide et différent de l'origine.
+/// Le choix d'une action dans le fichier, s'il est valide et différent de l'origine. L'ancienne origine
+/// d'une action de la bulle (Ctrl + Maj + 1 à 4, 0) n'est pas un choix : elle repasse à la nouvelle origine.
 fn read_entry(
     entries: &serde_json::Map<String, serde_json::Value>,
     action: ShortcutAction,
@@ -200,7 +212,8 @@ fn read_entry(
         .ok()?
         .checked()
         .ok()?;
-    (shortcut != action.origin()).then_some(shortcut)
+    let is_origin = shortcut == action.origin() || Some(shortcut) == action.previous_origin();
+    (!is_origin).then_some(shortcut)
 }
 
 /// Les actions qui ont un choix et dont le raccourci final (choix, ou origine) est aussi celui d'une autre action.
