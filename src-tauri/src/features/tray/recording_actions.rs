@@ -45,7 +45,8 @@ pub(super) enum RecordingOp {
 /// Message de l'infobulle après un échec : en français, sans chemin ni erreur brute.
 fn failure_tooltip(error: &SessionError) -> Option<&'static str> {
     match error {
-        SessionError::Folder(_) | SessionError::Recorder(RecorderError::Start) => {
+        SessionError::Folder(_)
+        | SessionError::Recorder(RecorderError::Start | RecorderError::NoScreen) => {
             Some(TOOLTIP_START_FAILED)
         }
         SessionError::Recorder(_) => Some(TOOLTIP_FINISH_FAILED),

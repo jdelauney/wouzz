@@ -3,6 +3,7 @@
 
 use std::borrow::Cow;
 
+use super::start_failure::StartFailure;
 use crate::features::input::domain::shortcut::ShortcutAction;
 
 /// Ce que Wouzz a à dire par notification.
@@ -41,6 +42,8 @@ pub enum Notice {
     SettingsDamaged,
     /// Une entrée du fichier des préréglages était illisible : elle est écartée, les autres sont gardées.
     PresetsDiscarded,
+    /// L'enregistrement n'a pas démarré (hors disque plein) : la cause, en mots simples.
+    StartFailed(StartFailure),
 }
 
 impl Notice {
@@ -58,6 +61,7 @@ impl Notice {
             Self::ChosenCameraMissing { .. } => "Caméra indisponible",
             Self::SettingsDamaged => "Réglages réinitialisés",
             Self::PresetsDiscarded => "Préréglages écartés",
+            Self::StartFailed(_) => "L'enregistrement n'a pas pu démarrer",
         }
     }
 
@@ -73,6 +77,7 @@ impl Notice {
                     "« {name} » est indisponible : la bulle utilise la caméra par défaut de Windows."
                 ));
             }
+            Self::StartFailed(cause) => cause.explanation(),
             Self::ShortcutTaken { action, shortcut } => {
                 return Cow::Owned(format!(
                     "{shortcut} est déjà pris par une autre application. {}",
@@ -162,6 +167,11 @@ mod tests {
             missing_microphone("Rode NT-USB"),
         ];
         notices.extend(taken);
+        notices.extend([
+            Notice::StartFailed(StartFailure::Folder),
+            Notice::StartFailed(StartFailure::Screen),
+            Notice::StartFailed(StartFailure::Capture),
+        ]);
         notices
     }
 
@@ -210,6 +220,13 @@ mod tests {
             "« Caméra USB Lumo » est indisponible : la bulle utilise la caméra par défaut de Windows."
         );
         assert_eq!(notice.title(), "Caméra indisponible");
+    }
+
+    #[test]
+    fn start_failure_has_its_own_title_and_the_cause() {
+        let notice = Notice::StartFailed(StartFailure::Screen);
+        assert_eq!(notice.title(), "L'enregistrement n'a pas pu démarrer");
+        assert!(notice.body().contains("écran"));
     }
 
     #[test]

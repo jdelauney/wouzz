@@ -172,7 +172,7 @@ impl RecordingService {
                 session.choose_voice(has_voice);
                 self.start_session(session, &context)
             }
-            Err(error) => ToggleOutcome::Failed(error),
+            Err(error) => self.start_failed(error),
         }
     }
 
@@ -275,7 +275,7 @@ impl RecordingService {
             }
             Err(error) => {
                 self.controls.close_windows();
-                ToggleOutcome::Failed(error)
+                self.start_failed(error)
             }
         }
     }
@@ -294,7 +294,7 @@ fn current_start_context(
     // L'écran se choisit ici, une seule fois : la capture, le compte à rebours et la barre le partagent.
     let screen = preferred
         .or_else(system_context::screen_under_cursor)
-        .ok_or(SessionError::Recorder(RecorderError::Start))?;
+        .ok_or(SessionError::Recorder(RecorderError::NoScreen))?;
     Ok(StartContext {
         videos_root,
         folder: FolderChoice::resolve(chosen_folder),

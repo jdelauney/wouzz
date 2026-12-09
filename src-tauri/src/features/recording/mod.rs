@@ -34,6 +34,7 @@ pub mod domain {
     pub mod recorded_time;
     pub mod recording_state;
     pub mod screen_memory;
+    pub mod start_failure;
     pub mod system_sound_option;
     pub mod video_format;
     pub mod video_naming;
@@ -86,6 +87,7 @@ pub mod recording_service;
 mod recording_watches;
 pub mod session;
 pub mod shared_recording;
+mod start_failure;
 pub mod voice_feed;
 
 /// L'écran à enregistrer, choisi UNE fois au moment de « Démarrer » : le compte à rebours, la barre
@@ -108,6 +110,8 @@ pub struct ScreenTarget {
 pub enum RecorderError {
     /// La capture n'a pas pu démarrer.
     Start,
+    /// Aucun écran à enregistrer n'a été trouvé.
+    NoScreen,
     /// Le fichier n'a pas pu être clos proprement.
     Finish,
     AlreadyRunning,

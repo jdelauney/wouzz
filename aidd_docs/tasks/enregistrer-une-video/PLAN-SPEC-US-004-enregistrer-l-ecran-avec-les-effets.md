@@ -176,6 +176,13 @@ Classes et patrons de conception : `VideoNaming` (domaine : date + noms existant
   - Vérification : US-004 critère 3 – avec un seuil abaissé pour le test (variable de développement documentée), l'enregistrement s'arrête, la vidéo se lit jusqu'au bout, la notification s'affiche ; seuil au-dessus de l'espace libre : rien ne démarre
   - Tests : « Disque plein après 3 minutes : arrêt, vidéo de 3 minutes lisible, message », « Disque déjà plein au démarrage : l'enregistrement ne démarre pas » (intégration, `DiskSpace` et `Recorder` doublés)
 
+- [x] **T75 – Prévenir quand un enregistrement ne démarre pas** · US-004 (correction du test groupé, 2026-12-09)
+  - Objectif : un échec au démarrage (dossier, écran, encodeur, capture) ne laisse plus seulement une infobulle : une notification Windows « L'enregistrement n'a pas pu démarrer » le dit, avec la cause en mots simples
+  - Dépend de : T13
+  - Fichiers : à modifier : `src-tauri/src/features/tray/recording_actions.rs`, `src-tauri/src/features/recording/domain/notice.rs`, `src-tauri/src/features/recording/recording_service.rs`, `src-tauri/src/features/recording/mod.rs` · à créer : `src-tauri/src/features/recording/domain/start_failure.rs`, `src-tauri/src/features/recording/start_failure.rs`
+  - Vérification : dossier Vidéos inaccessible : notification
+  - Tests : intégration : notification au démarrage manqué
+
 ## Ajouts proposés par Pulse
 
 | Détail | Proposition | Pourquoi ça compte | Tâche | Décision |
