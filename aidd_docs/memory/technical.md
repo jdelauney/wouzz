@@ -19,9 +19,20 @@ La pile et ses règles générales sont dans la section « Stack technique » de
 - La CSP de `tauri.conf.json` ne s'applique pas en `tauri dev` (page servie par Vite) : la vérifier sur l'installeur.
 - Un SVG sans `width`/`height` s'étale dans la WebView.
 - Un MP4 non renommable 30 s à 1 min après l'arrêt : Wouzz l'a déjà relâché (< 1 ms), le verrou vient d'un autre programme (antivirus, indexeur, aperçu).
+- Verr Num allumé, Windows relâche Maj sur le pavé numérique : Ctrl + Maj + pavé ne marche pas, la bulle se place par Ctrl + Alt + pavé.
+- Ghosting du clavier : Ctrl + Maj + D + 4 à 6 n'arrive jamais à Windows ; pas d'action liée à plusieurs touches tenues ensemble (forme d'annotation à la molette).
+- Un second environnement WebView2 échoue (0x8000FFFF) : toutes les fenêtres partagent l'environnement commun, l'autorisation caméra est réservée à la bulle.
+- Media Foundation ne voit pas les caméras DirectShow (NVIDIA Broadcast) : la liste les ajoute par DirectShow.
+- `SetWindowPos` depuis un autre fil pendant que le verrou du zoom est tenu peut tout figer.
+- Une commande Tauri synchrone tourne sur le fil principal : toute commande qui attend est `async`.
+- Un Vite resté ouvert bloque `tauri dev` (« Found another Vite dev process ») : l'arrêter avant.
+- L'installeur pose `wouzz.exe` dans `%LOCALAPPDATA%\Wouzz`, à côté de `models` (ne jamais effacer ce dossier).
+- La version release n'écrit aucun journal : diagnostiquer en mode dev.
+- Whisper ne date ses segments que sur une grille de 1 à 2 s : le début des répliques vient du DTW (`DtwModelPreset::Small`), à changer si le modèle change.
 
 ## Décisions techniques
 
 - 2026-12-06 : Rust + Tauri 2, fenêtres de contrôle en React + shadcn/ui + Tailwind – langage maîtrisé, identité CSS reprise telle quelle ; écartés : Rust + Slint (bug de fond transparent sous Windows 11, thème à retraduire), C# .NET 10 + WPF (langage non maîtrisé, exemple de capture sur SharpDX abandonné).
 - 2026-12-06 : calque d'effets en fenêtre Win32 + Direct2D, hors WebView – fluidité à 60 i/s et clic-à-travers fiable (bug Tauri #15947 sur la bascule des événements curseur).
 - 2026-12-06 : fenêtres de contrôle exclues de la capture par `set_content_protected` (= `WDA_EXCLUDEFROMCAPTURE`, Windows 10 2004+) ; le calque n'est jamais protégé.
+- 2026-12-09 : début des sous-titres calé par le DTW de whisper-rs (0,1 à 0,6 s de la parole, temps de calcul inchangé) ; écartés : horodatage par jeton ou par mot seul (restent sur la grille des segments), décalage fixe.

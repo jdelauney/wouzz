@@ -18,7 +18,7 @@
 - Toute nouvelle idée passe d'abord par `docs/prd.md`.
 - Le comportement attendu est défini par les user stories : le référentiel `docs/user-stories.md` et un fichier par US dans `aidd_docs/tasks/<epic>/`.
 - Les mots du métier sont définis dans `glossary.md`.
-- 100 % local : aucun envoi réseau, transcription comprise.
+- 100 % local : aucun envoi réseau, transcription comprise ; seule exception, le téléchargement unique du modèle de transcription en HTTPS, annoncé avec sa taille.
 - Les fenêtres de contrôle de Wouzz n'apparaissent jamais dans les vidéos ; les effets y sont incrustés pendant l'enregistrement.
 - L'affichage des touches ne révèle jamais un mot de passe.
 
@@ -30,3 +30,5 @@
 
 - 2026-12-06 : pas de vente ni de licence pour l'instant ; dépôt GitHub privé, ouverture en open source plus tard.
 - 2026-12-06 : Windows 11 seulement, app et sous-titres en français.
+- 2026-12-09 : téléchargement du modèle de transcription autorisé une fois (exception au 100 % local).
+- 2026-12-09 : effets coupés au lancement ; raccourcis de Wouzz masqués dans l'affichage des touches ; Réglages hauts de 600 px, avec défilement.
