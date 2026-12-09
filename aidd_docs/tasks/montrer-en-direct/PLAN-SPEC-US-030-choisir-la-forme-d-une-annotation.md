@@ -140,6 +140,12 @@ Classes et patrons de conception : `AnnotationShape` (énumération) · `Annotat
   - Fichiers : à modifier : `src-tauri/src/features/settings/domain/tools_appearance.rs`, `src-tauri/src/features/settings/domain/setting.rs`, `src-tauri/src/features/overlay/domain/annotation.rs`, `src-tauri/src/features/overlay/infrastructure/annotation_layer.rs`, `src/features/settings/ui/sections/annotations-section.tsx` · à créer : `src-tauri/src/features/overlay/domain/annotation_fade.rs`, `src-tauri/tests/annotation_fade.rs`
   - Vérification : délai 3 s : un trait disparaît en fondu 3 s après son tracé, un trait plus récent reste ; « Jamais » : les traits restent jusqu'à Échap ; relance : délai gardé
   - Tests : intégration : « trait effacé après le délai », « Jamais garde les traits », « valeur hors bornes ramenée »
+- [x] **T76 – Choisir la forme à la molette pendant le maintien, à la place des chiffres** · US-030 (décidé par la personne le 2026-12-09 : sur son clavier, Ctrl + Maj + D + 5 ou 6 n'arrive jamais à Windows)
+  - Objectif : pendant le maintien d'Annoter, un cran de molette vers l'avant passe à la forme suivante, vers l'arrière à la précédente, en boucle ; la molette ne fait pas défiler la page dessous ; le signe de la forme et les Réglages suivent. Les chiffres 1 à 6 (rangée du haut et pavé) ne choisissent plus la forme et ne sont plus retenus. Zoom en direct allumé : la molette choisit la forme tant que D est tenu, sinon elle règle le zoom
+  - Dépend de : T64
+  - Fichiers : à modifier : `src-tauri/src/features/input/infrastructure/mouse_hook.rs`, `src-tauri/src/features/input/infrastructure/keyboard_hook.rs`, `src-tauri/src/features/overlay/domain/shape_keys.rs`, `src-tauri/src/features/overlay/domain/annotation_shape.rs`, `src-tauri/src/features/overlay/mod.rs`, `src/features/settings/ui/sections/shortcuts-section.tsx`, tests
+  - Vérification : Ctrl + Maj + D tenus, molette vers l'avant : Libre → Ligne → … → Cercle → Libre ; la page ne défile pas ; Ctrl + Maj + D + 5 tape normalement ; Réglages > Raccourcis dit « molette pendant Annoter »
+  - Tests : intégration : « molette avant : forme suivante, en boucle », « molette hors maintien : rien », « chiffres plus retenus »
 
 ## Choix faits par Pulse
 

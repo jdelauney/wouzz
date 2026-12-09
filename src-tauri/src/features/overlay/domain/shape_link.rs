@@ -1,6 +1,6 @@
-// Le lien entre la forme des annotations des Réglages (et des préréglages) et celle des touches 1 à 6 :
+// Le lien entre la forme des annotations des Réglages (et des préréglages) et celle de la molette :
 // une seule valeur vue partout. Les Réglages ou un préréglage changent la forme : le calque la reprend
-// pour le prochain trait. Une touche la change : les Réglages la montrent aussitôt, et au relâchement du
+// pour le prochain trait. La molette la change : les Réglages la montrent aussitôt, et au relâchement du
 // raccourci le cœur est prévenu une seule fois, pour la garder (l'écriture disque n'est jamais ici).
 // Pur calcul sur des états partagés, sans Windows : se teste sans écran.
 

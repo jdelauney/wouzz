@@ -37,9 +37,9 @@ use crate::features::input::domain::field_state::{FieldState, FocusProbe, Shared
 use crate::features::input::domain::key_display_rules::{
     KeyDecision, KeyDisplayRules, KeyPress, Modifiers, TypingEdit, TypingPress, is_wouzz_shortcut,
 };
-use crate::features::input::domain::shortcut::{HeldShortcut, Shortcut};
+use crate::features::input::domain::shortcut::HeldShortcut;
 use crate::features::input::domain::typing_option::TypingOption;
-use crate::features::overlay::{AnnotationsState, domain::shape_keys::shape_key_code};
+use crate::features::overlay::AnnotationsState;
 
 /// Canal vers le calque. Le hook n'a pas de contexte à lui : le canal est donc global au processus.
 static KEY_SENDER: OnceLock<Sender<KeyEvent>> = OnceLock::new();
@@ -144,10 +144,6 @@ unsafe extern "system" fn hook_procedure(code: i32, wparam: WPARAM, lparam: LPAR
         // SAFETY : pour WH_KEYBOARD_LL et HC_ACTION, `lparam` pointe sur une `KBDLLHOOKSTRUCT`
         // valide pendant cet appel.
         let info = unsafe { &*(lparam.0 as *const KBDLLHOOKSTRUCT) };
-        let shape_key = shape_key_code(info.vkCode, info.scanCode, info.flags.0);
-        if is_kept_for_shape(shape_key, message) {
-            return LRESULT(1);
-        }
         if is_key_down(message) {
             if is_escape_kept_for_annotations(info.vkCode, message) {
                 return LRESULT(1);
@@ -165,36 +161,6 @@ unsafe extern "system" fn hook_procedure(code: i32, wparam: WPARAM, lparam: LPAR
 /// ne sert qu'à suivre un Échap retenu (voir `is_kept_escape_release`).
 fn is_key_down(message: u32) -> bool {
     matches!(message, WM_KEYDOWN | WM_SYSKEYDOWN)
-}
-
-/// Les dix chiffres (rangée du haut et pavé) pendant le maintien du raccourci d'annotation : seuls 1 à 6 changent
-/// la forme ; l'application ne reçoit ni l'appui ni le relâchement (répétitions comprises). Hors maintien, rien.
-fn is_kept_for_shape(virtual_key: u32, message: u32) -> bool {
-    let Some(annotations) = ANNOTATIONS.get() else {
-        return false;
-    };
-    let is_press = is_key_down(message);
-    // Un appui du pavé (0x60 à 0x69) : Windows envoie juste avant un faux relâchement de Maj, la grâce le couvre.
-    annotations.grant_keypad_shift_grace(is_press && (0x60..=0x69).contains(&virtual_key));
-    // Un appui se retient si les modificateurs du raccourci sont enfoncés (le calque peut s'être arrêté).
-    // La répétition d'un appui retenu suit cet appui, même si une modification a été relâchée entre-temps.
-    if is_press
-        && !annotations.is_shape_key_kept(virtual_key)
-        && !are_shortcut_modifiers_held(annotations.hold_shortcut())
-    {
-        return false;
-    }
-    annotations.keep_shape_key(virtual_key, is_press)
-}
-
-/// Ctrl, Alt, Maj et Win du raccourci sont enfoncés (ceux qu'il n'a pas ne comptent pas). Gauche et droite
-/// comptent tous les deux, comme pour le calque : un Alt droit (AltGr) reste un Alt.
-fn are_shortcut_modifiers_held(shortcut: Shortcut) -> bool {
-    let held = read_held_modifiers();
-    (!shortcut.ctrl || held.left_ctrl || held.right_ctrl)
-        && (!shortcut.alt || held.left_alt || held.right_alt)
-        && (!shortcut.shift || held.shift)
-        && (!shortcut.win || held.win)
 }
 
 /// Échap seul (ni Ctrl, ni Alt, ni Maj, ni Win : Ctrl + Échap ouvre le menu Démarrer) avec des traits

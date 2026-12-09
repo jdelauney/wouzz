@@ -1,6 +1,6 @@
 // La rubrique « Raccourcis » : une ligne par action de Wouzz avec son raccourci dans une capsule. Un clic sur
 // la capsule demande « Pressez votre raccourci… » ; un refus du cœur reste sous la ligne de l'action.
-// Sous « Annoter (maintenir) », les six formes en lecture seule, avec leur chiffre (noms pris dans la
+// Sous « Annoter (maintenir) », une ligne en lecture seule dit que la molette choisit la forme (noms pris dans la
 // rubrique Annotations). Les noms et les raccourcis viennent du cœur et s'affichent comme du texte.
 // Présentation seule : l'état de la capture et les callbacks viennent du container.
 
@@ -83,18 +83,12 @@ function ShortcutLine({
   );
 }
 
-/** Les six formes d'annotation, en lecture seule : leur chiffre est celui de la touche (rangée du haut ou pavé). */
-function ShapeKeyLines() {
+/** La forme d'annotation, en lecture seule : elle se choisit à la molette pendant le maintien d'Annoter. */
+function ShapeWheelLine() {
+  const names = SHAPES.map((shape) => shape.label).join(" → ");
   return (
-    <li className="flex flex-col gap-1 px-3 text-sm text-(--texte)">
-      <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
-        {SHAPES.map((shape, index) => (
-          <li key={shape.id}>{`Forme : ${shape.label} — ${index + 1}`}</li>
-        ))}
-      </ul>
-      <p className="text-xs text-(--texte-secondaire)">
-        Pendant le maintien d'Annoter, chiffre de la rangée du haut ou du pavé.
-      </p>
+    <li className="px-3 text-sm text-(--texte)">
+      {`Forme d'annotation : molette pendant Annoter (${names})`}
     </li>
   );
 }
@@ -129,7 +123,7 @@ export function ShortcutsSection({
               onStart={() => onStart(row.action)}
               onRestore={() => onRestore(row.action)}
             />
-            {row.action === "annotate" && <ShapeKeyLines />}
+            {row.action === "annotate" && <ShapeWheelLine />}
           </Fragment>
         ))}
       </ul>

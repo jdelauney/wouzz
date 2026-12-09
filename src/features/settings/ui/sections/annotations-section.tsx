@@ -1,4 +1,4 @@
-// La rubrique « Annotations » : forme (six choix, la même que les touches 1 à 6 pendant le maintien),
+// La rubrique « Annotations » : forme (six choix, la même que la molette pendant le maintien),
 // couleur du trait (pastilles), épaisseur (curseur avec sa valeur à droite), « Effacer après » (Jamais, ou
 // 2 à 10 s) et « Rétablir » qui ramène le trait du préréglage actif. Les bornes sont celles du cœur
 // (`tools_appearance.rs`), qui les revérifie. Forme, couleur et épaisseur valent pour le prochain trait.
@@ -84,8 +84,7 @@ export function AnnotationsSection({
       />
       <p className="text-xs text-(--texte-secondaire)">
         La forme, la couleur et l'épaisseur s'appliquent au prochain trait.
-        Pendant le dessin, les touches 1 à 6 changent la forme. Échap efface
-        tout.
+        Pendant le dessin, la molette change la forme. Échap efface tout.
       </p>
       <div className="mt-4">
         <Button

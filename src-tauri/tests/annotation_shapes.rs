@@ -1,6 +1,6 @@
 // US-030 (@integration) : les six formes d'annotation, calculées par le cœur. Zone inscrite d'un
 // rectangle ou d'une ellipse dans tous les sens du glisser, forme trop petite écartée, pointe de
-// flèche bornée, touches 1 à 6 retenues seulement pendant le maintien.
+// flèche bornée, forme choisie à la molette seulement pendant le maintien (les chiffres passent à l'application).
 
 mod common;
 
@@ -12,6 +12,7 @@ use wouzz_lib::features::overlay::domain::annotation::{Annotations, Pen, ScreenA
 use wouzz_lib::features::overlay::domain::annotation_shape::{
     AnnotationShape, PixelRect, arrow_head,
 };
+use wouzz_lib::features::overlay::domain::shape_wheel::wheel_steps;
 use wouzz_lib::features::overlay::{AnnotationsState, Effect, EffectsState};
 use wouzz_lib::features::recording::SystemSoundOption;
 use wouzz_lib::features::settings::domain::appearance::{Appearance, Setting, SettingValue};
@@ -103,32 +104,49 @@ fn the_arrow_head_never_exceeds_the_shaft() {
     assert!(arrow_head(at(5, 5), at(5, 5), 4.0).is_none());
 }
 
-// US-030-1 – Les touches 1 à 6 choisissent les formes dans l'ordre
+// US-030-1 (T76) – Molette avant : forme suivante ; en boucle sur les six formes
 #[test]
-fn keys_one_to_six_choose_the_shapes_in_order() {
-    for (offset, shape) in AnnotationShape::ALL.into_iter().enumerate() {
-        assert_eq!(AnnotationShape::from_key(0x31 + offset as u32), Some(shape));
+fn wheel_forward_chooses_the_next_shape_in_a_loop() {
+    let state = AnnotationsState::default();
+    state.set_holding(true);
+    let mut seen = vec![state.shape()];
+    for _ in 0..6 {
+        assert!(state.take_wheel(120), "retenue pendant le maintien");
+        seen.push(state.shape());
     }
-    assert_eq!(AnnotationShape::from_key(0x30), None);
-    assert_eq!(AnnotationShape::from_key(0x37), None);
-    assert_eq!(AnnotationShape::from_key(0x41), None);
+    let mut expected = AnnotationShape::ALL.to_vec();
+    expected.push(AnnotationShape::Free);
+    assert_eq!(seen, expected);
+    // Vers l'arrière : la forme précédente, en boucle aussi.
+    assert!(state.take_wheel(-120));
+    assert_eq!(state.shape(), AnnotationShape::Ellipse);
 }
 
-// US-030-1 – Les touches 1 à 6 ne sont retenues que pendant le maintien du raccourci
+// US-030-1 (T76) – Molette hors maintien : rien n'est retenu, la forme ne change pas
 #[test]
-fn digit_keys_are_kept_only_while_holding() {
+fn wheel_outside_the_hold_does_nothing() {
     let state = AnnotationsState::default();
-    assert!(!state.keep_shape_key(0x31, true));
+    assert!(!state.take_wheel(120));
+    assert!(!state.take_wheel(-120));
+    assert_eq!(state.shape(), AnnotationShape::Free);
     state.set_holding(true);
-    assert!(state.keep_shape_key(0x35, true));
-    assert_eq!(state.shape(), AnnotationShape::RoundedRectangle);
-    // Chiffres réservés au dessin : le 7 et le 9 sont retenus pendant le maintien, sans changer la forme.
-    assert!(state.keep_shape_key(0x37, true));
-    assert!(state.keep_shape_key(0x39, true));
-    assert_eq!(state.shape(), AnnotationShape::RoundedRectangle);
+    assert!(state.take_wheel(120));
     state.set_holding(false);
-    assert!(!state.keep_shape_key(0x31, true));
-    assert_eq!(state.shape(), AnnotationShape::RoundedRectangle);
+    assert!(!state.take_wheel(120));
+    assert_eq!(state.shape(), AnnotationShape::Line);
+}
+
+// US-030-1 (T76) – Pavé tactile : les crans fins s'additionnent jusqu'à un cran entier
+#[test]
+fn fine_wheel_notches_make_one_step_once_added_up() {
+    assert_eq!(wheel_steps(0, 30), (0, 30));
+    assert_eq!(wheel_steps(90, 30), (1, 0));
+    assert_eq!(wheel_steps(-90, -30), (-1, 0));
+    assert_eq!(
+        wheel_steps(60, -30),
+        (0, -30),
+        "autre sens : on repart de zéro"
+    );
 }
 
 fn shape_choice(name: &str) -> SettingValue {

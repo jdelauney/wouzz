@@ -68,7 +68,7 @@ export type SpotlightAppearance = { radius: number; darkness: number };
 /** Les réglages de la rubrique « Zoom » : le grossissement de départ, en dixièmes (25 pour 2,5×). */
 export type ZoomAppearance = { start_tenths: number };
 
-/** Les six formes d'une annotation, dans l'ordre des touches 1 à 6 (`AnnotationShape` côté Rust). */
+/** Les six formes d'une annotation, dans l'ordre de la molette (`AnnotationShape` côté Rust). */
 export type AnnotationShape =
   | "free"
   | "line"

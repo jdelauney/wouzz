@@ -1,5 +1,5 @@
-// Les six formes de la rubrique « Annotations », en boutons à bascule, dans l'ordre des touches 1 à 6
-// (le chiffre affiché est celui de la touche). Une seule forme est choisie, signalée par le contour et le fond.
+// Les six formes de la rubrique « Annotations », en boutons à bascule, dans l'ordre de la molette.
+// Une seule forme est choisie, signalée par le contour et le fond.
 // Présentation seule : la forme choisie et le callback viennent de la section.
 
 import { RadioGroup } from "radix-ui";
@@ -8,7 +8,7 @@ import type { AnnotationShape } from "@/shared/lib/settings-api";
 
 type ShapeEntry = { id: AnnotationShape; label: string };
 
-/** Les six formes, dans l'ordre des touches 1 à 6 : le chiffre affiché est celui de la touche. Exportées pour la rubrique « Raccourcis ». */
+/** Les six formes, dans l'ordre de la molette. Exportées pour la rubrique « Raccourcis ». */
 export const SHAPES: readonly ShapeEntry[] = [
   { id: "free", label: "Libre" },
   { id: "line", label: "Ligne" },
@@ -54,22 +54,12 @@ function ShapeSign({ shape }: { shape: AnnotationShape }) {
   );
 }
 
-/** Une forme : signe, nom lu, et chiffre de la touche, lu comme description (hors du nom). */
-function ShapeItem({ entry, touche }: { entry: ShapeEntry; touche: number }) {
+/** Une forme : signe et nom lu. */
+function ShapeItem({ entry }: { entry: ShapeEntry }) {
   return (
-    <RadioGroup.Item
-      value={entry.id}
-      aria-description={`touche ${touche}`}
-      className={SHAPE_CLASSES}
-    >
+    <RadioGroup.Item value={entry.id} className={SHAPE_CLASSES}>
       <ShapeSign shape={entry.id} />
       <span>{entry.label}</span>
-      <span
-        aria-hidden="true"
-        className="font-mono text-xs text-(--texte-secondaire)"
-      >
-        {touche}
-      </span>
     </RadioGroup.Item>
   );
 }
@@ -94,8 +84,8 @@ export function ShapeChoices({ selectedId, onSelect }: ShapeChoicesProps) {
         orientation="horizontal"
         className="flex flex-wrap gap-2"
       >
-        {SHAPES.map((shape, index) => (
-          <ShapeItem key={shape.id} entry={shape} touche={index + 1} />
+        {SHAPES.map((shape) => (
+          <ShapeItem key={shape.id} entry={shape} />
         ))}
       </RadioGroup.Root>
     </div>

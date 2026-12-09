@@ -7,8 +7,6 @@ mod common;
 use common::TempFolder;
 use wouzz_lib::features::input::domain::key_display_rules::{Modifiers, is_wouzz_shortcut};
 use wouzz_lib::features::input::domain::shortcut::{Shortcut, ShortcutAction, ShortcutError};
-use wouzz_lib::features::overlay::AnnotationsState;
-use wouzz_lib::features::overlay::domain::shape_keys::shape_key_code;
 
 const KEY_PRIOR: u32 = 0x21;
 const KEY_NEXT: u32 = 0x22;
@@ -19,7 +17,6 @@ const KEY_DELETE: u32 = 0x2E;
 const KEY_NUMPAD0: u32 = 0x60;
 const KEY_NUMPAD7: u32 = 0x67;
 const KEY_NUMPAD9: u32 = 0x69;
-const KEY_D: u32 = 0x44;
 
 const BUBBLE_ACTIONS: [ShortcutAction; 5] = [
     ShortcutAction::BubbleTopLeft,
@@ -180,36 +177,6 @@ fn an_old_bubble_origin_given_to_another_action_is_still_a_choice() {
     );
 }
 
-// Crochet clavier : pendant le maintien d'Annoter, Début du pavé (Maj + pavé 7 : code de balayage 0x47) est
-// retenu comme chiffre du dessin ; hors maintien il passe à l'application, donc à RegisterHotKey.
-#[test]
-fn numpad_navigation_keys_are_kept_only_while_annotating() {
-    let state = AnnotationsState::default();
-    let numpad_home = shape_key_code(KEY_HOME, 0x47, 0);
-    assert!(
-        !state.keep_shape_key(numpad_home, true),
-        "hors maintien : passe"
-    );
-    assert!(!state.keep_shape_key(numpad_home, false));
-    state.set_holding(true);
-    assert!(state.keep_shape_key(numpad_home, true), "maintien : retenu");
-    assert!(state.keep_shape_key(numpad_home, false));
-}
-
-// La vraie touche Début (drapeau étendu, LLKHF_EXTENDED = 0x01) n'est jamais prise pour une touche du pavé.
-#[test]
-fn the_real_home_key_is_never_converted_to_a_numpad_digit() {
-    assert_eq!(shape_key_code(KEY_HOME, 0x47, 0x01), KEY_HOME);
-}
-
-// Hors maintien, Ctrl + Alt + Pavé 7 n'est jamais retenu par le crochet : RegisterHotKey le reçoit.
-#[test]
-fn the_numpad_bubble_shortcut_passes_the_hook_outside_the_hold() {
-    let state = AnnotationsState::default();
-    assert!(!state.keep_shape_key(KEY_NUMPAD7, true));
-    assert!(!state.keep_shape_key(KEY_NUMPAD7, false));
-}
-
 // Le bandeau des touches cache les raccourcis de la bulle sur le pavé (table IN_FORCE : toutes les origines).
 #[test]
 fn the_numpad_bubble_shortcuts_are_hidden_from_the_keys_banner() {
@@ -231,21 +198,6 @@ fn the_numpad_bubble_shortcuts_are_hidden_from_the_keys_banner() {
     }
     // Ctrl + Alt + Pavé 4 n'est pas un raccourci de Wouzz : il reste affiché.
     assert!(!is_wouzz_shortcut(modifiers, 0x64, assigned));
-}
-
-// Un faux relâchement de Maj (pavé, NumLock allumé) ne termine pas le maintien du dessin : le Maj n'est plus exigé
-// pendant la grâce qui suit l'appui du pavé ; le raccourci reprend son Maj après.
-#[test]
-fn a_fake_shift_release_during_the_hold_is_not_required_for_a_moment() {
-    let state = AnnotationsState::default();
-    state.set_hold_shortcut(ctrl_shift(KEY_D));
-    assert!(state.hold_shortcut().shift);
-    state.grant_keypad_shift_grace(true);
-    assert!(
-        !state.hold_shortcut().shift,
-        "grâce : le Maj n'est pas exigé"
-    );
-    assert!(state.hold_shortcut().ctrl && state.hold_shortcut().key == KEY_D);
 }
 
 // Choix personnel gardé : une autre combinaison choisie pour une bulle reste en place au relancement,

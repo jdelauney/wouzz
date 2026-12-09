@@ -1,6 +1,7 @@
 // Hook souris bas niveau (WH_MOUSE_LL) : transmet chaque appui du bouton gauche ou droit au calque.
 // Relâchements, déplacements, molette et autres boutons sont ignorés (un glisser = une seule onde),
-// sauf la molette avec Ctrl + Maj pendant le zoom en direct : elle règle le grossissement.
+// sauf la molette : avec Ctrl + Maj pendant le zoom en direct, elle règle le grossissement ; pendant le
+// maintien du raccourci d'annotation, elle choisit la forme (et prime sur le zoom).
 // Windows attend la réponse du hook avant de livrer le clic : passé son délai, il retire le hook
 // en silence. Le hook ne fait donc AUCUN travail : un envoi non bloquant dans un canal, puis
 // `CallNextHookEx` aussitôt. Un clic n'est jamais modifié ; il n'est retenu que pendant le zoom en direct
@@ -123,7 +124,11 @@ fn install_hook() -> Result<windows::Win32::UI::WindowsAndMessaging::HHOOK> {
 unsafe extern "system" fn hook_procedure(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     if code == HC_ACTION as i32 {
         let message = wparam.0 as u32;
-        if zoom_keeps(message) || zoom_takes_wheel(message, lparam) {
+        // L'annotation passe avant le zoom : Ctrl + Maj sont aussi les touches du zoom à la molette.
+        if annotation_takes_wheel(message, lparam)
+            || zoom_keeps(message)
+            || zoom_takes_wheel(message, lparam)
+        {
             // Un résultat non nul retient l'événement : l'application ne le reçoit pas.
             return LRESULT(1);
         }
@@ -171,6 +176,21 @@ fn zoom_takes_wheel(message: u32, lparam: LPARAM) -> bool {
     let info = unsafe { &*(lparam.0 as *const MSLLHOOKSTRUCT) };
     zoom.apply_wheel(wheel_delta(info.mouseData));
     true
+}
+
+/// Pendant le maintien du raccourci d'annotation, la molette choisit la forme et n'atteint pas l'application
+/// (la page ne défile pas). Hors maintien, rien n'est retenu. Lecture d'atomiques seulement.
+fn annotation_takes_wheel(message: u32, lparam: LPARAM) -> bool {
+    if message != WM_MOUSEWHEEL {
+        return false;
+    }
+    let Some(annotations) = ANNOTATIONS.get() else {
+        return false;
+    };
+    // SAFETY : pour WH_MOUSE_LL et HC_ACTION, `lparam` pointe sur une `MSLLHOOKSTRUCT` valide
+    // pendant cet appel.
+    let info = unsafe { &*(lparam.0 as *const MSLLHOOKSTRUCT) };
+    annotations.take_wheel(wheel_delta(info.mouseData))
 }
 
 /// Règle de retenue de la molette : seulement zoom actif et raccourci tenu (lu en dernier).

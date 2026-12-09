@@ -3,11 +3,11 @@
 // et le dessin Direct2D sont dans `infrastructure`.
 
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU8, Ordering};
 
 use crate::features::input::domain::shortcut::{HeldShortcut, Shortcut};
 use domain::annotation_shape::AnnotationShape;
-use domain::shape_keys::{ShapeKeysKept, digit_slot, required_hold};
+use domain::shape_wheel::wheel_steps;
 
 pub mod domain {
     pub mod annotation;
@@ -17,8 +17,8 @@ pub mod domain {
     pub mod keys_banner;
     pub mod keys_banner_layout;
     pub mod ring;
-    pub mod shape_keys;
     pub mod shape_link;
+    pub mod shape_wheel;
     pub mod spotlight;
     pub mod typed_line;
 }
@@ -61,26 +61,18 @@ pub struct AnnotationsState {
     clear_requested: Arc<AtomicBool>,
     is_holding: Arc<AtomicBool>,
     escape_held: Arc<AtomicBool>,
-    /// La forme active (rang de `AnnotationShape`) : choisie par les touches 1 à 6 pendant le maintien.
+    /// La forme active (rang de `AnnotationShape`) : choisie à la molette pendant le maintien.
     shape: Arc<AtomicU8>,
-    /// Les chiffres dont l'appui est retenu pendant le maintien (un bit par touche).
-    shape_keys_kept: ShapeKeysKept,
+    /// Crans de molette fins pas encore comptés (moins d'un cran entier), posés et lus par le hook souris.
+    wheel_rest: Arc<AtomicI32>,
     /// Le raccourci du dessin (US-018) : le calque relit ses touches pendant le maintien.
     hold_shortcut: HeldShortcut,
 }
 
 impl AnnotationsState {
-    /// Le raccourci du dessin tel qu'il est exigé maintenant (sans Maj pendant la grâce du pavé).
+    /// Le raccourci du dessin tel qu'il est réglé.
     pub fn hold_shortcut(&self) -> Shortcut {
-        required_hold(
-            self.hold_shortcut.get(),
-            self.shape_keys_kept.is_shift_grace_active(),
-        )
-    }
-
-    /// Un appui du pavé (hook clavier) : le Maj qui semble relâché juste après ne compte pas pendant la grâce.
-    pub fn grant_keypad_shift_grace(&self, is_keypad_press: bool) {
-        self.shape_keys_kept.grant_shift_grace_if(is_keypad_press);
+        self.hold_shortcut.get()
     }
 
     /// Le créateur a changé le raccourci du dessin : le maintien suit les nouvelles touches.
@@ -97,36 +89,21 @@ impl AnnotationsState {
         self.shape.store(shape.index(), Ordering::Relaxed);
     }
 
-    /// Règle des chiffres, lue par le hook clavier (sans verrou) : pendant le maintien du raccourci
-    /// seulement, les dix chiffres (rangée du haut et pavé) sont retenus, répétitions comprises, et seuls
-    /// 1 à 6 changent la forme. Le relâchement n'est retenu que si son appui l'a été. Hors maintien,
-    /// l'application les reçoit comme d'habitude.
-    pub fn keep_shape_key(&self, virtual_key: u32, is_press: bool) -> bool {
-        if digit_slot(virtual_key).is_none() {
+    /// Règle de la molette, lue par le hook souris (sans verrou) : pendant le maintien du raccourci
+    /// seulement, un cran vers l'avant (`delta` positif) passe à la forme suivante, vers l'arrière à la
+    /// précédente, en boucle. `true` : la molette est retenue (la page dessous ne défile pas). Hors maintien,
+    /// rien n'est retenu et le cumul des crans fins repart de zéro.
+    pub fn take_wheel(&self, delta: i32) -> bool {
+        if !self.is_holding() {
+            self.wheel_rest.store(0, Ordering::Relaxed);
             return false;
         }
-        // Le chiffre du raccourci d'annotation (ex. Ctrl + Alt + 4) reste à l'application : son appui a été
-        // transmis avant le maintien, le retenir laisserait l'application avec une touche jamais relâchée.
-        if virtual_key == self.hold_shortcut().key {
-            return false;
+        let (steps, rest) = wheel_steps(self.wheel_rest.load(Ordering::Relaxed), delta);
+        self.wheel_rest.store(rest, Ordering::Relaxed);
+        if steps != 0 {
+            self.set_shape(self.shape().stepped(steps));
         }
-        if !is_press {
-            return self.shape_keys_kept.take_release(virtual_key);
-        }
-        // Une répétition d'un appui retenu reste retenue, même après la fin du maintien.
-        if !self.is_holding() && !self.shape_keys_kept.is_kept(virtual_key) {
-            return false;
-        }
-        if let Some(shape) = AnnotationShape::from_key(virtual_key).filter(|_| self.is_holding()) {
-            self.set_shape(shape);
-        }
-        self.shape_keys_kept.keep_press(virtual_key);
         true
-    }
-
-    /// L'appui de ce chiffre a été retenu et n'est pas encore relâché (le hook suit ses répétitions).
-    pub fn is_shape_key_kept(&self, virtual_key: u32) -> bool {
-        self.shape_keys_kept.is_kept(virtual_key)
     }
 
     /// Au moins un trait est à l'écran.
@@ -250,41 +227,40 @@ mod tests {
     }
 
     #[test]
-    fn digit_keys_choose_the_shape_only_while_holding() {
+    fn the_wheel_chooses_the_shape_only_while_holding() {
         let state = AnnotationsState::default();
-        assert!(!state.keep_shape_key(0x33, true));
+        assert!(!state.take_wheel(120));
         assert_eq!(state.shape(), AnnotationShape::Free);
         state.set_holding(true);
-        assert!(state.keep_shape_key(0x33, true));
-        assert_eq!(state.shape(), AnnotationShape::Arrow);
-        // Le 6 n'a pas été retenu : son relâchement passe à l'application.
-        assert!(!state.keep_shape_key(0x36, false));
-        assert_eq!(state.shape(), AnnotationShape::Arrow);
-        // Chiffres réservés au dessin : le 7 et le 9 sont retenus pendant le maintien, sans changer la forme.
-        assert!(state.keep_shape_key(0x37, true));
-        assert!(state.keep_shape_key(0x39, true));
-        assert_eq!(state.shape(), AnnotationShape::Arrow);
-        assert!(!state.keep_shape_key(0x41, true));
+        assert!(state.take_wheel(120));
+        assert_eq!(state.shape(), AnnotationShape::Line);
+        assert!(state.take_wheel(-120));
+        assert_eq!(state.shape(), AnnotationShape::Free);
+        // Vers l'arrière depuis la première forme : retour à la dernière.
+        assert!(state.take_wheel(-120));
+        assert_eq!(state.shape(), AnnotationShape::Ellipse);
     }
 
     #[test]
-    fn annotation_shortcut_on_a_digit_keeps_its_key_out_of_the_shape_choice() {
+    fn fine_wheel_notches_add_up_to_one_step() {
         let state = AnnotationsState::default();
-        // Ctrl + Alt + 4 : le 4 du raccourci ne choisit pas la forme, même pendant le maintien.
-        state.set_hold_shortcut(Shortcut {
-            ctrl: true,
-            alt: true,
-            shift: false,
-            win: false,
-            key: 0x34,
-        });
         state.set_holding(true);
-        state.set_shape(AnnotationShape::Ellipse);
-        assert!(!state.keep_shape_key(0x34, true));
-        assert!(!state.keep_shape_key(0x34, false));
-        assert_eq!(state.shape(), AnnotationShape::Ellipse);
-        // Un autre chiffre reste une touche de forme.
-        assert!(state.keep_shape_key(0x31, true));
+        assert!(state.take_wheel(40));
+        assert!(state.take_wheel(40));
+        assert_eq!(state.shape(), AnnotationShape::Free);
+        assert!(state.take_wheel(40));
+        assert_eq!(state.shape(), AnnotationShape::Line);
+    }
+
+    #[test]
+    fn the_rest_of_fine_notches_is_dropped_outside_the_hold() {
+        let state = AnnotationsState::default();
+        state.set_holding(true);
+        assert!(state.take_wheel(100));
+        state.set_holding(false);
+        assert!(!state.take_wheel(100));
+        state.set_holding(true);
+        assert!(state.take_wheel(100));
         assert_eq!(state.shape(), AnnotationShape::Free);
     }
 

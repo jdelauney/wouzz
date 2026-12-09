@@ -6,12 +6,6 @@ use serde::{Deserialize, Serialize};
 
 use super::annotation::StrokePoint;
 
-/// Codes de touche Windows de « 1 » à « 6 », rangée du haut puis pavé numérique : ces touches choisissent
-/// les formes dans l'ordre.
-const VK_DIGIT_1: u32 = 0x31;
-const VK_DIGIT_6: u32 = 0x36;
-const VK_NUMPAD_1: u32 = 0x61;
-const VK_NUMPAD_6: u32 = 0x66;
 /// Longueur de la pointe d'une flèche : un multiple de l'épaisseur, jamais sous ce minimum (pixels).
 const HEAD_PER_THICKNESS: f32 = 4.0;
 const HEAD_MIN_LENGTH: f32 = 14.0;
@@ -34,7 +28,7 @@ pub enum AnnotationShape {
 }
 
 impl AnnotationShape {
-    /// Les six formes, dans l'ordre des touches 1 à 6.
+    /// Les six formes, dans l'ordre où la molette les parcourt.
     pub const ALL: [Self; 6] = [
         Self::Free,
         Self::Line,
@@ -44,14 +38,11 @@ impl AnnotationShape {
         Self::Ellipse,
     ];
 
-    /// La forme que choisit cette touche (« 1 » à « 6 », rangée du haut ou pavé numérique), s'il y en a une.
-    pub fn from_key(virtual_key: u32) -> Option<Self> {
-        let index = match virtual_key {
-            VK_DIGIT_1..=VK_DIGIT_6 => virtual_key - VK_DIGIT_1,
-            VK_NUMPAD_1..=VK_NUMPAD_6 => virtual_key - VK_NUMPAD_1,
-            _ => return None,
-        };
-        Self::ALL.get(index as usize).copied()
+    /// La forme `steps` crans plus loin (négatif : en arrière), en boucle sur les six formes.
+    pub fn stepped(self, steps: i32) -> Self {
+        let count = Self::ALL.len() as i32;
+        let rank = (i32::from(self.index()) + steps).rem_euclid(count);
+        Self::from_index(rank as u8)
     }
 
     /// Rang de la forme (0 à 5) : sert à la garder dans un entier partagé sans verrou.
@@ -148,14 +139,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn numpad_one_to_six_choose_the_shapes_like_the_top_row() {
-        for (offset, shape) in AnnotationShape::ALL.into_iter().enumerate() {
-            assert_eq!(
-                AnnotationShape::from_key(VK_NUMPAD_1 + offset as u32),
-                Some(shape)
-            );
-        }
-        assert_eq!(AnnotationShape::from_key(0x60), None);
-        assert_eq!(AnnotationShape::from_key(0x67), None);
+    fn stepping_loops_over_the_six_shapes_in_both_directions() {
+        use AnnotationShape::{Ellipse, Free, Line};
+        assert_eq!(Free.stepped(1), Line);
+        assert_eq!(Ellipse.stepped(1), Free);
+        assert_eq!(Free.stepped(-1), Ellipse);
+        assert_eq!(Line.stepped(6), Line);
+        assert_eq!(Line.stepped(-13), Free);
+        assert_eq!(Line.stepped(0), Line);
     }
 }

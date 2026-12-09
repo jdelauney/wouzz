@@ -166,7 +166,7 @@ impl AnnotationLayer {
         self.annotations.end_stroke_at(Instant::now(), clear_after);
     }
 
-    /// Une touche 1 à 6 a changé la forme (retenue par le hook clavier) : le crayon en montre le signe.
+    /// La molette a changé la forme (retenue par le hook souris) : le crayon en montre le signe.
     fn follow_shape(&mut self) {
         let shape = self.state.shape();
         if shape != self.shown_shape {

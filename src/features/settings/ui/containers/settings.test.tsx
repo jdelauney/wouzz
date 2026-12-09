@@ -317,7 +317,7 @@ describe("Settings", () => {
     it("propose les six formes et met en évidence la forme active", async () => {
       await openAnnotations("rectangle");
 
-      // Le premier span de chaque forme est son libellé ; le chiffre est un autre span.
+      // Le premier span de chaque forme est son libellé.
       const names = screen
         .getAllByRole("radio")
         .map((r) => r.querySelector("span")?.textContent);
@@ -338,7 +338,7 @@ describe("Settings", () => {
         screen
           .getByRole("radio", { name: "Rectangle" })
           .getAttribute("aria-description"),
-      ).toBe("touche 4");
+      ).toBeNull();
     });
 
     it("la forme choisie est appliquée puis gardée", async () => {

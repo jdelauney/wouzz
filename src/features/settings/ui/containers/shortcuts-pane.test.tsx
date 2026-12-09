@@ -62,7 +62,7 @@ describe("ShortcutsPane", () => {
     expect(screen.getByText("Ctrl + Maj + R")).toBeDefined();
   });
 
-  it("sous Annoter, les six formes sont listées en lecture seule avec leur chiffre", async () => {
+  it("sous Annoter, une seule ligne en lecture seule dit que la molette choisit la forme", async () => {
     vi.mocked(api.fetchShortcuts).mockResolvedValue([
       ...ROWS,
       {
@@ -77,16 +77,14 @@ describe("ShortcutsPane", () => {
     const annotate = await screen.findByRole("button", {
       name: /^Enregistrer un raccourci : Annoter/,
     });
-    const firstShape = screen.getByText("Forme : Libre — 1");
-    expect(screen.getByText("Forme : Cercle ou ellipse — 6")).toBeDefined();
+    const line = screen.getByText(
+      "Forme d'annotation : molette pendant Annoter (Libre → Ligne → Flèche → Rectangle → Rectangle arrondi → Cercle ou ellipse)",
+    );
     expect(
-      annotate.compareDocumentPosition(firstShape) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
+      annotate.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Forme :/ })).toBeNull();
-    expect(
-      screen.getByText(/Pendant le maintien d'Annoter, chiffre de la rangée/),
-    ).toBeDefined();
+    expect(screen.queryByRole("button", { name: /Forme/ })).toBeNull();
+    expect(screen.queryByText(/Forme : /)).toBeNull();
   });
 
   it("Échap pendant la capture : rien ne change, les raccourcis sont reposés", async () => {
