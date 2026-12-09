@@ -120,6 +120,9 @@ const VK_LWIN: u32 = 0x5B;
 const VK_RWIN: u32 = 0x5C;
 const VK_F1: u32 = 0x70;
 const VK_F12: u32 = 0x7B;
+/// Chiffres de la rangée du haut : « 0 » et « 9 ».
+const VK_0: u32 = 0x30;
+const VK_9: u32 = 0x39;
 /// Maj, Ctrl et Alt gauches et droits se suivent de 0xA0 à 0xA5, plus le code générique Ctrl.
 const VK_LSHIFT: u32 = 0xA0;
 const VK_RMENU: u32 = 0xA5;
@@ -213,6 +216,14 @@ fn classify(press: &KeyPress) -> KeyKind {
     }
     if key == VK_SPACE {
         return KeyKind::Printable("Espace".to_string());
+    }
+    // Chiffre de la rangée du haut avec Ctrl ou Alt : il s'écrit avec son chiffre, quelle que soit la
+    // disposition (sur AZERTY, la touche « 0 » produit « à »). Sans Ctrl ni Alt, la règle d'origine reste.
+    if (VK_0..=VK_9).contains(&key)
+        && (press.modifiers.ctrl || press.modifiers.alt)
+        && let Some(digit) = char::from_digit(key - VK_0, 10)
+    {
+        return KeyKind::Printable(digit.to_string());
     }
     match press.character {
         Some(character) if is_printable(key) => {

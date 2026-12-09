@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 
 use crate::features::input::domain::shortcut::{HeldShortcut, Shortcut};
 use domain::annotation_shape::AnnotationShape;
-use domain::shape_keys::ShapeKeysKept;
+use domain::shape_keys::{ShapeKeysKept, digit_slot};
 
 pub mod domain {
     pub mod annotation;
@@ -63,7 +63,7 @@ pub struct AnnotationsState {
     escape_held: Arc<AtomicBool>,
     /// La forme active (rang de `AnnotationShape`) : choisie par les touches 1 à 6 pendant le maintien.
     shape: Arc<AtomicU8>,
-    /// Les touches 1 à 6 dont l'appui est retenu pendant le maintien (un bit par forme).
+    /// Les chiffres dont l'appui est retenu pendant le maintien (un bit par touche).
     shape_keys_kept: ShapeKeysKept,
     /// Le raccourci du dessin (US-018) : le calque relit ses touches pendant le maintien.
     hold_shortcut: HeldShortcut,
@@ -89,37 +89,36 @@ impl AnnotationsState {
         self.shape.store(shape.index(), Ordering::Relaxed);
     }
 
-    /// Règle des touches 1 à 6, lue par le hook clavier (sans verrou) : pendant le maintien du
-    /// raccourci seulement, elles changent la forme et `true` dit que l'appui est retenu (répétitions
-    /// comprises). Le relâchement n'est retenu que si son appui l'a été. Hors maintien, l'application
-    /// les reçoit comme d'habitude.
+    /// Règle des chiffres, lue par le hook clavier (sans verrou) : pendant le maintien du raccourci
+    /// seulement, les dix chiffres (rangée du haut et pavé) sont retenus, répétitions comprises, et seuls
+    /// 1 à 6 changent la forme. Le relâchement n'est retenu que si son appui l'a été. Hors maintien,
+    /// l'application les reçoit comme d'habitude.
     pub fn keep_shape_key(&self, virtual_key: u32, is_press: bool) -> bool {
-        let Some(shape) = AnnotationShape::from_key(virtual_key) else {
+        if digit_slot(virtual_key).is_none() {
             return false;
-        };
-        // Un chiffre du raccourci d'annotation (ex. Ctrl + Alt + 4) reste à l'application : sa répétition
-        // ne doit pas écraser le choix des Réglages.
+        }
+        // Le chiffre du raccourci d'annotation (ex. Ctrl + Alt + 4) reste à l'application : son appui a été
+        // transmis avant le maintien, le retenir laisserait l'application avec une touche jamais relâchée.
         if virtual_key == self.hold_shortcut().key {
             return false;
         }
         if !is_press {
-            return self.shape_keys_kept.take_release(shape);
+            return self.shape_keys_kept.take_release(virtual_key);
         }
         // Une répétition d'un appui retenu reste retenue, même après la fin du maintien.
-        if !self.is_holding() && !self.shape_keys_kept.is_kept(shape) {
+        if !self.is_holding() && !self.shape_keys_kept.is_kept(virtual_key) {
             return false;
         }
-        if self.is_holding() {
+        if let Some(shape) = AnnotationShape::from_key(virtual_key).filter(|_| self.is_holding()) {
             self.set_shape(shape);
         }
-        self.shape_keys_kept.keep_press(shape);
+        self.shape_keys_kept.keep_press(virtual_key);
         true
     }
 
-    /// L'appui de cette touche de forme a été retenu et n'est pas encore relâché (le hook suit ses répétitions).
+    /// L'appui de ce chiffre a été retenu et n'est pas encore relâché (le hook suit ses répétitions).
     pub fn is_shape_key_kept(&self, virtual_key: u32) -> bool {
-        AnnotationShape::from_key(virtual_key)
-            .is_some_and(|shape| self.shape_keys_kept.is_kept(shape))
+        self.shape_keys_kept.is_kept(virtual_key)
     }
 
     /// Au moins un trait est à l'écran.
@@ -253,7 +252,10 @@ mod tests {
         // Le 6 n'a pas été retenu : son relâchement passe à l'application.
         assert!(!state.keep_shape_key(0x36, false));
         assert_eq!(state.shape(), AnnotationShape::Arrow);
-        assert!(!state.keep_shape_key(0x37, true));
+        // Chiffres réservés au dessin : le 7 et le 9 sont retenus pendant le maintien, sans changer la forme.
+        assert!(state.keep_shape_key(0x37, true));
+        assert!(state.keep_shape_key(0x39, true));
+        assert_eq!(state.shape(), AnnotationShape::Arrow);
         assert!(!state.keep_shape_key(0x41, true));
     }
 

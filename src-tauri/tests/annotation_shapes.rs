@@ -122,7 +122,10 @@ fn digit_keys_are_kept_only_while_holding() {
     state.set_holding(true);
     assert!(state.keep_shape_key(0x35, true));
     assert_eq!(state.shape(), AnnotationShape::RoundedRectangle);
-    assert!(!state.keep_shape_key(0x39, true));
+    // Chiffres réservés au dessin : le 7 et le 9 sont retenus pendant le maintien, sans changer la forme.
+    assert!(state.keep_shape_key(0x37, true));
+    assert!(state.keep_shape_key(0x39, true));
+    assert_eq!(state.shape(), AnnotationShape::RoundedRectangle);
     state.set_holding(false);
     assert!(!state.keep_shape_key(0x31, true));
     assert_eq!(state.shape(), AnnotationShape::RoundedRectangle);

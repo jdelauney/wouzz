@@ -165,8 +165,9 @@ fn is_key_down(message: u32) -> bool {
     matches!(message, WM_KEYDOWN | WM_SYSKEYDOWN)
 }
 
-/// Touches 1 à 6 pendant le maintien du raccourci d'annotation : elles changent la forme (appui et
-/// répétitions) et l'application ne reçoit ni l'appui ni le relâchement. Hors maintien, rien n'est retenu.
+/// Les dix chiffres (rangée du haut et pavé) pendant le maintien du raccourci d'annotation : seuls 1 à 6
+/// changent la forme, les autres ne font rien, et l'application ne reçoit ni l'appui ni le relâchement
+/// (répétitions comprises). Hors maintien, rien n'est retenu.
 fn is_kept_for_shape(virtual_key: u32, message: u32) -> bool {
     let Some(annotations) = ANNOTATIONS.get() else {
         return false;

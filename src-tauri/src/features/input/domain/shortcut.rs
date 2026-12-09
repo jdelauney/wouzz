@@ -234,3 +234,23 @@ impl<'de> Deserialize<'de> for ShortcutMap {
         Ok(Self::from_untrusted(&value))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn top_row_digits_are_named_by_their_digit_whatever_the_layout() {
+        // Le nom vient du code de touche (0x30 à 0x39), jamais du caractère de la disposition (« à » sur AZERTY).
+        for digit in 0..=9u32 {
+            let shortcut = Shortcut {
+                ctrl: true,
+                alt: false,
+                shift: true,
+                win: false,
+                key: KEY_0 + digit,
+            };
+            assert_eq!(shortcut.label(), format!("Ctrl + Maj + {digit}"));
+        }
+    }
+}

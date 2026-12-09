@@ -45,7 +45,7 @@ export function SettingsSidebar({
   return (
     <nav
       aria-label="Rubriques des Réglages"
-      className="flex flex-col gap-1 border-r border-(--filet) bg-(--surface) p-2"
+      className="flex min-h-0 flex-col gap-1 overflow-y-auto border-r border-(--filet) bg-(--surface) p-2"
     >
       {categories.map((category, index) => {
         const isSelected = category.id === selectedId;

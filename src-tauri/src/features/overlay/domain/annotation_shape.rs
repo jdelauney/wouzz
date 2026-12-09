@@ -6,8 +6,12 @@ use serde::{Deserialize, Serialize};
 
 use super::annotation::StrokePoint;
 
-/// Code de touche Windows de « 1 » : les touches 1 à 6 choisissent les formes dans l'ordre.
+/// Codes de touche Windows de « 1 » à « 6 », rangée du haut puis pavé numérique : ces touches choisissent
+/// les formes dans l'ordre.
 const VK_DIGIT_1: u32 = 0x31;
+const VK_DIGIT_6: u32 = 0x36;
+const VK_NUMPAD_1: u32 = 0x61;
+const VK_NUMPAD_6: u32 = 0x66;
 /// Longueur de la pointe d'une flèche : un multiple de l'épaisseur, jamais sous ce minimum (pixels).
 const HEAD_PER_THICKNESS: f32 = 4.0;
 const HEAD_MIN_LENGTH: f32 = 14.0;
@@ -40,9 +44,13 @@ impl AnnotationShape {
         Self::Ellipse,
     ];
 
-    /// La forme que choisit cette touche (code de touche Windows de « 1 » à « 6 »), s'il y en a une.
+    /// La forme que choisit cette touche (« 1 » à « 6 », rangée du haut ou pavé numérique), s'il y en a une.
     pub fn from_key(virtual_key: u32) -> Option<Self> {
-        let index = virtual_key.checked_sub(VK_DIGIT_1)?;
+        let index = match virtual_key {
+            VK_DIGIT_1..=VK_DIGIT_6 => virtual_key - VK_DIGIT_1,
+            VK_NUMPAD_1..=VK_NUMPAD_6 => virtual_key - VK_NUMPAD_1,
+            _ => return None,
+        };
         Self::ALL.get(index as usize).copied()
     }
 
@@ -133,4 +141,21 @@ pub fn arrow_head(start: StrokePoint, end: StrokePoint, thickness: f32) -> Optio
     Some(ArrowHead {
         wings: [wing(HEAD_HALF_ANGLE), wing(-HEAD_HALF_ANGLE)],
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn numpad_one_to_six_choose_the_shapes_like_the_top_row() {
+        for (offset, shape) in AnnotationShape::ALL.into_iter().enumerate() {
+            assert_eq!(
+                AnnotationShape::from_key(VK_NUMPAD_1 + offset as u32),
+                Some(shape)
+            );
+        }
+        assert_eq!(AnnotationShape::from_key(0x60), None);
+        assert_eq!(AnnotationShape::from_key(0x67), None);
+    }
 }

@@ -28,7 +28,7 @@ pub const SETTINGS_LABEL: &str = "settings";
 pub const EVENT_SETTINGS_STATE: &str = "settings-state";
 
 const SETTINGS_WIDTH: f64 = 760.0;
-const SETTINGS_HEIGHT: f64 = 520.0;
+const SETTINGS_HEIGHT: f64 = 600.0;
 /// Marge gardée sous la zone de travail de l'écran (points logiques), pour ne jamais coller au bord.
 const SCREEN_MARGIN: f64 = 32.0;
 
@@ -188,7 +188,7 @@ mod tests {
 
     #[test]
     fn tall_screen_keeps_the_target_height() {
-        assert_eq!(fitted_height(1000.0), SETTINGS_HEIGHT);
+        assert_eq!(fitted_height(1000.0), 600.0);
     }
 
     #[test]
