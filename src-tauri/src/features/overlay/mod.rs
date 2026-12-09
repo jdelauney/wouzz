@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 
 use crate::features::input::domain::shortcut::{HeldShortcut, Shortcut};
 use domain::annotation_shape::AnnotationShape;
-use domain::shape_keys::{ShapeKeysKept, digit_slot};
+use domain::shape_keys::{ShapeKeysKept, digit_slot, required_hold};
 
 pub mod domain {
     pub mod annotation;
@@ -70,9 +70,17 @@ pub struct AnnotationsState {
 }
 
 impl AnnotationsState {
-    /// Le raccourci qu'on maintient pour dessiner (Ctrl + Maj + D tant que le créateur ne l'a pas changé).
+    /// Le raccourci du dessin tel qu'il est exigé maintenant (sans Maj pendant la grâce du pavé).
     pub fn hold_shortcut(&self) -> Shortcut {
-        self.hold_shortcut.get()
+        required_hold(
+            self.hold_shortcut.get(),
+            self.shape_keys_kept.is_shift_grace_active(),
+        )
+    }
+
+    /// Un appui du pavé (hook clavier) : le Maj qui semble relâché juste après ne compte pas pendant la grâce.
+    pub fn grant_keypad_shift_grace(&self, is_keypad_press: bool) {
+        self.shape_keys_kept.grant_shift_grace_if(is_keypad_press);
     }
 
     /// Le créateur a changé le raccourci du dessin : le maintien suit les nouvelles touches.

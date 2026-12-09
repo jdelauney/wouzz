@@ -16,11 +16,14 @@ const KEY_0: u32 = 0x30;
 const KEY_9: u32 = 0x39;
 const KEY_A: u32 = 0x41;
 const KEY_Z: u32 = 0x5A;
+const KEY_NUMPAD0: u32 = 0x60;
+const KEY_NUMPAD9: u32 = 0x69;
 const KEY_F1: u32 = 0x70;
 const KEY_F5: u32 = 0x74;
 const KEY_F12: u32 = 0x7B;
 const KEY_F24: u32 = 0x87;
-/// Les touches de navigation admises (pavé numérique avec Maj, ou bloc Début/Fin), en plus des lettres et chiffres.
+/// Les touches de navigation admises (bloc Début/Fin, anciennes origines des bulles), en plus des lettres,
+/// chiffres et touches du pavé numérique.
 const NAVIGATION_KEYS: [u32; 5] = [VK_PRIOR, VK_NEXT, VK_END, VK_HOME, VK_INSERT];
 
 /// Pourquoi un raccourci est refusé. Le message est en clair, sans détail technique.
@@ -39,7 +42,7 @@ pub enum ShortcutError {
 impl ShortcutError {
     pub fn message(self) -> String {
         match self {
-            Self::KeyNotAllowed => "Cette touche ne peut pas servir de raccourci. Choisissez une lettre, un chiffre, une touche F ou une touche Début, Fin, Page préc., Page suiv., Inser.".to_string(),
+            Self::KeyNotAllowed => "Cette touche ne peut pas servir de raccourci. Choisissez une lettre, un chiffre, une touche F, une touche du pavé numérique ou une touche Début, Fin, Page préc., Page suiv., Inser.".to_string(),
             Self::NeedsCtrlOrAlt => "Ajoutez Ctrl ou Alt à cette touche.".to_string(),
             Self::ReservedByWindows => "Ce raccourci est réservé par Windows.".to_string(),
             Self::TakenBy(action) => {
@@ -64,9 +67,10 @@ pub struct Shortcut {
 }
 
 impl Shortcut {
-    /// Le raccourci s'il est accepté : une lettre, un chiffre, une touche F ou une touche de navigation (Début,
-    /// Fin, Page préc., Page suiv., Inser), avec au moins Ctrl ou Alt ; ou une touche F5 à F11 seule, hors
-    /// combinaisons réservées par Windows (F12 seule l'est). Échap, Entrée, Tab, Suppr et toute autre touche sont refusés.
+    /// Le raccourci s'il est accepté : une lettre, un chiffre, une touche F, une touche du pavé numérique ou une
+    /// touche de navigation (Début, Fin, Page préc., Page suiv., Inser), avec au moins Ctrl ou Alt ; ou une touche
+    /// F5 à F11 seule, hors combinaisons réservées par Windows (F12 seule l'est). Échap, Entrée, Tab, Suppr et
+    /// toute autre touche sont refusés.
     pub fn checked(self) -> Result<Self, ShortcutError> {
         // Les réservées d'abord : Win + L ou Alt + Tab doivent dire « réservé », pas « touche non permise ».
         if is_reserved(self) {
@@ -106,6 +110,7 @@ fn is_allowed_key(key: u32) -> bool {
     (KEY_0..=KEY_9).contains(&key)
         || (KEY_A..=KEY_Z).contains(&key)
         || (KEY_F1..=KEY_F24).contains(&key)
+        || (KEY_NUMPAD0..=KEY_NUMPAD9).contains(&key)
         || NAVIGATION_KEYS.contains(&key)
 }
 
@@ -113,6 +118,7 @@ fn is_allowed_key(key: u32) -> bool {
 fn key_name(key: u32) -> String {
     match key {
         KEY_F1..=KEY_F24 => format!("F{}", key - KEY_F1 + 1),
+        KEY_NUMPAD0..=KEY_NUMPAD9 => format!("Pavé {}", key - KEY_NUMPAD0),
         VK_HOME => "Début".to_string(),
         VK_END => "Fin".to_string(),
         VK_PRIOR => "Page préc.".to_string(),
@@ -200,8 +206,9 @@ impl ShortcutMap {
     }
 }
 
-/// Le choix d'une action dans le fichier, s'il est valide et différent de l'origine. L'ancienne origine
-/// d'une action de la bulle (Ctrl + Maj + 1 à 4, 0) n'est pas un choix : elle repasse à la nouvelle origine.
+/// Le choix d'une action dans le fichier, s'il est valide et différent de l'origine. Une ancienne origine
+/// d'une action de la bulle (Ctrl + Maj + 1 à 4, 0, ou Début, Page préc., Fin, Page suiv., Inser) n'est pas
+/// un choix : elle repasse à la nouvelle origine.
 fn read_entry(
     entries: &serde_json::Map<String, serde_json::Value>,
     action: ShortcutAction,
@@ -212,7 +219,7 @@ fn read_entry(
         .ok()?
         .checked()
         .ok()?;
-    let is_origin = shortcut == action.origin() || Some(shortcut) == action.previous_origin();
+    let is_origin = shortcut == action.origin() || action.previous_origins().contains(&shortcut);
     (!is_origin).then_some(shortcut)
 }
 

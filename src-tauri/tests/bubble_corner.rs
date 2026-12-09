@@ -111,9 +111,9 @@ fn a_corner_shortcut_does_nothing_while_the_bubble_is_hidden_or_busy() {
     assert!(!accepts_bubble_shortcut(is_bubble_shown(true, true), true));
 }
 
-// T67 – raccourcis d'origine Ctrl + Maj + Début, Page préc., Fin, Page suiv. (pavé), refus s'ils sont déjà pris, fichier sans ces actions
+// T67 – raccourcis d'origine Ctrl + Alt + Pavé 7, 9, 1, 3 (pavé numérique), refus s'ils sont déjà pris, fichier sans ces actions
 #[test]
-fn corner_shortcuts_start_on_the_navigation_keys_and_are_protected_by_the_conflict_rule() {
+fn corner_shortcuts_start_on_the_numpad_and_are_protected_by_the_conflict_rule() {
     let labels: Vec<String> = [
         ShortcutAction::BubbleTopLeft,
         ShortcutAction::BubbleTopRight,
@@ -126,10 +126,10 @@ fn corner_shortcuts_start_on_the_navigation_keys_and_are_protected_by_the_confli
     assert_eq!(
         labels,
         [
-            "Ctrl + Maj + Début",
-            "Ctrl + Maj + Page préc.",
-            "Ctrl + Maj + Fin",
-            "Ctrl + Maj + Page suiv."
+            "Ctrl + Alt + Pavé 7",
+            "Ctrl + Alt + Pavé 9",
+            "Ctrl + Alt + Pavé 1",
+            "Ctrl + Alt + Pavé 3"
         ]
     );
 
