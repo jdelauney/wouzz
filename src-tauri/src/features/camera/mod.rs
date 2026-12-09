@@ -37,6 +37,7 @@ pub mod infrastructure {
     pub mod bubble_region;
     pub mod bubble_window;
     pub mod camera_list;
+    mod camera_permission;
     pub mod camera_warning_window;
     pub mod debouncer;
 }

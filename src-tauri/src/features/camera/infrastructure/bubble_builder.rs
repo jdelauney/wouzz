@@ -2,25 +2,15 @@
 // focus (la bulle ne vole pas les touches du créateur). Sortie de `bubble_window.rs` pour le garder court.
 //
 // Webcam sans demande : WebView2 afficherait sa propre demande « utiliser la caméra » dans une bulle
-// de 200 px, donc dans la vidéo. La bulle a son propre dossier de données WebView2 (obligatoire dès
-// que les arguments du navigateur diffèrent de ceux des autres fenêtres) et deux arguments qui
-// acceptent d'office la demande ; l'accès réel reste soumis aux paramètres de confidentialité de Windows.
+// de 200 px, donc dans la vidéo. La bulle partage le moteur WebView2 des autres fenêtres (un second
+// moteur dans le même processus ne démarre pas) et accepte seule la demande de caméra
+// (`camera_permission`) ; l'accès réel reste soumis aux paramètres de confidentialité de Windows.
 
-use tauri::{AppHandle, Manager, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+use tauri::{AppHandle, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 use crate::features::camera::domain::bubble_placement::DEFAULT_DIAMETER;
 use crate::features::camera::infrastructure::bubble_window::CAMERA_BUBBLE_LABEL;
-
-/// Sous-dossier des données locales de l'app réservé à la WebView2 de la bulle.
-const DATA_FOLDER: &str = "camera-bubble-webview";
-
-/// Les arguments par défaut de Tauri (écrasés dès qu'on en donne) plus l'acceptation d'office de
-/// la caméra, pour que WebView2 n'affiche pas sa demande dans la bulle (elle serait dans la vidéo) :
-/// `use-fake-ui-for-media-stream` (documenté par Microsoft) et `auto-accept-camera-and-microphone-capture`
-/// (celui que Microsoft recommande ; il accepte aussi le micro, jamais demandé : `audio: false`).
-/// Le choix entre les deux se confirmera au test sur le PC.
-const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection \
-     --use-fake-ui-for-media-stream --auto-accept-camera-and-microphone-capture";
+use crate::features::camera::infrastructure::camera_permission::accept_camera_only;
 
 /// Origines de l'application empaquetée : `http://tauri.localhost` sous Windows, `tauri://localhost` ailleurs.
 const PACKAGED_ORIGINS: [(&str, &str); 2] = [("http", "tauri.localhost"), ("tauri", "localhost")];
@@ -52,12 +42,7 @@ fn only_app_addresses(app: &AppHandle) -> impl Fn(&Url) -> bool + Send + 'static
 
 /// Crée la fenêtre de la bulle, cachée. Bloque le temps de créer la WebView2 : hors du fil principal.
 pub(super) fn build_hidden(app: &AppHandle) -> Result<WebviewWindow, String> {
-    let data_directory = app
-        .path()
-        .app_local_data_dir()
-        .map_err(|error| format!("dossier de données de la bulle caméra : {error}"))?
-        .join(DATA_FOLDER);
-    WebviewWindowBuilder::new(
+    let window = WebviewWindowBuilder::new(
         app,
         CAMERA_BUBBLE_LABEL,
         WebviewUrl::App("index.html".into()),
@@ -74,11 +59,14 @@ pub(super) fn build_hidden(app: &AppHandle) -> Result<WebviewWindow, String> {
     .focused(false)
     .focusable(false)
     .visible(false)
-    .data_directory(data_directory)
-    .additional_browser_args(BROWSER_ARGS)
     .on_navigation(only_app_addresses(app))
     .build()
-    .map_err(|error| format!("création de la bulle caméra : {error}"))
+    .map_err(|error| format!("création de la bulle caméra : {error}"))?;
+    if let Err(reason) = accept_camera_only(&window) {
+        let _ = window.destroy();
+        return Err(reason);
+    }
+    Ok(window)
 }
 
 #[cfg(test)]

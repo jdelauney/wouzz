@@ -152,6 +152,13 @@ Classes et patrons de conception : `BubblePlacement` (domaine, valeurs pures) ·
   - Tests : unitaire (vitest) : le nom d'erreur de `getUserMedia` donne le bon message (`NotFoundError`, `NotReadableError`, `NotAllowedError`, autre) ; scénarios `@manuel` « Aucune webcam… », « Webcam utilisée par Teams… », « Accès à la caméra refusé… », « Effets coupés… »
   - Attention : l'erreur d'accès refusé par Windows doit être vérifiée sur le PC (`NotAllowedError` attendu) ; une erreur inconnue donne le message « caméra utilisée ou indisponible », jamais un code brut
 
+- [x] **T73 – Ouvrir la bulle dans le moteur WebView2 commun, et revenir à la caméra par défaut** · US-011 (correction du test groupé, décidée par la personne le 2026-12-09)
+  - Objectif : la bulle n'a plus de moteur WebView2 à part (dossier `camera-bubble-webview`, arguments de navigateur) : sur le PC de la personne, il ne démarre pas (`failed to create webview`, 0x8000FFFF). Elle utilise le moteur commun et répond seule « oui » à la demande de caméra (événement `PermissionRequested` de WebView2, par `webview2-com` 0.39.1, dépendance directe ajoutée avec l'accord de la personne, déjà compilée via Tauri) ; les autres fenêtres de contrôle refusent toujours. Si la caméra choisie est introuvable ou occupée, la bulle revient à la caméra par défaut au lieu de se fermer, et la notification le dit
+  - Dépend de : T36
+  - Fichiers : à modifier : `src-tauri/Cargo.toml`, `src-tauri/src/features/camera/infrastructure/bubble_builder.rs`, `src/features/camera/ui/containers/camera-bubble.tsx`, `src/shared/lib/camera-api.ts`, `docs/technical.md`
+  - Vérification : depuis l'installeur, la bulle s'ouvre et montre la webcam, sans demande d'accès à l'écran ; NVIDIA Broadcast choisi dans Réglages > Bulle caméra : son image ; caméra choisie occupée : caméra par défaut et notification
+  - Tests : vitest : repli sur la caméra par défaut ; unitaire : seule la demande de caméra est acceptée
+
 ## Choix faits par Pulse
 
 - T34 · autorisation WebView2 acceptée d'office par `--use-fake-ui-for-media-stream`, dans un dossier de données WebView2 réservé à la bulle · Autre possibilité : répondre à la demande de WebView2 par la bibliothèque `webview2-com` (une dépendance de plus) · Raison : aucune bibliothèque ; l'accès reste contrôlé par Windows.

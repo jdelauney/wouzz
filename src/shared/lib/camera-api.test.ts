@@ -94,6 +94,40 @@ describe("findCameraByName", () => {
       findCameraByName([device("Caméra intégrée", "a")], "Caméra USB Lumo"),
     ).toBeUndefined();
   });
+
+  it("ignore la casse", () => {
+    expect(
+      findCameraByName([device("CAMÉRA USB LUMO", "a")], "Caméra USB Lumo")
+        ?.deviceId,
+    ).toBe("a");
+  });
+
+  it("accepte un libellé qui contient le nom, ou l'inverse", () => {
+    const devices = [device("NVIDIA Broadcast Camera (0955:7210)", "nv")];
+    expect(findCameraByName(devices, "NVIDIA Broadcast")?.deviceId).toBe("nv");
+    expect(
+      findCameraByName(
+        [device("NVIDIA Broadcast", "nv")],
+        "NVIDIA Broadcast Camera (0955:7210)",
+      )?.deviceId,
+    ).toBe("nv");
+  });
+
+  it("préfère le nom exact à un nom qui le contient", () => {
+    const devices = [
+      device("Caméra USB Lumo Pro", "pro"),
+      device("Caméra USB Lumo", "simple"),
+    ];
+    expect(findCameraByName(devices, "Caméra USB Lumo")?.deviceId).toBe(
+      "simple",
+    );
+  });
+
+  it("un libellé vide (accès pas encore accordé) ne correspond à rien", () => {
+    expect(
+      findCameraByName([device("", "a")], "Caméra USB Lumo"),
+    ).toBeUndefined();
+  });
 });
 
 describe("bubbleFrame", () => {

@@ -119,19 +119,40 @@ export function reportCameraChoiceMissing(): Promise<void> {
 // WebView2 ajoute parfois l'identifiant matériel au nom : « Caméra USB Lumo (046d:0825) ».
 const HARDWARE_SUFFIX = /\s*\([0-9a-f]{4}:[0-9a-f]{4}\)$/i;
 
-/** Le nom vu par la WebView est-il celui que Media Foundation a donné (au suffixe matériel près) ? */
-export function labelMatches(label: string, name: string): boolean {
-  return label === name || label.replace(HARDWARE_SUFFIX, "") === name;
+/** Un nom comparable : sans suffixe matériel, sans casse, sans espaces en trop. */
+function normalizeCameraName(text: string): string {
+  return text.replace(HARDWARE_SUFFIX, "").trim().toLowerCase();
 }
 
-/** La première caméra de ce nom parmi celles de la WebView ; `undefined` si elle n'est pas branchée. */
+/** Le nom vu par la WebView est-il celui que Media Foundation a donné (au suffixe matériel et à la casse près) ? */
+export function labelMatches(label: string, name: string): boolean {
+  const wanted = normalizeCameraName(name);
+  return wanted !== "" && normalizeCameraName(label) === wanted;
+}
+
+/**
+ * Correspondance souple : l'un des deux noms contient l'autre (« NVIDIA Broadcast » et
+ * « NVIDIA Broadcast Camera »). Un nom vide (WebView sans accès, libellés cachés) ne correspond à rien.
+ */
+function labelMatchesLoosely(label: string, name: string): boolean {
+  const have = normalizeCameraName(label);
+  const wanted = normalizeCameraName(name);
+  if (have === "" || wanted === "") return false;
+  return have.includes(wanted) || wanted.includes(have);
+}
+
+/**
+ * La caméra de ce nom parmi celles de la WebView : le nom exact d'abord (au suffixe et à la casse près),
+ * sinon un nom qui contient l'autre ; `undefined` si elle n'est pas branchée.
+ */
 export function findCameraByName(
   devices: readonly MediaDeviceInfo[],
   name: string,
 ): MediaDeviceInfo | undefined {
-  return devices.find(
-    (device) =>
-      device.kind === "videoinput" && labelMatches(device.label, name),
+  const cameras = devices.filter((device) => device.kind === "videoinput");
+  return (
+    cameras.find((device) => labelMatches(device.label, name)) ??
+    cameras.find((device) => labelMatchesLoosely(device.label, name))
   );
 }
 

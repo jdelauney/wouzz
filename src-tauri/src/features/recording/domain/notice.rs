@@ -34,7 +34,7 @@ pub enum Notice {
     /// Le dossier des vidéos choisi dans les Réglages est introuvable (clé USB retirée) : la vidéo est
     /// enregistrée dans `Vidéos\Wouzz`.
     ChosenFolderMissing,
-    /// La caméra choisie pour la bulle est introuvable (débranchée) : la bulle utilise la caméra par
+    /// La caméra choisie pour la bulle est introuvable (débranchée) ou ne s'ouvre pas (occupée) : la bulle utilise la caméra par
     /// défaut. `name` est le nom que le créateur avait choisi.
     ChosenCameraMissing { name: String },
     /// Le fichier des réglages était illisible ou hors bornes : Wouzz a repris ceux du « Tutoriel ».
@@ -55,7 +55,7 @@ impl Notice {
             Self::ZoomUnavailable => "Zoom indisponible",
             Self::ChosenMicrophoneMissing { .. } => "Micro introuvable",
             Self::ChosenFolderMissing => "Dossier introuvable",
-            Self::ChosenCameraMissing { .. } => "Caméra introuvable",
+            Self::ChosenCameraMissing { .. } => "Caméra indisponible",
             Self::SettingsDamaged => "Réglages réinitialisés",
             Self::PresetsDiscarded => "Préréglages écartés",
         }
@@ -70,7 +70,7 @@ impl Notice {
             }
             Self::ChosenCameraMissing { name } => {
                 return Cow::Owned(format!(
-                    "« {name} » est introuvable : la bulle utilise la caméra par défaut de Windows."
+                    "« {name} » est indisponible : la bulle utilise la caméra par défaut de Windows."
                 ));
             }
             Self::ShortcutTaken { action, shortcut } => {
@@ -204,8 +204,9 @@ mod tests {
         };
         assert_eq!(
             notice.body(),
-            "« Caméra USB Lumo » est introuvable : la bulle utilise la caméra par défaut de Windows."
+            "« Caméra USB Lumo » est indisponible : la bulle utilise la caméra par défaut de Windows."
         );
+        assert_eq!(notice.title(), "Caméra indisponible");
     }
 
     #[test]
