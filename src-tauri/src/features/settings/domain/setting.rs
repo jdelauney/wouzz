@@ -16,7 +16,7 @@ use super::effects_appearance::{
 use super::palette::PaletteColor;
 use super::tools_appearance::{
     ANNOTATION_THICKNESS_RANGE, SPOTLIGHT_DARKNESS_RANGE, SPOTLIGHT_RADIUS_RANGE, ZOOM_START_RANGE,
-    snap_zoom_start,
+    snap_clear_after, snap_zoom_start,
 };
 
 /// Les réglages que la page peut changer : une liste fermée, rien d'autre ne s'écrit.
@@ -40,6 +40,7 @@ pub enum Setting {
     AnnotationsColor,
     AnnotationsThickness,
     AnnotationsShape,
+    AnnotationsClearAfter,
     CameraShape,
     CameraShadow,
 }
@@ -85,6 +86,9 @@ impl Setting {
                 appearance.annotations.thickness = number_in(value, &ANNOTATION_THICKNESS_RANGE)?;
             }
             Self::AnnotationsShape => appearance.annotations.shape = annotation_shape_from(value)?,
+            Self::AnnotationsClearAfter => {
+                appearance.annotations.clear_after_secs = clear_after_from(value)?;
+            }
             Self::CameraShape => appearance.camera.shape = shape_from(value)?,
             Self::CameraShadow => appearance.camera.shadow = switch_from(value)?,
             _ => self.apply_effect(appearance, value)?,
@@ -121,6 +125,7 @@ impl Setting {
             | Self::AnnotationsColor
             | Self::AnnotationsThickness
             | Self::AnnotationsShape
+            | Self::AnnotationsClearAfter
             | Self::CameraShape
             | Self::CameraShadow => {}
         }
@@ -166,6 +171,14 @@ fn annotation_shape_from(value: &SettingValue) -> Result<AnnotationShape, Settin
             named.map_err(|_| SettingRefused)
         }
         SettingValue::Number(_) => Err(SettingRefused),
+    }
+}
+
+/// Le délai d'effacement : un nombre hors bornes est ramené à la plus proche (0 ou moins = « Jamais »).
+fn clear_after_from(value: &SettingValue) -> Result<u16, SettingRefused> {
+    match value {
+        SettingValue::Number(seconds) => Ok(snap_clear_after(*seconds)),
+        SettingValue::Choice(_) => Err(SettingRefused),
     }
 }
 

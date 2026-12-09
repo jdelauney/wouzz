@@ -4,6 +4,7 @@
 // celles du plan d'US-016 (le zoom garde la grille de US-009, 1,5 à 4 par pas de 0,5).
 
 use std::ops::RangeInclusive;
+use std::time::Duration;
 
 use serde::{Deserialize, Deserializer, Serialize};
 
@@ -22,6 +23,10 @@ pub const ZOOM_START_RANGE: RangeInclusive<u16> = 15..=40;
 pub const ZOOM_START_STEP: u16 = 5;
 /// Épaisseur du trait des annotations, en pixels.
 pub const ANNOTATION_THICKNESS_RANGE: RangeInclusive<u16> = 2..=12;
+/// Délai avant l'effacement automatique des traits, en secondes (0 = « Jamais », hors de cette plage).
+pub const ANNOTATION_CLEAR_AFTER_RANGE: RangeInclusive<u16> = 2..=10;
+/// « Jamais » : les traits restent jusqu'à Échap.
+pub const CLEAR_AFTER_NEVER: u16 = 0;
 
 /// Rubrique « Projecteur ».
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -107,6 +112,9 @@ pub struct AnnotationsAppearance {
     /// le reste des réglages.
     #[serde(deserialize_with = "shape_or_free")]
     pub shape: AnnotationShape,
+    /// Secondes avant l'effacement d'un trait terminé : 0 = « Jamais », sinon 2 à 10.
+    #[serde(deserialize_with = "clear_after_or_never")]
+    pub clear_after_secs: u16,
 }
 
 /// Lit la forme sans confiance : un nom inconnu (fichier modifié à la main, ou écrit par une version
@@ -116,6 +124,25 @@ fn shape_or_free<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Annotatio
     Ok(serde_json::from_value(value).unwrap_or_default())
 }
 
+/// Lit le délai sans confiance : un nombre hors bornes est ramené à la plus proche, tout le reste
+/// (texte, absent) donne « Jamais », sans faire perdre le fichier.
+fn clear_after_or_never<'de, D: Deserializer<'de>>(deserializer: D) -> Result<u16, D::Error> {
+    let value = serde_json::Value::deserialize(deserializer)?;
+    Ok(value.as_i64().map_or(CLEAR_AFTER_NEVER, snap_clear_after))
+}
+
+/// Ramène un délai reçu à « Jamais » (0 ou moins) ou à la plage de 2 à 10 secondes.
+pub fn snap_clear_after(seconds: i64) -> u16 {
+    if seconds <= 0 {
+        return CLEAR_AFTER_NEVER;
+    }
+    let bounded = seconds.clamp(
+        i64::from(*ANNOTATION_CLEAR_AFTER_RANGE.start()),
+        i64::from(*ANNOTATION_CLEAR_AFTER_RANGE.end()),
+    );
+    u16::try_from(bounded).unwrap_or(CLEAR_AFTER_NEVER)
+}
+
 impl AnnotationsAppearance {
     /// Le trait du préréglage « Tutoriel » : celui d'avant les Réglages (rouge corail, 4 px).
     pub const fn tutorial() -> Self {
@@ -123,12 +150,20 @@ impl AnnotationsAppearance {
             color: PaletteColor::Rouge,
             thickness: 4,
             shape: AnnotationShape::Free,
+            clear_after_secs: CLEAR_AFTER_NEVER,
         }
+    }
+
+    /// Le délai d'effacement automatique, ou `None` pour « Jamais ».
+    pub fn clear_after(&self) -> Option<Duration> {
+        (self.clear_after_secs != CLEAR_AFTER_NEVER)
+            .then(|| Duration::from_secs(u64::from(self.clear_after_secs)))
     }
 
     pub(super) fn clamped(self) -> Self {
         Self {
             thickness: clamp_to(self.thickness, &ANNOTATION_THICKNESS_RANGE),
+            clear_after_secs: snap_clear_after(i64::from(self.clear_after_secs)),
             ..self
         }
     }

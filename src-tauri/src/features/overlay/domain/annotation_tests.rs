@@ -137,7 +137,7 @@ fn a_stroke_keeps_the_pen_it_started_with() {
     let blue_pen = Pen::from_appearance(&AnnotationsAppearance {
         color: crate::features::settings::domain::appearance::PaletteColor::Bleu,
         thickness: 8,
-        shape: AnnotationShape::Free,
+        ..AnnotationsAppearance::tutorial()
     });
     let mut annotations = Annotations::default();
     annotations.begin_stroke(SCREEN, at(10, 10), pen(), AnnotationShape::Free);

@@ -6,6 +6,8 @@
 // Les traits vivent en mémoire seulement ; chacun reste sur l'écran où il a commencé et garde la
 // couleur et l'épaisseur réglées quand il a commencé (un réglage change le prochain trait seulement).
 
+use std::time::Instant;
+
 use super::annotation_shape::AnnotationShape;
 use super::ring::Color;
 use crate::features::settings::domain::appearance::AnnotationsAppearance;
@@ -101,6 +103,8 @@ pub struct Stroke {
     points: Vec<StrokePoint>,
     pen: Pen,
     shape: AnnotationShape,
+    /// Quand le fondu commence (délai d'effacement écoulé) ; `None` : le trait reste jusqu'à Échap.
+    expires_at: Option<Instant>,
 }
 
 impl Stroke {
@@ -154,6 +158,7 @@ impl Annotations {
             points: vec![point],
             pen,
             shape,
+            expires_at: None,
         });
         self.is_stroke_open = true;
     }
@@ -243,6 +248,10 @@ impl Annotations {
             .filter(move |stroke| stroke.is_drawable() && stroke.screen == screen)
     }
 }
+
+// Effacement automatique (fondu) : un fichier à part, qui voit les champs privés des traits.
+#[path = "annotation_fade.rs"]
+pub mod fade;
 
 #[cfg(test)]
 #[path = "annotation_tests.rs"]

@@ -3,6 +3,8 @@
 // le fond n'est pas tout à fait transparent (alpha 1, invisible) : une fenêtre en couches laisse
 // passer la souris sur ses pixels totalement transparents, et la fenêtre doit la prendre.
 
+use std::time::Instant;
+
 use windows::Win32::Graphics::Direct2D::Common::D2D1_COLOR_F;
 use windows::Win32::Graphics::Direct2D::{
     D2D1_CAP_STYLE_ROUND, D2D1_DASH_STYLE_SOLID, D2D1_LINE_JOIN_ROUND,
@@ -80,21 +82,23 @@ impl AnnotationCanvas {
         self.surface.height()
     }
 
-    /// Efface la surface puis dessine les traits de cet écran : tous les liserés d'abord, puis les
-    /// traits par-dessus, pour qu'un trait ne recouvre pas le liseré d'un autre (chacun selon sa forme).
+    /// Efface la surface puis dessine les traits de cet écran à l'instant `now` : tous les liserés
+    /// d'abord, puis les traits par-dessus, pour qu'un trait ne recouvre pas le liseré d'un autre
+    /// (chacun selon sa forme, et avec l'opacité de son fondu éventuel).
     pub fn draw(
         &self,
         annotations: &Annotations,
         look: &StrokeLook,
         is_catching_mouse: bool,
+        now: Instant,
     ) -> Result<()> {
         let geometries = annotations
-            .drawable_on(self.area)
-            .map(|stroke| {
+            .visible_on(self.area, now)
+            .map(|(stroke, opacity)| {
                 let pen = stroke.pen();
                 let geometry =
                     stroke_geometry(&self.factory, stroke, self.area, look.thickness(&pen))?;
-                Ok((geometry, pen))
+                Ok((geometry, pen, opacity))
             })
             .collect::<Result<Vec<_>>>()?;
         let background = if is_catching_mouse {
@@ -107,23 +111,35 @@ impl AnnotationCanvas {
             self.target.BeginDraw();
             self.target.Clear(Some(background));
         }
-        for (geometry, pen) in &geometries {
+        for (geometry, pen, opacity) in &geometries {
             let outline_width = look.thickness(pen) + 2.0 * look.outline_width;
-            self.stroke(geometry, &self.brushes.outline, outline_width);
+            self.stroke(geometry, &self.brushes.outline, outline_width, *opacity);
         }
-        for (geometry, pen) in &geometries {
+        for (geometry, pen, opacity) in &geometries {
             // Un seul pinceau : sa couleur est posée juste avant chaque trait, selon son crayon.
             // SAFETY : le pinceau est valide ; la couleur vit jusqu'au retour de l'appel.
             unsafe { self.brushes.stroke.SetColor(&to_d2d_color(pen.color)) };
-            self.stroke(geometry, &self.brushes.stroke, look.thickness(pen));
+            self.stroke(
+                geometry,
+                &self.brushes.stroke,
+                look.thickness(pen),
+                *opacity,
+            );
         }
         // SAFETY : le dessin commencé par `BeginDraw` ci-dessus se termine ici.
         unsafe { self.target.EndDraw(None, None) }
     }
 
-    fn stroke(&self, geometry: &ID2D1Geometry, brush: &ID2D1SolidColorBrush, width: f32) {
+    fn stroke(
+        &self,
+        geometry: &ID2D1Geometry,
+        brush: &ID2D1SolidColorBrush,
+        width: f32,
+        opacity: f32,
+    ) {
         // SAFETY : la cible, la géométrie et le pinceau sont valides pendant le dessin ouvert.
         unsafe {
+            brush.SetOpacity(opacity);
             self.target
                 .DrawGeometry(geometry, brush, width, &self.style)
         };

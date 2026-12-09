@@ -92,6 +92,10 @@ const SETTING_WRITERS: Record<SettingId, SettingWriter> = {
     ...a,
     annotations: { ...a.annotations, shape: String(v) as AnnotationShape },
   }),
+  annotations_clear_after: (a, v) => ({
+    ...a,
+    annotations: { ...a.annotations, clear_after_secs: Number(v) },
+  }),
   camera_shadow: (a, v) => ({
     ...a,
     camera: { ...a.camera, shadow: Number(v) === 1 },

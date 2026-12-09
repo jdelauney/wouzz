@@ -4,6 +4,7 @@ import {
   fireEvent,
   render,
   screen,
+  within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CATEGORIES } from "@/features/settings/ui/categories";
@@ -67,7 +68,12 @@ const TUTORIAL_APPEARANCE: api.Appearance = {
   keys: { position: "bottom_center", text_size: 26, duration_ms: 2000 },
   spotlight: { radius: 160, darkness: 60 },
   zoom: { start_tenths: 20 },
-  annotations: { color: "rouge", thickness: 4, shape: "free" },
+  annotations: {
+    color: "rouge",
+    thickness: 4,
+    shape: "free",
+    clear_after_secs: 0,
+  },
   camera: { shape: "round", shadow: false },
 };
 
@@ -323,7 +329,8 @@ describe("Settings", () => {
         "Rectangle arrondi",
         "Cercle ou ellipse",
       ]);
-      const checked = screen
+      const shapes = within(screen.getByRole("radiogroup", { name: "Forme" }));
+      const checked = shapes
         .getAllByRole("radio", { checked: true })
         .map((r) => r.querySelector("span")?.textContent);
       expect(checked).toEqual(["Rectangle"]);
@@ -344,6 +351,53 @@ describe("Settings", () => {
         "arrow",
       );
       expect(api.commitAppearance).toHaveBeenCalledTimes(1);
+    });
+
+    it("« Effacer après » propose Jamais puis 2 à 10 s, et montre le choix actif", async () => {
+      await showSettings(false, {
+        ...TUTORIAL_APPEARANCE,
+        annotations: {
+          ...TUTORIAL_APPEARANCE.annotations,
+          clear_after_secs: 3,
+        },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Annotations" }));
+      const group = within(
+        await screen.findByRole("radiogroup", { name: "Effacer après" }),
+      );
+
+      const labels = group.getAllByRole("radio").map((r) => r.textContent);
+      expect(labels).toEqual([
+        "Jamais",
+        ...[2, 3, 4, 5, 6, 7, 8, 9, 10].map((s) => `${s} s`),
+      ]);
+      const checked = group.getAllByRole("radio", { checked: true });
+      expect(checked.map((r) => r.textContent)).toEqual(["3 s"]);
+    });
+
+    it("le délai choisi est appliqué puis gardé, « Jamais » le remet à 0", async () => {
+      await openAnnotations("free");
+      const group = within(
+        screen.getByRole("radiogroup", { name: "Effacer après" }),
+      );
+      expect(
+        group
+          .getAllByRole("radio", { checked: true })
+          .map((r) => r.textContent),
+      ).toEqual(["Jamais"]);
+
+      fireEvent.click(group.getByRole("radio", { name: "5 s" }));
+      expect(api.applySetting).toHaveBeenCalledWith(
+        "annotations_clear_after",
+        5,
+      );
+      expect(api.commitAppearance).toHaveBeenCalledTimes(1);
+
+      fireEvent.click(group.getByRole("radio", { name: "Jamais" }));
+      expect(api.applySetting).toHaveBeenLastCalledWith(
+        "annotations_clear_after",
+        0,
+      );
     });
   });
 

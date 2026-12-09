@@ -82,6 +82,8 @@ export type AnnotationsAppearance = {
   color: string;
   thickness: number;
   shape: AnnotationShape;
+  /** Secondes avant l'effacement d'un trait terminé : 0 = « Jamais », sinon 2 à 10. */
+  clear_after_secs: number;
 };
 
 /** La forme de la bulle caméra : trois valeurs, comme `BubbleShape` côté Rust. */
@@ -125,6 +127,7 @@ export type SettingId =
   | "annotations_color"
   | "annotations_thickness"
   | "annotations_shape"
+  | "annotations_clear_after"
   | "camera_shape"
   | "camera_shadow";
 

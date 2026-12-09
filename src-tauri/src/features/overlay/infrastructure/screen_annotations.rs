@@ -1,6 +1,8 @@
 // La fenêtre en couches d'un écran et la surface qui porte ses traits : on y règle la souris, on y
 // redessine les traits clippés sur l'écran d'origine, puis on l'affiche ou la masque.
 
+use std::time::Instant;
+
 use windows::Win32::Foundation::{POINT, SIZE};
 use windows::core::Result;
 
@@ -46,9 +48,9 @@ impl ScreenAnnotations {
     /// Règle la souris de la fenêtre, redessine les traits de l'écran et l'affiche (ou la masque s'il
     /// n'y a rien). Renvoie `true` si elle vient d'apparaître. Échec de dessin : le prochain
     /// changement réessaie.
-    pub fn sync(&mut self, annotations: &Annotations, is_holding: bool) -> bool {
+    pub fn sync(&mut self, annotations: &Annotations, is_holding: bool, now: Instant) -> bool {
         self.is_stale = false;
-        match self.redraw(annotations, is_holding) {
+        match self.redraw(annotations, is_holding, now) {
             Ok(has_appeared) => has_appeared,
             Err(error) => {
                 self.report_failure(&error);
@@ -65,10 +67,15 @@ impl ScreenAnnotations {
         }
     }
 
-    fn redraw(&mut self, annotations: &Annotations, is_holding: bool) -> Result<bool> {
+    fn redraw(
+        &mut self,
+        annotations: &Annotations,
+        is_holding: bool,
+        now: Instant,
+    ) -> Result<bool> {
         self.set_click_through(!is_holding);
         let area = self.canvas.area();
-        if !is_holding && annotations.drawable_on(area).next().is_none() {
+        if !is_holding && annotations.visible_on(area, now).next().is_none() {
             self.hide();
             return Ok(false);
         }
@@ -78,7 +85,7 @@ impl ScreenAnnotations {
         }) as f32
             / STANDARD_DPI as f32;
         self.canvas
-            .draw(annotations, &StrokeLook::scaled(scale), is_holding)?;
+            .draw(annotations, &StrokeLook::scaled(scale), is_holding, now)?;
         let position = POINT {
             x: area.left,
             y: area.top,

@@ -77,6 +77,7 @@ impl AnnotationLayer {
     pub fn update(&mut self, now: Instant) -> bool {
         self.shape_link.follow_appearance();
         self.follow_chord();
+        self.follow_fade(now);
         self.refresh_screens(now);
         if self.is_holding {
             self.follow_shape();
@@ -85,7 +86,7 @@ impl AnnotationLayer {
         if !self.screens.iter().any(ScreenAnnotations::is_stale) {
             return false;
         }
-        let appeared = self.sync_windows();
+        let appeared = self.sync_windows(now);
         if appeared && self.is_holding {
             self.class.show_pencil(self.shown_shape);
         }
@@ -98,7 +99,7 @@ impl AnnotationLayer {
             self.end_hold();
         }
         self.clear_strokes();
-        self.sync_windows();
+        self.sync_windows(Instant::now());
     }
 
     /// Remet les fenêtres au premier plan sans les activer : après le projecteur, avant l'anneau.
@@ -146,6 +147,25 @@ impl AnnotationLayer {
         self.state.set_has_strokes(false);
     }
 
+    /// Effacement automatique : retire les traits dont le fondu est fini et, tant qu'un fondu court,
+    /// redessine à chaque image (l'image du calque suit déjà : aucune minuterie en plus, et la
+    /// souris n'a pas besoin de bouger).
+    fn follow_fade(&mut self, now: Instant) {
+        if self.annotations.drop_faded(now) {
+            self.state.set_has_strokes(self.annotations.has_strokes());
+            self.mark_all_stale();
+        } else if self.annotations.is_fading(now) {
+            self.mark_all_stale();
+        }
+    }
+
+    /// Ferme le trait en cours : le délai d'effacement réglé (« Jamais » ou 2 à 10 s) court dès
+    /// maintenant. Le réglage est lu ici, une fois par trait, pas à chaque image.
+    fn end_open_stroke(&mut self) {
+        let clear_after = self.appearance.current().annotations.clear_after();
+        self.annotations.end_stroke_at(Instant::now(), clear_after);
+    }
+
     /// Une touche 1 à 6 a changé la forme (retenue par le hook clavier) : le crayon en montre le signe.
     fn follow_shape(&mut self) {
         let shape = self.state.shape();
@@ -169,7 +189,7 @@ impl AnnotationLayer {
 
     /// Relâché en plein trait : le trait s'arrête là où il est.
     fn end_hold(&mut self) {
-        self.annotations.end_stroke();
+        self.end_open_stroke();
         self.is_holding = false;
         self.was_pointer_pressed = false;
         self.state.set_holding(false);
@@ -199,7 +219,7 @@ impl AnnotationLayer {
             }
             (true, false) => {
                 let screen = self.annotations.open_screen();
-                self.annotations.end_stroke();
+                self.end_open_stroke();
                 if let Some(screen) = screen {
                     self.mark_stale(screen);
                 }
@@ -267,14 +287,14 @@ impl AnnotationLayer {
 
     /// Met à jour les fenêtres à refaire. Sans maintien ni trait, les fenêtres et leurs surfaces (de la
     /// taille de l'écran) sont libérées. Renvoie `true` si une fenêtre vient d'apparaître.
-    fn sync_windows(&mut self) -> bool {
+    fn sync_windows(&mut self, now: Instant) -> bool {
         if !self.is_holding && !self.annotations.has_strokes() {
             self.screens.clear();
             return false;
         }
         let mut appeared = false;
         for screen in self.screens.iter_mut().filter(|s| s.is_stale()) {
-            appeared |= screen.sync(&self.annotations, self.is_holding);
+            appeared |= screen.sync(&self.annotations, self.is_holding, now);
         }
         appeared
     }

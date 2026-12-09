@@ -134,6 +134,13 @@ Classes et patrons de conception : `AnnotationShape` (énumération) · `Annotat
   - Vérification : US-030 critère 1 – « Flèche » choisie dans les Réglages : le glisser dessine une flèche ; touche 4 pendant le maintien : les Réglages montrent « Rectangle » ; relance : « Rectangle » gardé
   - Tests : intégration : « valeur inconnue », « préréglage porte la forme » ; vitest : la forme choisie est mise en évidence
 
+- [x] **T72 – Effacer les annotations après un délai réglable** · US-030 (ajout du test groupé, décidé par la personne le 2026-12-09)
+  - Objectif : nouveau réglage « Effacer après » dans la rubrique « Annotations » (Jamais, ou 2 à 10 s) ; chaque trait s'efface par un fondu bref une fois ce délai passé après son tracé ; Échap efface toujours tout ; « Jamais » garde le comportement actuel ; le réglage fait partie de l'apparence, donc des préréglages
+  - Dépend de : T64
+  - Fichiers : à modifier : `src-tauri/src/features/settings/domain/tools_appearance.rs`, `src-tauri/src/features/settings/domain/setting.rs`, `src-tauri/src/features/overlay/domain/annotation.rs`, `src-tauri/src/features/overlay/infrastructure/annotation_layer.rs`, `src/features/settings/ui/sections/annotations-section.tsx` · à créer : `src-tauri/src/features/overlay/domain/annotation_fade.rs`, `src-tauri/tests/annotation_fade.rs`
+  - Vérification : délai 3 s : un trait disparaît en fondu 3 s après son tracé, un trait plus récent reste ; « Jamais » : les traits restent jusqu'à Échap ; relance : délai gardé
+  - Tests : intégration : « trait effacé après le délai », « Jamais garde les traits », « valeur hors bornes ramenée »
+
 ## Choix faits par Pulse
 
 - T63 · signe de la forme porté par un curseur dédié (un par forme) · Autre possibilité : un signe dessiné dans le calque · Raison : il suit le curseur sans retard.
