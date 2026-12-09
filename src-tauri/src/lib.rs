@@ -215,17 +215,16 @@ fn manage_recording(app: &tauri::App, notifier: &Arc<dyn Notifier>, bubble: Bubb
 fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     warn_if_lifted();
     // Les réglages d'abord : le préréglage actif (« Tutoriel » si le fichier manque ou est abîmé)
-    // décide des effets montrés dès le lancement ; pendant l'accueil ils restent éteints.
+    // donne les interrupteurs de chaque effet. L'effet général démarre toujours coupé (voir plus bas).
     let settings = SettingsService::load_from_app_data();
     // Les préréglages du créateur : à part des réglages, une entrée abîmée est écartée seule. Le préréglage
     // actif qui n'existe plus redonne « Tutoriel » ; ses interrupteurs sont posés dès le lancement
     // (la bulle caméra, le son du PC et les sous-titres gardent leur règle de lancement).
     let presets = PresetService::load_from_app_data();
     let active = presets.settle_active(&settings);
-    let effects = EffectsState::at_launch(
-        settings.effects_at_launch(&active),
-        &settings.builtin_preset(),
-    );
+    // Les effets démarrent toujours coupés, accueil terminé ou non : le créateur les allume lui-même
+    // (icône, panneau, raccourci). Ce choix n'est pas gardé dans `settings.json`.
+    let effects = EffectsState::at_launch(false, &settings.builtin_preset());
     LiveSettings::apply_effect_switches(&effects, &active.effects);
     let damaged_settings = settings.take_damage_to_report();
     app.manage(settings);

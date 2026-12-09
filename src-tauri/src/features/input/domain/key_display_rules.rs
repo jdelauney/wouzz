@@ -6,6 +6,7 @@
 // un journal par un `{:?}` ou un `dbg!` (règle de sécurité du projet).
 
 use super::field_state::FieldState;
+use super::shortcut::Shortcut;
 
 /// Touches enfoncées au moment de l'appui, telles que le hook les lit (gauche et droite séparées :
 /// c'est ainsi qu'on reconnaît AltGr).
@@ -203,6 +204,23 @@ impl KeyDisplayRules {
     }
 }
 
+/// « Cette combinaison est un raccourci de Wouzz » : elle égale, modificateurs et touche compris, le
+/// raccourci d'une action (`assigned`, lu par le hook). Pur calcul.
+pub fn is_wouzz_shortcut(
+    modifiers: Modifiers,
+    virtual_key: u32,
+    assigned: impl IntoIterator<Item = Shortcut>,
+) -> bool {
+    let pressed = Shortcut {
+        ctrl: modifiers.ctrl,
+        alt: modifiers.alt,
+        shift: modifiers.shift,
+        win: modifiers.win,
+        key: virtual_key,
+    };
+    assigned.into_iter().any(|shortcut| shortcut == pressed)
+}
+
 fn classify(press: &KeyPress) -> KeyKind {
     let key = press.virtual_key;
     if is_modifier(key) {
@@ -256,4 +274,27 @@ fn special_name(key: u32) -> Option<String> {
         _ => return None,
     };
     Some(name.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::features::input::domain::shortcut::ShortcutAction;
+
+    #[test]
+    fn a_wouzz_shortcut_is_matched_with_its_exact_modifiers() {
+        let annotate = ShortcutAction::Annotate.origin();
+        let pressed = Modifiers {
+            ctrl: true,
+            shift: true,
+            ..Default::default()
+        };
+        assert!(is_wouzz_shortcut(pressed, annotate.key, [annotate]));
+        // Ctrl + Maj + Alt, ou Ctrl seul : ce n'est pas le raccourci.
+        let with_alt = Modifiers {
+            alt: true,
+            ..pressed
+        };
+        assert!(!is_wouzz_shortcut(with_alt, annotate.key, [annotate]));
+    }
 }

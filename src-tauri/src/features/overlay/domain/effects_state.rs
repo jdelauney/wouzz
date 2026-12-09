@@ -213,4 +213,15 @@ mod tests {
         state.set_active(true);
         assert!(state.shows(Effect::Spotlight));
     }
+
+    /// Au lancement, l'effet général est coupé : rien ne s'affiche, mais les interrupteurs suivent le préréglage.
+    #[test]
+    fn launch_with_effects_off_shows_nothing_and_keeps_the_preset_switches() {
+        let state = EffectsState::at_launch(false, &Preset::tutorial());
+        assert!(!state.is_active());
+        assert!(ALL_EFFECTS.iter().all(|effect| !state.shows(*effect)));
+        assert!(state.is_switch_on(Effect::Ring));
+        assert!(state.is_switch_on(Effect::KeyDisplay));
+        assert!(!state.is_switch_on(Effect::Spotlight));
+    }
 }

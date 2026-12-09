@@ -30,15 +30,16 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use windows::core::Result;
 
 use super::hook_thread::{run_message_loop, thread_id_with_queue};
+use super::hotkey_table::IN_FORCE;
 use super::keyboard_layout::{layout_character, read_held_modifiers, typed_character};
 use crate::features::input::KeyEvent;
 use crate::features::input::domain::field_state::{FieldState, FocusProbe, SharedFieldState};
 use crate::features::input::domain::key_display_rules::{
-    KeyDecision, KeyDisplayRules, KeyPress, Modifiers, TypingEdit, TypingPress,
+    KeyDecision, KeyDisplayRules, KeyPress, Modifiers, TypingEdit, TypingPress, is_wouzz_shortcut,
 };
-use crate::features::input::domain::shortcut::Shortcut;
+use crate::features::input::domain::shortcut::{HeldShortcut, Shortcut};
 use crate::features::input::domain::typing_option::TypingOption;
-use crate::features::overlay::AnnotationsState;
+use crate::features::overlay::{AnnotationsState, domain::shape_keys::shape_key_code};
 
 /// Canal vers le calque. Le hook n'a pas de contexte à lui : le canal est donc global au processus.
 static KEY_SENDER: OnceLock<Sender<KeyEvent>> = OnceLock::new();
@@ -143,7 +144,8 @@ unsafe extern "system" fn hook_procedure(code: i32, wparam: WPARAM, lparam: LPAR
         // SAFETY : pour WH_KEYBOARD_LL et HC_ACTION, `lparam` pointe sur une `KBDLLHOOKSTRUCT`
         // valide pendant cet appel.
         let info = unsafe { &*(lparam.0 as *const KBDLLHOOKSTRUCT) };
-        if is_kept_for_shape(info.vkCode, message) {
+        let shape_key = shape_key_code(info.vkCode, info.scanCode, info.flags.0);
+        if is_kept_for_shape(shape_key, message) {
             return LRESULT(1);
         }
         if is_key_down(message) {
@@ -237,8 +239,11 @@ fn publish_if_shown(virtual_key: u32, scan_code: u32) {
         character: layout_character(virtual_key),
         field,
     };
+    // Un raccourci de Wouzz agit sans s'afficher : il ne sort jamais dans le bandeau.
+    let assigned = IN_FORCE.iter().map(HeldShortcut::get);
     if let KeyDecision::Show(text) = KeyDisplayRules::decide(&press)
         && !is_consumed_by_typing
+        && !is_wouzz_shortcut(modifiers, virtual_key, assigned)
     {
         let _ = sender.send(KeyEvent::Shortcut {
             text,

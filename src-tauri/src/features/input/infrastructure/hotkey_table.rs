@@ -1,7 +1,7 @@
 // La table des raccourcis posée dans Windows : ce que le fil des raccourcis sait de la table en vigueur, les
 // commandes qu'il reçoit des autres fils, et la pose de chaque raccourci (`RegisterHotKey`) sous son identifiant.
 
-use std::sync::mpsc::Sender;
+use std::sync::{LazyLock, mpsc::Sender};
 
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     HOT_KEY_MODIFIERS, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, MOD_SHIFT, MOD_WIN, RegisterHotKey,
@@ -9,7 +9,7 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
 };
 use windows::Win32::UI::WindowsAndMessaging::{KillTimer, SetTimer};
 
-use crate::features::input::domain::shortcut::{ShortcutAction, ShortcutMap};
+use crate::features::input::domain::shortcut::{HeldShortcut, ShortcutAction, ShortcutMap};
 
 /// Une capture jamais close (page perdue) ne laisse pas Wouzz sans raccourci : reprise d'office.
 const CAPTURE_LIMIT_MS: u32 = 120_000;
@@ -35,6 +35,7 @@ pub(super) struct Table {
 
 impl Table {
     pub(super) fn new(current: ShortcutMap, posed: Vec<ShortcutAction>) -> Self {
+        publish_in_force(&current);
         Self {
             current,
             is_suspended: false,
@@ -69,6 +70,7 @@ impl Table {
         self.posed = posed_of(&outcome);
         let Some(action) = refused_by(&self.current, &next, &was_posed, &failed_of(&outcome))
         else {
+            publish_in_force(&next);
             self.current = next;
             return Ok(self.posed.clone());
         };
@@ -109,6 +111,20 @@ impl Table {
             self.timer = 0;
         }
     }
+}
+
+/// Raccourcis en vigueur (posés par le fil des raccourcis), lus sans verrou par le crochet clavier.
+pub(super) static IN_FORCE: LazyLock<Vec<HeldShortcut>> = LazyLock::new(|| {
+    ShortcutAction::ALL
+        .map(|action| HeldShortcut::new(action.origin()))
+        .to_vec()
+});
+
+fn publish_in_force(table: &ShortcutMap) {
+    IN_FORCE
+        .iter()
+        .zip(ShortcutAction::ALL)
+        .for_each(|(slot, action)| slot.set(table.get(action)));
 }
 
 /// L'identifiant Win32 d'une action : son rang dans `ShortcutAction::ALL`, à partir de 1.
