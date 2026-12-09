@@ -5,6 +5,7 @@
 use std::sync::atomic::{
     AtomicBool, AtomicI32, AtomicU8, AtomicU16, AtomicU32, AtomicU64, Ordering,
 };
+use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use domain::live_zoom::{DEFAULT_LEVEL, snap_level};
@@ -59,6 +60,9 @@ pub struct LiveZoomState {
     /// Ce que le fil du grossissement affiche à cet instant (`None` : écran normal), pour que
     /// l'enregistrement montre la même zone. Un petit verrou, tenu le temps d'une copie.
     shown: Arc<Mutex<Option<ZoomView>>>,
+    /// Ceux qui suivent la vue affichée (la bulle caméra, qui se réduit pendant le zoom) : chacun reçoit
+    /// la vue à chaque changement, sans que le fil du grossissement attende rien.
+    viewers: Arc<Mutex<Vec<Sender<Option<ZoomView>>>>>,
     /// Les Réglages, d'où vient le grossissement de départ (rubrique Zoom). Absent dans les tests.
     settings: Option<AppearanceState>,
     /// Version des Réglages dont le grossissement de départ a déjà été repris (aucune au départ).
@@ -81,6 +85,7 @@ impl Default for LiveZoomState {
             target_bits: Arc::new(AtomicU32::new(DEFAULT_LEVEL.to_bits())),
             wheel_remainder: Arc::default(),
             shown: Arc::default(),
+            viewers: Arc::default(),
         }
     }
 }
@@ -149,11 +154,34 @@ impl LiveZoomState {
             .store(snap_level(level).to_bits(), Ordering::Relaxed);
     }
 
-    /// Publié par le fil du grossissement à chaque image affichée ; `None` quand l'écran est normal.
+    /// Publié par le fil du grossissement à chaque image affichée ; `None` quand l'écran est normal. Les
+    /// observateurs ne sont prévenus que si la vue a changé (au repos, rien n'est envoyé).
     pub fn publish_shown(&self, view: Option<ZoomView>) {
         let is_magnified = view.is_some_and(|shown| shown.frame.level > 1.0);
         self.is_magnified.store(is_magnified, Ordering::Relaxed);
-        *self.shown.lock().unwrap_or_else(PoisonError::into_inner) = view;
+        {
+            let mut shown = self.shown.lock().unwrap_or_else(PoisonError::into_inner);
+            if *shown == view {
+                return;
+            }
+            *shown = view;
+        }
+        // Un observateur disparu (récepteur lâché) est retiré ; l'envoi ne bloque jamais.
+        self.viewers
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .retain(|viewer| viewer.send(view).is_ok());
+    }
+
+    /// S'abonne aux changements de la vue affichée : le récepteur reçoit chaque nouvelle vue (`None` à
+    /// la sortie du zoom). À lire sur un fil à soi, jamais sur le fil principal.
+    pub fn watch(&self) -> Receiver<Option<ZoomView>> {
+        let (sender, receiver) = mpsc::channel();
+        self.viewers
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push(sender);
+        receiver
     }
 
     /// Ce que le zoom montre à cet instant, lu par l'enregistrement à chaque image capturée.
@@ -380,6 +408,27 @@ mod tests {
             2.5,
             "couleur changée, départ inchangé : la molette garde la main"
         );
+    }
+
+    #[test]
+    fn a_watcher_hears_each_change_of_the_view_once() {
+        let state = LiveZoomState::default();
+        let watcher = state.watch();
+        state.publish_shown(None);
+        state.publish_shown(Some(view_at(2.0)));
+        state.publish_shown(Some(view_at(2.0)));
+        state.publish_shown(None);
+        assert_eq!(watcher.try_recv(), Ok(Some(view_at(2.0))));
+        assert_eq!(watcher.try_recv(), Ok(None));
+        assert!(watcher.try_recv().is_err());
+    }
+
+    #[test]
+    fn a_dropped_watcher_is_forgotten() {
+        let state = LiveZoomState::default();
+        drop(state.watch());
+        state.publish_shown(Some(view_at(2.0)));
+        assert!(state.viewers.lock().unwrap().is_empty());
     }
 
     #[test]

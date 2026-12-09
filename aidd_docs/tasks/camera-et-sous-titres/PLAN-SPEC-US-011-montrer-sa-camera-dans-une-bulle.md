@@ -159,6 +159,13 @@ Classes et patrons de conception : `BubblePlacement` (domaine, valeurs pures) ·
   - Vérification : depuis l'installeur, la bulle s'ouvre et montre la webcam, sans demande d'accès à l'écran ; NVIDIA Broadcast choisi dans Réglages > Bulle caméra : son image ; caméra choisie occupée : caméra par défaut et notification
   - Tests : vitest : repli sur la caméra par défaut ; unitaire : seule la demande de caméra est acceptée
 
+- [x] **T77 – Garder la bulle à sa taille et à sa place pendant le zoom en direct** · US-011 (ajout du test groupé, décidé par la personne le 2026-12-09)
+  - Objectif : la loupe plein écran de Windows grossit tout, bulle comprise. Pendant le zoom, Wouzz réduit la fenêtre de la bulle du facteur du zoom et la place pour qu'une fois grossie elle retombe à sa taille et à sa place normales ; il suit chaque changement du zoom (niveau, déplacement) ; à la sortie du zoom, la bulle reprend sa vraie taille et sa place. La place et la taille gardées dans les réglages ne changent jamais. Compromis accepté : image un peu plus floue pendant le zoom
+  - Dépend de : T73
+  - Fichiers : à modifier : `src-tauri/src/features/zoom/domain/live_zoom.rs`, `src-tauri/src/features/zoom/mod.rs`, `src-tauri/src/features/camera/infrastructure/bubble_frame.rs`, `src-tauri/src/features/camera/mod.rs` · à créer : règle pure de compensation
+  - Vérification : bulle en bas à droite, zoom ×2 qui suit la souris : la bulle reste en bas à droite, à sa taille ; sortie du zoom : rien ne bouge
+  - Tests : unitaire : « vue zoomée → rectangle compensé de la bulle » ; « zoom ×1 : rectangle inchangé »
+
 ## Choix faits par Pulse
 
 - T34 · autorisation WebView2 acceptée d'office par `--use-fake-ui-for-media-stream`, dans un dossier de données WebView2 réservé à la bulle · Autre possibilité : répondre à la demande de WebView2 par la bibliothèque `webview2-com` (une dépendance de plus) · Raison : aucune bibliothèque ; l'accès reste contrôlé par Windows.

@@ -26,8 +26,10 @@ use crate::features::camera::infrastructure::bubble_frame::{
     BubbleFrame, screen_area_of, work_area_of,
 };
 use crate::features::camera::infrastructure::bubble_look::{BubbleLook, current_look};
+use crate::features::camera::infrastructure::bubble_save::save_if_moved;
 use crate::features::camera::infrastructure::debouncer::Debouncer;
 use crate::features::settings::SettingsService;
+use crate::features::zoom::domain::visible_area::ZoomView;
 use tauri::{AppHandle, Emitter, Manager, Monitor, WebviewWindow, WindowEvent};
 
 pub const CAMERA_BUBBLE_LABEL: &str = "camera-bubble";
@@ -87,7 +89,7 @@ impl BubbleWindow {
     /// à droite de l'écran du curseur), puis la montre. À appeler hors du fil principal (créer une
     /// WebView2 y bloque).
     pub fn open(&self) -> Result<(), String> {
-        self.frame.forget_fullscreen();
+        self.frame.forget_window();
         let look = current_look(&self.app);
         let (shape, margin) = (look.shape, look.shadow_margin);
         let place = self
@@ -121,6 +123,10 @@ impl BubbleWindow {
         let spot = self.spot.clone();
         window.on_window_event(move |event| match event {
             WindowEvent::Moved(position) => {
+                // Réduite par le zoom en direct : ce déplacement est le nôtre, pas un glisser.
+                if frame.is_zoom_engaged() {
+                    return;
+                }
                 let margin = frame.margin();
                 spot.move_to(position.x + margin, position.y + margin);
                 saver.touch();
@@ -190,6 +196,13 @@ impl BubbleWindow {
         Ok(())
     }
 
+    /// Le zoom en direct a changé (ou s'est arrêté) : la fenêtre est réduite et déplacée pour que la loupe la
+    /// ramène à sa taille et sa place normales ; la capture est prévenue. À appeler hors du fil principal.
+    pub fn follow_zoom(&self, view: Option<ZoomView>) {
+        self.spot.set_zoom(view);
+        self.frame.follow_zoom(view);
+    }
+
     /// La forme ou la caméra a changé dans les Réglages : la fenêtre prend aussitôt sa nouvelle taille et
     /// sa découpe, autour du même centre et ramenée dans l'écran, et la page est prévenue (elle redessine
     /// ses coins et rouvre la caméra voulue). Sans bulle ouverte, ne fait rien : la bulle lira les
@@ -203,9 +216,12 @@ impl BubbleWindow {
         if self.frame.is_fullscreen() {
             return self.emit_look();
         }
-        if let (Some(place), Ok(size)) = (self.frame.read_place(&window), window.outer_size()) {
+        if let (Some(place), Some(rect)) = (
+            self.frame.read_place(&window),
+            self.frame.window_rect(&window),
+        ) {
             let next = self.frame.fitted(
-                reshaped(place, self.frame.bubble_width(size.width), look.shape),
+                reshaped(place, self.frame.bubble_width(rect.width), look.shape),
                 look.shape,
                 look.shadow_margin,
             );
@@ -241,7 +257,7 @@ impl BubbleWindow {
         if let Some(window) = self.app.get_webview_window(CAMERA_BUBBLE_LABEL) {
             let _ = window.destroy();
         }
-        self.frame.forget_fullscreen();
+        self.frame.forget_window();
     }
 
     /// La place gardée si son centre tombe sur un écran branché, sinon la place par défaut.
@@ -271,28 +287,5 @@ impl BubbleWindow {
         under_cursor
             .or_else(|| self.app.primary_monitor().ok().flatten())
             .ok_or_else(|| "aucun écran trouvé pour la bulle caméra".to_string())
-    }
-}
-
-/// Écrit la place dans les réglages si la bulle a bougé depuis la dernière fois. Sans fenêtre
-/// (déjà fermée) ou en plein écran (jamais gardé), ne fait rien.
-fn save_if_moved(app: &AppHandle, frame: &BubbleFrame, last_saved: &Mutex<Option<BubblePlace>>) {
-    let Some(place) = app
-        .get_webview_window(CAMERA_BUBBLE_LABEL)
-        .and_then(|window| frame.read_place(&window))
-        .and_then(|place| frame.place_to_keep(place))
-    else {
-        return;
-    };
-    let mut last_saved = last_saved.lock().unwrap_or_else(PoisonError::into_inner);
-    if *last_saved == Some(place) {
-        return;
-    }
-    let Some(settings) = app.try_state::<SettingsService>() else {
-        return;
-    };
-    match settings.save_camera_bubble(place) {
-        Ok(()) => *last_saved = Some(place),
-        Err(error) => eprintln!("place de la bulle caméra non gardée : {error}"),
     }
 }

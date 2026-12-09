@@ -23,8 +23,9 @@ pub enum WheelDirection {
 }
 
 /// Les commandes de l'app restent ouvertes à toutes les fenêtres (voir `lib.rs`) : celle-ci
-/// vérifie donc elle-même qu'elle vient de la bulle.
-#[tauri::command]
+/// vérifie donc elle-même qu'elle vient de la bulle. Sur un fil à part (`async`) : redimensionner pose la
+/// fenêtre, ce qui peut attendre le zoom en direct, lequel attend à son tour le fil principal.
+#[tauri::command(async)]
 pub fn resize_camera_bubble(
     window: tauri::WebviewWindow,
     camera: State<CameraBubble>,

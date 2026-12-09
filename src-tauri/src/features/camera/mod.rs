@@ -7,9 +7,12 @@
 // la webcam, sans toucher à l'interrupteur). La bulle est montrée quand les deux sont actifs.
 
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::mpsc::Receiver;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::thread;
 
 use crate::features::overlay::{Effect, EffectsState};
+use crate::features::zoom::domain::visible_area::ZoomView;
 use domain::bubble_corner::BubbleCorner;
 use domain::bubble_rules::{accepts_bubble_shortcut, is_bubble_shown};
 use domain::camera_problem::CameraProblem;
@@ -26,6 +29,7 @@ pub mod domain {
     pub mod bubble_rules;
     pub mod bubble_shape;
     pub mod bubble_trace;
+    pub mod bubble_zoom;
     pub mod camera_problem;
 }
 
@@ -35,7 +39,10 @@ pub mod infrastructure {
     pub mod bubble_frame;
     pub mod bubble_look;
     pub mod bubble_region;
+    mod bubble_save;
+    mod bubble_shortcuts;
     pub mod bubble_window;
+    mod bubble_zoom;
     pub mod camera_list;
     mod camera_permission;
     pub mod camera_warning_window;
@@ -207,6 +214,26 @@ impl CameraBubble {
             return Ok(());
         }
         self.window.fullscreen()
+    }
+
+    /// Fait suivre le zoom en direct à la bulle, sur un fil à part (poser la fenêtre attend le fil principal,
+    /// que le fil du zoom ne doit pas attendre) : à chaque nouvelle vue, la fenêtre est réduite et déplacée pour
+    /// garder à l'écran sa taille et sa place normales. Seule la dernière vue reçue compte.
+    pub fn follow_zoom(&self, views: Receiver<Option<ZoomView>>) {
+        let window = self.window.clone();
+        let spawned = thread::Builder::new()
+            .name("bubble-zoom".to_string())
+            .spawn(move || {
+                while let Ok(mut view) = views.recv() {
+                    while let Ok(newer) = views.try_recv() {
+                        view = newer;
+                    }
+                    window.follow_zoom(view);
+                }
+            });
+        if let Err(reason) = spawned {
+            eprintln!("bulle caméra : le suivi du zoom n'a pas démarré : {reason}");
+        }
     }
 
     /// Un cran de molette sur la bulle. Sans bulle active, ne fait rien.

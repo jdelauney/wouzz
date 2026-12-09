@@ -257,11 +257,14 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     app.manage(warning.clone());
     // Éteinte à chaque lancement : le menu de l'icône (créé plus bas) l'allume.
     let effects = app.state::<EffectsState>().inner().clone();
-    app.manage(CameraBubble::new(
+    let camera = CameraBubble::new(
         BubbleWindow::new(app.handle().clone(), bubble.spot),
         effects,
         warning,
-    ));
+    );
+    // Pendant le zoom en direct, la bulle se réduit pour garder à l'écran sa taille et sa place normales.
+    camera.follow_zoom(app.state::<LiveZoomState>().watch());
+    app.manage(camera);
     start_menu_protection(app);
     let hotkey = start_hotkey(app, notifier.as_ref());
     // L'accueil (premier lancement) montre l'icône à « Terminer » ; sinon elle est là tout de suite.
