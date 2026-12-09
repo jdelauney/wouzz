@@ -286,6 +286,49 @@ fn a_swap_of_shortcuts_between_two_actions_survives_a_relaunch() {
     assert_eq!(table.get(ShortcutAction::Zoom).label(), "Ctrl + Maj + R");
 }
 
+// T74 – « Bulle caméra » : dernière de la liste, Ctrl + Maj + C d'origine, conflit refusé en la nommant
+#[test]
+fn the_camera_bubble_action_is_last_on_ctrl_shift_c_and_protected_by_the_conflict_rule() {
+    assert_eq!(
+        ShortcutAction::ALL.last(),
+        Some(&ShortcutAction::BubbleToggle)
+    );
+    assert_eq!(ShortcutAction::BubbleToggle.title(), "Bulle caméra");
+    assert_eq!(
+        ShortcutAction::BubbleToggle.origin().label(),
+        "Ctrl + Maj + C"
+    );
+    // Aucune autre action n'a Ctrl + Maj + C d'origine.
+    for other in ShortcutAction::ALL {
+        assert!(
+            other == ShortcutAction::BubbleToggle
+                || other.origin() != ShortcutAction::BubbleToggle.origin()
+        );
+    }
+    assert_eq!(
+        ShortcutMap::default().with(ShortcutAction::Zoom, ShortcutAction::BubbleToggle.origin()),
+        Err(ShortcutError::TakenBy(ShortcutAction::BubbleToggle))
+    );
+}
+
+// T74 – un fichier d'avant l'action reçoit le raccourci d'origine, et garde les autres choix
+#[test]
+fn an_old_file_without_the_camera_bubble_action_gives_it_the_origin() {
+    let folder = TempFolder::new();
+    folder.write_raw(&settings_with(
+        r#"{"zoom": {"ctrl": true, "alt": true, "key": 90}}"#,
+    ));
+    let table = folder.service().shortcuts();
+    assert_eq!(
+        table.get(ShortcutAction::BubbleToggle),
+        ShortcutAction::BubbleToggle.origin()
+    );
+    assert_eq!(
+        table.get(ShortcutAction::Zoom),
+        press(true, true, false, false, KEY_Z)
+    );
+}
+
 // US-018 – un fichier d'avant les raccourcis : les raccourcis d'origine
 #[test]
 fn a_file_without_shortcuts_gives_the_origins() {

@@ -21,12 +21,14 @@ pub enum ShortcutAction {
     BubbleBottomRight,
     /// La webcam sur tout l'écran de la bulle (US-032) : en dernier, pour ne pas changer les identifiants des autres.
     BubbleFullscreen,
+    /// Allumer ou éteindre la bulle caméra, comme son interrupteur du panneau (US-032) : en dernier aussi.
+    BubbleToggle,
 }
 
 impl ShortcutAction {
     /// Toutes les actions, dans l'ordre de la liste des Réglages. Le rang donne l'identifiant Win32 : une
     /// action de plus va à la fin, pour ne pas changer les identifiants des autres.
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 10] = [
         Self::Record,
         Self::Spotlight,
         Self::Zoom,
@@ -36,6 +38,7 @@ impl ShortcutAction {
         Self::BubbleBottomLeft,
         Self::BubbleBottomRight,
         Self::BubbleFullscreen,
+        Self::BubbleToggle,
     ];
 
     /// Le nom de l'action dans les Réglages.
@@ -50,6 +53,7 @@ impl ShortcutAction {
             Self::BubbleBottomLeft => "Bulle caméra en bas à gauche",
             Self::BubbleBottomRight => "Bulle caméra en bas à droite",
             Self::BubbleFullscreen => "Bulle caméra en plein écran",
+            Self::BubbleToggle => "Bulle caméra",
         }
     }
 
@@ -66,6 +70,7 @@ impl ShortcutAction {
             Self::BubbleBottomLeft => 0x33,  // 3
             Self::BubbleBottomRight => 0x34, // 4
             Self::BubbleFullscreen => 0x30,  // 0
+            Self::BubbleToggle => 0x43,      // C
         };
         Shortcut {
             ctrl: true,

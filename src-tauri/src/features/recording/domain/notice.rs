@@ -124,6 +124,9 @@ fn taken_consequence(action: ShortcutAction) -> &'static str {
         ShortcutAction::BubbleFullscreen => {
             "Vous ne pourrez pas mettre la webcam en plein écran au clavier."
         }
+        ShortcutAction::BubbleToggle => {
+            "Vous ne pourrez pas allumer ou éteindre la bulle caméra au clavier."
+        }
         ShortcutAction::BubbleTopLeft
         | ShortcutAction::BubbleTopRight
         | ShortcutAction::BubbleBottomLeft

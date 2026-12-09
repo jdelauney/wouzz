@@ -127,6 +127,13 @@ Classes et patrons de conception : `BubbleCorner` (énumération) · `BubblePlac
   - Vérification : US-032 critère 2 – enregistrement, Ctrl + Maj + 0 : la webcam couvre l'écran, la vidéo ne montre qu'elle ; Ctrl + Maj + 4 : bulle en bas à droite, à sa taille ; Wouzz relancé après un plein écran : bulle à sa place
   - Tests : intégration : « plein écran : 0 sans effet », « plein écran jamais gardé », « retour à la taille d'avant »
 
+- [x] **T74 – Allumer ou éteindre la bulle caméra par Ctrl + Maj + C** · US-032 (ajout du test groupé, décidé par la personne le 2026-12-09)
+  - Objectif : nouvelle action « Bulle caméra » (allumer ou éteindre), Ctrl + Maj + C par défaut, comme l'interrupteur du panneau ; réglable dans Réglages > Raccourcis, ajoutée à la fin de la liste des actions ; sans effet si les effets sont coupés
+  - Dépend de : T68
+  - Fichiers : à modifier : `src-tauri/src/features/input/domain/shortcut_action.rs`, `src-tauri/src/startup.rs`, `src-tauri/src/features/camera/mod.rs`, `src-tauri/tests/shortcuts.rs`
+  - Vérification : Ctrl + Maj + C allume la bulle, la rappuyer l'éteint ; le panneau suit ; le raccourci se change dans Réglages > Raccourcis
+  - Tests : intégration : « Bulle caméra » dans la liste, conflit refusé
+
 ## Choix faits par Pulse
 
 - T67 · coins calculés dans la zone de travail (hors barre des tâches) · Autre possibilité : l'écran entier · Raison : la bulle ne passe jamais sous la barre des tâches.

@@ -92,9 +92,9 @@ fn fullscreen_shortcut_starts_on_ctrl_shift_0_and_is_protected_by_the_conflict_r
         taken,
         Err(ShortcutError::TakenBy(ShortcutAction::BubbleFullscreen))
     );
-    // Une action de plus à la fin : les identifiants Win32 des autres ne bougent pas.
-    assert_eq!(
-        ShortcutAction::ALL.last(),
-        Some(&ShortcutAction::BubbleFullscreen)
-    );
+    // Les actions de la bulle s'ajoutent à la fin : les identifiants Win32 des autres ne bougent pas.
+    let rank = ShortcutAction::ALL
+        .iter()
+        .position(|action| *action == ShortcutAction::BubbleFullscreen);
+    assert_eq!(rank, Some(ShortcutAction::ALL.len() - 2));
 }

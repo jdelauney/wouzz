@@ -201,6 +201,19 @@ fn run_action(app: &tauri::AppHandle, action: ShortcutAction) {
         ShortcutAction::BubbleBottomLeft => place_bubble(app, BubbleCorner::BottomLeft),
         ShortcutAction::BubbleBottomRight => place_bubble(app, BubbleCorner::BottomRight),
         ShortcutAction::BubbleFullscreen => fullscreen_bubble(app),
+        ShortcutAction::BubbleToggle => toggle_bubble(app),
+    }
+}
+
+/// Allume ou éteint la bulle caméra par le chemin de l'interrupteur du panneau. Comme les autres actions de la
+/// bulle, sans effet quand les effets sont coupés. La fenêtre s'ouvre ou se ferme sur un fil à part (voir
+/// `run_camera_action`) : le fil des raccourcis et le fil principal ne sont jamais bloqués.
+fn toggle_bubble(app: &tauri::AppHandle) {
+    let Some(effects) = app.try_state::<EffectsState>() else {
+        return;
+    };
+    if effects.is_active() {
+        crate::features::tray::toggle_camera_bubble_from_hotkey(app);
     }
 }
 

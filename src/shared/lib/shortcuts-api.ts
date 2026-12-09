@@ -13,7 +13,8 @@ export type ShortcutActionId =
   | "bubble_top_right"
   | "bubble_bottom_left"
   | "bubble_bottom_right"
-  | "bubble_fullscreen";
+  | "bubble_fullscreen"
+  | "bubble_toggle";
 
 /** Une ligne de la rubrique « Raccourcis » : l'action, son nom, son raccourci écrit en clair (« Ctrl + Maj + G »). */
 export type ShortcutRow = {

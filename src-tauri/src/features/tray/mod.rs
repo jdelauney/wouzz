@@ -290,6 +290,14 @@ pub fn resume_recording_from_bar<R: Runtime>(app: &AppHandle<R>) {
     record_later(app, RecordingOp::Resume);
 }
 
+/// Le raccourci « Bulle caméra » : le même chemin que l'interrupteur du panneau (réglage gardé, panneau et
+/// Réglages prévenus, fenêtre ouverte ou fermée sur un fil à part). Une ouverture ou fermeture en cours est ignorée.
+pub fn toggle_camera_bubble_from_hotkey<R: Runtime>(app: &AppHandle<R>) {
+    if let Some(controller) = app.try_state::<PanelController>() {
+        controller.dispatch(panel_state::PanelAction::CameraBubble);
+    }
+}
+
 /// Ctrl + Maj + R : le même chemin que l'entrée du menu (même état, mêmes entrées et infobulle
 /// remises à jour). Un appui pendant un compte à rebours ou un arrêt est ignoré. Sans effet si
 /// l'icône n'est pas encore là.
