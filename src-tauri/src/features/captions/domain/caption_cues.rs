@@ -24,6 +24,36 @@ pub fn is_speech(text: &str, no_speech_probability: f32) -> bool {
     !text.trim().is_empty() && no_speech_probability < MAX_NO_SPEECH_PROBABILITY
 }
 
+/// Un jeton de whisper (morceau de mot ou jeton spécial) et l'instant où il est dit selon le calage
+/// mot par mot (DTW), en millisecondes ; négatif quand whisper ne l'a pas daté.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TokenTiming {
+    pub text: String,
+    pub dtw_ms: i64,
+}
+
+impl TokenTiming {
+    /// Un vrai morceau de mot : ni jeton spécial (`[_BEG_]`, `<|fr|>`), ni ponctuation seule.
+    fn is_word(&self) -> bool {
+        let text = self.text.trim();
+        let is_special = text.starts_with("[_") || text.starts_with("<|");
+        !is_special && text.chars().any(char::is_alphanumeric)
+    }
+}
+
+/// Début d'une réplique : l'instant du premier mot réel daté du segment, car whisper ne date le
+/// segment lui-même que sur une grille de 1 à 2 s (écart mesuré de -3,2 à +1,4 s de la parole).
+/// Sans mot daté, le début du segment ; jamais après la fin du segment.
+pub fn speech_start_ms(segment_start_ms: i64, segment_end_ms: i64, tokens: &[TokenTiming]) -> i64 {
+    let first_word_ms = tokens
+        .iter()
+        .find(|token| token.dtw_ms >= 0 && token.is_word())
+        .map(|token| token.dtw_ms);
+    first_word_ms
+        .unwrap_or(segment_start_ms)
+        .min(segment_end_ms)
+}
+
 /// Le `.srt` d'une vidéo : même dossier, même nom, extension `.srt` (il suit la vidéo renommée).
 pub fn srt_path_of(video: &std::path::Path) -> std::path::PathBuf {
     video.with_extension("srt")

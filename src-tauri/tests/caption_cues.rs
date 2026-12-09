@@ -2,7 +2,8 @@
 // whisper : seulement le découpage (2 lignes de 42 caractères, 1 à 7 s, sans chevauchement).
 
 use wouzz_lib::features::captions::domain::caption_cues::{
-    CaptionCues, MAX_CUE_MS, MAX_LINE_CHARS, MAX_LINES, MIN_CUE_MS, Segment, format_timestamp,
+    CaptionCues, MAX_CUE_MS, MAX_LINE_CHARS, MAX_LINES, MIN_CUE_MS, Segment, TokenTiming,
+    format_timestamp, speech_start_ms,
 };
 
 fn segment(start_ms: i64, end_ms: i64, text: &str) -> Segment {
@@ -133,4 +134,50 @@ fn blank_segments_give_no_cue() {
 
     assert!(cues.is_empty());
     assert_eq!(cues.to_srt(), "");
+}
+
+fn token(text: &str, dtw_ms: i64) -> TokenTiming {
+    TokenTiming {
+        text: text.to_string(),
+        dtw_ms,
+    }
+}
+
+#[test]
+fn the_start_is_the_first_dated_word() {
+    let tokens = [token(" Bonjour", 1_450), token(" tout", 1_900)];
+    assert_eq!(speech_start_ms(0, 4_000, &tokens), 1_450);
+}
+
+#[test]
+fn special_tokens_and_lone_punctuation_are_ignored() {
+    let tokens = [
+        token("[_BEG_]", 0),
+        token("<|fr|>", 100),
+        token(" ,", 200),
+        token(" Alors", 5_100),
+    ];
+    assert_eq!(speech_start_ms(3_000, 8_000, &tokens), 5_100);
+}
+
+#[test]
+fn an_undated_word_is_skipped_then_the_segment_start_is_the_fallback() {
+    assert_eq!(
+        speech_start_ms(
+            3_000,
+            8_000,
+            &[token(" Alors", -10), token(" voici", 5_200)]
+        ),
+        5_200
+    );
+    assert_eq!(speech_start_ms(3_000, 8_000, &[token("[_BEG_]", 0)]), 3_000);
+    assert_eq!(speech_start_ms(3_000, 8_000, &[]), 3_000);
+}
+
+#[test]
+fn the_start_never_goes_past_the_segment_end() {
+    assert_eq!(
+        speech_start_ms(1_000, 2_000, &[token(" tard", 9_000)]),
+        2_000
+    );
 }

@@ -6,9 +6,14 @@ use std::path::PathBuf;
 use std::sync::atomic::Ordering;
 use std::thread;
 
-use whisper_rs::{FullParams, SamplingStrategy, WhisperContext, WhisperContextParameters};
+use whisper_rs::{
+    DtwMode, DtwModelPreset, DtwParameters, FullParams, SamplingStrategy, WhisperContext,
+    WhisperContextParameters,
+};
 
-use crate::features::captions::domain::caption_cues::{Segment, is_speech};
+use crate::features::captions::domain::caption_cues::{
+    Segment, TokenTiming, is_speech, speech_start_ms,
+};
 use crate::features::captions::{TranscribeError, Transcriber, TranscriptionControl};
 
 /// Langue de la transcription (code de whisper) : le français, seule langue de la première version.
@@ -39,9 +44,8 @@ impl Transcriber for WhisperTranscriber {
         if voice.len() < MIN_SAMPLES {
             return Ok(Vec::new());
         }
-        let context =
-            WhisperContext::new_with_params(&self.model, WhisperContextParameters::default())
-                .map_err(|error| failed("modèle illisible", &error))?;
+        let context = WhisperContext::new_with_params(&self.model, context_params())
+            .map_err(|error| failed("modèle illisible", &error))?;
         let mut state = context
             .create_state()
             .map_err(|error| failed("état de whisper", &error))?;
@@ -70,6 +74,19 @@ fn settle_full<E>(
     full.map_err(|error| on_error(&error))
 }
 
+/// Calage mot par mot (DTW) du modèle « small » (le seul modèle de Wouzz) : sans lui, whisper ne date
+/// ses segments que sur une grille de 1 à 2 s et les débuts de répliques dérivent de plusieurs secondes.
+fn context_params() -> WhisperContextParameters<'static> {
+    let mut params = WhisperContextParameters::default();
+    params.dtw_parameters(DtwParameters {
+        mode: DtwMode::ModelPreset {
+            model_preset: DtwModelPreset::Small,
+        },
+        ..DtwParameters::default()
+    });
+    params
+}
+
 /// Les réglages : glouton (le plus rapide), français, rien d'imprimé, avancement et arrêt branchés.
 fn french_params(control: TranscriptionControl) -> FullParams<'static, 'static> {
     let mut params = FullParams::new(SamplingStrategy::Greedy { best_of: 1 });
@@ -80,6 +97,8 @@ fn french_params(control: TranscriptionControl) -> FullParams<'static, 'static> 
     params.set_print_progress(false);
     params.set_print_realtime(false);
     params.set_print_timestamps(false);
+    // Nécessaire pour que whisper remplisse `t_dtw` de chaque jeton.
+    params.set_token_timestamps(true);
     let TranscriptionControl {
         cancel,
         mut progress,
@@ -107,11 +126,31 @@ fn to_segment(segment: &whisper_rs::WhisperSegment<'_>) -> Option<Segment> {
     if !is_speech(&text, segment.no_speech_probability()) {
         return None;
     }
+    let end_ms = segment.end_timestamp() * CENTISECOND_MS;
+    let start_ms = speech_start_ms(
+        segment.start_timestamp() * CENTISECOND_MS,
+        end_ms,
+        &token_timings(segment),
+    );
     Some(Segment {
-        start_ms: segment.start_timestamp() * CENTISECOND_MS,
-        end_ms: segment.end_timestamp() * CENTISECOND_MS,
+        start_ms,
+        end_ms,
         text,
     })
+}
+
+/// Les jetons du segment avec leur instant DTW (centièmes de seconde de whisper vers millisecondes).
+fn token_timings(segment: &whisper_rs::WhisperSegment<'_>) -> Vec<TokenTiming> {
+    (0..segment.n_tokens())
+        .filter_map(|index| segment.get_token(index))
+        .map(|token| TokenTiming {
+            text: token
+                .to_str_lossy()
+                .map(|text| text.into_owned())
+                .unwrap_or_default(),
+            dtw_ms: token.token_data().t_dtw * CENTISECOND_MS,
+        })
+        .collect()
 }
 
 /// Le détail de whisper va au journal ; l'appelant ne reçoit qu'une erreur du projet.
