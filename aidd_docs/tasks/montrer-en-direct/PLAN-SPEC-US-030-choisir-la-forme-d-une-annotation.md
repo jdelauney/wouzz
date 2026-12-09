@@ -45,7 +45,7 @@ flowchart LR
 | Écran de la spec | Adresse | Public ou réservé | Référencement (écran public) |
 |---|---|---|---|
 | Les annotations | dans le calque d'effets (présentation : sans objet) | réservé (PC du créateur) | sans objet |
-| Le choix de la forme | touches 1 à 6 pendant le maintien ; rubrique « Annotations » de la fenêtre `settings` (présentation : une liste de six formes, chacune avec son signe et son chiffre) | réservé | sans objet |
+| Le choix de la forme | molette pendant le maintien (touches 1 à 6 jusqu'à T76) ; rubrique « Annotations » de la fenêtre `settings` (présentation : une liste de six formes, chacune avec son signe, dans l'ordre de la molette) | réservé | sans objet |
 
 Maquette : aucune · Design : `docs/design.md` (§ 9 « Effets à l'écran »)
 
@@ -118,9 +118,9 @@ Classes et patrons de conception : `AnnotationShape` (énumération) · `Annotat
 
 ## Tâches
 
-> US terminée quand : le créateur choisit une des six formes (touches 1 à 6 pendant le maintien, ou Réglages > Annotations) et la dessine d'un glisser ; elle suit la souris et reste affichée, à l'écran et dans la vidéo ; la forme est gardée à la relance ; un clic sans glisser ne dessine rien.
+> US terminée quand : le créateur choisit une des six formes (molette pendant le maintien, ou Réglages > Annotations) et la dessine d'un glisser ; elle suit la souris et reste affichée, à l'écran et dans la vidéo ; la forme est gardée à la relance ; un clic sans glisser ne dessine rien.
 
-- [x] **T63 – Dessiner les six formes, choisies par les touches 1 à 6** · US-030
+- [x] **T63 – Dessiner les six formes, choisies par les touches 1 à 6 (remplacées par la molette en T76)** · US-030
   - Objectif : pendant le maintien du raccourci d'annotation, 1 à 6 choisissent la forme (sans parvenir à l'application) et le crayon en montre le signe ; la forme suit la souris pendant le glisser et reste au relâchement ; ellipse et rectangle inscrits dans la zone parcourue ; un clic sans glisser ne dessine rien
   - Dépend de : T29, T56, T61
   - Fichiers : à créer : `src-tauri/tests/annotation_shapes.rs` · à modifier : `src-tauri/src/features/overlay/domain/annotation.rs`, `src-tauri/src/features/overlay/infrastructure/annotation_layer.rs`, `src-tauri/src/features/input/infrastructure/keyboard_hook.rs`, `src-tauri/src/features/overlay/mod.rs`

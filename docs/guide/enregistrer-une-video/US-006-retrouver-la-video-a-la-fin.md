@@ -52,13 +52,13 @@ Statut : ✅ terminée · US-006
 
 ### T22 – Mettre en ligne la première version
 
-Statut : ⬜ à faire · US-006
+Statut : ✅ terminée · US-006
 
 > construire l'installeur `Wouzz_0.1.0_x64-setup.exe` et l'installer sur un PC Windows 11 : de l'installation au premier enregistrement en moins de 2 minutes (définition de la première version du PRD)
 
 - ⚠️ Avant : terminer les tâches de toutes les US Indispensables (voir [index.md](../index.md)).
 - ⚠️ Action de votre part : Tests : aucun (vérification manuelle de la première version)
-- [ ] 🔵 Mettre en ligne
+- [x] 🔵 Mettre en ligne
   ```
   /pulse:deploy
   ```

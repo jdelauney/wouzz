@@ -5,7 +5,7 @@
 > La spec décrit **ce que** l'outil doit permettre, du point de vue de l'utilisateur. Le **comment** (pile, stockage, fichiers) est décidé dans le plan.
 > Une question sans réponse s'écrit `TBD: <question précise>` à l'endroit concerné. Une spec verrouillée se lit sans se réécrire : un changement passe par une nouvelle US et sa spec.
 
-**Statut** : verrouillée le 2026-12-07
+**Statut** : verrouillée le 2026-12-07 ; raccourcis d'origine changés le 2026-12-09 par décision de la personne (test groupé)
 
 ## 1. Intention
 
@@ -30,7 +30,7 @@
 | Écran | Qui y accède | Ce qu'on y voit | Ce qu'on y fait | Présentation (choisie par la personne) |
 |---|---|---|---|---|
 | La bulle caméra | le créateur (et le spectateur, dans les vidéos) | la bulle dans le coin choisi ; en plein écran, la webcam sur tout l'écran | presser un raccourci de coin ou de plein écran | sans objet |
-| La rubrique « Raccourcis » | le créateur (jamais dans la vidéo) | cinq lignes de plus : « Bulle en haut à gauche »… « Bulle en plein écran » | comme US-018 | comme US-018 |
+| La rubrique « Raccourcis » | le créateur (jamais dans la vidéo) | cinq lignes de plus : « Bulle caméra en haut à gauche »… « Bulle caméra en plein écran » (plus « Bulle caméra », Ctrl + Maj + C, ajoutée au test groupé) | comme US-018 | comme US-018 |
 
 **Maquettes** : sans maquette, suivre ces choix
 
@@ -42,14 +42,14 @@
 
 | Information | Obligatoire | Règle | Exemple |
 |---|---|---|---|
-| Coin | non | 1 en haut à gauche, 2 en haut à droite, 3 en bas à gauche, 4 en bas à droite (ordre de lecture) ; la bulle s'y place sur l'écran où elle se trouve, à une petite marge du bord ; la place est gardée comme US-011 | en bas à droite |
+| Coin | non | 7 en haut à gauche, 9 en haut à droite, 1 en bas à gauche, 3 en bas à droite (disposition du pavé numérique) ; la bulle s'y place sur l'écran où elle se trouve, à une petite marge du bord ; la place est gardée comme US-011 | en bas à droite |
 | Plein écran | oui | activé ou non ; la webcam couvre tout l'écran où se trouve la bulle, image recadrée sans déformation ; jamais gardé à la relance | activé |
 
 ### Raccourcis de la bulle
 
 | Information | Obligatoire | Règle | Exemple |
 |---|---|---|---|
-| Combinaisons d'origine | oui | Ctrl + Maj + 1 à 4 pour les coins, Ctrl + Maj + 0 pour le plein écran ; réglables avec US-018 | Ctrl + Maj + 4 : en bas à droite |
+| Combinaisons d'origine | oui | Ctrl + Alt + pavé 7, 9, 1 ou 3 pour les coins, Ctrl + Alt + pavé 0 pour le plein écran ; réglables avec US-018 | Ctrl + Alt + pavé 3 : en bas à droite |
 
 **Qui peut** : consulter le créateur · ajouter — · modifier le créateur · supprimer —
 
@@ -60,7 +60,7 @@
 - En plein écran, seul un raccourci de coin ramène la bulle, dans ce coin, à sa taille ; le raccourci de plein écran ne fait alors rien. — décidé par vous
 - Bulle masquée, ces raccourcis ne font rien. — US-032
 - Ces raccourcis sont réglables dans la rubrique « Raccourcis ». — US-032
-- Raccourcis d'origine : Ctrl + Maj + 1 à 4 (1 en haut à gauche, 2 en haut à droite, 3 en bas à gauche, 4 en bas à droite) et Ctrl + Maj + 0 ; jamais Ctrl + Alt, qui vaut AltGr sur un clavier français. — décision de la personne
+- Raccourcis d'origine : Ctrl + Alt + pavé 7, 9, 1 ou 3 (7 en haut à gauche, 9 en haut à droite, 1 en bas à gauche, 3 en bas à droite, comme la disposition du pavé) et Ctrl + Alt + pavé 0 ; seulement avec le pavé numérique (Ctrl + Alt vaut AltGr sur un clavier français : jamais avec une touche de la zone principale). — décision de la personne, 2026-12-09 : Ctrl + Maj + 1 à 4 et 0 d'abord retenus, abandonnés car Windows relâche Maj sur le pavé quand Verr Num est allumé
 - Le plein écran n'est jamais gardé à la relance ; Échap ne le quitte pas. — ajouts retenus
 
 ## 6. Scénarios
@@ -74,7 +74,7 @@ Fonctionnalité: Placer la bulle caméra d'un raccourci
     @US-032-1 @manuel
     Exemple: Bulle envoyée en haut à gauche pendant une démonstration
       Étant donné la bulle en bas à droite
-      Quand Karim presse Ctrl + Maj + 1
+      Quand Karim presse Ctrl + Alt + pavé 7
       Alors la bulle se place en haut à gauche de l'écran où elle se trouve
 
   Règle: Le plein écran montre seulement la webcam
@@ -82,10 +82,10 @@ Fonctionnalité: Placer la bulle caméra d'un raccourci
     @US-032-2 @manuel
     Exemple: Conclusion face caméra pendant un enregistrement
       Étant donné un enregistrement en cours
-      Quand Karim presse Ctrl + Maj + 0
+      Quand Karim presse Ctrl + Alt + pavé 0
       Alors sa webcam couvre tout l'écran
       Et la vidéo ne montre qu'elle
-      Quand il presse Ctrl + Maj + 4
+      Quand il presse Ctrl + Alt + pavé 3
       Alors la bulle revient à sa taille, en bas à droite
 
   Règle: Bulle masquée, les raccourcis ne font rien

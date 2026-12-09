@@ -98,6 +98,29 @@ Statut : ✅ terminée · US-012
 🧪 Ce que vous vérifierez : US-012 critère 3 – « Enregistrer sans voix » et une minute de silence : « Aucune parole détectée », aucun `.srt` ; US-012 critère 1 – renommée « TCD – épisode 2 » : `TCD – épisode 2.srt`
 📄 Fichiers concernés : à modifier : `src-tauri/src/features/captions/domain/caption_cues.rs`, `src-tauri/src/features/recording/domain/video_rename.rs`, `src-tauri/src/features/recording/infrastructure/finish_commands.rs`, `src/features/recording/ui/composites/finish-status.tsx`
 
+### T78 – Caler le début de chaque réplique sur le premier mot dit (DTW de whisper)
+
+Statut : ✅ terminée · US-012 (décidé par la personne le 2026-12-09 : .srt décalé de −3,2 à +1,4 s, car whisper ne date ses segments que sur une grille de 1 à 2 s)
+
+> la transcription active le calage mot par mot de whisper-rs (`WhisperContextParameters::dtw_parameters`, préréglage du modèle small, `set_token_timestamps`) ; le début de chaque réplique est l'instant `t_dtw` du premier mot réel du segment (jetons spéciaux et ponctuation ignorés), repli sur le début du segment si aucun mot n'est daté ; fin et découpage inchangés ; aucun décalage fixe
+
+- [x] 🔵 Réaliser
+  ```
+  /pulse:implement US-012 T78
+  ```
+- [x] 🔵 Relire, puis tester vous-même
+  ```
+  /pulse:review T78
+  ```
+- [x] 🔵 Enregistrer la version
+  ```
+  /pulse:commit
+  ```
+- ⚪ Ou les trois d'un coup, avec des points d'arrêt : `/pulse:spirc US-012 T78`
+
+🧪 Ce que vous vérifierez : vidéo du 2026-12-09 13 h 04 (78,5 s) : débuts à 0,6 s près de la première parole là où le texte est juste (1,45 ; 5,10 ; 57,15 ; 61,0 s) ; temps de transcription au plus 1,2 × l'actuel
+📄 Fichiers concernés : à modifier : `src-tauri/src/features/captions/infrastructure/whisper_transcriber.rs`, au besoin `src-tauri/src/features/captions/domain/caption_cues.rs` · à créer : au besoin une règle pure du début de segment
+
 ## Fin de US-012
 
 - 🔵 Mettre la nouvelle version en ligne (une fois la première version en ligne) : `/pulse:deploy`

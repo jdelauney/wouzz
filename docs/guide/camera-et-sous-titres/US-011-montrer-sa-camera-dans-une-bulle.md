@@ -74,6 +74,52 @@ Statut : ✅ terminée · US-011
 🧪 Ce que vous vérifierez : US-011 critère 3 – webcam débranchée : « Aucune caméra trouvée », aucune bulle ; webcam prise par l'application Caméra : message « utilisée par une autre application » ; accès coupé dans Confidentialité > Caméra : explication et bouton qui ouvre cette page ; aucun message dans la vidéo ; effets coupés : bulle disparue, voyant éteint ; rétablis : bulle revenue à sa place
 📄 Fichiers concernés : à créer : `src-tauri/src/features/camera/infrastructure/camera_warning_window.rs`, `src/app/camera-warning/camera-warning.tsx`, `src/shared/lib/camera-api.ts` · à modifier : `src-tauri/src/features/camera/mod.rs`, `src-tauri/src/features/tray/mod.rs`, `src/app/camera-bubble/camera-bubble.tsx`, `src-tauri/capabilities/default.json`, `src/main.tsx`
 
+### T73 – Ouvrir la bulle dans le moteur WebView2 commun, et revenir à la caméra par défaut
+
+Statut : ✅ terminée · US-011 (correction du test groupé, décidée par la personne le 2026-12-09)
+
+> la bulle n'a plus de moteur WebView2 à part (dossier `camera-bubble-webview`, arguments de navigateur) : sur le PC de la personne, il ne démarre pas (`failed to create webview`, 0x8000FFFF). Elle utilise le moteur commun et répond seule « oui » à la demande de caméra (événement `PermissionRequested` de WebView2, par `webview2-com` 0.39.1, dépendance directe ajoutée avec l'accord de la personne, déjà compilée via Tauri) ; les autres fenêtres de contrôle refusent toujours. Si la caméra choisie est introuvable ou occupée, la bulle revient à la caméra par défaut au lieu de se fermer, et la notification le dit
+
+- [x] 🔵 Réaliser
+  ```
+  /pulse:implement US-011 T73
+  ```
+- [x] 🔵 Relire, puis tester vous-même
+  ```
+  /pulse:review T73
+  ```
+- [x] 🔵 Enregistrer la version
+  ```
+  /pulse:commit
+  ```
+- ⚪ Ou les trois d'un coup, avec des points d'arrêt : `/pulse:spirc US-011 T73`
+
+🧪 Ce que vous vérifierez : depuis l'installeur, la bulle s'ouvre et montre la webcam, sans demande d'accès à l'écran ; NVIDIA Broadcast choisi dans Réglages > Bulle caméra : son image ; caméra choisie occupée : caméra par défaut et notification
+📄 Fichiers concernés : à modifier : `src-tauri/Cargo.toml`, `src-tauri/src/features/camera/infrastructure/bubble_builder.rs`, `src/features/camera/ui/containers/camera-bubble.tsx`, `src/shared/lib/camera-api.ts`, `docs/technical.md`
+
+### T77 – Garder la bulle à sa taille et à sa place pendant le zoom en direct
+
+Statut : ✅ terminée · US-011 (ajout du test groupé, décidé par la personne le 2026-12-09)
+
+> la loupe plein écran de Windows grossit tout, bulle comprise. Pendant le zoom, Wouzz réduit la fenêtre de la bulle du facteur du zoom et la place pour qu'une fois grossie elle retombe à sa taille et à sa place normales ; il suit chaque changement du zoom (niveau, déplacement) ; à la sortie du zoom, la bulle reprend sa vraie taille et sa place. La place et la taille gardées dans les réglages ne changent jamais. Compromis accepté : image un peu plus floue pendant le zoom
+
+- [x] 🔵 Réaliser
+  ```
+  /pulse:implement US-011 T77
+  ```
+- [x] 🔵 Relire, puis tester vous-même
+  ```
+  /pulse:review T77
+  ```
+- [x] 🔵 Enregistrer la version
+  ```
+  /pulse:commit
+  ```
+- ⚪ Ou les trois d'un coup, avec des points d'arrêt : `/pulse:spirc US-011 T77`
+
+🧪 Ce que vous vérifierez : bulle en bas à droite, zoom ×2 qui suit la souris : la bulle reste en bas à droite, à sa taille ; sortie du zoom : rien ne bouge
+📄 Fichiers concernés : à modifier : `src-tauri/src/features/zoom/domain/live_zoom.rs`, `src-tauri/src/features/zoom/mod.rs`, `src-tauri/src/features/camera/infrastructure/bubble_frame.rs`, `src-tauri/src/features/camera/mod.rs` · à créer : règle pure de compensation
+
 ## Fin de US-011
 
 - 🔵 Mettre la nouvelle version en ligne (une fois la première version en ligne) : `/pulse:deploy`

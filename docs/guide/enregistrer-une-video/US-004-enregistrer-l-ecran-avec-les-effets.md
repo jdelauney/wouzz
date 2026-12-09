@@ -97,6 +97,29 @@ Statut : ✅ terminée · US-004
 🧪 Ce que vous vérifierez : US-004 critère 3 – avec un seuil abaissé pour le test (variable de développement documentée), l'enregistrement s'arrête, la vidéo se lit jusqu'au bout, la notification s'affiche ; seuil au-dessus de l'espace libre : rien ne démarre
 📄 Fichiers concernés : à créer : `src-tauri/src/features/recording/infrastructure/disk_space.rs`, `src-tauri/tests/disk_full.rs`, `src-tauri/src/features/recording/domain/notice.rs`, `src-tauri/src/features/recording/disk_guard.rs`, `src-tauri/src/features/recording/infrastructure/toast_notifier.rs` · à modifier : `src-tauri/src/features/recording/domain/recording_state.rs`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, `src-tauri/src/lib.rs`, `src-tauri/src/features/recording/mod.rs`, `src-tauri/src/features/recording/session.rs`, `src-tauri/src/features/recording/infrastructure/video_folder.rs`, `src-tauri/src/features/tray/mod.rs`, `docs/technical.md`
 
+### T75 – Prévenir quand un enregistrement ne démarre pas
+
+Statut : ✅ terminée · US-004 (correction du test groupé, 2026-12-09)
+
+> un échec au démarrage (dossier, écran, encodeur, capture) ne laisse plus seulement une infobulle : une notification Windows « L'enregistrement n'a pas pu démarrer » le dit, avec la cause en mots simples
+
+- [x] 🔵 Réaliser
+  ```
+  /pulse:implement US-004 T75
+  ```
+- [x] 🔵 Relire, puis tester vous-même
+  ```
+  /pulse:review T75
+  ```
+- [x] 🔵 Enregistrer la version
+  ```
+  /pulse:commit
+  ```
+- ⚪ Ou les trois d'un coup, avec des points d'arrêt : `/pulse:spirc US-004 T75`
+
+🧪 Ce que vous vérifierez : dossier Vidéos inaccessible : notification
+📄 Fichiers concernés : à modifier : `src-tauri/src/features/tray/recording_actions.rs`, `src-tauri/src/features/recording/domain/notice.rs`, `src-tauri/src/features/recording/recording_service.rs`, `src-tauri/src/features/recording/mod.rs` · à créer : `src-tauri/src/features/recording/domain/start_failure.rs`, `src-tauri/src/features/recording/start_failure.rs`
+
 ## Fin de US-004
 
 - 🔵 Mettre la nouvelle version en ligne (une fois la première version en ligne) : `/pulse:deploy`

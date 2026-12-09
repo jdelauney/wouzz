@@ -28,7 +28,7 @@ Statut : ✅ terminée · US-033
 
 ### T70 – Réécouter une phrase dans le lecteur de l'éditeur
 
-Statut : 🔄 en cours · US-033
+Statut : ✅ terminée · US-033
 
 > un lecteur de la vidéo en haut de l'éditeur ; cliquer une phrase y saute et lit la vidéo ; la vidéo est servie par le protocole `asset`, pour ce seul fichier
 
@@ -36,11 +36,11 @@ Statut : 🔄 en cours · US-033
   ```
   /pulse:implement US-033 T70
   ```
-- [ ] 🔵 Relire, puis tester vous-même
+- [x] 🔵 Relire, puis tester vous-même
   ```
   /pulse:review T70
   ```
-- [ ] 🔵 Enregistrer la version
+- [x] 🔵 Enregistrer la version
   ```
   /pulse:commit
   ```
@@ -51,20 +51,19 @@ Statut : 🔄 en cours · US-033
 
 ### T71 – Remplacer un mot partout et revenir au texte d'origine
 
-Statut : ⬜ à faire · US-033
+Statut : ✅ terminée · US-033
 
 > « Remplacer » un mot ou une expression dans toutes les phrases (phrase trop longue signalée et laissée) ; la transcription de départ gardée au premier enregistrement ; « Revenir au texte d'origine » la remet dans l'éditeur après confirmation ; l'origine suit le renommage de la vidéo
 
-- ⚠️ Avant : terminer et enregistrer T70 – Réécouter une phrase dans le lecteur de l'éditeur.
-- [ ] 🔵 Réaliser
+- [x] 🔵 Réaliser
   ```
   /pulse:implement US-033 T71
   ```
-- [ ] 🔵 Relire, puis tester vous-même
+- [x] 🔵 Relire, puis tester vous-même
   ```
   /pulse:review T71
   ```
-- [ ] 🔵 Enregistrer la version
+- [x] 🔵 Enregistrer la version
   ```
   /pulse:commit
   ```

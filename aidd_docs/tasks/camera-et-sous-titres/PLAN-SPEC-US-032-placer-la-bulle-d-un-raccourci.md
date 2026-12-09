@@ -21,7 +21,7 @@
 
 ```mermaid
 flowchart LR
-    T67[T67 – Coins par Ctrl + Maj + 1 à 4] --> T68[T68 – Plein écran par Ctrl + Maj + 0]
+    T67[T67 – Coins par Ctrl + Alt + pavé 7, 9, 1 ou 3] --> T68[T68 – Plein écran par Ctrl + Alt + pavé 0]
 ```
 
 ## Avant de commencer
@@ -57,7 +57,7 @@ Maquette : aucune · Design : `docs/design.md`
 
 | Champ | Type | Obligatoire | Contrainte |
 |---|---|---|---|
-| raccourci d'origine | `Shortcut` | oui | Ctrl + Maj + 1, 2, 3, 4 et Ctrl + Maj + 0 |
+| raccourci d'origine | `Shortcut` | oui | Ctrl + Alt + pavé 7, 9, 1, 3 et 0 |
 
 **Contrôle d'accès vérifié** : sans objet (PC du créateur)
 
@@ -105,26 +105,26 @@ Classes et patrons de conception : `BubbleCorner` (énumération) · `BubblePlac
 | Bulle ombrée au coin | ombre entière à l'écran | T67 | test « coin avec ombre » |
 | Deux écrans, bulle sur le second | coin du second écran | T67 | @manuel |
 | Bulle masquée | rien | T67 | test « bulle masquée » |
-| Ctrl + Maj + 0 en plein écran | rien | T68 | test « plein écran : 0 sans effet » |
+| Ctrl + Alt + pavé 0 en plein écran | rien | T68 | test « plein écran : 0 sans effet » |
 | Wouzz quitté en plein écran, relancé | bulle à sa place d'avant | T68 | test « plein écran jamais gardé » |
 | Glisser en plein écran | rien (la fenêtre ne se déplace pas) | T68 | @manuel |
 
 ## Tâches
 
-> US terminée quand : Ctrl + Maj + 1 à 4 placent la bulle dans un coin de son écran ; Ctrl + Maj + 0 met la webcam en plein écran, à l'écran et dans la vidéo, et un coin la ramène ; bulle masquée, rien ; le plein écran n'est jamais gardé ; les cinq raccourcis sont réglables.
+> US terminée quand : Ctrl + Alt + pavé 7, 9, 1 ou 3 placent la bulle dans un coin de son écran ; Ctrl + Alt + pavé 0 met la webcam en plein écran, à l'écran et dans la vidéo, et un coin la ramène ; bulle masquée, rien ; le plein écran n'est jamais gardé ; les cinq raccourcis sont réglables.
 
-- [x] **T67 – Placer la bulle dans un coin par Ctrl + Maj + 1 à 4** · US-032
-  - Objectif : Ctrl + Maj + 1 à 4 placent la bulle (1 en haut à gauche, 2 en haut à droite, 3 en bas à gauche, 4 en bas à droite) sur l'écran où elle se trouve, dans la zone de travail, ombre comprise ; la place est gardée ; bulle masquée, rien ; les quatre raccourcis apparaissent dans la rubrique « Raccourcis » et sont réglables
+- [x] **T67 – Placer la bulle dans un coin par Ctrl + Alt + pavé 7, 9, 1 ou 3** · US-032
+  - Objectif : Ctrl + Alt + pavé 7, 9, 1 ou 3 placent la bulle (7 en haut à gauche, 9 en haut à droite, 1 en bas à gauche, 3 en bas à droite, comme la disposition du pavé) sur l'écran où elle se trouve, dans la zone de travail, ombre comprise ; la place est gardée ; bulle masquée, rien ; les quatre raccourcis apparaissent dans la rubrique « Raccourcis » et sont réglables
   - Dépend de : T61, T66
   - Fichiers : à modifier : `src-tauri/src/features/camera/domain/bubble_placement.rs`, `src-tauri/src/features/camera/mod.rs`, `src-tauri/src/features/camera/infrastructure/bubble_window.rs`, `src-tauri/src/features/input/domain/shortcut.rs`, `src/features/settings/ui/sections/shortcuts-section.tsx`, `src-tauri/tests/bubble_shape.rs`
-  - Vérification : US-032 critère 1 – bulle en bas à droite, Ctrl + Maj + 1 : en haut à gauche ; relance : même place ; US-032 critère 3 – bulle masquée, Ctrl + Maj + 2 : rien
+  - Vérification : US-032 critère 1 – bulle en bas à droite, Ctrl + Alt + pavé 7 : en haut à gauche ; relance : même place ; US-032 critère 3 – bulle masquée, Ctrl + Alt + pavé 9 : rien
   - Tests : intégration : « coin dans la zone de travail », « coin avec ombre », « bulle masquée »
 
-- [x] **T68 – Mettre la webcam en plein écran par Ctrl + Maj + 0** · US-032
-  - Objectif : Ctrl + Maj + 0 met la webcam sur tout l'écran de la bulle (image recadrée), à l'écran et dans la vidéo ; seul Ctrl + Maj + 1 à 4 la ramène, dans ce coin, à sa taille ; Ctrl + Maj + 0 et Échap n'y font rien ; jamais gardé à la relance ; réglable dans la rubrique « Raccourcis »
+- [x] **T68 – Mettre la webcam en plein écran par Ctrl + Alt + pavé 0** · US-032
+  - Objectif : Ctrl + Alt + pavé 0 met la webcam sur tout l'écran de la bulle (image recadrée), à l'écran et dans la vidéo ; seul Ctrl + Alt + pavé 7, 9, 1 ou 3 la ramène, dans ce coin, à sa taille ; Ctrl + Alt + pavé 0 et Échap n'y font rien ; jamais gardé à la relance ; réglable dans la rubrique « Raccourcis »
   - Dépend de : T67
   - Fichiers : à modifier : `src-tauri/src/features/camera/domain/bubble_placement.rs`, `src-tauri/src/features/camera/mod.rs`, `src-tauri/src/features/camera/infrastructure/bubble_window.rs`, `src-tauri/src/features/input/domain/shortcut.rs`, `src-tauri/tests/bubble_shape.rs`
-  - Vérification : US-032 critère 2 – enregistrement, Ctrl + Maj + 0 : la webcam couvre l'écran, la vidéo ne montre qu'elle ; Ctrl + Maj + 4 : bulle en bas à droite, à sa taille ; Wouzz relancé après un plein écran : bulle à sa place
+  - Vérification : US-032 critère 2 – enregistrement, Ctrl + Alt + pavé 0 : la webcam couvre l'écran, la vidéo ne montre qu'elle ; Ctrl + Alt + pavé 3 : bulle en bas à droite, à sa taille ; Wouzz relancé après un plein écran : bulle à sa place
   - Tests : intégration : « plein écran : 0 sans effet », « plein écran jamais gardé », « retour à la taille d'avant »
 
 - [x] **T74 – Allumer ou éteindre la bulle caméra par Ctrl + Maj + C** · US-032 (ajout du test groupé, décidé par la personne le 2026-12-09)
