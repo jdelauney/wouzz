@@ -19,6 +19,7 @@ use windows_capture::encoder::VideoEncoder;
 use super::caption_painter::CaptionPainter;
 use super::file_flags::set_hidden;
 use super::memory_budget::MemoryBudget;
+use super::srt_file::read_srt_bytes;
 use super::subtitled_files::disk_or_encoder_error;
 use super::video_reader::{Decoded, VideoReader};
 use crate::features::camera::domain::bubble_trace::BubbleTrace;
@@ -128,7 +129,8 @@ pub fn create_subtitled_video_avoiding(
 }
 
 fn read_cues(video: &Path) -> Result<Vec<Cue>, SubtitledError> {
-    let bytes = fs::read(srt_path_of(video)).map_err(|_| SubtitledError::NoCaptions)?;
+    // Un `.srt` trop gros (plus de 2 Mo) est traité comme illisible : aucune version n'est créée.
+    let bytes = read_srt_bytes(&srt_path_of(video)).map_err(|_| SubtitledError::NoCaptions)?;
     let cues = SrtReader::read_bytes(&bytes);
     if cues.is_empty() {
         return Err(SubtitledError::NoCaptions);
