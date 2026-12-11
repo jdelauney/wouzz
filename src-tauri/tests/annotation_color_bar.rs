@@ -13,7 +13,7 @@ use wouzz_lib::features::recording::SystemSoundOption;
 use wouzz_lib::features::settings::SettingsService;
 use wouzz_lib::features::settings::domain::appearance::PaletteColor;
 use wouzz_lib::features::settings::infrastructure::appearance_commands::{
-    check_color_change_allowed, choose_annotation_color,
+    change_color_from, check_color_change_allowed, choose_annotation_color,
 };
 use wouzz_lib::features::settings::infrastructure::presets_store::FilePresetsStore;
 use wouzz_lib::features::settings::preset_live::LiveSettings;
@@ -84,5 +84,10 @@ fn another_window_cannot_change_the_color_while_recording() {
         "les Réglages restent fermés pendant un enregistrement"
     );
     assert_eq!(check_color_change_allowed("settings", false), Ok(()));
+
+    // Le chemin complet de la commande : refus avant tout choix, la couleur reste Rouge.
+    assert!(change_color_from("countdown", true, &settings, "bleu").is_err());
     assert_eq!(color_of(&settings), PaletteColor::Rouge);
+    assert!(change_color_from("recording-bar", true, &settings, "bleu").is_ok());
+    assert_eq!(color_of(&settings), PaletteColor::Bleu);
 }

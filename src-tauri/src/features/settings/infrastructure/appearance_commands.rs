@@ -79,8 +79,9 @@ pub async fn appearance_view(
     })
 }
 
-/// La couleur courante des annotations et la palette : la barre d'enregistrement la montre, les Réglages
-/// aussi. Lecture seule, réservée à ces deux fenêtres (leur nom vient de Tauri, jamais de la page).
+/// La couleur courante des annotations et la palette, pour la pastille de la barre d'enregistrement.
+/// Lecture seule ; les Réglages y ont aussi accès par tolérance (ils lisent déjà `appearance_view`).
+/// Toute autre fenêtre est refusée (le nom de la fenêtre vient de Tauri, jamais de la page).
 #[tauri::command]
 pub async fn annotation_color_view(
     window: tauri::Window,
@@ -112,6 +113,17 @@ pub fn check_color_change_allowed(label: &str, is_recording: bool) -> Result<(),
         return Ok(());
     }
     check_allowed(label == SETTINGS_LABEL, is_recording)
+}
+
+/// Le contrôle d'accès puis le choix, dans cet ordre : une fenêtre refusée ne change rien.
+pub fn change_color_from(
+    label: &str,
+    is_recording: bool,
+    settings: &SettingsService,
+    id: &str,
+) -> Result<(), String> {
+    check_color_change_allowed(label, is_recording)?;
+    choose_annotation_color(settings, id)
 }
 
 /// Applique la couleur choisie (une pastille de la palette, sinon refus) et la garde dans
@@ -149,8 +161,12 @@ pub async fn set_annotation_color(
     recording: State<'_, RecordingService>,
 ) -> Result<(), String> {
     let flags = recording.recording_flags_now();
-    check_color_change_allowed(window.label(), flags.is_recording || flags.is_paused)?;
-    choose_annotation_color(&settings, &color)?;
+    change_color_from(
+        window.label(),
+        flags.is_recording || flags.is_paused,
+        &settings,
+        &color,
+    )?;
     presets.keep_modified_flag(&settings, &live_settings(&app));
     Ok(())
 }
