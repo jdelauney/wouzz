@@ -65,7 +65,7 @@ Maquette : aucune. Motifs : boutons d'action en bas, compteur, état vide avec i
 | Jamais dans la vidéo ; refus de s'ouvrir sinon | cœur : protection avant affichage (`protect_and_place`, règle « fail-closed » de `control_windows.rs`) |
 | 🔒 20 000 caractères au plus, jamais tronqué en silence | cœur : la commande d'enregistrement refuse au-delà et garde l'ancien texte ; l'interface arrête la saisie en plus |
 | Vitesse et taille bornées | cœur (refus) ; interface (boutons inactifs aux bornes) |
-| Raccourci Ctrl + Maj + P sans conflit | cœur : `ShortcutAction` (refus des conflits existant, US-018) |
+| Raccourci Ctrl + Alt + Pavé 5 sans conflit | cœur : `ShortcutAction` (refus des conflits existant, US-018) |
 
 ### Sécurité
 
@@ -114,7 +114,7 @@ Maquette : aucune. Motifs : boutons d'action en bas, compteur, état vide avec i
 
 ## Tâches
 
-> US terminée quand : le créateur ouvre le prompteur depuis le panneau, y colle son texte, le lit pendant qu'il défile, le met en pause d'un Ctrl + Maj + P, et ne le voit jamais dans la vidéo.
+> US terminée quand : le créateur ouvre le prompteur depuis le panneau, y colle son texte, le lit pendant qu'il défile, le met en pause d'un Ctrl + Alt + Pavé 5, et ne le voit jamais dans la vidéo.
 
 - [x] **T83 – Ouvrir le prompteur et y écrire son texte** · US-036
   - Objectif : depuis le panneau, « Prompteur » ouvre une fenêtre toujours au premier plan, exclue de la capture, où le créateur écrit ou colle son texte (compteur, 20 000 au plus), retrouvé au lancement suivant.
@@ -132,22 +132,22 @@ Maquette : aucune. Motifs : boutons d'action en bas, compteur, état vide avec i
   - Tests : aucun (défilement d'interface, @manuel ; la règle de bornes est testée en T83)
 
 - [x] **T85 – Lire ou mettre en pause d'un raccourci** · US-036
-  - Objectif : Ctrl + Maj + P (personnalisable dans Réglages > Raccourcis) lance ou met en pause le défilement depuis n'importe quelle application.
+  - Objectif : Ctrl + Alt + Pavé 5 (personnalisable dans Réglages > Raccourcis) lance ou met en pause le défilement depuis n'importe quelle application.
   - Dépend de : T84
   - Fichiers : à modifier : `src-tauri/src/features/input/domain/shortcut_action.rs`, `src-tauri/src/startup.rs`, `src/features/prompter/ui/containers/prompter.tsx` · tests : `src-tauri/tests/prompter.rs` · écart : `src-tauri/src/features/prompter/infrastructure/prompter_window.rs` (événement `prompter-toggle`), `src-tauri/src/features/recording/domain/notice.rs` (raccourci déjà pris), `src/shared/lib/prompter-api.ts`, `src/shared/lib/shortcuts-api.ts`, `src-tauri/tests/shortcuts.rs`, `src-tauri/tests/bubble_fullscreen.rs` (rang de la dernière action)
   - Vérification : US-036 critère 2
-  - Tests : « Le raccourci du prompteur vaut Ctrl + Maj + P à l'origine, sans conflit » (@US-036-2, intégration)
+  - Tests : « Le raccourci du prompteur vaut Ctrl + Alt + Pavé 5 à l'origine, sans conflit » (@US-036-2, intégration)
   - Attention : l'action va à la fin de `ALL` (identifiants Win32 inchangés) ; le raccourci est masqué de l'affichage des touches comme les autres raccourcis de Wouzz.
 
 ## Choix faits par Pulse
 
 - T83 · validation de la spec et du plan prise sans vous, à la demande de l'objectif « sans me poser de questions » · Autre possibilité : s'arrêter pour votre accord · Raison : votre consigne ; tout est à revoir au test groupé
 - T83 · texte gardé dans un fichier à part `prompter.json` · Autre possibilité : dans `settings.json` · Raison : `settings.json` est lu borné à 64 Ko
-- T85 · raccourci Ctrl + Maj + P · Autre possibilité : Ctrl + Maj + T · Raison : P comme prompteur, libre parmi R, S, G, D, C
+- T85 · raccourci Ctrl + Maj + P · remplacé par vous : Ctrl + Alt + Pavé 5 (2026-12-11)
 
 ## Questions en attente
 
-- [ ] Constat 6 de l'examen · Ctrl + Maj + P est pris à tout Windows tant que Wouzz tourne (palette de VS Code, fenêtre privée de Firefox) · Options : garder (personnalisable) / un raccourci moins courant / actif seulement prompteur ouvert · Pour la tâche T85
+- [x] Constat 6 de l'examen · Ctrl + Maj + P est pris à tout Windows tant que Wouzz tourne (palette de VS Code, fenêtre privée de Firefox) · Options : garder (personnalisable) / un raccourci moins courant / actif seulement prompteur ouvert · Pour la tâche T85 · Réponse (2026-12-11) : Ctrl + Alt + Pavé 5
 
 ## Points d'attention
 
@@ -166,3 +166,4 @@ Maquette : aucune. Motifs : boutons d'action en bas, compteur, état vide avec i
 | 2026-12-11 | T85 | feat(T85): lit ou met en pause le prompteur d'un raccourci | mode autonome · test reporté · rythme rapide · relecture de l'US à la fin · prompteur fermé ou vue Écrire : raccourci sans effet |
 | 2026-12-11 | — | fix(US-036): garde la fin du texte à la limite et cache la frappe dans Wouzz | examen de l'US : 1 Critique, 1 Haute, 4 Moyenne, 3 Basse corrigés · écart de besoin (Ctrl + Maj + P global) en attente de décision |
 | 2026-12-11 | — | — | audit de sécurité de fin : 🟢 Bon, 0 bloquant(s), 0 corrigé(s) · aidd_docs/securite/2026-12-11-US-034-US-035-US-036.md |
+| 2026-12-11 | T85 | fix(US-036): passe le raccourci du prompteur sur le pavé numérique | décision du créateur : Ctrl + Alt + Pavé 5 remplace Ctrl + Maj + P (déjà pris par VS Code et Firefox) |

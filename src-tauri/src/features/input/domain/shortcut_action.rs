@@ -5,11 +5,12 @@ use serde::{Deserialize, Serialize};
 
 use super::shortcut::Shortcut;
 
-// Touches du pavé numérique (codes virtuels Windows, NumLock allumé) : les origines des bulles, avec Ctrl + Alt.
+// Touches du pavé numérique (codes virtuels Windows, NumLock allumé) : les origines des bulles et du prompteur, avec Ctrl + Alt.
 // Avec Maj, Windows envoie un faux relâchement de Maj avant la touche du pavé : Ctrl + Maj ne marchait donc pas.
 pub(super) const VK_NUMPAD0: u32 = 0x60;
 pub(super) const VK_NUMPAD1: u32 = 0x61;
 pub(super) const VK_NUMPAD3: u32 = 0x63;
+pub(super) const VK_NUMPAD5: u32 = 0x65;
 pub(super) const VK_NUMPAD7: u32 = 0x67;
 pub(super) const VK_NUMPAD9: u32 = 0x69;
 // Anciennes origines des bulles (Début, Page préc., Fin, Page suiv., Inser) : lues encore, puis remplacées.
@@ -76,8 +77,8 @@ impl ShortcutAction {
     }
 
     /// Le raccourci d'origine, celui des specs des actions (US-004, 008, 009, 010, 032, 036) : Ctrl + Maj + une
-    /// touche (R, S, G, D ; C pour la bulle, P pour le prompteur). Les quatre coins et le plein écran de la bulle sont sur le pavé
-    /// numérique avec Ctrl + Alt : Ctrl + Maj ne marche pas avec le pavé (faux relâchement de Maj de Windows).
+    /// touche (R, S, G, D ; C pour la bulle). Les quatre coins et le plein écran de la bulle, et le prompteur, sont sur
+    /// le pavé numérique avec Ctrl + Alt : Ctrl + Maj ne marche pas avec le pavé (faux relâchement de Maj de Windows).
     pub fn origin(self) -> Shortcut {
         let key = match self {
             Self::Record => 0x52,    // R
@@ -89,18 +90,18 @@ impl ShortcutAction {
             Self::BubbleBottomLeft => VK_NUMPAD1,
             Self::BubbleBottomRight => VK_NUMPAD3,
             Self::BubbleFullscreen => VK_NUMPAD0,
-            Self::BubbleToggle => 0x43,      // C
-            Self::PrompterPlayPause => 0x50, // P
+            Self::BubbleToggle => 0x43, // C
+            Self::PrompterPlayPause => VK_NUMPAD5,
         };
-        if self.is_numpad_bubble_action() {
+        if self.is_numpad_action() {
             ctrl_alt(key)
         } else {
             ctrl_shift(key)
         }
     }
 
-    /// Les coins et le plein écran de la bulle : leur origine est sur le pavé numérique.
-    fn is_numpad_bubble_action(self) -> bool {
+    /// Les coins et le plein écran de la bulle, et le prompteur : leur origine est sur le pavé numérique.
+    fn is_numpad_action(self) -> bool {
         matches!(
             self,
             Self::BubbleTopLeft
@@ -108,6 +109,7 @@ impl ShortcutAction {
                 | Self::BubbleBottomLeft
                 | Self::BubbleBottomRight
                 | Self::BubbleFullscreen
+                | Self::PrompterPlayPause
         )
     }
 
@@ -127,7 +129,7 @@ impl ShortcutAction {
     }
 }
 
-/// Ctrl + Maj + une touche : la forme des raccourcis d'origine (sauf ceux du pavé de la bulle).
+/// Ctrl + Maj + une touche : la forme des raccourcis d'origine (sauf ceux du pavé numérique).
 fn ctrl_shift(key: u32) -> Shortcut {
     Shortcut {
         ctrl: true,
@@ -138,7 +140,7 @@ fn ctrl_shift(key: u32) -> Shortcut {
     }
 }
 
-/// Ctrl + Alt + une touche : la forme des raccourcis d'origine de la bulle sur le pavé numérique.
+/// Ctrl + Alt + une touche : la forme des raccourcis d'origine sur le pavé numérique.
 fn ctrl_alt(key: u32) -> Shortcut {
     Shortcut {
         ctrl: true,

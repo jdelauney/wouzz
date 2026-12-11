@@ -28,15 +28,15 @@
 - [ ] **Ralentir** jusqu'à 60 puis **Accélérer** jusqu'à 300 : chaque bouton se grise à sa borne. Même chose pour la taille (24 et 72). Pendant la lecture, changer la vitesse ou la taille ne fait pas sauter le texte.
 - [ ] À la fin du texte : le défilement s'arrête, le bouton devient **Relire**, **Recommencer** est proposé.
 
-## Le raccourci Ctrl + Maj + P
+## Le raccourci Ctrl + Alt + Pavé 5
 
-- [ ] Remettez 140, cliquez **Recommencer**, puis cliquez dans le Bloc-notes. Appuyez sur **Ctrl + Maj + P** : le texte défile, le Bloc-notes garde le focus. Encore : pause au même endroit. Encore : reprise.
-- [ ] Cliquez **Écrire**, revenez au Bloc-notes, Ctrl + Maj + P : rien ne se passe. Fermez le prompteur par sa croix, Ctrl + Maj + P : rien, aucune fenêtre ne s'ouvre.
+- [ ] Remettez 140, cliquez **Recommencer**, puis cliquez dans le Bloc-notes. Appuyez sur **Ctrl + Alt + Pavé 5** : le texte défile, le Bloc-notes garde le focus. Encore : pause au même endroit. Encore : reprise.
+- [ ] Cliquez **Écrire**, revenez au Bloc-notes, Ctrl + Alt + Pavé 5 : rien ne se passe. Fermez le prompteur par sa croix, Ctrl + Alt + Pavé 5 : rien, aucune fenêtre ne s'ouvre.
 - [ ] Réglages > Raccourcis : « Prompteur : lire ou mettre en pause » est listé, et se change comme les autres.
 
 ## Jamais dans la vidéo
 
-- [ ] Rouvrez le prompteur en vue Lire, au milieu de l'écran. Cochez **Afficher la frappe** dans le panneau, lancez un enregistrement. Pendant l'enregistrement : Ctrl + Maj + P, attendez 10 s, Ctrl + Maj + P ; cliquez dans le prompteur, Espace deux fois ; **Écrire**, tapez « test », **Lire** ; puis tapez « abc » dans le Bloc-notes. Arrêtez.
+- [ ] Rouvrez le prompteur en vue Lire, au milieu de l'écran. Cochez **Afficher la frappe** dans le panneau, lancez un enregistrement. Pendant l'enregistrement : Ctrl + Alt + Pavé 5, attendez 10 s, Ctrl + Alt + Pavé 5 ; cliquez dans le prompteur, Espace deux fois ; **Écrire**, tapez « test », **Lire** ; puis tapez « abc » dans le Bloc-notes. Arrêtez.
 - [ ] Ouvrez la vidéo dans `Vidéos\Wouzz\` : le prompteur et son texte n'apparaissent **jamais** (on voit ce qu'il y avait dessous) ; le bandeau des touches ne montre ni « Espace », ni « test », mais montre bien « abc ».
 
 ## Mémorisé

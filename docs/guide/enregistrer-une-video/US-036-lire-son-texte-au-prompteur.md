@@ -54,7 +54,7 @@ Statut : ✅ terminée · US-036
 
 Statut : ✅ terminée · US-036
 
-> Ctrl + Maj + P (personnalisable dans Réglages > Raccourcis) lance ou met en pause le défilement depuis n'importe quelle application.
+> Ctrl + Alt + Pavé 5 (personnalisable dans Réglages > Raccourcis) lance ou met en pause le défilement depuis n'importe quelle application.
 
 - [x] 🔵 Réaliser
   ```

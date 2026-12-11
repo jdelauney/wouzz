@@ -20,7 +20,7 @@
 - Le prompteur : une fenêtre de contrôle toujours au premier plan, déplaçable et redimensionnable, jamais dans la vidéo.
 - Deux vues : « Écrire » (le texte, avec un compteur de caractères) et « Lire » (le texte qui défile vers une ligne de lecture).
 - En lecture : lecture et pause, recommencer, vitesse en mots par minute, taille du texte.
-- Un raccourci, Ctrl + Maj + P à l'origine, personnalisable (US-018), pour lire ou mettre en pause depuis n'importe quelle application.
+- Un raccourci, Ctrl + Alt + Pavé 5 à l'origine, personnalisable (US-018), pour lire ou mettre en pause depuis n'importe quelle application.
 - Le texte, la vitesse et la taille du texte sont gardés d'une session à l'autre.
 
 **Hors objectifs** (volontairement exclus)
@@ -46,8 +46,8 @@
 flowchart LR
     A[Panneau de l'icône] -->|Prompteur| B[Vue Écrire]
     B -->|coller le texte, Lire| C[Vue Lire]
-    C -->|Ctrl + Maj + P| D[Le texte défile]
-    D -->|Ctrl + Maj + P| E[Pause au même endroit]
+    C -->|Ctrl + Alt + Pavé 5| D[Le texte défile]
+    D -->|Ctrl + Alt + Pavé 5| E[Pause au même endroit]
 ```
 
 ## 4. Informations manipulées
@@ -85,17 +85,17 @@ Fonctionnalité: Lire son texte au prompteur
       Et la vidéo enregistrée ne montre jamais le prompteur
 
     @US-036-2 @manuel
-    Exemple: Ctrl + Maj + P met en pause puis reprend, depuis une autre application
+    Exemple: Ctrl + Alt + Pavé 5 met en pause puis reprend, depuis une autre application
       Étant donné la lecture en cours et le navigateur au premier plan
-      Quand Camille appuie sur Ctrl + Maj + P
+      Quand Camille appuie sur Ctrl + Alt + Pavé 5
       Alors le défilement s'arrête
-      Et il reprend au même endroit au Ctrl + Maj + P suivant
+      Et il reprend au même endroit au Ctrl + Alt + Pavé 5 suivant
 
     @US-036-2 @integration
-    Exemple: Le raccourci du prompteur vaut Ctrl + Maj + P à l'origine, sans conflit
+    Exemple: Le raccourci du prompteur vaut Ctrl + Alt + Pavé 5 à l'origine, sans conflit
       Étant donné les raccourcis d'origine de Wouzz
       Quand on lit le raccourci « Prompteur : lire ou mettre en pause »
-      Alors il vaut Ctrl + Maj + P
+      Alors il vaut Ctrl + Alt + Pavé 5
       Et aucune autre action n'a ce raccourci
 
   Règle: Le texte est gardé, jamais tronqué en silence
@@ -131,7 +131,7 @@ Fonctionnalité: Lire son texte au prompteur
 | Détail | Proposition | Pourquoi ça compte | Décision |
 |---|---|---|---|
 | Ouverture | entrée « Prompteur » dans le panneau de l'icône | un seul endroit pour tout piloter (US-027) | accepté (validation déléguée) |
-| Raccourci | Ctrl + Maj + P, personnalisable | lire ou pauser sans quitter l'application montrée | accepté (validation déléguée) |
+| Raccourci | Ctrl + Alt + Pavé 5, personnalisable | lire ou pauser sans quitter l'application montrée | accepté (validation déléguée) |
 | Gardé | texte, vitesse et taille gardés | on prépare son texte la veille | accepté (validation déléguée) |
 | Limite | 20 000 caractères au plus | environ 3 000 mots, 20 minutes de lecture | accepté (validation déléguée) |
 | Refus de s'ouvrir | pas de prompteur si la capture ne peut pas le cacher | le texte ne doit jamais apparaître dans la vidéo | accepté (validation déléguée) |
@@ -139,7 +139,7 @@ Fonctionnalité: Lire son texte au prompteur
 ## 9. Terminé quand
 
 - Le créateur ouvre le prompteur depuis le panneau, y colle son texte et le lit pendant qu'il défile à la vitesse choisie.
-- Ctrl + Maj + P met en pause et reprend depuis n'importe quelle application.
+- Ctrl + Alt + Pavé 5 met en pause et reprend depuis n'importe quelle application.
 - Le prompteur n'apparaît jamais dans la vidéo ; le texte est retrouvé au lancement suivant.
 
 ## 10. Questions en suspens

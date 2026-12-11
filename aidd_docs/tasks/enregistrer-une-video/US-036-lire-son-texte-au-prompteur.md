@@ -15,13 +15,13 @@
 ## Exemple concret
 
 - Camille colle dans le prompteur le texte de « Créer une facture dans Atelier Compta » (380 mots).
-- Elle lance l'enregistrement, puis la lecture avec Ctrl + Maj + P : le texte monte à 140 mots par minute vers la ligne de lecture.
-- Elle met en pause d'un Ctrl + Maj + P pour faire une démonstration, puis reprend. La vidéo ne montre jamais le prompteur.
+- Elle lance l'enregistrement, puis la lecture avec Ctrl + Alt + Pavé 5 : le texte monte à 140 mots par minute vers la ligne de lecture.
+- Elle met en pause d'un Ctrl + Alt + Pavé 5 pour faire une démonstration, puis reprend. La vidéo ne montre jamais le prompteur.
 
 ## Critères d'acceptation
 
 1. **Cas nominal** – **Étant donné** un texte de 380 mots dans le prompteur, **lorsque** le créateur lance la lecture, **alors** le texte défile de façon continue à la vitesse choisie (140 mots par minute à l'origine) et le prompteur n'apparaît pas dans la vidéo enregistrée.
-2. **Raccourci** – **Étant donné** la lecture en cours et une autre application au premier plan, **lorsque** le créateur appuie sur Ctrl + Maj + P, **alors** le défilement s'arrête, et reprend au même endroit au Ctrl + Maj + P suivant.
+2. **Raccourci** – **Étant donné** la lecture en cours et une autre application au premier plan, **lorsque** le créateur appuie sur Ctrl + Alt + Pavé 5, **alors** le défilement s'arrête, et reprend au même endroit au Ctrl + Alt + Pavé 5 suivant.
 3. **Mémorisé** – **Étant donné** un texte écrit dans le prompteur, **lorsque** le créateur ferme le prompteur, quitte puis relance Wouzz et le rouvre, **alors** il retrouve son texte.
 4. **Cas limite** – **Étant donné** un prompteur sans texte, **lorsque** le créateur veut lancer la lecture, **alors** la lecture reste impossible et le prompteur l'invite à écrire ou coller son texte ; au-delà de 20 000 caractères, la saisie s'arrête et le compteur le signale.
 

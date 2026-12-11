@@ -66,12 +66,12 @@ fn text_of_20001_characters_is_refused_and_the_old_text_is_kept() {
     assert_eq!(FilePrompterStore::new(folder.0.clone()).load(), kept);
 }
 
-// US-036-2 – Le raccourci du prompteur vaut Ctrl + Maj + P à l'origine, sans conflit
+// US-036-2 – Le raccourci du prompteur vaut Ctrl + Alt + Pavé 5 à l'origine, sans conflit
 #[test]
-fn the_prompter_shortcut_is_ctrl_shift_p_by_default_and_taken_by_no_other_action() {
+fn the_prompter_shortcut_is_ctrl_alt_numpad_5_by_default_and_taken_by_no_other_action() {
     let action = ShortcutAction::PrompterPlayPause;
     assert_eq!(action.title(), "Prompteur : lire ou mettre en pause");
-    assert_eq!(action.origin().label(), "Ctrl + Maj + P");
+    assert_eq!(action.origin().label(), "Ctrl + Alt + Pavé 5");
     assert_eq!(ShortcutAction::ALL.last(), Some(&action));
     for other in ShortcutAction::ALL {
         assert!(other == action || other.origin() != action.origin());
