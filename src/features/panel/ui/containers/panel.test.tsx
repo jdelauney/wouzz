@@ -13,6 +13,7 @@ vi.mock("@/shared/lib/panel-api", () => ({
   quitFromPanel: vi.fn(() => Promise.resolve()),
   resizePanel: vi.fn(() => Promise.resolve()),
   choosePreset: vi.fn(() => Promise.resolve()),
+  openPrompter: vi.fn(() => Promise.resolve()),
 }));
 vi.mock("@/shared/lib/recording-api", () => ({
   notifyWindowReady: vi.fn(() => Promise.resolve()),
@@ -298,6 +299,7 @@ describe("Panel", () => {
       "Sous-titres",
       "Micro par défaut de Windows",
       "Pause",
+      "Prompteur",
       "Réglages",
       "Quitter",
     ]);
@@ -310,6 +312,14 @@ describe("Panel", () => {
     act(() => screen.getByRole("button", { name: "Réglages" }).click());
 
     expect(api.sendPanelAction).toHaveBeenCalledWith("open_settings");
+  });
+
+  it("« Prompteur » demande l'ouverture du prompteur au cœur", async () => {
+    await showPanel(IDLE);
+
+    act(() => screen.getByRole("button", { name: "Prompteur" }).click());
+
+    expect(api.openPrompter).toHaveBeenCalledTimes(1);
   });
 
   it("la ligne « Micro » montre le micro par défaut, puis le micro choisi par le cœur", async () => {

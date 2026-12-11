@@ -6,6 +6,7 @@ pub mod features {
     pub mod captions;
     pub mod input;
     pub mod overlay;
+    pub mod prompter;
     pub mod recording;
     pub mod settings;
     pub mod tray;
@@ -44,6 +45,10 @@ use features::input::infrastructure::keyboard_hook::KeyboardHook;
 use features::input::infrastructure::mouse_hook::MouseHook;
 use features::overlay::EffectsState;
 use features::overlay::infrastructure::overlay_window::OverlayWindow;
+use features::prompter::infrastructure::prompter_store::FilePrompterStore;
+use features::prompter::infrastructure::prompter_window::{
+    PrompterWindow, close_prompter, open_prompter, prompter_document, save_prompter_document,
+};
 use features::recording::infrastructure::capture_protection::warn_if_lifted;
 use features::recording::infrastructure::control_windows::{ControlWindows, window_ready};
 use features::recording::infrastructure::disk_space::{VolumeDiskSpace, configured_limits};
@@ -252,6 +257,9 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     // Le panneau de l'icône (clic gauche) : fenêtre de contrôle, protégée de la capture.
     // Les Réglages des effets : autre fenêtre de contrôle, ouverte depuis le panneau et le menu de secours.
     app.manage(SettingsWindow::new(controls.clone()));
+    // Le prompteur : fenêtre de contrôle aussi, ouverte depuis le panneau ; son texte est gardé à part.
+    app.manage(FilePrompterStore::in_app_data());
+    app.manage(PrompterWindow::new(controls.clone(), Arc::clone(&notifier)));
     // Une seule boîte « Choisir un dossier » à la fois.
     app.manage(FolderPickerGate::default());
     app.manage(PanelWindow::new(controls));
@@ -402,6 +410,10 @@ pub fn run() {
             panel_resize,
             settings_state,
             close_settings,
+            open_prompter,
+            prompter_document,
+            save_prompter_document,
+            close_prompter,
             appearance_view,
             annotation_color_view,
             set_annotation_color,

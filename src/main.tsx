@@ -11,6 +11,7 @@ import { FinishWindow } from "@/app/finish/finish";
 import { MicWarningWindow } from "@/app/mic-warning/mic-warning";
 import { OnboardingWindow } from "@/app/onboarding/onboarding";
 import { PanelWindow } from "@/app/panel/panel";
+import { PrompterWindow } from "@/app/prompter/prompter";
 import { CountdownWindow } from "@/app/recording-bar/countdown-window";
 import { RecordingBarWindow } from "@/app/recording-bar/recording-bar-window";
 import { SettingsWindow } from "@/app/settings/settings";
@@ -31,6 +32,7 @@ const CONTROL_SCREENS: Record<string, React.ComponentType> = {
   "captions-editor": CaptionsEditorWindow,
   onboarding: OnboardingWindow,
   panel: PanelWindow,
+  prompter: PrompterWindow,
   settings: SettingsWindow,
 };
 

@@ -116,10 +116,10 @@ Maquette : aucune. Motifs : boutons d'action en bas, compteur, état vide avec i
 
 > US terminée quand : le créateur ouvre le prompteur depuis le panneau, y colle son texte, le lit pendant qu'il défile, le met en pause d'un Ctrl + Maj + P, et ne le voit jamais dans la vidéo.
 
-- [ ] **T83 – Ouvrir le prompteur et y écrire son texte** · US-036
+- [x] **T83 – Ouvrir le prompteur et y écrire son texte** · US-036
   - Objectif : depuis le panneau, « Prompteur » ouvre une fenêtre toujours au premier plan, exclue de la capture, où le créateur écrit ou colle son texte (compteur, 20 000 au plus), retrouvé au lancement suivant.
   - Dépend de : —
-  - Fichiers : à créer : `src-tauri/src/features/prompter/mod.rs`, `src-tauri/src/features/prompter/domain/prompter_document.rs`, `src-tauri/src/features/prompter/infrastructure/prompter_store.rs`, `src-tauri/src/features/prompter/infrastructure/prompter_window.rs`, `src/app/prompter/prompter.tsx`, `src/features/prompter/ui/containers/prompter.tsx`, `src/shared/lib/prompter-api.ts`, `src-tauri/tests/prompter.rs` · à modifier : `src-tauri/src/lib.rs`, `src-tauri/capabilities/default.json`, `src/app/app.tsx`, `src/features/panel/ui/containers/panel.tsx`
+  - Fichiers : à créer : `src-tauri/src/features/prompter/mod.rs`, `src-tauri/src/features/prompter/domain/prompter_document.rs`, `src-tauri/src/features/prompter/infrastructure/prompter_store.rs`, `src-tauri/src/features/prompter/infrastructure/prompter_window.rs`, `src/app/prompter/prompter.tsx`, `src/features/prompter/ui/containers/prompter.tsx`, `src/shared/lib/prompter-api.ts`, `src-tauri/tests/prompter.rs` · à modifier : `src-tauri/src/lib.rs`, `src-tauri/capabilities/default.json`, `src/app/app.tsx`, `src/features/panel/ui/containers/panel.tsx` · réel : routage dans `src/main.tsx` (et non `app.tsx`, écran provisoire) ; écart : `src/features/prompter/ui/containers/use-prompter-document.ts`, `src/features/prompter/ui/composites/prompter-writer.tsx`, `src/features/prompter/ui/composites/prompter-title-bar.tsx` (fichiers courts), `src-tauri/src/features/recording/domain/notice.rs` (notification « Prompteur indisponible »), `src-tauri/src/features/tray/mod.rs` (réexport), `src/shared/lib/panel-api.ts`, `src/features/panel/ui/containers/panel.test.tsx`
   - Vérification : US-036 critère 3, critère 4 ; le prompteur absent d'une capture (critère 1, partie « jamais dans la vidéo »)
   - Tests : « Texte, vitesse et taille relus après un redémarrage » (@US-036-3, intégration) · « Texte de 20 001 caractères refusé, l'ancien texte est gardé » (@US-036-4, intégration)
   - Attention : tranche verticale de 12 fichiers (fenêtre nouvelle : entrée, cœur, stockage, capability) ; protection avant affichage, création hors du fil principal, environnement WebView2 commun (mémoire) ; `core:event:allow-listen` dans la capability ; aucune trace du texte dans les journaux.
@@ -157,3 +157,4 @@ Maquette : aucune. Motifs : boutons d'action en bas, compteur, état vide avec i
 | Date | Tâche | Commit | Remarque (écart, limite connue, idée pour plus tard) |
 |---|---|---|---|
 | 2026-12-11 | — | — | plan validé (validation déléguée : objectif « sans me poser de questions ») |
+| 2026-12-11 | T83 | feat(T83): ouvre le prompteur et garde son texte | mode autonome · test reporté · rythme rapide · relecture de l'US à la fin · écart : routage dans `main.tsx`, 3 fichiers découpés, notification « Prompteur indisponible » · limite : un `prompter.json` verrouillé à la lecture sera écrasé à la première frappe |

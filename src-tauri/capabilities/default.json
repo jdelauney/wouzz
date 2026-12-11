@@ -78,6 +78,16 @@
       ]
     },
     {
+      "identifier": "prompter",
+      "description": "Prompteur : écouter la demande de fermeture (Alt + F4) et déplacer la fenêtre, rien d'autre ; ses commandes (lire, enregistrer, fermer) sont celles de l'app, réservées à cette fenêtre par son nom",
+      "windows": ["prompter"],
+      "permissions": [
+        "core:event:allow-listen",
+        "core:event:allow-unlisten",
+        "core:window:allow-start-dragging"
+      ]
+    },
+    {
       "identifier": "onboarding",
       "description": "Fenêtre d'accueil du premier lancement : écouter la vérification du micro, déplacer la fenêtre, rien d'autre ; ses commandes sont celles de l'app, sans permission Tauri",
       "windows": ["onboarding"],

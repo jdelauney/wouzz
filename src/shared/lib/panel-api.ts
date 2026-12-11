@@ -102,6 +102,11 @@ export function resizePanel(height: number): Promise<void> {
   return invoke<void>("panel_resize", { height });
 }
 
+/** « Prompteur » : le cœur ouvre la fenêtre du prompteur, ou ramène devant celle qui est ouverte. */
+export function openPrompter(): Promise<void> {
+  return invoke<void>("open_prompter");
+}
+
 /** Échap : ferme le panneau. */
 export function closePanel(): Promise<void> {
   return invoke<void>("close_panel");

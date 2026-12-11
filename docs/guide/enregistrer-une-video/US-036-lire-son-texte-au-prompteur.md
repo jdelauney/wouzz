@@ -5,26 +5,26 @@
 
 ### T83 – Ouvrir le prompteur et y écrire son texte
 
-Statut : ⬜ à faire · US-036
+Statut : ✅ terminée · US-036
 
 > depuis le panneau, « Prompteur » ouvre une fenêtre toujours au premier plan, exclue de la capture, où le créateur écrit ou colle son texte (compteur, 20 000 au plus), retrouvé au lancement suivant.
 
-- [ ] 🔵 Réaliser
+- [x] 🔵 Réaliser
   ```
   /pulse:implement US-036 T83
   ```
-- [ ] 🔵 Relire, puis tester vous-même
+- [x] 🔵 Relire, puis tester vous-même
   ```
   /pulse:review T83
   ```
-- [ ] 🔵 Enregistrer la version
+- [x] 🔵 Enregistrer la version
   ```
   /pulse:commit
   ```
 - ⚪ Ou les trois d'un coup, avec des points d'arrêt : `/pulse:spirc US-036 T83`
 
 🧪 Ce que vous vérifierez : US-036 critère 3, critère 4 ; le prompteur absent d'une capture (critère 1, partie « jamais dans la vidéo »)
-📄 Fichiers concernés : à créer : `src-tauri/src/features/prompter/mod.rs`, `src-tauri/src/features/prompter/domain/prompter_document.rs`, `src-tauri/src/features/prompter/infrastructure/prompter_store.rs`, `src-tauri/src/features/prompter/infrastructure/prompter_window.rs`, `src/app/prompter/prompter.tsx`, `src/features/prompter/ui/containers/prompter.tsx`, `src/shared/lib/prompter-api.ts`, `src-tauri/tests/prompter.rs` · à modifier : `src-tauri/src/lib.rs`, `src-tauri/capabilities/default.json`, `src/app/app.tsx`, `src/features/panel/ui/containers/panel.tsx`
+📄 Fichiers concernés : à créer : `src-tauri/src/features/prompter/mod.rs`, `src-tauri/src/features/prompter/domain/prompter_document.rs`, `src-tauri/src/features/prompter/infrastructure/prompter_store.rs`, `src-tauri/src/features/prompter/infrastructure/prompter_window.rs`, `src/app/prompter/prompter.tsx`, `src/features/prompter/ui/containers/prompter.tsx`, `src/shared/lib/prompter-api.ts`, `src-tauri/tests/prompter.rs` · à modifier : `src-tauri/src/lib.rs`, `src-tauri/capabilities/default.json`, `src/app/app.tsx`, `src/features/panel/ui/containers/panel.tsx` · réel : routage dans `src/main.tsx` (et non `app.tsx`, écran provisoire) ; écart : `src/features/prompter/ui/containers/use-prompter-document.ts`, `src/features/prompter/ui/composites/prompter-writer.tsx`, `src/features/prompter/ui/composites/prompter-title-bar.tsx` (fichiers courts), `src-tauri/src/features/recording/domain/notice.rs` (notification « Prompteur indisponible »), `src-tauri/src/features/tray/mod.rs` (réexport), `src/shared/lib/panel-api.ts`, `src/features/panel/ui/containers/panel.test.tsx`
 
 ### T84 – Faire défiler le texte à la vitesse choisie
 
@@ -32,7 +32,6 @@ Statut : ⬜ à faire · US-036
 
 > dans la vue « Lire », le texte défile en continu vers la ligne de lecture ; Lecture/Pause, Recommencer, vitesse (60 à 300 mots/min) et taille du texte (24 à 72) se règlent et sont gardés.
 
-- ⚠️ Avant : terminer et enregistrer T83 – Ouvrir le prompteur et y écrire son texte.
 - ⚠️ Action de votre part : Tests : aucun (défilement d'interface, @manuel ; la règle de bornes est testée en T83)
 - [ ] 🔵 Réaliser
   ```

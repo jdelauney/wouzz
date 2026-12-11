@@ -44,6 +44,8 @@ pub enum Notice {
     PresetsDiscarded,
     /// L'enregistrement n'a pas démarré (hors disque plein) : la cause, en mots simples.
     StartFailed(StartFailure),
+    /// Le prompteur ne s'est pas ouvert : Wouzz n'a pas pu le protéger de la capture, donc il reste fermé.
+    PrompterUnavailable,
 }
 
 impl Notice {
@@ -62,6 +64,7 @@ impl Notice {
             Self::SettingsDamaged => "Réglages réinitialisés",
             Self::PresetsDiscarded => "Préréglages écartés",
             Self::StartFailed(_) => "L'enregistrement n'a pas pu démarrer",
+            Self::PrompterUnavailable => "Prompteur indisponible",
         }
     }
 
@@ -114,6 +117,9 @@ impl Notice {
             Self::ZoomUnavailable => {
                 "Windows ne permet pas de grossir l'écran pour le moment. Le zoom ne s'est pas allumé ; le reste de Wouzz continue."
             }
+            Self::PrompterUnavailable => {
+                "Le prompteur ne s'est pas ouvert : Wouzz n'a pas pu le cacher de vos vidéos. Réessayez."
+            }
         };
         Cow::Borrowed(text)
     }
@@ -161,6 +167,7 @@ mod tests {
             Notice::SettingsDamaged,
             Notice::PresetsDiscarded,
             Notice::ChosenFolderMissing,
+            Notice::PrompterUnavailable,
             Notice::ChosenCameraMissing {
                 name: "Caméra USB Lumo".to_string(),
             },

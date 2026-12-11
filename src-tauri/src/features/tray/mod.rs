@@ -34,7 +34,7 @@ pub use panel_state::{
     panel_action, panel_choose_microphone, panel_snapshot, publish as publish_panel,
 };
 pub use panel_toggles::refresh_camera_switch;
-pub use panel_window::{PanelWindow, close_panel, panel_resize, quit_from_panel};
+pub use panel_window::{PANEL_LABEL, PanelWindow, close_panel, panel_resize, quit_from_panel};
 pub use recording_actions::refresh_base_tooltip;
 
 mod menu_items;
