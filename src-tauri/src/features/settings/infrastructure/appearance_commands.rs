@@ -11,11 +11,13 @@ use super::preset_commands::live_settings;
 use super::settings_window::SETTINGS_LABEL;
 use crate::features::camera::CameraBubble;
 use crate::features::recording::RecordingService;
+use crate::features::recording::infrastructure::control_windows::BAR_LABEL;
 use crate::features::settings::SettingsService;
 use crate::features::settings::domain::appearance::{
     Appearance, PaletteEntry, Section, Setting, SettingValue, palette_entries,
 };
 use crate::features::settings::domain::caption_style::CaptionStyle;
+use crate::features::settings::domain::palette::PaletteColor;
 use crate::features::settings::preset_service::PresetService;
 
 const NOT_ALLOWED: &str = "Réglage refusé.";
@@ -28,6 +30,14 @@ const SAVE_FAILED_MESSAGE: &str =
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct AppearanceView {
     pub appearance: Appearance,
+    pub palette: Vec<PaletteEntry>,
+}
+
+/// Ce que la barre reçoit : l'identifiant de la couleur courante des annotations et la palette fixe
+/// (nom et valeur affichable de chaque couleur).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct AnnotationColorView {
+    pub current: &'static str,
     pub palette: Vec<PaletteEntry>,
 }
 
@@ -67,6 +77,31 @@ pub async fn appearance_view(
         appearance: settings.appearance_state().current(),
         palette: palette_entries(),
     })
+}
+
+/// La couleur courante des annotations et la palette : la barre d'enregistrement la montre, les Réglages
+/// aussi. Lecture seule, réservée à ces deux fenêtres (leur nom vient de Tauri, jamais de la page).
+#[tauri::command]
+pub async fn annotation_color_view(
+    window: tauri::Window,
+    settings: State<'_, SettingsService>,
+) -> Result<AnnotationColorView, String> {
+    if !may_read_annotation_color(window.label()) {
+        return Err(NOT_ALLOWED.to_string());
+    }
+    let current = settings.appearance_state().current().annotations.color;
+    Ok(annotation_color_of(current))
+}
+
+fn may_read_annotation_color(label: &str) -> bool {
+    label == SETTINGS_LABEL || label == BAR_LABEL
+}
+
+fn annotation_color_of(current: PaletteColor) -> AnnotationColorView {
+    AnnotationColorView {
+        current: current.id(),
+        palette: palette_entries(),
+    }
 }
 
 /// Applique un réglage aussitôt (le calque le relit à l'image suivante), sans écrire le fichier : la
@@ -197,6 +232,16 @@ mod tests {
             check_allowed(true, true),
             Err(RECORDING_MESSAGE.to_string())
         );
+    }
+
+    #[test]
+    fn only_the_bar_and_the_settings_read_the_annotation_color() {
+        assert!(may_read_annotation_color(BAR_LABEL));
+        assert!(may_read_annotation_color(SETTINGS_LABEL));
+        assert!(!may_read_annotation_color("panel"));
+        let view = annotation_color_of(PaletteColor::Rouge);
+        assert_eq!(view.current, "rouge");
+        assert_eq!(view.palette.len(), PaletteColor::ALL.len());
     }
 
     #[test]

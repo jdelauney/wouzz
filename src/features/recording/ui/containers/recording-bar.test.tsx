@@ -10,6 +10,9 @@ import * as api from "@/shared/lib/recording-api";
 import { RecordingBar } from "./recording-bar";
 
 vi.mock("@/shared/lib/recording-api", () => ({
+  fetchAnnotationColor: vi.fn(() =>
+    Promise.resolve({ id: "rouge", label: "Rouge", hex: "#e9504d" }),
+  ),
   listenRecordingStarted: vi.fn(),
   listenVoiceState: vi.fn(),
   listenSystemSoundState: vi.fn(() => Promise.resolve(() => {})),

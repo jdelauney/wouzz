@@ -23,7 +23,7 @@ use super::countdown_window::{
 use super::window_placement::protect_and_place;
 use crate::features::recording::{RecordingControls, RecordingService, ScreenTarget};
 
-const BAR_LABEL: &str = "recording-bar";
+pub(crate) const BAR_LABEL: &str = "recording-bar";
 /// Événement envoyé à la barre quand la capture tourne ; sa charge est l'instant de départ
 /// (millisecondes depuis 1970), d'où elle calcule le chrono.
 pub const EVENT_RECORDING_STARTED: &str = "recording-started";
@@ -63,10 +63,11 @@ pub(crate) struct WindowSpec {
     pub(crate) is_interactive: bool,
 }
 
-// Taille de la barre : pilule de 44 px de haut (maquette) ; le reste est de la marge.
+// Taille de la barre : pilule de 44 px de haut (maquette) ; le reste est de la marge (large assez pour
+// la pastille de couleur des annotations en plus du micro et du son du PC).
 const BAR_WINDOW: WindowSpec = WindowSpec {
     label: Cow::Borrowed(BAR_LABEL),
-    width: 320.0,
+    width: 360.0,
     height: 128.0,
     anchor: Anchor::TopCenter,
     is_interactive: true,

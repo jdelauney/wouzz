@@ -65,8 +65,8 @@ use features::recording::{
 };
 use features::settings::SettingsService;
 use features::settings::infrastructure::appearance_commands::{
-    appearance_view, apply_setting, caption_style_view, commit_appearance, reset_section,
-    save_caption_style,
+    annotation_color_view, appearance_view, apply_setting, caption_style_view, commit_appearance,
+    reset_section, save_caption_style,
 };
 use features::settings::infrastructure::choice_commands::{
     camera_choices, choose_camera, pick_video_folder, video_folder_view,
@@ -403,6 +403,7 @@ pub fn run() {
             settings_state,
             close_settings,
             appearance_view,
+            annotation_color_view,
             apply_setting,
             caption_style_view,
             save_caption_style,

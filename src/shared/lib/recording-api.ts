@@ -89,6 +89,24 @@ export function listenSystemSoundState(
   );
 }
 
+/** Une couleur de la palette fixe : identifiant, nom en français et valeur affichable (`#rrggbb`). */
+export interface AnnotationColor {
+  id: string;
+  label: string;
+  hex: string;
+}
+
+/** Demande au cœur la couleur courante des annotations (lecture seule, réservée à la barre et aux Réglages). */
+export async function fetchAnnotationColor(): Promise<AnnotationColor> {
+  const view = await invoke<{ current: string; palette: AnnotationColor[] }>(
+    "annotation_color_view",
+  );
+  const current = view.palette.find((color) => color.id === view.current);
+  if (current === undefined)
+    throw new Error("couleur des annotations inconnue");
+  return current;
+}
+
 /** Quel avertissement du micro afficher : aucun micro branché, ou accès refusé par Windows. */
 export type MicWarningKind = "no-microphone" | "access-denied";
 

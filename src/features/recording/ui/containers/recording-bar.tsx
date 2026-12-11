@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import {
+  type AnnotationColor,
+  fetchAnnotationColor,
   listenPauseState,
   listenRecordingStarted,
   listenSystemSoundState,
@@ -50,6 +52,24 @@ export function RecordingBar() {
   const elapsedSeconds = useElapsedSeconds(startedAt, frozenSeconds);
   // Le raccourci réglé dans « Raccourcis », pas celui d'origine.
   const stopShortcut = useShortcutLabel("record", RECORD_SHORTCUT_ORIGIN);
+
+  // La couleur courante des annotations, lue à l'ouverture de la barre ; sans réponse, pas de pastille.
+  const [annotationColor, setAnnotationColor] =
+    useState<AnnotationColor | null>(null);
+
+  useEffect(() => {
+    let isCancelled = false;
+    fetchAnnotationColor()
+      .then((color) => {
+        if (!isCancelled) setAnnotationColor(color);
+      })
+      .catch((error) => {
+        console.error("barre d'enregistrement : couleur illisible", error);
+      });
+    return () => {
+      isCancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     let isCancelled = false;
@@ -114,6 +134,7 @@ export function RecordingBar() {
         isPaused={frozenSeconds !== null}
         isStopping={isStopping}
         stopShortcut={stopShortcut}
+        annotationColor={annotationColor}
         onPause={() => sendOrReport(requestPauseRecording, "pause")}
         onResume={() => sendOrReport(requestResumeRecording, "reprise")}
         onStop={stop}

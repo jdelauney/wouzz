@@ -18,6 +18,8 @@ interface RecordingPillProps {
   isStopping: boolean;
   /** Le raccourci réglé dans « Raccourcis » pour arrêter, écrit en clair (lu par le container). */
   stopShortcut: string;
+  /** La couleur courante des annotations ; `null` tant que le cœur n'a pas répondu (pas de pastille). */
+  annotationColor?: { label: string; hex: string } | null;
   onPause: () => void;
   onResume: () => void;
   onStop: () => void;
@@ -34,6 +36,7 @@ export function RecordingPill({
   isPaused,
   isStopping,
   stopShortcut,
+  annotationColor = null,
   onPause,
   onResume,
   onStop,
@@ -152,6 +155,18 @@ export function RecordingPill({
             <path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" />
           </svg>
         </span>
+      )}
+      {annotationColor !== null && (
+        // Élément non interactif jusqu'au choix de couleur depuis la barre ; liseré clair pour rester
+        // lisible, même en blanc, sur le fond de la barre.
+        <span
+          data-tauri-drag-region
+          title={`Couleur des annotations : ${annotationColor.label}`}
+          role="img"
+          aria-label={`Couleur des annotations : ${annotationColor.label}`}
+          className="mx-1.5 inline-block size-4 shrink-0 rounded-full border border-(--texte-secondaire)"
+          style={{ backgroundColor: annotationColor.hex }}
+        />
       )}
       <PillButton
         label={`Arrêter l'enregistrement (${stopShortcut})`}

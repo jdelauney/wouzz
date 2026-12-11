@@ -94,10 +94,10 @@ Maquette : aucune. Motifs : choisir dans une liste (11 pastilles en grille, au c
 
 > US terminée quand : pendant un enregistrement, le créateur voit la couleur des annotations dans la barre, la change depuis la liste, et la retrouve dans les Réglages après l'arrêt.
 
-- [ ] **T81 – Voir la couleur des annotations dans la barre** · US-035
+- [x] **T81 – Voir la couleur des annotations dans la barre** · US-035
   - Objectif : pendant un enregistrement, une pastille ronde de la barre montre la couleur courante des annotations, avec son nom en infobulle.
   - Dépend de : —
-  - Fichiers : à modifier : `src-tauri/src/features/settings/infrastructure/appearance_commands.rs`, `src-tauri/src/lib.rs`, `src/shared/lib/recording-api.ts`, `src/features/recording/ui/composites/recording-pill.tsx`
+  - Fichiers : à modifier : `src-tauri/src/features/settings/infrastructure/appearance_commands.rs`, `src-tauri/src/lib.rs`, `src/shared/lib/recording-api.ts`, `src/features/recording/ui/composites/recording-pill.tsx` · écart : `src/features/recording/ui/containers/recording-bar.tsx` (lit la couleur à l'ouverture), `src/features/recording/ui/containers/recording-bar.test.tsx` (mock de l'appel), `src-tauri/src/features/recording/infrastructure/control_windows.rs` (barre élargie de 320 à 360 px)
   - Vérification : US-035 critère 1 (la pastille montre Rouge au départ)
   - Tests : aucun (lecture sans règle)
 
@@ -126,3 +126,4 @@ Maquette : aucune. Motifs : choisir dans une liste (11 pastilles en grille, au c
 | Date | Tâche | Commit | Remarque (écart, limite connue, idée pour plus tard) |
 |---|---|---|---|
 | 2026-12-11 | — | — | plan validé (validation déléguée : objectif « sans me poser de questions ») |
+| 2026-12-11 | T81 | feat(T81): montre la couleur des annotations dans la barre | mode autonome · test reporté · rythme rapide · relecture de l'US à la fin · écart : `recording-bar.tsx`, `recording-bar.test.tsx`, `control_windows.rs` (barre 360 px) |
