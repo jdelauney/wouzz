@@ -66,10 +66,11 @@ export function usePrompterDocument() {
     return queue.current;
   }, []);
 
-  const changeText = useCallback(
-    (typed: string) => {
+  /** Applique un changement au document et programme son écriture. */
+  const update = useCallback(
+    (patch: Partial<PrompterDocument>) => {
       if (latest.current === null) return;
-      const next = { ...latest.current, text: clipToLimit(typed) };
+      const next = { ...latest.current, ...patch };
       latest.current = next;
       pending.current = next;
       setDocument(next);
@@ -79,5 +80,18 @@ export function usePrompterDocument() {
     [flush],
   );
 
-  return { document, problem, changeText, flush };
+  const changeText = useCallback(
+    (typed: string) => update({ text: clipToLimit(typed) }),
+    [update],
+  );
+  const changeSpeed = useCallback(
+    (speedWpm: number) => update({ speedWpm }),
+    [update],
+  );
+  const changeTextSize = useCallback(
+    (textSize: number) => update({ textSize }),
+    [update],
+  );
+
+  return { document, problem, changeText, changeSpeed, changeTextSize, flush };
 }

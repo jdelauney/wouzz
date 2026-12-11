@@ -7,6 +7,10 @@ import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 /** Le nombre de caractères du texte au plus : le cœur refuse au-delà (voir `MAX_TEXT_CHARS`). */
 export const MAX_TEXT_CHARS = 20_000;
 
+/** Bornes et pas de la vitesse (mots par minute) et de la taille du texte (px) : le cœur les revérifie. */
+export const SPEED_RANGE = { min: 60, max: 300, step: 10 } as const;
+export const TEXT_SIZE_RANGE = { min: 24, max: 72, step: 4 } as const;
+
 /** Ce que garde le prompteur : le texte, la vitesse (mots par minute) et la taille du texte. */
 export type PrompterDocument = {
   text: string;

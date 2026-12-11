@@ -28,27 +28,27 @@ Statut : ✅ terminée · US-036
 
 ### T84 – Faire défiler le texte à la vitesse choisie
 
-Statut : ⬜ à faire · US-036
+Statut : ✅ terminée · US-036
 
 > dans la vue « Lire », le texte défile en continu vers la ligne de lecture ; Lecture/Pause, Recommencer, vitesse (60 à 300 mots/min) et taille du texte (24 à 72) se règlent et sont gardés.
 
 - ⚠️ Action de votre part : Tests : aucun (défilement d'interface, @manuel ; la règle de bornes est testée en T83)
-- [ ] 🔵 Réaliser
+- [x] 🔵 Réaliser
   ```
   /pulse:implement US-036 T84
   ```
-- [ ] 🔵 Relire, puis tester vous-même
+- [x] 🔵 Relire, puis tester vous-même
   ```
   /pulse:review T84
   ```
-- [ ] 🔵 Enregistrer la version
+- [x] 🔵 Enregistrer la version
   ```
   /pulse:commit
   ```
 - ⚪ Ou les trois d'un coup, avec des points d'arrêt : `/pulse:spirc US-036 T84`
 
 🧪 Ce que vous vérifierez : US-036 critère 1
-📄 Fichiers concernés : à créer : `src/features/prompter/ui/composites/prompter-reader.tsx` · à modifier : `src/features/prompter/ui/containers/prompter.tsx`, `src/shared/lib/prompter-api.ts`
+📄 Fichiers concernés : à créer : `src/features/prompter/ui/composites/prompter-reader.tsx` · à modifier : `src/features/prompter/ui/containers/prompter.tsx`, `src/shared/lib/prompter-api.ts` · écart : `src/features/prompter/ui/containers/use-scroll-playback.ts` (boucle de défilement), `src/features/prompter/ui/containers/use-prompter-document.ts` (vitesse et taille gardées)
 
 ### T85 – Lire ou mettre en pause d'un raccourci
 
@@ -56,7 +56,6 @@ Statut : ⬜ à faire · US-036
 
 > Ctrl + Maj + P (personnalisable dans Réglages > Raccourcis) lance ou met en pause le défilement depuis n'importe quelle application.
 
-- ⚠️ Avant : terminer et enregistrer T84 – Faire défiler le texte à la vitesse choisie.
 - [ ] 🔵 Réaliser
   ```
   /pulse:implement US-036 T85

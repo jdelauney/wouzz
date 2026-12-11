@@ -124,10 +124,10 @@ Maquette : aucune. Motifs : boutons d'action en bas, compteur, état vide avec i
   - Tests : « Texte, vitesse et taille relus après un redémarrage » (@US-036-3, intégration) · « Texte de 20 001 caractères refusé, l'ancien texte est gardé » (@US-036-4, intégration)
   - Attention : tranche verticale de 12 fichiers (fenêtre nouvelle : entrée, cœur, stockage, capability) ; protection avant affichage, création hors du fil principal, environnement WebView2 commun (mémoire) ; `core:event:allow-listen` dans la capability ; aucune trace du texte dans les journaux.
 
-- [ ] **T84 – Faire défiler le texte à la vitesse choisie** · US-036
+- [x] **T84 – Faire défiler le texte à la vitesse choisie** · US-036
   - Objectif : dans la vue « Lire », le texte défile en continu vers la ligne de lecture ; Lecture/Pause, Recommencer, vitesse (60 à 300 mots/min) et taille du texte (24 à 72) se règlent et sont gardés.
   - Dépend de : T83
-  - Fichiers : à créer : `src/features/prompter/ui/composites/prompter-reader.tsx` · à modifier : `src/features/prompter/ui/containers/prompter.tsx`, `src/shared/lib/prompter-api.ts`
+  - Fichiers : à créer : `src/features/prompter/ui/composites/prompter-reader.tsx` · à modifier : `src/features/prompter/ui/containers/prompter.tsx`, `src/shared/lib/prompter-api.ts` · écart : `src/features/prompter/ui/containers/use-scroll-playback.ts` (boucle de défilement), `src/features/prompter/ui/containers/use-prompter-document.ts` (vitesse et taille gardées)
   - Vérification : US-036 critère 1
   - Tests : aucun (défilement d'interface, @manuel ; la règle de bornes est testée en T83)
 
@@ -158,3 +158,4 @@ Maquette : aucune. Motifs : boutons d'action en bas, compteur, état vide avec i
 |---|---|---|---|
 | 2026-12-11 | — | — | plan validé (validation déléguée : objectif « sans me poser de questions ») |
 | 2026-12-11 | T83 | feat(T83): ouvre le prompteur et garde son texte | mode autonome · test reporté · rythme rapide · relecture de l'US à la fin · écart : routage dans `main.tsx`, 3 fichiers découpés, notification « Prompteur indisponible » · limite : un `prompter.json` verrouillé à la lecture sera écrasé à la première frappe |
+| 2026-12-11 | T84 | feat(T84): fait défiler le texte du prompteur | mode autonome · test reporté · rythme rapide · relecture de l'US à la fin · défilement linéaire sur la hauteur (sans poids par mot) |
