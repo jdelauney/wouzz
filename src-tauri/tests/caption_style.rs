@@ -4,6 +4,7 @@
 mod common;
 
 use common::TempFolder;
+use wouzz_lib::features::captions::domain::burn_layout::BurnLayout;
 use wouzz_lib::features::settings::domain::appearance::PaletteColor;
 use wouzz_lib::features::settings::domain::caption_style::{
     CaptionBackground, CaptionFont, CaptionSize, CaptionStyle,
@@ -58,4 +59,17 @@ fn damaged_style_goes_back_to_the_default_and_the_rest_is_kept() {
         assert!(!service.is_onboarding_needed(), "{damaged}");
         assert!(!service.take_damage_to_report(), "{damaged}");
     }
+}
+
+// US-034-1 – Taille Grande : texte plus haut qu'en Moyenne
+#[test]
+fn large_size_gives_taller_text_than_medium() {
+    let (width, height) = (1920, 1080);
+    let text_px = |size: CaptionSize| {
+        BurnLayout::with_text_height_divisor(width, height, size.height_divisor()).text_px()
+    };
+
+    assert_eq!(text_px(CaptionSize::Medium), 54);
+    assert!(text_px(CaptionSize::Large) > 54);
+    assert!(text_px(CaptionSize::ExtraLarge) > text_px(CaptionSize::Large));
 }

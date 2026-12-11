@@ -15,7 +15,7 @@ Prochaine commande à copier : toutes les US Indispensables sont terminées : la
 
 C'est la même que `/pulse:status`, sauf une fois le site en ligne ou quand des versions enregistrées ne sont pas encore envoyées : tapez alors `/pulse:status` pour l'étape à jour.
 
-Tâche à reprendre : **T80 – Incruster les sous-titres dans le style choisi** (⬜ à faire), US `US-034`, dans [camera-et-sous-titres/US-034-choisir-le-style-des-sous-titres.md](camera-et-sous-titres/US-034-choisir-le-style-des-sous-titres.md).
+Tâche à reprendre : **T81 – Voir la couleur des annotations dans la barre** (⬜ à faire), US `US-035`, dans [montrer-en-direct/US-035-changer-la-couleur-depuis-la-barre.md](montrer-en-direct/US-035-changer-la-couleur-depuis-la-barre.md).
 
 ## Avant de construire
 
@@ -57,7 +57,7 @@ Tâche à reprendre : **T80 – Incruster les sous-titres dans le style choisi**
 | camera-et-sous-titres | US-031 – Choisir la forme de la bulle caméra | Essentiel | 2 | 2/2 | [camera-et-sous-titres/US-031-choisir-la-forme-de-la-bulle.md](camera-et-sous-titres/US-031-choisir-la-forme-de-la-bulle.md) |
 | camera-et-sous-titres | US-032 – Placer la bulle caméra d'un raccourci | Essentiel | 3 | 3/3 | [camera-et-sous-titres/US-032-placer-la-bulle-d-un-raccourci.md](camera-et-sous-titres/US-032-placer-la-bulle-d-un-raccourci.md) |
 | camera-et-sous-titres | US-033 – Corriger les sous-titres avant de les incruster | Essentiel | 3 | 3/3 | [camera-et-sous-titres/US-033-corriger-les-sous-titres.md](camera-et-sous-titres/US-033-corriger-les-sous-titres.md) |
-| camera-et-sous-titres | US-034 – Choisir le style des sous-titres | Essentiel | 2 | 1/2 | [camera-et-sous-titres/US-034-choisir-le-style-des-sous-titres.md](camera-et-sous-titres/US-034-choisir-le-style-des-sous-titres.md) |
+| camera-et-sous-titres | US-034 – Choisir le style des sous-titres | Essentiel | 2 | 2/2 | [camera-et-sous-titres/US-034-choisir-le-style-des-sous-titres.md](camera-et-sous-titres/US-034-choisir-le-style-des-sous-titres.md) |
 | montrer-en-direct | US-035 – Changer la couleur des annotations depuis la barre d'enregistrement | Essentiel | 2 | 0/2 | [montrer-en-direct/US-035-changer-la-couleur-depuis-la-barre.md](montrer-en-direct/US-035-changer-la-couleur-depuis-la-barre.md) |
 | enregistrer-une-video | US-036 – Lire son texte au prompteur | Essentiel | 3 | 0/3 | [enregistrer-une-video/US-036-lire-son-texte-au-prompteur.md](enregistrer-une-video/US-036-lire-son-texte-au-prompteur.md) |
 

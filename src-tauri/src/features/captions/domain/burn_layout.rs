@@ -1,4 +1,5 @@
-// Où et comment une réplique s'écrit dans l'image : taille du texte (≈ 1/20 de la hauteur de l'image),
+// Où et comment une réplique s'écrit dans l'image : taille du texte (1/20 de la hauteur de l'image pour
+// la taille Moyenne, d'origine ; le style choisi donne le diviseur),
 // coupure en trois lignes au plus, bandeau sombre centré en bas. Domaine pur : la largeur d'un texte
 // est mesurée par l'appelant (`measure`), donc la règle se teste sans police ni écran.
 //
@@ -6,8 +7,8 @@
 // très longue écrite à la main dans le `.srt`. Une réplique qui croiserait la bulle caméra passe juste
 // au-dessus d'elle, toujours centrée.
 
-/// Hauteur du texte = hauteur de l'image / 20.
-const TEXT_HEIGHT_DIVISOR: u32 = 20;
+/// Diviseur d'origine de la hauteur de l'image (taille Moyenne) : hauteur du texte = hauteur / 20.
+const DEFAULT_TEXT_HEIGHT_DIVISOR: u32 = 20;
 /// Lignes au plus dans le bandeau (une réplique générée en a deux ; une réplique corrigée à la main
 /// peut en demander une de plus).
 pub const MAX_BURNED_LINES: usize = 3;
@@ -47,16 +48,28 @@ pub struct CuePlacement {
 pub struct BurnLayout {
     width: u32,
     height: u32,
+    /// La hauteur du texte est celle de l'image divisée par ce nombre (jamais 0).
+    text_height_divisor: u32,
 }
 
 impl BurnLayout {
+    /// La mise en page d'origine : texte à un vingtième de l'image.
     pub fn new(width: u32, height: u32) -> Self {
-        Self { width, height }
+        Self::with_text_height_divisor(width, height, DEFAULT_TEXT_HEIGHT_DIVISOR)
     }
 
-    /// Hauteur du texte : un vingtième de l'image.
+    /// Comme `new`, avec le diviseur de la taille choisie (`CaptionSize::height_divisor`).
+    pub fn with_text_height_divisor(width: u32, height: u32, text_height_divisor: u32) -> Self {
+        Self {
+            width,
+            height,
+            text_height_divisor: text_height_divisor.max(1),
+        }
+    }
+
+    /// Hauteur du texte : l'image divisée par le diviseur de la taille, au moins `MIN_TEXT_PX`.
     pub fn text_px(&self) -> u32 {
-        (self.height / TEXT_HEIGHT_DIVISOR).max(MIN_TEXT_PX)
+        (self.height / self.text_height_divisor).max(MIN_TEXT_PX)
     }
 
     /// Place la réplique (`lines`, telles qu'écrites dans le `.srt`). `measure` donne la largeur en

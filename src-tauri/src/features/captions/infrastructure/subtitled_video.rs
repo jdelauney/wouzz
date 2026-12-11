@@ -30,6 +30,7 @@ use crate::features::captions::domain::subtitled_name::SubtitledName;
 use crate::features::recording::finish::MoveRefused;
 use crate::features::recording::infrastructure::video_encoding::create_encoder;
 use crate::features::recording::infrastructure::video_move::move_without_replacing;
+use crate::features::settings::domain::caption_style::CaptionStyle;
 
 // Le nettoyage des `.part` est dans `subtitled_files.rs` ; réexporté ici, là où on le cherchait.
 pub use super::subtitled_files::clean_leftover_parts;
@@ -109,8 +110,19 @@ pub fn create_subtitled_video_with(
 /// qu'elle était à chaque instant de la vidéo.
 pub fn create_subtitled_video_avoiding(
     video: &Path,
+    control: SubtitledControl,
+    bubble: &BubbleTrace,
+) -> Result<PathBuf, SubtitledError> {
+    create_subtitled_video_styled(video, control, bubble, &CaptionStyle::default())
+}
+
+/// Comme `create_subtitled_video_avoiding`, avec le style des sous-titres choisi dans les réglages
+/// (police, taille, couleur du texte, couleur et opacité du fond).
+pub fn create_subtitled_video_styled(
+    video: &Path,
     mut control: SubtitledControl,
     bubble: &BubbleTrace,
+    style: &CaptionStyle,
 ) -> Result<PathBuf, SubtitledError> {
     let cues = read_cues(video)?;
     let (target, part) = target_and_part(video)?;
@@ -118,6 +130,7 @@ pub fn create_subtitled_video_avoiding(
         part: &part,
         cues: &cues,
         bubble,
+        style,
     };
     let burned = burn_into(video, &job, &mut control);
     let published = burned.and_then(|()| publish(&part, &target, &control.cancel));
@@ -156,6 +169,7 @@ struct Job<'a> {
     part: &'a Path,
     cues: &'a [Cue],
     bubble: &'a BubbleTrace,
+    style: &'a CaptionStyle,
 }
 
 fn burn_into(
@@ -213,7 +227,7 @@ impl<'a> Burner<'a> {
         set_hidden(job.part, true);
         Ok(Self {
             encoder,
-            painter: CaptionPainter::new(reader.size),
+            painter: CaptionPainter::new(reader.size, job.style),
             cues: job.cues,
             bubble: job.bubble,
             budget: MemoryBudget::start(),

@@ -1,5 +1,5 @@
-// Dessine une réplique sur une image : texte blanc, anticrénelé par GDI, sur un bandeau sombre
-// semi-transparent. GDI (déjà dans la pile, fonctionnalité `Win32_Graphics_Gdi`) suffit pour du texte
+// Dessine une réplique sur une image : texte anticrénelé par GDI, sur un bandeau semi-transparent,
+// dans le style choisi (police, taille, couleurs, opacité du fond ; d'origine : Segoe UI blanc sur noir). GDI (déjà dans la pile, fonctionnalité `Win32_Graphics_Gdi`) suffit pour du texte
 // posé une fois par réplique : le texte est dessiné dans une petite image mémoire (le « masque »),
 // puis mélangé à chaque image de la réplique ; le masque est gardé tant que la réplique ne change pas.
 //
@@ -16,17 +16,35 @@ use windows::Win32::Graphics::Gdi::{
     GetTextExtentPoint32W, HBITMAP, HDC, HFONT, HGDIOBJ, OUT_DEFAULT_PRECIS, SelectObject,
     SetBkMode, SetTextColor, TRANSPARENT, TextOutW,
 };
-use windows::core::w;
+use windows::core::PCWSTR;
 
 use crate::features::captions::domain::burn_layout::{BandRect, BurnLayout, CuePlacement};
 use crate::features::recording::domain::video_format::VideoSize;
+use crate::features::settings::domain::caption_style::CaptionStyle;
 
 const BYTES_PER_PIXEL: usize = 4;
-/// Opacité du bandeau (sur 255) : le fond reste devinable, le texte reste lisible sur du blanc.
-const BAND_OPACITY: u32 = 180;
-const BAND_GRAY: u32 = 16;
-const WHITE: u32 = 255;
-const WHITE_TEXT: COLORREF = COLORREF(0x00FF_FFFF);
+const MAX_CHANNEL: u32 = 255;
+
+/// Le bandeau : sa couleur (rouge, vert, bleu) et son opacité sur 255.
+#[derive(Clone, Copy)]
+struct Band {
+    rgb: [u8; 3],
+    opacity: u32,
+}
+
+impl Band {
+    fn of(style: &CaptionStyle) -> Self {
+        // Le style donne des pour cent (0 à 100) ; au-delà, l'opacité reste pleine, jamais de débordement.
+        let percent = u32::from(style.background_opacity).min(100);
+        Self {
+            rgb: style.background.rgb(),
+            opacity: (percent * MAX_CHANNEL + 50) / 100,
+        }
+    }
+}
+
+/// Le masque se dessine en blanc : sa couverture sert d'alpha, la couleur du texte vient au mélange.
+const MASK_TEXT: COLORREF = COLORREF(0x00FF_FFFF);
 
 /// La police de la mesure et du dessin : une seule taille pour toute la vidéo.
 struct TextFont {
@@ -36,7 +54,9 @@ struct TextFont {
 }
 
 impl TextFont {
-    fn create(text_px: u32) -> Self {
+    fn create(text_px: u32, style: &CaptionStyle) -> Self {
+        // Nom de la police en UTF-16 terminé par 0 ; il vit jusqu'à la fin de l'appel.
+        let face: Vec<u16> = style.font.face_name().encode_utf16().chain([0]).collect();
         // SAFETY : un contexte mémoire et une police créés ici, défaits dans `Drop`.
         unsafe {
             let dc = CreateCompatibleDC(None);
@@ -54,11 +74,11 @@ impl TextFont {
                 CLIP_DEFAULT_PRECIS,
                 ANTIALIASED_QUALITY,
                 (DEFAULT_PITCH.0 | FF_DONTCARE.0) as u32,
-                w!("Segoe UI"),
+                PCWSTR(face.as_ptr()),
             );
             let previous = SelectObject(dc, font.into());
             SetBkMode(dc, TRANSPARENT);
-            SetTextColor(dc, WHITE_TEXT);
+            SetTextColor(dc, MASK_TEXT);
             Self { dc, font, previous }
         }
     }
@@ -88,7 +108,7 @@ impl Drop for TextFont {
     }
 }
 
-/// Une réplique prête à être mélangée : son bandeau et, pour chaque pixel du bandeau, la part de blanc.
+/// Une réplique prête à être mélangée : son bandeau et, pour chaque pixel du bandeau, la part de texte.
 struct Rendered {
     band: BandRect,
     coverage: Vec<u8>,
@@ -102,17 +122,26 @@ pub struct CaptionPainter {
     size: VideoSize,
     layout: BurnLayout,
     font: TextFont,
+    /// Couleur du texte (rouge, vert, bleu) mélangée selon la couverture.
+    text_rgb: [u8; 3],
+    band_style: Band,
     /// La dernière réplique dessinée, avec la bulle qu'elle évitait : l'une ou l'autre change, on redessine.
     cached: Option<(CacheKey, Option<Rendered>)>,
 }
 
 impl CaptionPainter {
-    pub fn new(size: VideoSize) -> Self {
-        let layout = BurnLayout::new(size.width, size.height);
+    pub fn new(size: VideoSize, style: &CaptionStyle) -> Self {
+        let layout = BurnLayout::with_text_height_divisor(
+            size.width,
+            size.height,
+            style.size.height_divisor(),
+        );
         Self {
             size,
             layout,
-            font: TextFont::create(layout.text_px()),
+            font: TextFont::create(layout.text_px(), style),
+            text_rgb: style.text_color.rgb(),
+            band_style: Band::of(style),
             cached: None,
         }
     }
@@ -131,7 +160,7 @@ impl CaptionPainter {
             self.cached = Some((key, self.render(lines, bubble)));
         }
         if let Some((_, Some(rendered))) = &self.cached {
-            blend(pixels, self.size, rendered);
+            blend(pixels, self.size, rendered, self.band_style, self.text_rgb);
         }
     }
 
@@ -213,8 +242,8 @@ fn coverage_of(drawn: &[u8]) -> Vec<u8> {
         .collect()
 }
 
-/// Assombrit le bandeau puis y pose le blanc du texte. `pixels` est en BGRA, ligne du bas d'abord.
-fn blend(pixels: &mut [u8], size: VideoSize, rendered: &Rendered) {
+/// Colore le bandeau puis y pose le texte, selon sa couverture. `pixels` est en BGRA, ligne du bas d'abord.
+fn blend(pixels: &mut [u8], size: VideoSize, rendered: &Rendered, band_style: Band, text: [u8; 3]) {
     let band = rendered.band;
     let (image_width, image_height) = (size.width as usize, size.height as usize);
     for row in 0..band.height as usize {
@@ -227,13 +256,23 @@ fn blend(pixels: &mut [u8], size: VideoSize, rendered: &Rendered) {
         };
         let masks = &rendered.coverage[row * band.width as usize..][..band.width as usize];
         let pixels_of_row = target.as_chunks_mut::<BYTES_PER_PIXEL>().0.iter_mut();
-        for (pixel, &white) in pixels_of_row.zip(masks) {
-            for channel in &mut pixel[..3] {
-                let darkened =
-                    (u32::from(*channel) * (255 - BAND_OPACITY) + BAND_GRAY * BAND_OPACITY) / 255;
-                *channel =
-                    ((darkened * (255 - u32::from(white)) + WHITE * u32::from(white)) / 255) as u8;
-            }
+        for (pixel, &coverage) in pixels_of_row.zip(masks) {
+            blend_pixel(pixel, band_style, text, u32::from(coverage));
         }
+    }
+}
+
+/// Un pixel BGRA : le fond du bandeau par-dessus l'image, puis le texte selon sa couverture.
+fn blend_pixel(pixel: &mut [u8; BYTES_PER_PIXEL], band_style: Band, text: [u8; 3], coverage: u32) {
+    // Les canaux de l'image sont dans l'ordre bleu, vert, rouge ; ceux du style, rouge, vert, bleu.
+    for (channel, (&band_value, &text_value)) in pixel
+        .iter_mut()
+        .zip(band_style.rgb.iter().rev().zip(text.iter().rev()))
+    {
+        let darkened = (u32::from(*channel) * (MAX_CHANNEL - band_style.opacity)
+            + u32::from(band_value) * band_style.opacity)
+            / MAX_CHANNEL;
+        *channel = ((darkened * (MAX_CHANNEL - coverage) + u32::from(text_value) * coverage)
+            / MAX_CHANNEL) as u8;
     }
 }

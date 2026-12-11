@@ -17,10 +17,11 @@ use crate::features::camera::domain::bubble_trace::BubbleTrace;
 use crate::features::captions::infrastructure::captions_prompt_window::CaptionsPromptWindow;
 use crate::features::captions::infrastructure::model_window::CaptionModelWindow;
 use crate::features::captions::infrastructure::subtitled_video::{
-    SubtitledControl, SubtitledError, create_subtitled_video_avoiding,
+    SubtitledControl, SubtitledError, create_subtitled_video_styled,
 };
 use crate::features::captions::jobs::CaptionStatus;
 use crate::features::recording::finish::VideoFolder;
+use crate::features::settings::SettingsService;
 
 /// « Créer une version sous-titrée » : `<nom> (sous-titres).mp4` à côté de la vidéo, avec le `.srt` qui
 /// est sur le disque. Sans `.srt`, le créateur est d'abord invité à générer les sous-titres (T44).
@@ -42,6 +43,8 @@ pub async fn create_subtitled_video(
     let cancel = begin_creation(&finish, id, &recorded)?;
     let (first, bubble) = captions_and_bubble(&window, &finish, id, recorded);
     let control = subtitled_control(&window, &finish, id, cancel);
+    // Le style est lu au lancement : un changement de réglage pendant la création n'y touche pas.
+    let style = window.state::<SettingsService>().caption_style();
     let windows = finish.inner().clone();
     let created =
         tauri::async_runtime::spawn_blocking(move || -> Result<Option<PathBuf>, String> {
@@ -50,7 +53,7 @@ pub async fn create_subtitled_video(
             }
             // Renommée pendant la transcription : le `.srt` suit la vidéo.
             let video = windows.desk.current_path(id).unwrap_or(video);
-            create_subtitled_video_avoiding(&video, control, &bubble)
+            create_subtitled_video_styled(&video, control, &bubble, &style)
                 .map(Some)
                 .map_err(|error| error.message().to_string())
         })

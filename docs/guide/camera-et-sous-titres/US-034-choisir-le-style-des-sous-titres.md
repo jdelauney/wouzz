@@ -28,26 +28,26 @@ Statut : ✅ terminée · US-034
 
 ### T80 – Incruster les sous-titres dans le style choisi
 
-Statut : ⬜ à faire · US-034
+Statut : ✅ terminée · US-034
 
 > la vidéo sous-titrée suivante montre la police, la taille, les couleurs et l'opacité choisies ; le style d'origine donne la même vidéo qu'avant.
 
-- [ ] 🔵 Réaliser
+- [x] 🔵 Réaliser
   ```
   /pulse:implement US-034 T80
   ```
-- [ ] 🔵 Relire, puis tester vous-même
+- [x] 🔵 Relire, puis tester vous-même
   ```
   /pulse:review T80
   ```
-- [ ] 🔵 Enregistrer la version
+- [x] 🔵 Enregistrer la version
   ```
   /pulse:commit
   ```
 - ⚪ Ou les trois d'un coup, avec des points d'arrêt : `/pulse:spirc US-034 T80`
 
 🧪 Ce que vous vérifierez : US-034 critère 1 (vidéo), critère 2
-📄 Fichiers concernés : à modifier : `src-tauri/src/features/captions/domain/burn_layout.rs`, `src-tauri/src/features/captions/infrastructure/caption_painter.rs`, `src-tauri/src/features/captions/infrastructure/subtitled_video.rs` (et l'appelant qui lit les réglages) · tests : `src-tauri/tests/caption_style.rs`
+📄 Fichiers concernés : à modifier : `src-tauri/src/features/captions/domain/burn_layout.rs`, `src-tauri/src/features/captions/infrastructure/caption_painter.rs`, `src-tauri/src/features/captions/infrastructure/subtitled_video.rs` et l'appelant qui lit les réglages : `src-tauri/src/features/recording/infrastructure/subtitled_commands.rs` · tests : `src-tauri/tests/caption_style.rs`
 
 ## Fin de US-034
 

@@ -123,10 +123,10 @@ Classes : `CaptionStyle` (valeur, porte bornes et origine) · `CaptionPainter::n
   - Tests : « Style relu après un redémarrage » (@US-034-3, intégration) · « Style abîmé : seul le style revient à l'origine » (@US-034-4, intégration)
   - Attention : un style abîmé ne doit jamais faire refuser tout `settings.json` (lecture tolérante du seul champ) ; la fenêtre Réglages fait 600 px de haut avec défilement (mémoire) ; l'aperçu emploie les polices Windows du même nom que l'incrustation.
 
-- [ ] **T80 – Incruster les sous-titres dans le style choisi** · US-034
+- [x] **T80 – Incruster les sous-titres dans le style choisi** · US-034
   - Objectif : la vidéo sous-titrée suivante montre la police, la taille, les couleurs et l'opacité choisies ; le style d'origine donne la même vidéo qu'avant.
   - Dépend de : T79
-  - Fichiers : à modifier : `src-tauri/src/features/captions/domain/burn_layout.rs`, `src-tauri/src/features/captions/infrastructure/caption_painter.rs`, `src-tauri/src/features/captions/infrastructure/subtitled_video.rs` (et l'appelant qui lit les réglages) · tests : `src-tauri/tests/caption_style.rs`
+  - Fichiers : à modifier : `src-tauri/src/features/captions/domain/burn_layout.rs`, `src-tauri/src/features/captions/infrastructure/caption_painter.rs`, `src-tauri/src/features/captions/infrastructure/subtitled_video.rs` et l'appelant qui lit les réglages : `src-tauri/src/features/recording/infrastructure/subtitled_commands.rs` · tests : `src-tauri/tests/caption_style.rs`
   - Vérification : US-034 critère 1 (vidéo), critère 2
   - Tests : « Taille Grande : texte plus haut qu'en Moyenne » (@US-034-1, intégration)
   - Attention : l'opacité passe de % à 0–255 sans débordement ; le masque de texte coloré doit garder l'anticrénelage (mélange par couverture comme aujourd'hui, avec la couleur du texte au lieu du blanc).
@@ -157,3 +157,4 @@ Classes : `CaptionStyle` (valeur, porte bornes et origine) · `CaptionPainter::n
 |---|---|---|---|
 | 2026-12-11 | — | — | plan validé (validation déléguée : objectif « sans me poser de questions ») |
 | 2026-12-11 | T79 | feat(T79): règle le style des sous-titres dans les réglages | mode autonome · test reporté · rythme rapide · relecture de l'US à la fin · écart : `mod.rs`, `captions-pane.tsx`, `settings.test.tsx` |
+| 2026-12-11 | T80 | feat(T80): incruste les sous-titres dans le style choisi | mode autonome · test reporté · rythme rapide · relecture de l'US à la fin · style lu au lancement de la création ; opacité d'origine 179/255 au lieu de 180 |
