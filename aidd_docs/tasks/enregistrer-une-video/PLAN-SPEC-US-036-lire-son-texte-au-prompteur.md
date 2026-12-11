@@ -165,3 +165,4 @@ Maquette : aucune. Motifs : boutons d'action en bas, compteur, état vide avec i
 | 2026-12-11 | T84 | feat(T84): fait défiler le texte du prompteur | mode autonome · test reporté · rythme rapide · relecture de l'US à la fin · défilement linéaire sur la hauteur (sans poids par mot) |
 | 2026-12-11 | T85 | feat(T85): lit ou met en pause le prompteur d'un raccourci | mode autonome · test reporté · rythme rapide · relecture de l'US à la fin · prompteur fermé ou vue Écrire : raccourci sans effet |
 | 2026-12-11 | — | fix(US-036): garde la fin du texte à la limite et cache la frappe dans Wouzz | examen de l'US : 1 Critique, 1 Haute, 4 Moyenne, 3 Basse corrigés · écart de besoin (Ctrl + Maj + P global) en attente de décision |
+| 2026-12-11 | — | — | audit de sécurité de fin : 🟢 Bon, 0 bloquant(s), 0 corrigé(s) · aidd_docs/securite/2026-12-11-US-034-US-035-US-036.md |
