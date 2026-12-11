@@ -2,6 +2,8 @@
 // en pixels physiques. Appelée par `control_windows` avant que la fenêtre ne soit montrée.
 
 use tauri::{Monitor, PhysicalPosition, PhysicalSize, WebviewWindow};
+use windows::Win32::Foundation::HWND;
+use windows::Win32::UI::WindowsAndMessaging::{GetWindowDisplayAffinity, WDA_EXCLUDEFROMCAPTURE};
 
 use super::capture_protection::capture_protection_enabled;
 use super::control_windows::{Anchor, WindowSpec};
@@ -12,15 +14,39 @@ pub(super) fn protect_and_place(
     spec: &WindowSpec,
     monitor: &Monitor,
 ) -> Result<(), String> {
+    let protected = capture_protection_enabled();
     window
-        .set_content_protected(capture_protection_enabled())
+        .set_content_protected(protected)
         .map_err(|error| format!("protection de la capture refusée : {error}"))?;
+    // `tao` ignore la réponse de Windows : on relit l'état, sinon un refus passerait inaperçu.
+    if protected && !is_hidden_from_capture(window) {
+        return Err("protection de la capture non appliquée par Windows".to_string());
+    }
     if !spec.is_interactive {
         window
             .set_ignore_cursor_events(true)
             .map_err(|error| error.to_string())?;
     }
     place(window, spec, monitor).map_err(|error| error.to_string())
+}
+
+/// Vrai si Windows exclut bien la fenêtre de la capture ; faux au moindre doute (fail-closed).
+fn is_hidden_from_capture(window: &WebviewWindow) -> bool {
+    // Tauri rend un `HWND` d'une autre version de `windows` : on le refait depuis le pointeur brut.
+    let Ok(handle) = window.hwnd() else {
+        return false;
+    };
+    let hwnd = HWND(handle.0);
+    let mut affinity = 0_u32;
+    // SAFETY : `hwnd` est celui d'une fenêtre vivante de Wouzz ; `affinity` est écrit avant retour.
+    let read = unsafe { GetWindowDisplayAffinity(hwnd, &mut affinity) };
+    read.is_ok() && is_excluded_from_capture(affinity)
+}
+
+/// Décision pure : seule l'affinité « exclue de la capture » protège (le noir `WDA_MONITOR` ou
+/// l'absence d'affinité laissent la fenêtre visible dans la vidéo ou la noircissent).
+fn is_excluded_from_capture(affinity: u32) -> bool {
+    affinity == WDA_EXCLUDEFROMCAPTURE.0
 }
 
 /// Pose la fenêtre en pixels physiques : centrée sur la zone de travail (hors barre des tâches) ou en
@@ -52,4 +78,16 @@ fn anchored_position(
         Anchor::TopCenter => origin.y,
     };
     PhysicalPosition::new(x, y)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_the_exclude_from_capture_affinity_counts_as_protected() {
+        assert!(is_excluded_from_capture(0x11));
+        assert!(!is_excluded_from_capture(0x00)); // WDA_NONE : visible dans la vidéo
+        assert!(!is_excluded_from_capture(0x01)); // WDA_MONITOR : seulement noircie
+    }
 }

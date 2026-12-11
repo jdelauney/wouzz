@@ -23,9 +23,11 @@ use std::thread::{self, JoinHandle};
 use std::time::Instant;
 
 use windows::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
+use windows::Win32::System::Threading::GetCurrentProcessId;
 use windows::Win32::UI::WindowsAndMessaging::{
-    CallNextHookEx, HC_ACTION, KBDLLHOOKSTRUCT, PostThreadMessageW, SetWindowsHookExW,
-    UnhookWindowsHookEx, WH_KEYBOARD_LL, WM_KEYDOWN, WM_KEYUP, WM_QUIT, WM_SYSKEYDOWN,
+    CallNextHookEx, GetForegroundWindow, GetWindowThreadProcessId, HC_ACTION, KBDLLHOOKSTRUCT,
+    PostThreadMessageW, SetWindowsHookExW, UnhookWindowsHookEx, WH_KEYBOARD_LL, WM_KEYDOWN,
+    WM_KEYUP, WM_QUIT, WM_SYSKEYDOWN,
 };
 use windows::core::Result;
 
@@ -35,7 +37,8 @@ use super::keyboard_layout::{layout_character, read_held_modifiers, typed_charac
 use crate::features::input::KeyEvent;
 use crate::features::input::domain::field_state::{FieldState, FocusProbe, SharedFieldState};
 use crate::features::input::domain::key_display_rules::{
-    KeyDecision, KeyDisplayRules, KeyPress, Modifiers, TypingEdit, TypingPress, is_wouzz_shortcut,
+    KeyDecision, KeyDisplayRules, KeyPress, Modifiers, TypingEdit, TypingPress,
+    is_control_window_in_front, is_wouzz_shortcut,
 };
 use crate::features::input::domain::shortcut::HeldShortcut;
 use crate::features::input::domain::typing_option::TypingOption;
@@ -194,6 +197,9 @@ fn publish_if_shown(virtual_key: u32, scan_code: u32) {
     let Some(sender) = KEY_SENDER.get() else {
         return;
     };
+    if is_wouzz_window_in_front() {
+        return;
+    }
     let modifiers = Modifiers::from_held(&read_held_modifiers());
     let field = current_field_state();
     let edit = typing_edit(virtual_key, scan_code, modifiers, field);
@@ -217,6 +223,18 @@ fn publish_if_shown(virtual_key: u32, scan_code: u32) {
         });
     }
     publish_typing(sender, edit);
+}
+
+/// Une fenêtre de Wouzz a-t-elle le focus ? Deux appels Win32 sans allocation, sûrs dans le hook.
+fn is_wouzz_window_in_front() -> bool {
+    let mut foreground_process = 0_u32;
+    // SAFETY : appels Win32 sans pointeur à garder ; `foreground_process` est écrit avant retour
+    // (resté à 0 sans fenêtre au premier plan).
+    let own_process = unsafe {
+        GetWindowThreadProcessId(GetForegroundWindow(), Some(&mut foreground_process));
+        GetCurrentProcessId()
+    };
+    is_control_window_in_front(foreground_process, own_process)
 }
 
 /// Ce que la touche change au texte tapé, seulement si l'option est cochée ; sinon aucun calcul.

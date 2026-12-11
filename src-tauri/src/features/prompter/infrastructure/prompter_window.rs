@@ -4,7 +4,7 @@
 //
 // Règle du projet : comme les autres fenêtres de contrôle, elle est protégée AVANT d'être montrée
 // (`ControlWindows::open_hidden`). Si la protection échoue, elle ne s'ouvre pas et le créateur en est
-// prévenu par une notification : mieux vaut pas de prompteur qu'un prompteur dans la vidéo.
+// prévenu par une notification neutre (la cause exacte va au journal) : mieux vaut pas de prompteur qu'un prompteur dans la vidéo.
 // Créer une WebView2 bloque le fil qui la crée : l'ouverture part toujours sur un fil à part.
 // Le texte du créateur n'est jamais écrit dans un journal.
 
@@ -90,7 +90,9 @@ impl PrompterWindow {
             return Err(reason);
         }
         self.controls.show_when_ready(&window, PROMPTER_LABEL)?;
-        window.set_focus().map_err(|error| error.to_string())
+        // Le prompteur est déjà montré : un focus refusé ne justifie pas une alerte au créateur.
+        let _ = window.set_focus();
+        Ok(())
     }
 
     /// Les fenêtres de contrôle ont une taille fixe ; le prompteur, lui, se redimensionne. Alt + F4 ne
@@ -116,7 +118,9 @@ impl PrompterWindow {
 fn bring_to_front(window: &WebviewWindow) -> Result<(), String> {
     window.unminimize().map_err(|error| error.to_string())?;
     window.show().map_err(|error| error.to_string())?;
-    window.set_focus().map_err(|error| error.to_string())
+    // Déjà montré : un focus refusé ne justifie pas une alerte.
+    let _ = window.set_focus();
+    Ok(())
 }
 
 /// Raccourci global « lire ou mettre en pause » : prévient la page du prompteur, sans la montrer ni lui donner

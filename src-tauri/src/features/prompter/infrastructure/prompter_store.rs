@@ -6,6 +6,7 @@ use std::fmt;
 use std::fs;
 use std::io;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, PoisonError};
 
 use crate::features::prompter::domain::prompter_document::{DocumentError, PrompterDocument};
@@ -40,6 +41,25 @@ pub struct FilePrompterStore {
     folder: PathBuf,
     /// Une écriture à la fois : deux enregistrements rapprochés ne se mélangent pas.
     writing: Mutex<()>,
+    /// Le fichier existe mais n'a pas pu être lu (verrou d'un antivirus…) : le prompteur est parti du
+    /// document d'origine, une écriture écraserait le vrai texte. Elles sont refusées tant que la
+    /// dernière lecture a échoué (même garde « non lu » que les réglages).
+    unread: AtomicBool,
+}
+
+/// Un fichier absent est normal (premier lancement) ; toute autre erreur de lecture veut dire que le
+/// fichier est peut-être là, juste momentanément inaccessible.
+fn is_unreadable(kind: io::ErrorKind) -> bool {
+    kind != io::ErrorKind::NotFound
+}
+
+/// Ce que donne la lecture du fichier : un document, ou « à l'origine » avec la raison.
+enum Read {
+    Document(PrompterDocument),
+    /// Absent, trop gros, abîmé ou hors bornes : document d'origine, fichier laissé tel quel.
+    Origin,
+    /// Présent mais inaccessible : document d'origine, écritures refusées.
+    Unreadable,
 }
 
 impl FilePrompterStore {
@@ -47,6 +67,7 @@ impl FilePrompterStore {
         Self {
             folder,
             writing: Mutex::new(()),
+            unread: AtomicBool::new(false),
         }
     }
 
@@ -60,18 +81,34 @@ impl FilePrompterStore {
 
     /// Le document gardé, ou celui d'origine si le fichier manque, est illisible ou hors bornes.
     pub fn load(&self) -> PrompterDocument {
-        self.read().unwrap_or_default()
+        let (document, unread) = match self.read() {
+            Read::Document(document) => (document, false),
+            Read::Origin => (PrompterDocument::default(), false),
+            Read::Unreadable => (PrompterDocument::default(), true),
+        };
+        self.unread.store(unread, Ordering::SeqCst);
+        document
     }
 
-    fn read(&self) -> Option<PrompterDocument> {
+    fn read(&self) -> Read {
         let path = self.folder.join(PROMPTER_FILE);
-        if fs::metadata(&path).ok()?.len() > MAX_FILE_BYTES {
-            return None;
+        let size = match fs::metadata(&path) {
+            Ok(metadata) => metadata.len(),
+            Err(error) if is_unreadable(error.kind()) => return Read::Unreadable,
+            Err(_) => return Read::Origin,
+        };
+        if size > MAX_FILE_BYTES {
+            return Read::Origin;
         }
-        let text = fs::read_to_string(path).ok()?;
-        let document: PrompterDocument = serde_json::from_str(&text).ok()?;
-        document.validate().ok()?;
-        Some(document)
+        let text = match fs::read_to_string(path) {
+            Ok(text) => text,
+            Err(error) if is_unreadable(error.kind()) => return Read::Unreadable,
+            Err(_) => return Read::Origin,
+        };
+        match serde_json::from_str::<PrompterDocument>(&text) {
+            Ok(document) if document.validate().is_ok() => Read::Document(document),
+            _ => Read::Origin,
+        }
     }
 
     /// Écrit le document après l'avoir vérifié ; hors bornes, rien n'est écrit et l'ancien reste.
@@ -79,7 +116,24 @@ impl FilePrompterStore {
         document.validate().map_err(SaveError::Invalid)?;
         let text = serde_json::to_string(document)
             .map_err(|error| SaveError::Write(io::Error::other(error)))?;
+        if self.unread.load(Ordering::SeqCst) {
+            return Err(SaveError::Write(io::Error::from(
+                io::ErrorKind::PermissionDenied,
+            )));
+        }
         let _writing = self.writing.lock().unwrap_or_else(PoisonError::into_inner);
         write_replacing(&self.folder, PROMPTER_FILE, TEMP_FILE, &text).map_err(SaveError::Write)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_missing_file_is_a_normal_origin() {
+        assert!(!is_unreadable(io::ErrorKind::NotFound));
+        assert!(is_unreadable(io::ErrorKind::PermissionDenied));
+        assert!(is_unreadable(io::ErrorKind::Other));
     }
 }

@@ -1,24 +1,15 @@
-// Le défilement du prompteur : une avancée de 0 (début du texte à la ligne de lecture) à 1 (fin du texte
-// à la ligne de lecture), à vitesse constante. Durée totale = nombre de mots / vitesse choisie, donc la
-// vitesse moyenne vaut la vitesse en mots par minute. Le décalage s'écrit directement dans le style de
-// l'élément à chaque image : pas de rendu React 60 fois par seconde.
+// Le défilement du prompteur côté page : le moteur (`ScrollPlayback`) décide de l'avancée, ce hook ne
+// garde que la boucle d'images et le décalage, écrit directement dans le style de l'élément à chaque
+// image : pas de rendu React 60 fois par seconde.
 
 import { useCallback, useEffect, useRef, useState } from "react";
-
-const MS_PER_MINUTE = 60_000;
-/** Une image trop tardive (onglet figé, fenêtre cachée) ne fait pas sauter le texte. */
-const MAX_FRAME_MS = 100;
+import { ScrollPlayback } from "@/features/prompter/domain/scroll-playback";
 
 type ScrollPlaybackOptions = {
   wordCount: number;
   /** Mots par minute. */
   speedWpm: number;
 };
-
-/** Le nombre de mots : suites de caractères séparées par des espaces ou des sauts de ligne. */
-export function countWords(text: string): number {
-  return text.split(/\s+/).filter((word) => word !== "").length;
-}
 
 export function useScrollPlayback({
   wordCount,
@@ -28,18 +19,18 @@ export function useScrollPlayback({
   const [textElement, setTextElement] = useState<HTMLElement | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [isFinished, setIsFinished] = useState(false);
-  const progress = useRef(0);
-  // Part du texte parcourue par milliseconde ; relue à chaque image, donc changer la vitesse en
-  // lecture ne fait pas sauter le texte : l'avancée déjà faite est gardée.
-  const progressPerMs = useRef(0);
+  const engine = useRef<ScrollPlayback | null>(null);
+  engine.current ??= new ScrollPlayback(wordCount, speedWpm);
 
+  // Relue à chaque image : changer la vitesse en lecture garde l'avancée déjà faite.
   useEffect(() => {
-    progressPerMs.current = speedWpm / (Math.max(wordCount, 1) * MS_PER_MINUTE);
+    engine.current?.setSpeed(speedWpm);
+    engine.current?.setWordCount(wordCount);
   }, [speedWpm, wordCount]);
 
   const applyOffset = useCallback(() => {
-    if (textElement === null) return;
-    const offset = -progress.current * textElement.offsetHeight;
+    if (textElement === null || engine.current === null) return;
+    const offset = -engine.current.progress * textElement.offsetHeight;
     textElement.style.transform = `translate3d(0, ${offset}px, 0)`;
   }, [textElement]);
 
@@ -52,50 +43,48 @@ export function useScrollPlayback({
     return () => observer.disconnect();
   }, [textElement, applyOffset]);
 
+  /** Recopie l'état du moteur dans l'état React, pour l'affichage des boutons. */
+  const syncState = useCallback(() => {
+    setIsPlaying(engine.current?.isPlaying ?? false);
+    setIsFinished(engine.current?.isFinished ?? false);
+  }, []);
+
   useEffect(() => {
     if (!isPlaying) return;
     let last = performance.now();
     let frame = 0;
     const tick = (now: number) => {
-      const elapsed = Math.min(now - last, MAX_FRAME_MS);
+      const playback = engine.current;
+      if (playback === null) return;
+      playback.advance(now - last);
       last = now;
-      progress.current = Math.min(
-        1,
-        progress.current + elapsed * progressPerMs.current,
-      );
       applyOffset();
-      if (progress.current >= 1) {
-        setIsPlaying(false);
-        setIsFinished(true);
+      if (!playback.isPlaying) {
+        syncState();
         return;
       }
       frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [isPlaying, applyOffset]);
+  }, [isPlaying, applyOffset, syncState]);
 
-  const pause = useCallback(() => setIsPlaying(false), []);
+  const pause = useCallback(() => {
+    engine.current?.pause();
+    syncState();
+  }, [syncState]);
 
-  /** Retour au début, en pause. */
   const restart = useCallback(() => {
-    progress.current = 0;
-    setIsPlaying(false);
-    setIsFinished(false);
+    engine.current?.restart();
     applyOffset();
-  }, [applyOffset]);
+    syncState();
+  }, [applyOffset, syncState]);
 
-  /** Lecture / pause ; à la fin du texte, repart du début. */
   const toggle = useCallback(() => {
-    if (isFinished) {
-      progress.current = 0;
-      applyOffset();
-      setIsFinished(false);
-      setIsPlaying(true);
-      return;
-    }
-    setIsPlaying((wasPlaying) => !wasPlaying);
-  }, [isFinished, applyOffset]);
+    engine.current?.toggle();
+    applyOffset();
+    syncState();
+  }, [applyOffset, syncState]);
 
   return {
     textRef: setTextElement,

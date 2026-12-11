@@ -161,6 +161,14 @@ enum KeyKind {
     Other,
 }
 
+/// Règle « fenêtre de contrôle au premier plan » : une touche pressée dans une fenêtre de Wouzz
+/// (prompteur, réglages…) n'est jamais montrée, sinon elle sortirait dans la vidéo. Seul l'affichage
+/// est coupé : les raccourcis globaux agissent toujours. Sans fenêtre au premier plan (processus 0),
+/// rien n'est coupé.
+pub fn is_control_window_in_front(foreground_process: u32, own_process: u32) -> bool {
+    foreground_process != 0 && foreground_process == own_process
+}
+
 /// Les règles de l'affichage des touches (fonction pure, sans état).
 pub struct KeyDisplayRules;
 
@@ -279,6 +287,13 @@ fn special_name(key: u32) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_key_pressed_in_a_wouzz_window_is_not_shown() {
+        assert!(is_control_window_in_front(4242, 4242));
+        assert!(!is_control_window_in_front(1000, 4242));
+        assert!(!is_control_window_in_front(0, 4242));
+    }
     use crate::features::input::domain::shortcut::ShortcutAction;
 
     #[test]

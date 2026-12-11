@@ -78,3 +78,19 @@ fn the_prompter_shortcut_is_ctrl_shift_p_by_default_and_taken_by_no_other_action
     }
     assert_eq!(ShortcutMap::default().get(action), action.origin());
 }
+
+// Un fichier présent mais illisible (ici : un dossier à sa place, comme un verrou d'antivirus) ne doit pas
+// laisser la première frappe écraser le texte : le prompteur est vide, les écritures sont refusées.
+#[test]
+fn unreadable_file_gives_the_origin_document_and_refuses_writes() {
+    let folder = TempFolder::new();
+    let path = folder.0.join("prompter.json");
+    std::fs::create_dir_all(&path).expect("dossier à la place du fichier");
+    let store = FilePrompterStore::new(folder.0.clone());
+
+    assert_eq!(store.load(), PrompterDocument::default());
+    let refused = store.save(&document("Nouveau texte", 140, 40));
+
+    assert!(matches!(refused, Err(SaveError::Write(_))));
+    assert!(path.is_dir(), "l'élément présent n'a pas été remplacé");
+}

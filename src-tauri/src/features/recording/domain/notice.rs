@@ -117,9 +117,7 @@ impl Notice {
             Self::ZoomUnavailable => {
                 "Windows ne permet pas de grossir l'écran pour le moment. Le zoom ne s'est pas allumé ; le reste de Wouzz continue."
             }
-            Self::PrompterUnavailable => {
-                "Le prompteur ne s'est pas ouvert : Wouzz n'a pas pu le cacher de vos vidéos. Réessayez."
-            }
+            Self::PrompterUnavailable => "Le prompteur ne s'est pas ouvert. Réessayez.",
         };
         Cow::Borrowed(text)
     }
