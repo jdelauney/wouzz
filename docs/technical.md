@@ -25,7 +25,7 @@ Wouzz est une app de bureau Windows 11 construite avec Rust et Tauri 2 (cœur na
 | Services externes | aucun envoi de données : seul accès réseau, le téléchargement unique du modèle de transcription (Hugging Face, dépôt public `ggerganov/whisper.cpp`, en lecture, après accord du créateur, empreinte SHA-256 vérifiée) | — |
 | Tests automatiques | Rust : `cargo test` (tests dans le fichier + `src-tauri/tests/`) ; front : Vitest + Testing Library (jsdom) ; bout en bout : aucun | Vitest 5.1.2 ; `@testing-library/react` 16.3.3 ; jsdom 31.0.1 |
 | Qualité | `cargo fmt`, `cargo clippy` ; Biome (lint + format du front, hors Markdown) ; `tsc` (types) | Biome 2.6.10 |
-| Installeur | Bundler NSIS de Tauri → `Wouzz_x.y.z_x64-setup.exe` (non signé pour l'instant : avertissement SmartScreen) | — |
+| Installeur | Bundler NSIS de Tauri → `Wouzz_x.y.z_x64-setup.exe` signé avec le certificat auto-signé « CN=IA-PULSE » (avertissement SmartScreen maintenu) | — |
 
 ## Comment les pièces s'assemblent
 
@@ -95,7 +95,7 @@ Le cœur Rust fait tout le travail lourd et garde toutes les données sur le PC.
 | Contrôles automatiques (lint, format, types) | `cargo fmt --manifest-path src-tauri/Cargo.toml --check` et `cargo clippy --manifest-path src-tauri/Cargo.toml -- -D warnings` et `npm run check` |
 | Auditer les dépendances | `npm audit` et `cargo audit` (après `cargo install cargo-audit`) |
 | Construire | `npm run tauri build` (installeur produit dans le dossier bundle/nsis de src-tauri/target/release) |
-| Déployer | aucune (installeur à lancer sur le PC ; publication GitHub Releases plus tard) |
+| Déployer | tag « vX.Y.Z » sur main, puis GitHub Release privée « Wouzz X.Y.Z » avec le seul « Wouzz_X.Y.Z_x64-setup.exe » |
 
 ## Données et contrôle d'accès
 
@@ -114,6 +114,7 @@ Le cœur Rust fait tout le travail lourd et garde toutes les données sur le PC.
 
 - Dépôt distant : GitHub, privé : https://github.com/jdelauney/wouzz
 - Hébergeur : aucun ; mise en ligne = construire l'installeur et l'installer.
+- Signature : faite par `npm run tauri build` (`bundle.windows` de `src-tauri/tauri.conf.json`), avec le certificat `CN=IA-PULSE` du magasin Windows de la session (`Cert:\CurrentUser\My`), retrouvé par son empreinte, sans mot de passe ; `signtool.exe` du SDK Windows et Internet (horodatage DigiCert) sont nécessaires. Certificat valable jusqu'au 2029-11-28 : au renouvellement, changer `certificateThumbprint`. Si la signature échoue, ne pas publier l'installeur non signé à la place.
 - Site en ligne : sans objet.
 - Surveillance : aucune.
 - Contrôle automatique avant mise en ligne (CI) : à mettre en place avec `/pulse:cicd` (facultatif ; runner Windows).

@@ -1,6 +1,6 @@
 [package]
 name = "wouzz"
-version = "0.1.0"
+version = "0.1.1"
 description = "Wouzz : mise en évidence du curseur et enregistrement de tutoriels sous Windows"
 authors = []
 edition = "2024"
