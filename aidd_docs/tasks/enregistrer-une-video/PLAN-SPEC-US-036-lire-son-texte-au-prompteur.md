@@ -145,6 +145,10 @@ Maquette : aucune. Motifs : boutons d'action en bas, compteur, état vide avec i
 - T83 · texte gardé dans un fichier à part `prompter.json` · Autre possibilité : dans `settings.json` · Raison : `settings.json` est lu borné à 64 Ko
 - T85 · raccourci Ctrl + Maj + P · Autre possibilité : Ctrl + Maj + T · Raison : P comme prompteur, libre parmi R, S, G, D, C
 
+## Questions en attente
+
+- [ ] Constat 6 de l'examen · Ctrl + Maj + P est pris à tout Windows tant que Wouzz tourne (palette de VS Code, fenêtre privée de Firefox) · Options : garder (personnalisable) / un raccourci moins courant / actif seulement prompteur ouvert · Pour la tâche T85
+
 ## Points d'attention
 
 | Risque | Tâche | Ce qu'on prévoit |
@@ -160,3 +164,4 @@ Maquette : aucune. Motifs : boutons d'action en bas, compteur, état vide avec i
 | 2026-12-11 | T83 | feat(T83): ouvre le prompteur et garde son texte | mode autonome · test reporté · rythme rapide · relecture de l'US à la fin · écart : routage dans `main.tsx`, 3 fichiers découpés, notification « Prompteur indisponible » · limite : un `prompter.json` verrouillé à la lecture sera écrasé à la première frappe |
 | 2026-12-11 | T84 | feat(T84): fait défiler le texte du prompteur | mode autonome · test reporté · rythme rapide · relecture de l'US à la fin · défilement linéaire sur la hauteur (sans poids par mot) |
 | 2026-12-11 | T85 | feat(T85): lit ou met en pause le prompteur d'un raccourci | mode autonome · test reporté · rythme rapide · relecture de l'US à la fin · prompteur fermé ou vue Écrire : raccourci sans effet |
+| 2026-12-11 | — | fix(US-036): garde la fin du texte à la limite et cache la frappe dans Wouzz | examen de l'US : 1 Critique, 1 Haute, 4 Moyenne, 3 Basse corrigés · écart de besoin (Ctrl + Maj + P global) en attente de décision |
