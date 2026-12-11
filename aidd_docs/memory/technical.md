@@ -29,6 +29,8 @@ La pile et ses règles générales sont dans la section « Stack technique » de
 - L'installeur pose `wouzz.exe` dans `%LOCALAPPDATA%\Wouzz`, à côté de `models` (ne jamais effacer ce dossier).
 - La version release n'écrit aucun journal : diagnostiquer en mode dev.
 - Whisper ne date ses segments que sur une grille de 1 à 2 s : le début des répliques vient du DTW (`DtwModelPreset::Small`), à changer si le modèle change.
+- Tests : jsdom 31 écrit `0px` et non `0`, et Testing Library ne nettoie pas seule : ajouter `afterEach(cleanup)` dans les tests qui affichent un composant.
+- Un texte parasite à l'écran (`error && (`) a passé tous les tests : regarder chaque nouvel écran dans un navigateur, avec un faux cœur Tauri, avant de rendre la main.
 
 ## Décisions techniques
 
@@ -36,3 +38,4 @@ La pile et ses règles générales sont dans la section « Stack technique » de
 - 2026-12-06 : calque d'effets en fenêtre Win32 + Direct2D, hors WebView – fluidité à 60 i/s et clic-à-travers fiable (bug Tauri #15947 sur la bascule des événements curseur).
 - 2026-12-06 : fenêtres de contrôle exclues de la capture par `set_content_protected` (= `WDA_EXCLUDEFROMCAPTURE`, Windows 10 2004+) ; le calque n'est jamais protégé.
 - 2026-12-09 : début des sous-titres calé par le DTW de whisper-rs (0,1 à 0,6 s de la parole, temps de calcul inchangé) ; écartés : horodatage par jeton ou par mot seul (restent sur la grille des segments), décalage fixe.
+- 2026-12-11 : lecture du prompteur reprise du projet « prompter » ; deux écarts voulus : en Fondu le texte saute au paragraphe en cours, en mode Ligne les calques restent fixes.
