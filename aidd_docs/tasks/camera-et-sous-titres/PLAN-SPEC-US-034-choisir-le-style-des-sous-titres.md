@@ -158,3 +158,4 @@ Classes : `CaptionStyle` (valeur, porte bornes et origine) · `CaptionPainter::n
 | 2026-12-11 | — | — | plan validé (validation déléguée : objectif « sans me poser de questions ») |
 | 2026-12-11 | T79 | feat(T79): règle le style des sous-titres dans les réglages | mode autonome · test reporté · rythme rapide · relecture de l'US à la fin · écart : `mod.rs`, `captions-pane.tsx`, `settings.test.tsx` |
 | 2026-12-11 | T80 | feat(T80): incruste les sous-titres dans le style choisi | mode autonome · test reporté · rythme rapide · relecture de l'US à la fin · style lu au lancement de la création ; opacité d'origine 179/255 au lieu de 180 |
+| 2026-12-11 | — | fix(US-034): teste l'opacité et les couleurs du dessin des sous-titres | examen de l'US : constat Moyenne et Basse n° 3 corrigés ; Basse n° 2 écartée (blanc de la palette `#f5f5f8` au lieu du blanc pur, invisible) |
