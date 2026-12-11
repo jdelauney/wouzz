@@ -202,6 +202,11 @@ fn run_action(app: &tauri::AppHandle, action: ShortcutAction) {
         ShortcutAction::BubbleBottomRight => place_bubble(app, BubbleCorner::BottomRight),
         ShortcutAction::BubbleFullscreen => fullscreen_bubble(app),
         ShortcutAction::BubbleToggle => toggle_bubble(app),
+        ShortcutAction::PrompterPlayPause => {
+            crate::features::prompter::infrastructure::prompter_window::toggle_prompter_playback(
+                app,
+            )
+        }
     }
 }
 

@@ -27,6 +27,8 @@ pub const PROMPTER_LABEL: &str = "prompter";
 /// Événement envoyé à la page quand la fenêtre est fermée par un autre moyen que sa croix (Alt + F4) :
 /// la page garde d'abord le texte, puis demande la fermeture.
 const EVENT_CLOSE_REQUESTED: &str = "prompter-close-requested";
+/// Événement envoyé à la page par le raccourci « lire ou mettre en pause » (la page ignore la vue « Écrire »).
+const EVENT_TOGGLE: &str = "prompter-toggle";
 
 const NOT_THE_PROMPTER: &str = "Cette fenêtre n'est pas le prompteur. Fermez cette fenêtre.";
 const NOT_THE_PANEL: &str = "action refusée";
@@ -115,6 +117,14 @@ fn bring_to_front(window: &WebviewWindow) -> Result<(), String> {
     window.unminimize().map_err(|error| error.to_string())?;
     window.show().map_err(|error| error.to_string())?;
     window.set_focus().map_err(|error| error.to_string())
+}
+
+/// Raccourci global « lire ou mettre en pause » : prévient la page du prompteur, sans la montrer ni lui donner
+/// le focus (le créateur lit pendant qu'il enregistre dans une autre application). Prompteur fermé : rien.
+pub fn toggle_prompter_playback(app: &tauri::AppHandle) {
+    if app.get_webview_window(PROMPTER_LABEL).is_some() {
+        let _ = app.emit_to(PROMPTER_LABEL, EVENT_TOGGLE, ());
+    }
 }
 
 /// Seul le prompteur peut utiliser ses commandes ; son nom vient de Tauri, jamais de la page.

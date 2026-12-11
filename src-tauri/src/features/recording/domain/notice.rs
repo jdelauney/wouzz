@@ -138,6 +138,9 @@ fn taken_consequence(action: ShortcutAction) -> &'static str {
         ShortcutAction::BubbleToggle => {
             "Vous ne pourrez pas allumer ou éteindre la bulle caméra au clavier."
         }
+        ShortcutAction::PrompterPlayPause => {
+            "Vous ne pourrez pas lire ou mettre en pause le prompteur au clavier."
+        }
         ShortcutAction::BubbleTopLeft
         | ShortcutAction::BubbleTopRight
         | ShortcutAction::BubbleBottomLeft

@@ -52,26 +52,26 @@ Statut : ✅ terminée · US-036
 
 ### T85 – Lire ou mettre en pause d'un raccourci
 
-Statut : ⬜ à faire · US-036
+Statut : ✅ terminée · US-036
 
 > Ctrl + Maj + P (personnalisable dans Réglages > Raccourcis) lance ou met en pause le défilement depuis n'importe quelle application.
 
-- [ ] 🔵 Réaliser
+- [x] 🔵 Réaliser
   ```
   /pulse:implement US-036 T85
   ```
-- [ ] 🔵 Relire, puis tester vous-même
+- [x] 🔵 Relire, puis tester vous-même
   ```
   /pulse:review T85
   ```
-- [ ] 🔵 Enregistrer la version
+- [x] 🔵 Enregistrer la version
   ```
   /pulse:commit
   ```
 - ⚪ Ou les trois d'un coup, avec des points d'arrêt : `/pulse:spirc US-036 T85`
 
 🧪 Ce que vous vérifierez : US-036 critère 2
-📄 Fichiers concernés : à modifier : `src-tauri/src/features/input/domain/shortcut_action.rs`, `src-tauri/src/startup.rs`, `src/features/prompter/ui/containers/prompter.tsx` · tests : `src-tauri/tests/prompter.rs`
+📄 Fichiers concernés : à modifier : `src-tauri/src/features/input/domain/shortcut_action.rs`, `src-tauri/src/startup.rs`, `src/features/prompter/ui/containers/prompter.tsx` · tests : `src-tauri/tests/prompter.rs` · écart : `src-tauri/src/features/prompter/infrastructure/prompter_window.rs` (événement `prompter-toggle`), `src-tauri/src/features/recording/domain/notice.rs` (raccourci déjà pris), `src/shared/lib/prompter-api.ts`, `src/shared/lib/shortcuts-api.ts`, `src-tauri/tests/shortcuts.rs`, `src-tauri/tests/bubble_fullscreen.rs` (rang de la dernière action)
 
 ## Fin de US-036
 

@@ -15,6 +15,7 @@ import {
 import {
   closePrompter,
   listenCloseRequested,
+  listenToggleRequested,
   MAX_TEXT_CHARS,
 } from "@/shared/lib/prompter-api";
 import { notifyWindowReady } from "@/shared/lib/recording-api";
@@ -66,6 +67,25 @@ function useSpaceToggle(isActive: boolean, toggle: () => void) {
   }, [isActive, toggle]);
 }
 
+/** Le raccourci global lance ou arrête la lecture ; dans la vue « Écrire », il est ignoré. */
+function useGlobalToggle(isActive: boolean, toggle: () => void) {
+  useEffect(() => {
+    if (!isActive) return;
+    let isCancelled = false;
+    let stopListening: (() => void) | undefined;
+    listenToggleRequested(toggle)
+      .then((stop) => {
+        if (isCancelled) return stop();
+        stopListening = stop;
+      })
+      .catch(logFailure("raccourci de lecture non écouté"));
+    return () => {
+      isCancelled = true;
+      stopListening?.();
+    };
+  }, [isActive, toggle]);
+}
+
 export function Prompter() {
   const { document, problem, changeText, changeSpeed, changeTextSize, flush } =
     usePrompterDocument();
@@ -75,8 +95,9 @@ export function Prompter() {
     speedWpm: document?.speedWpm ?? 0,
   });
   const { restart, pause, toggle } = playback;
-  // `toggle` est le point d'entrée de Lecture / Pause (Espace ici ; le raccourci global le branchera).
+  // `toggle` est le point d'entrée de Lecture / Pause : Espace dans la fenêtre, raccourci global ailleurs.
   useSpaceToggle(isReading, toggle);
+  useGlobalToggle(isReading, toggle);
   const startReading = useCallback(() => {
     restart();
     setIsReading(true);

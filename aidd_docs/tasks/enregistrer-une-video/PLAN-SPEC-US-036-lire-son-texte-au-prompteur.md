@@ -131,10 +131,10 @@ Maquette : aucune. Motifs : boutons d'action en bas, compteur, état vide avec i
   - Vérification : US-036 critère 1
   - Tests : aucun (défilement d'interface, @manuel ; la règle de bornes est testée en T83)
 
-- [ ] **T85 – Lire ou mettre en pause d'un raccourci** · US-036
+- [x] **T85 – Lire ou mettre en pause d'un raccourci** · US-036
   - Objectif : Ctrl + Maj + P (personnalisable dans Réglages > Raccourcis) lance ou met en pause le défilement depuis n'importe quelle application.
   - Dépend de : T84
-  - Fichiers : à modifier : `src-tauri/src/features/input/domain/shortcut_action.rs`, `src-tauri/src/startup.rs`, `src/features/prompter/ui/containers/prompter.tsx` · tests : `src-tauri/tests/prompter.rs`
+  - Fichiers : à modifier : `src-tauri/src/features/input/domain/shortcut_action.rs`, `src-tauri/src/startup.rs`, `src/features/prompter/ui/containers/prompter.tsx` · tests : `src-tauri/tests/prompter.rs` · écart : `src-tauri/src/features/prompter/infrastructure/prompter_window.rs` (événement `prompter-toggle`), `src-tauri/src/features/recording/domain/notice.rs` (raccourci déjà pris), `src/shared/lib/prompter-api.ts`, `src/shared/lib/shortcuts-api.ts`, `src-tauri/tests/shortcuts.rs`, `src-tauri/tests/bubble_fullscreen.rs` (rang de la dernière action)
   - Vérification : US-036 critère 2
   - Tests : « Le raccourci du prompteur vaut Ctrl + Maj + P à l'origine, sans conflit » (@US-036-2, intégration)
   - Attention : l'action va à la fin de `ALL` (identifiants Win32 inchangés) ; le raccourci est masqué de l'affichage des touches comme les autres raccourcis de Wouzz.
@@ -159,3 +159,4 @@ Maquette : aucune. Motifs : boutons d'action en bas, compteur, état vide avec i
 | 2026-12-11 | — | — | plan validé (validation déléguée : objectif « sans me poser de questions ») |
 | 2026-12-11 | T83 | feat(T83): ouvre le prompteur et garde son texte | mode autonome · test reporté · rythme rapide · relecture de l'US à la fin · écart : routage dans `main.tsx`, 3 fichiers découpés, notification « Prompteur indisponible » · limite : un `prompter.json` verrouillé à la lecture sera écrasé à la première frappe |
 | 2026-12-11 | T84 | feat(T84): fait défiler le texte du prompteur | mode autonome · test reporté · rythme rapide · relecture de l'US à la fin · défilement linéaire sur la hauteur (sans poids par mot) |
+| 2026-12-11 | T85 | feat(T85): lit ou met en pause le prompteur d'un raccourci | mode autonome · test reporté · rythme rapide · relecture de l'US à la fin · prompteur fermé ou vue Écrire : raccourci sans effet |

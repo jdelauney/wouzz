@@ -7,6 +7,8 @@
 
 Première version (US Indispensables planifiées) : 23/23 tâche(s) terminée(s).
 
+🎉 Toutes les tâches des plans sont terminées. Prochaines étapes possibles : `/pulse:deploy`, `/pulse:security`, `/pulse:seo` (être trouvé), une nouvelle US avec `/pulse:spec <US-XXX>`, ou une demande avec `/pulse:spirc <US-XXX> "…"`.
+
 Prochaine commande à copier : toutes les US Indispensables sont terminées : la première version peut être mise en ligne.
 
 ```
@@ -14,8 +16,6 @@ Prochaine commande à copier : toutes les US Indispensables sont terminées : la
 ```
 
 C'est la même que `/pulse:status`, sauf une fois le site en ligne ou quand des versions enregistrées ne sont pas encore envoyées : tapez alors `/pulse:status` pour l'étape à jour.
-
-Tâche à reprendre : **T85 – Lire ou mettre en pause d'un raccourci** (⬜ à faire), US `US-036`, dans [enregistrer-une-video/US-036-lire-son-texte-au-prompteur.md](enregistrer-une-video/US-036-lire-son-texte-au-prompteur.md).
 
 ## Avant de construire
 
@@ -59,7 +59,7 @@ Tâche à reprendre : **T85 – Lire ou mettre en pause d'un raccourci** (⬜ à
 | camera-et-sous-titres | US-033 – Corriger les sous-titres avant de les incruster | Essentiel | 3 | 3/3 | [camera-et-sous-titres/US-033-corriger-les-sous-titres.md](camera-et-sous-titres/US-033-corriger-les-sous-titres.md) |
 | camera-et-sous-titres | US-034 – Choisir le style des sous-titres | Essentiel | 2 | 2/2 | [camera-et-sous-titres/US-034-choisir-le-style-des-sous-titres.md](camera-et-sous-titres/US-034-choisir-le-style-des-sous-titres.md) |
 | montrer-en-direct | US-035 – Changer la couleur des annotations depuis la barre d'enregistrement | Essentiel | 2 | 2/2 | [montrer-en-direct/US-035-changer-la-couleur-depuis-la-barre.md](montrer-en-direct/US-035-changer-la-couleur-depuis-la-barre.md) |
-| enregistrer-une-video | US-036 – Lire son texte au prompteur | Essentiel | 3 | 2/3 | [enregistrer-une-video/US-036-lire-son-texte-au-prompteur.md](enregistrer-une-video/US-036-lire-son-texte-au-prompteur.md) |
+| enregistrer-une-video | US-036 – Lire son texte au prompteur | Essentiel | 3 | 3/3 | [enregistrer-une-video/US-036-lire-son-texte-au-prompteur.md](enregistrer-une-video/US-036-lire-son-texte-au-prompteur.md) |
 
 ## Conventions
 

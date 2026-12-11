@@ -20,6 +20,8 @@ export type PrompterDocument = {
 
 // Nom de l'événement envoyé par le cœur (voir `prompter_window.rs`) : Alt + F4 sur la fenêtre.
 const CLOSE_REQUESTED_EVENT = "prompter-close-requested";
+// Envoyé par le raccourci global « lire ou mettre en pause » (voir `toggle_prompter_playback`).
+const TOGGLE_EVENT = "prompter-toggle";
 
 /** Le document gardé, ou celui d'origine si rien n'est gardé. */
 export function fetchPrompterDocument(): Promise<PrompterDocument> {
@@ -48,4 +50,11 @@ export function listenCloseRequested(
   return getCurrentWebviewWindow().listen(CLOSE_REQUESTED_EVENT, () =>
     onRequested(),
   );
+}
+
+/** Écoute le raccourci global « lire ou mettre en pause ». Renvoie la fonction qui arrête l'écoute. */
+export function listenToggleRequested(
+  onRequested: () => void,
+): Promise<() => void> {
+  return getCurrentWebviewWindow().listen(TOGGLE_EVENT, () => onRequested());
 }

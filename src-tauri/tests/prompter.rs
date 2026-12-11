@@ -4,6 +4,7 @@
 mod common;
 
 use common::TempFolder;
+use wouzz_lib::features::input::domain::shortcut::{ShortcutAction, ShortcutMap};
 use wouzz_lib::features::prompter::domain::prompter_document::{MAX_TEXT_CHARS, PrompterDocument};
 use wouzz_lib::features::prompter::infrastructure::prompter_store::{FilePrompterStore, SaveError};
 
@@ -63,4 +64,17 @@ fn text_of_20001_characters_is_refused_and_the_old_text_is_kept() {
 
     assert!(matches!(refused, Err(SaveError::Invalid(_))));
     assert_eq!(FilePrompterStore::new(folder.0.clone()).load(), kept);
+}
+
+// US-036-2 – Le raccourci du prompteur vaut Ctrl + Maj + P à l'origine, sans conflit
+#[test]
+fn the_prompter_shortcut_is_ctrl_shift_p_by_default_and_taken_by_no_other_action() {
+    let action = ShortcutAction::PrompterPlayPause;
+    assert_eq!(action.title(), "Prompteur : lire ou mettre en pause");
+    assert_eq!(action.origin().label(), "Ctrl + Maj + P");
+    assert_eq!(ShortcutAction::ALL.last(), Some(&action));
+    for other in ShortcutAction::ALL {
+        assert!(other == action || other.origin() != action.origin());
+    }
+    assert_eq!(ShortcutMap::default().get(action), action.origin());
 }

@@ -37,12 +37,14 @@ pub enum ShortcutAction {
     BubbleFullscreen,
     /// Allumer ou éteindre la bulle caméra, comme son interrupteur du panneau (US-032) : en dernier aussi.
     BubbleToggle,
+    /// Lire ou mettre en pause le texte du prompteur (US-036) : en dernier aussi.
+    PrompterPlayPause,
 }
 
 impl ShortcutAction {
     /// Toutes les actions, dans l'ordre de la liste des Réglages. Le rang donne l'identifiant Win32 : une
     /// action de plus va à la fin, pour ne pas changer les identifiants des autres.
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 11] = [
         Self::Record,
         Self::Spotlight,
         Self::Zoom,
@@ -53,6 +55,7 @@ impl ShortcutAction {
         Self::BubbleBottomRight,
         Self::BubbleFullscreen,
         Self::BubbleToggle,
+        Self::PrompterPlayPause,
     ];
 
     /// Le nom de l'action dans les Réglages.
@@ -68,11 +71,12 @@ impl ShortcutAction {
             Self::BubbleBottomRight => "Bulle caméra en bas à droite",
             Self::BubbleFullscreen => "Bulle caméra en plein écran",
             Self::BubbleToggle => "Bulle caméra",
+            Self::PrompterPlayPause => "Prompteur : lire ou mettre en pause",
         }
     }
 
-    /// Le raccourci d'origine, celui des specs des actions (US-004, 008, 009, 010, 032) : Ctrl + Maj + une
-    /// touche (R, S, G, D ; C pour la bulle). Les quatre coins et le plein écran de la bulle sont sur le pavé
+    /// Le raccourci d'origine, celui des specs des actions (US-004, 008, 009, 010, 032, 036) : Ctrl + Maj + une
+    /// touche (R, S, G, D ; C pour la bulle, P pour le prompteur). Les quatre coins et le plein écran de la bulle sont sur le pavé
     /// numérique avec Ctrl + Alt : Ctrl + Maj ne marche pas avec le pavé (faux relâchement de Maj de Windows).
     pub fn origin(self) -> Shortcut {
         let key = match self {
@@ -85,7 +89,8 @@ impl ShortcutAction {
             Self::BubbleBottomLeft => VK_NUMPAD1,
             Self::BubbleBottomRight => VK_NUMPAD3,
             Self::BubbleFullscreen => VK_NUMPAD0,
-            Self::BubbleToggle => 0x43, // C
+            Self::BubbleToggle => 0x43,      // C
+            Self::PrompterPlayPause => 0x50, // P
         };
         if self.is_numpad_bubble_action() {
             ctrl_alt(key)

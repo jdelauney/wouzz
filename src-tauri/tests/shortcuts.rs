@@ -286,11 +286,11 @@ fn a_swap_of_shortcuts_between_two_actions_survives_a_relaunch() {
     assert_eq!(table.get(ShortcutAction::Zoom).label(), "Ctrl + Maj + R");
 }
 
-// T74 – « Bulle caméra » : dernière de la liste, Ctrl + Maj + C d'origine, conflit refusé en la nommant
+// T74 – « Bulle caméra » : avant le prompteur, Ctrl + Maj + C d'origine, conflit refusé en la nommant
 #[test]
-fn the_camera_bubble_action_is_last_on_ctrl_shift_c_and_protected_by_the_conflict_rule() {
+fn the_camera_bubble_action_is_on_ctrl_shift_c_and_protected_by_the_conflict_rule() {
     assert_eq!(
-        ShortcutAction::ALL.last(),
+        ShortcutAction::ALL.iter().rev().nth(1),
         Some(&ShortcutAction::BubbleToggle)
     );
     assert_eq!(ShortcutAction::BubbleToggle.title(), "Bulle caméra");
