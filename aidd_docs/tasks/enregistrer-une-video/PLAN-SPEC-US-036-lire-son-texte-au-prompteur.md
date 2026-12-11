@@ -207,3 +207,4 @@ Maquette : aucune. Motifs : boutons d'action en bas, compteur, état vide avec i
 | 2026-12-11 | T87 à T89 | feat(T87-T89): reprend la lecture de « prompter » et ses préférences | examen : 1 Critique, 5 Moyenne, 3 Basse corrigés · 2 Basse gardées (anciennes vitesse et taille oubliées, `prompter-reading.tsx` long) · suite complète ✅ · test par le créateur en attente |
 | 2026-12-11 | T90 | — | retours du créateur au test : barre mal placée, bouton de fermeture, opacités du fond et du texte |
 | 2026-12-11 | T90 | fix(T90): place la barre du prompteur en bas et règle l'opacité du fond et du texte | rendu contrôlé à l'écran (navigateur) · test par le créateur en attente |
+| 2026-12-12 | — | — | test groupé concluant (« Tout est bon ») |

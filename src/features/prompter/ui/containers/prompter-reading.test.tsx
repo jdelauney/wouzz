@@ -186,7 +186,7 @@ describe("PrompterReading", () => {
       />,
     );
 
-    // Reprise à la position gardée, pas au début.
+    // US-036-6 – La lecture reprend où elle s'était arrêtée : à la position gardée, pas au début.
     expect((source as ProgressSource | null)?.()?.wordIndex).toBe(4);
 
     unmount();

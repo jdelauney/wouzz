@@ -118,7 +118,7 @@ Fonctionnalité: Choisir le style des sous-titres
 |---|---|---|---|
 | Aperçu | une réplique d'exemple dans la rubrique, dans le style courant | voir le résultat sans enregistrer une vidéo | accepté (validation déléguée) |
 | Polices | liste fermée de 6 polices présentes sur tout Windows 11 | une police absente donnerait une vidéo différente de l'aperçu | accepté (validation déléguée) |
-| Taille | 4 tailles nommées plutôt qu'un nombre | la mise en page des 3 lignes reste sûre | accepté (validation déléguée) |
+| Taille | 4 tailles nommées plutôt qu'un nombre | la mise en page des 3 lignes reste sûre | changé par le créateur le 2026-12-11 : valeur en px |
 | Fond Noir | Noir en plus des 11 pastilles, et choix d'origine | c'est le fond actuel (US-013), absent de la palette | accepté (validation déléguée) |
 | Hors préréglages | le style ne change pas avec le préréglage | un style de marque reste le même pour toutes les vidéos | accepté (validation déléguée) |
 

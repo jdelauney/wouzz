@@ -129,6 +129,12 @@ Fonctionnalité: Lire son texte au prompteur
 
   Règle: La lecture et ses préférences sont celles de « prompter » (révision du 2026-12-11)
 
+    @US-036-6 @integration
+    Exemple: La lecture reprend où elle s'était arrêtée
+      Étant donné une lecture arrêtée au milieu du texte
+      Quand Camille ouvre de nouveau la vue « Lire »
+      Alors la lecture reprend à la même position
+
     @US-036-7 @integration
     Exemple: Préférences relues après un redémarrage
       Étant donné le mode Karaoké, la vitesse 180 et la taille 60 enregistrés depuis les Réglages

@@ -168,3 +168,4 @@ Classes : `CaptionStyle` (valeur, porte bornes et origine) · `CaptionPainter::n
 | 2026-12-11 | — | fix(US-034): teste l'opacité et les couleurs du dessin des sous-titres | examen de l'US : constat Moyenne et Basse n° 3 corrigés ; Basse n° 2 écartée (blanc de la palette `#f5f5f8` au lieu du blanc pur, invisible) |
 | 2026-12-11 | T86 | — | retour du créateur au test : taille en px, liste avec valeur à taper ; Réglages + 30 % en largeur |
 | 2026-12-11 | T86 | feat(T86): règle la taille des sous-titres en pixels | 2 défauts de la liste trouvés à l'écran et corrigés · suite complète ✅ · test par le créateur en attente |
+| 2026-12-12 | — | — | test groupé concluant (« Tout est bon ») |
