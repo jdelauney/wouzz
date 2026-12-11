@@ -27,18 +27,16 @@ const MAX_CHANNEL: u32 = 255;
 
 /// Le bandeau : sa couleur (rouge, vert, bleu) et son opacité sur 255.
 #[derive(Clone, Copy)]
-struct Band {
+pub struct Band {
     rgb: [u8; 3],
     opacity: u32,
 }
 
 impl Band {
-    fn of(style: &CaptionStyle) -> Self {
-        // Le style donne des pour cent (0 à 100) ; au-delà, l'opacité reste pleine, jamais de débordement.
-        let percent = u32::from(style.background_opacity).min(100);
+    pub fn of(style: &CaptionStyle) -> Self {
         Self {
             rgb: style.background.rgb(),
-            opacity: (percent * MAX_CHANNEL + 50) / 100,
+            opacity: u32::from(style.background_alpha()),
         }
     }
 }
@@ -262,8 +260,14 @@ fn blend(pixels: &mut [u8], size: VideoSize, rendered: &Rendered, band_style: Ba
     }
 }
 
-/// Un pixel BGRA : le fond du bandeau par-dessus l'image, puis le texte selon sa couverture.
-fn blend_pixel(pixel: &mut [u8; BYTES_PER_PIXEL], band_style: Band, text: [u8; 3], coverage: u32) {
+/// Un pixel BGRA : le fond du bandeau par-dessus l'image, puis le texte selon sa couverture (0 à 255).
+/// Public pour être vérifié sans GDI (pur calcul).
+pub fn blend_pixel(
+    pixel: &mut [u8; BYTES_PER_PIXEL],
+    band_style: Band,
+    text: [u8; 3],
+    coverage: u32,
+) {
     // Les canaux de l'image sont dans l'ordre bleu, vert, rouge ; ceux du style, rouge, vert, bleu.
     for (channel, (&band_value, &text_value)) in pixel
         .iter_mut()

@@ -135,6 +135,13 @@ impl CaptionStyle {
         *self == Self::default()
     }
 
+    /// L'opacité du fond sur 0 à 255 (0 transparent, 255 plein), arrondie au plus proche. Au-delà de
+    /// 100 %, le fond reste plein : jamais de débordement.
+    pub fn background_alpha(&self) -> u8 {
+        let percent = u32::from(self.background_opacity.min(MAX_OPACITY));
+        ((percent * u32::from(u8::MAX) + 50) / 100) as u8
+    }
+
     /// L'opacité est dans ses bornes (0 à 100, par pas de 5). Les autres champs sont des énumérations
     /// fermées : une valeur inconnue n'a pas pu être lue.
     pub fn is_within_bounds(&self) -> bool {

@@ -5,6 +5,7 @@ mod common;
 
 use common::TempFolder;
 use wouzz_lib::features::captions::domain::burn_layout::BurnLayout;
+use wouzz_lib::features::captions::infrastructure::caption_painter::{Band, blend_pixel};
 use wouzz_lib::features::settings::domain::appearance::PaletteColor;
 use wouzz_lib::features::settings::domain::caption_style::{
     CaptionBackground, CaptionFont, CaptionSize, CaptionStyle,
@@ -72,4 +73,59 @@ fn large_size_gives_taller_text_than_medium() {
     assert_eq!(text_px(CaptionSize::Medium), 54);
     assert!(text_px(CaptionSize::Large) > 54);
     assert!(text_px(CaptionSize::ExtraLarge) > text_px(CaptionSize::Large));
+}
+
+// US-034-2 – Opacité du fond : 0 % transparent, 100 % plein
+#[test]
+fn background_opacity_goes_from_transparent_to_full_without_overflow() {
+    let alpha_of = |percent: u8| {
+        CaptionStyle {
+            background_opacity: percent,
+            ..CaptionStyle::default()
+        }
+        .background_alpha()
+    };
+
+    assert_eq!(alpha_of(0), 0);
+    assert_eq!(alpha_of(70), 179);
+    assert_eq!(alpha_of(100), 255);
+    assert_eq!(alpha_of(250), 255, "au-delà de 100 %, le fond reste plein");
+}
+
+// US-034-2 – Le dessin d'un pixel suit l'opacité du fond et la couleur du texte
+#[test]
+fn pixel_follows_the_background_opacity_and_the_text_color() {
+    let style = |percent: u8| CaptionStyle {
+        text_color: PaletteColor::Jaune,
+        background: CaptionBackground::Color(PaletteColor::Bleu),
+        background_opacity: percent,
+        ..CaptionStyle::default()
+    };
+    let (background, text) = (style(100).background.rgb(), style(100).text_color.rgb());
+    // BGRA : les canaux de l'image sont dans l'ordre bleu, vert, rouge.
+    let bgr = |[red, green, blue]: [u8; 3]| [blue, green, red, 77];
+    let original = [10, 20, 30, 77];
+
+    let paint = |percent: u8, coverage: u32| {
+        let mut pixel = original;
+        blend_pixel(&mut pixel, Band::of(&style(percent)), text, coverage);
+        pixel
+    };
+
+    assert_eq!(paint(0, 0), original, "fond transparent : pixel inchangé");
+    assert_eq!(
+        paint(100, 0)[..3],
+        bgr(background)[..3],
+        "fond plein : la couleur choisie"
+    );
+    assert_eq!(
+        paint(100, 255)[..3],
+        bgr(text)[..3],
+        "texte plein : sa couleur"
+    );
+    assert_eq!(
+        paint(0, 255)[..3],
+        bgr(text)[..3],
+        "texte plein sur fond transparent"
+    );
 }
