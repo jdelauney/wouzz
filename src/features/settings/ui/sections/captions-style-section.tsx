@@ -1,22 +1,19 @@
-// La rubrique « Sous-titres » : police (liste), taille (quatre boutons), couleur du texte et du fond
+// La rubrique « Sous-titres » : police (liste), taille (champ combiné : liste de valeurs et saisie en px), couleur du texte et du fond
 // (pastilles de la palette, plus « Noir » pour le fond), opacité du fond (curseur de 0 à 100 % par pas
 // de 5) et un aperçu d'une réplique dans le style courant. Les valeurs sont celles que le cœur accepte
 // (`caption_style.rs`), qui les revérifie. L'aperçu emploie les polices Windows du même nom que
 // l'incrustation. Présentation seule : le style et les callbacks viennent du container.
 
 import { useId } from "react";
-import {
-  type Choice,
-  ChoiceRadios,
-} from "@/features/settings/ui/composites/choice-radios";
 import { ColorSwatches } from "@/features/settings/ui/composites/color-swatches";
 import { ValueSlider } from "@/features/settings/ui/composites/value-slider";
-import type {
-  CaptionFont,
-  CaptionSize,
-  CaptionStyle,
-  PaletteEntry,
+import {
+  CAPTION_SIZE_RANGE,
+  type CaptionFont,
+  type CaptionStyle,
+  type PaletteEntry,
 } from "@/shared/lib/settings-api";
+import { NumberCombobox } from "@/shared/ui/number-combobox";
 import {
   Select,
   SelectContent,
@@ -33,23 +30,18 @@ const FONTS: readonly CaptionFont[] = [
   "Georgia",
   "Consolas",
 ];
-const SIZES: readonly Choice[] = [
-  { id: "small", label: "Petite" },
-  { id: "medium", label: "Moyenne" },
-  { id: "large", label: "Grande" },
-  { id: "extra_large", label: "Très grande" },
+/** Les tailles proposées dans la liste (px pour 1080 px de haut) ; d'autres valeurs se tapent. */
+const SIZE_OPTIONS: readonly number[] = [
+  24, 32, 42, 48, 54, 60, 68, 76, 83, 96, 120,
 ];
 const OPACITY_RANGE = { min: 0, max: 100, step: 5 };
 /** Le fond d'origine, absent de la palette : le gris 16 de l'incrustation (`CaptionBackground::Black`). */
 const BLACK: PaletteEntry = { id: "noir", label: "Noir", hex: "#101010" };
 const SAMPLE_TEXT = "Voici une réplique de sous-titre";
-/** Hauteur du texte de l'aperçu par taille : proportionnelle à celle de la vidéo (1/26, 1/20, 1/16, 1/13 de la hauteur). */
-const PREVIEW_FONT_PX: Record<CaptionSize, number> = {
-  small: 16,
-  medium: 20,
-  large: 25,
-  extra_large: 31,
-};
+/** Échelle de l'aperçu : 54 px de vidéo (taille d'origine) donnent 20 px à l'écran. */
+const PREVIEW_SCALE = 20 / 54;
+/** Plafond du texte de l'aperçu, pour qu'il reste dans sa zone même à 120 px. */
+const PREVIEW_MAX_PX = 40;
 
 type CaptionsStyleSectionProps = {
   style: CaptionStyle;
@@ -92,7 +84,10 @@ function CaptionPreview({ style, palette }: PreviewProps) {
           className="max-w-full rounded px-3 py-1 text-center"
           style={{
             fontFamily: `"${style.font}", sans-serif`,
-            fontSize: PREVIEW_FONT_PX[style.size],
+            fontSize: Math.min(
+              PREVIEW_MAX_PX,
+              Math.round(style.size * PREVIEW_SCALE),
+            ),
             color: hexOf(palette, style.text_color),
             backgroundColor: withOpacity(
               hexOf(background, style.background),
@@ -141,6 +136,30 @@ function FontSelect({
   );
 }
 
+function SizeField({
+  value,
+  onSelect,
+}: {
+  value: number;
+  onSelect: (size: number) => void;
+}) {
+  return (
+    <div className="grid grid-cols-[8rem_minmax(0,1fr)] items-start gap-4">
+      <span aria-hidden="true" className="pt-2.5 text-sm text-(--texte)">
+        Taille
+      </span>
+      <NumberCombobox
+        label="Taille"
+        value={value}
+        options={SIZE_OPTIONS}
+        {...CAPTION_SIZE_RANGE}
+        unit="px"
+        onCommit={onSelect}
+      />
+    </div>
+  );
+}
+
 export function CaptionsStyleSection({
   style,
   palette,
@@ -155,11 +174,9 @@ export function CaptionsStyleSection({
         value={style.font}
         onSelect={(font) => onChange({ ...style, font })}
       />
-      <ChoiceRadios
-        label="Taille"
-        choices={SIZES}
-        selectedId={style.size}
-        onSelect={(size) => onChange({ ...style, size: size as CaptionSize })}
+      <SizeField
+        value={style.size}
+        onSelect={(size) => onChange({ ...style, size })}
       />
       <ColorSwatches
         label="Couleur du texte"

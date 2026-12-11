@@ -1,5 +1,5 @@
-// Où et comment une réplique s'écrit dans l'image : taille du texte (1/20 de la hauteur de l'image pour
-// la taille Moyenne, d'origine ; le style choisi donne le diviseur),
+// Où et comment une réplique s'écrit dans l'image : taille du texte (celle du style, en pixels pour une
+// vidéo de 1080 px de haut, mise à l'échelle de la hauteur de l'image ; 54 px d'origine),
 // coupure en trois lignes au plus, bandeau sombre centré en bas. Domaine pur : la largeur d'un texte
 // est mesurée par l'appelant (`measure`), donc la règle se teste sans police ni écran.
 //
@@ -7,8 +7,10 @@
 // très longue écrite à la main dans le `.srt`. Une réplique qui croiserait la bulle caméra passe juste
 // au-dessus d'elle, toujours centrée.
 
-/// Diviseur d'origine de la hauteur de l'image (taille Moyenne) : hauteur du texte = hauteur / 20.
-const DEFAULT_TEXT_HEIGHT_DIVISOR: u32 = 20;
+use crate::features::settings::domain::caption_style::DEFAULT_SIZE_PX;
+
+/// Hauteur d'image pour laquelle la taille du style est écrite en pixels.
+const REFERENCE_HEIGHT: u64 = 1080;
 /// Lignes au plus dans le bandeau (une réplique générée en a deux ; une réplique corrigée à la main
 /// peut en demander une de plus).
 pub const MAX_BURNED_LINES: usize = 3;
@@ -48,28 +50,31 @@ pub struct CuePlacement {
 pub struct BurnLayout {
     width: u32,
     height: u32,
-    /// La hauteur du texte est celle de l'image divisée par ce nombre (jamais 0).
-    text_height_divisor: u32,
+    /// Taille du texte pour une image de 1080 px de haut (celle du style).
+    text_size_px: u32,
 }
 
 impl BurnLayout {
-    /// La mise en page d'origine : texte à un vingtième de l'image.
+    /// La mise en page d'origine : texte de 54 px pour 1080 px de haut.
     pub fn new(width: u32, height: u32) -> Self {
-        Self::with_text_height_divisor(width, height, DEFAULT_TEXT_HEIGHT_DIVISOR)
+        Self::with_text_size(width, height, u32::from(DEFAULT_SIZE_PX))
     }
 
-    /// Comme `new`, avec le diviseur de la taille choisie (`CaptionSize::height_divisor`).
-    pub fn with_text_height_divisor(width: u32, height: u32, text_height_divisor: u32) -> Self {
+    /// Comme `new`, avec la taille choisie (`CaptionStyle::size`, en pixels pour 1080 px de haut).
+    pub fn with_text_size(width: u32, height: u32, text_size_px: u32) -> Self {
         Self {
             width,
             height,
-            text_height_divisor: text_height_divisor.max(1),
+            text_size_px,
         }
     }
 
-    /// Hauteur du texte : l'image divisée par le diviseur de la taille, au moins `MIN_TEXT_PX`.
+    /// Hauteur du texte : la taille du style mise à l'échelle de l'image (arrondie au plus proche), au
+    /// moins `MIN_TEXT_PX`.
     pub fn text_px(&self) -> u32 {
-        (self.height / self.text_height_divisor).max(MIN_TEXT_PX)
+        let scaled = (u64::from(self.height) * u64::from(self.text_size_px) + REFERENCE_HEIGHT / 2)
+            / REFERENCE_HEIGHT;
+        u32::try_from(scaled).unwrap_or(u32::MAX).max(MIN_TEXT_PX)
     }
 
     /// Place la réplique (`lines`, telles qu'écrites dans le `.srt`). `measure` donne la largeur en

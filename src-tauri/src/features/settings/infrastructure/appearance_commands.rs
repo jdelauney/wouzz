@@ -23,6 +23,8 @@ use crate::features::settings::preset_service::PresetService;
 const NOT_ALLOWED: &str = "Réglage refusé.";
 const RECORDING_MESSAGE: &str = "Arrêtez l'enregistrement pour régler les effets.";
 const REFUSED_VALUE_MESSAGE: &str = "Ce réglage n'accepte pas cette valeur.";
+const CAPTION_STYLE_REFUSED_MESSAGE: &str =
+    "La taille des sous-titres va de 24 à 120 px, l'opacité du fond de 0 à 100 %.";
 const SAVE_FAILED_MESSAGE: &str =
     "Le réglage est appliqué, mais Wouzz n'a pas pu le garder : il sera perdu à la fermeture.";
 
@@ -250,7 +252,7 @@ pub async fn caption_style_view(
 }
 
 /// Garde le style des sous-titres choisi (un choix = un geste fini, donc une écriture). Le cœur
-/// refuse une opacité hors bornes ; les autres champs sont des valeurs fermées, refusées à la lecture.
+/// refuse une taille ou une opacité hors bornes ; les autres champs sont des valeurs fermées, refusées à la lecture.
 #[tauri::command]
 pub async fn save_caption_style(
     window: tauri::Window,
@@ -260,7 +262,7 @@ pub async fn save_caption_style(
 ) -> Result<CaptionStyle, String> {
     ensure_allowed(&window, &recording)?;
     if !style.is_within_bounds() {
-        return Err(REFUSED_VALUE_MESSAGE.to_string());
+        return Err(CAPTION_STYLE_REFUSED_MESSAGE.to_string());
     }
     settings.save_caption_style(style).map_err(save_failed)?;
     Ok(style)

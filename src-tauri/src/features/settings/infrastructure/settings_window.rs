@@ -27,7 +27,8 @@ pub const SETTINGS_LABEL: &str = "settings";
 /// d'état de l'enregistrement.
 pub const EVENT_SETTINGS_STATE: &str = "settings-state";
 
-const SETTINGS_WIDTH: f64 = 760.0;
+/// Largeur d'origine (760) agrandie de 30 % : les contrôles et la liste de tailles respirent.
+const SETTINGS_WIDTH: f64 = 988.0;
 const SETTINGS_HEIGHT: f64 = 600.0;
 /// Marge gardée sous la zone de travail de l'écran (points logiques), pour ne jamais coller au bord.
 const SCREEN_MARGIN: f64 = 32.0;
@@ -52,8 +53,17 @@ fn fitted_height(work_area_height: f64) -> f64 {
     SETTINGS_HEIGHT.min(work_area_height - SCREEN_MARGIN)
 }
 
+/// Largeur des Réglages (points logiques) : la visée, réduite si la zone de travail est plus étroite.
+fn fitted_width(work_area_width: f64) -> f64 {
+    SETTINGS_WIDTH.min(work_area_width - SCREEN_MARGIN)
+}
+
 fn work_area_height(monitor: &Monitor) -> f64 {
     f64::from(monitor.work_area().size.height) / monitor.scale_factor()
+}
+
+fn work_area_width(monitor: &Monitor) -> f64 {
+    f64::from(monitor.work_area().size.width) / monitor.scale_factor()
 }
 
 /// Adaptateur Tauri des Réglages. Une copie est gérée par Tauri : le panneau et le menu de secours
@@ -107,6 +117,7 @@ impl SettingsWindow {
             .flatten()
             .ok_or("aucun écran trouvé pour les Réglages")?;
         let spec = WindowSpec {
+            width: fitted_width(work_area_width(&monitor)),
             height: fitted_height(work_area_height(&monitor)),
             ..SETTINGS_WINDOW
         };
@@ -194,6 +205,16 @@ mod tests {
     #[test]
     fn small_screen_shrinks_the_window_and_keeps_the_margin() {
         assert_eq!(fitted_height(485.0), 453.0);
+    }
+
+    #[test]
+    fn wide_screen_keeps_the_target_width() {
+        assert_eq!(fitted_width(1920.0), 988.0);
+    }
+
+    #[test]
+    fn narrow_screen_shrinks_the_window_and_keeps_the_margin() {
+        assert_eq!(fitted_width(800.0), 768.0);
     }
 
     #[test]

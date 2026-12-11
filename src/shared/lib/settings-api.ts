@@ -186,13 +186,14 @@ export type CaptionFont =
   | "Georgia"
   | "Consolas";
 
-/** Les quatre tailles des sous-titres (`CaptionSize` côté Rust). */
-export type CaptionSize = "small" | "medium" | "large" | "extra_large";
+/** Bornes de la taille des sous-titres, en pixels pour une vidéo de 1080 px de haut (`MIN_SIZE_PX`, `MAX_SIZE_PX`). */
+export const CAPTION_SIZE_RANGE = { min: 24, max: 120 } as const;
 
 /** Le style des sous-titres (mêmes noms que dans `settings.json`) ; le fond est « noir » ou l'`id` d'une pastille. */
 export type CaptionStyle = {
   font: CaptionFont;
-  size: CaptionSize;
+  /** Hauteur du texte en px (entier, 24 à 120), pour une vidéo de 1080 px de haut. */
+  size: number;
   text_color: string;
   background: string;
   /** Opacité du fond en %, de 0 à 100 par pas de 5. */

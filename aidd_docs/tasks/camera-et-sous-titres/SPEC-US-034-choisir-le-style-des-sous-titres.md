@@ -13,6 +13,8 @@
 - **S'appuie sur** : `SPEC-US-013-incruster-les-sous-titres.md` (incrustation, bandeau, 3 lignes au plus) ; `aidd_docs/tasks/regler-et-memoriser/SPEC-US-016-regler-chaque-effet.md` (fenêtre Réglages, rubriques, pastilles de la palette).
 - **Remplace ou complète** : complète `SPEC-US-013-incruster-les-sous-titres.md` : son texte blanc sur bandeau sombre et sa hauteur de texte deviennent le **style d'origine**, désormais réglable.
 
+> **Révision du 2026-12-11, demandée par le créateur au test** (prime en cas d'écart) : la taille n'est plus un choix entre quatre noms mais une **valeur en px** (24 à 120, 54 à l'origine), choisie dans une liste ou tapée. Elle vaut pour une vidéo de 1080 px de haut et suit la hauteur des autres vidéos. Les anciens choix deviennent 42, 54, 68 et 83 px. La fenêtre Réglages est 30 % plus large.
+
 ## 2. Périmètre
 
 **Inclus**

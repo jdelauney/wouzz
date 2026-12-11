@@ -129,11 +129,7 @@ pub struct CaptionPainter {
 
 impl CaptionPainter {
     pub fn new(size: VideoSize, style: &CaptionStyle) -> Self {
-        let layout = BurnLayout::with_text_height_divisor(
-            size.width,
-            size.height,
-            style.size.height_divisor(),
-        );
+        let layout = BurnLayout::with_text_size(size.width, size.height, u32::from(style.size));
         Self {
             size,
             layout,

@@ -7,7 +7,7 @@
 ## Vue d'ensemble
 
 - **US** : US-034 – Choisir le style des sous-titres · **Groupe** : Caméra et sous-titres · **Priorité** : Essentiel
-- **Tâches** : 2 (T79 à T80)
+- **Tâches** : 3 (T79, T80, T86)
 - **S'appuie sur** : US-013 (incrustation), US-016 (Réglages), US-033 (éditeur, inchangé)
 - **Statut** : validé le 2026-12-11 (validation déléguée : objectif du créateur « sans me poser de questions »)
 - **Envoi** : local (aucun dépôt distant relié)
@@ -137,6 +137,13 @@ Classes : `CaptionStyle` (valeur, porte bornes et origine) · `CaptionPainter::n
 |---|---|---|---|---|
 | Stockage à part | bloc `caption_style` hors `Appearance` | un style abîmé ne fait pas perdre les autres réglages | T79 | accepté (validation déléguée) |
 
+- [x] **T86 – Taille des sous-titres en pixels et Réglages élargis** · US-034
+  - Objectif : la taille se choisit dans une liste de valeurs en px, où l'on peut aussi taper sa propre valeur ; la fenêtre Réglages est 30 % plus large.
+  - Dépend de : T80
+  - Fichiers : à modifier : `src-tauri/src/features/settings/domain/caption_style.rs`, `src-tauri/src/features/captions/domain/burn_layout.rs`, `src-tauri/src/features/captions/infrastructure/caption_painter.rs`, `src-tauri/src/features/settings/infrastructure/settings_window.rs`, `src/features/settings/ui/sections/captions-style-section.tsx`, `src/shared/lib/settings-api.ts`, `src-tauri/tests/caption_style.rs`
+  - Vérification : US-034 critère 1
+  - Tests : « Ancienne taille nommée relue en pixels », « Taille hors bornes refusée » (@US-034-4, intégration)
+
 ## Choix faits par Pulse
 
 - T79 · validation de la spec et du plan prise sans vous, à la demande de l'objectif « sans me poser de questions » · Autre possibilité : s'arrêter pour votre accord · Raison : votre consigne ; tout est à revoir au test groupé
@@ -159,3 +166,5 @@ Classes : `CaptionStyle` (valeur, porte bornes et origine) · `CaptionPainter::n
 | 2026-12-11 | T79 | feat(T79): règle le style des sous-titres dans les réglages | mode autonome · test reporté · rythme rapide · relecture de l'US à la fin · écart : `mod.rs`, `captions-pane.tsx`, `settings.test.tsx` |
 | 2026-12-11 | T80 | feat(T80): incruste les sous-titres dans le style choisi | mode autonome · test reporté · rythme rapide · relecture de l'US à la fin · style lu au lancement de la création ; opacité d'origine 179/255 au lieu de 180 |
 | 2026-12-11 | — | fix(US-034): teste l'opacité et les couleurs du dessin des sous-titres | examen de l'US : constat Moyenne et Basse n° 3 corrigés ; Basse n° 2 écartée (blanc de la palette `#f5f5f8` au lieu du blanc pur, invisible) |
+| 2026-12-11 | T86 | — | retour du créateur au test : taille en px, liste avec valeur à taper ; Réglages + 30 % en largeur |
+| 2026-12-11 | T86 | feat(T86): règle la taille des sous-titres en pixels | 2 défauts de la liste trouvés à l'écran et corrigés · suite complète ✅ · test par le créateur en attente |

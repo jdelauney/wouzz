@@ -40,26 +40,38 @@ impl CaptionFont {
     }
 }
 
-/// Les quatre tailles nommées : la hauteur du texte est celle de l'image divisée par `height_divisor`.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum CaptionSize {
-    Small,
-    #[default]
-    Medium,
-    Large,
-    ExtraLarge,
+/// Taille du texte, en pixels pour une vidéo de 1080 px de haut (mise à l'échelle des autres définitions).
+pub const MIN_SIZE_PX: u16 = 24;
+pub const MAX_SIZE_PX: u16 = 120;
+/// Taille d'origine : un vingtième de 1080 px, l'ancienne taille « Moyenne ».
+pub const DEFAULT_SIZE_PX: u16 = 54;
+
+/// Les anciennes tailles nommées, relues en pixels (fichiers écrits avant la taille en px).
+const LEGACY_SIZES: [(&str, u16); 4] = [
+    ("small", 42),
+    ("medium", 54),
+    ("large", 68),
+    ("extra_large", 83),
+];
+
+/// Ce que le fichier ou la page peut porter pour la taille : un nombre, ou un ancien nom.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum StoredSize {
+    Pixels(u64),
+    Legacy(String),
 }
 
-impl CaptionSize {
-    /// Diviseur de la hauteur de l'image : 1080 px donnent 41, 54, 67 ou 83 px de texte.
-    pub fn height_divisor(self) -> u32 {
-        match self {
-            Self::Small => 26,
-            Self::Medium => 20,
-            Self::Large => 16,
-            Self::ExtraLarge => 13,
-        }
+/// Lit la taille : un nombre trop grand est gardé tel quel (saturé), pour que les bornes le refusent
+/// avec un message clair plutôt qu'une erreur de lecture ; un nom inconnu est une erreur de lecture.
+fn deserialize_size<'de, D: Deserializer<'de>>(deserializer: D) -> Result<u16, D::Error> {
+    match StoredSize::deserialize(deserializer)? {
+        StoredSize::Pixels(pixels) => Ok(u16::try_from(pixels).unwrap_or(u16::MAX)),
+        StoredSize::Legacy(name) => LEGACY_SIZES
+            .iter()
+            .find(|(legacy, _)| *legacy == name)
+            .map(|(_, pixels)| *pixels)
+            .ok_or_else(|| serde::de::Error::custom("taille inconnue")),
     }
 }
 
@@ -106,11 +118,13 @@ impl<'de> Deserialize<'de> for CaptionBackground {
     }
 }
 
-/// Le style complet. `Default` est le style d'origine : Segoe UI, Moyenne, Blanc, fond Noir à 70 %.
+/// Le style complet. `Default` est le style d'origine : Segoe UI, 54 px, Blanc, fond Noir à 70 %.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CaptionStyle {
     pub font: CaptionFont,
-    pub size: CaptionSize,
+    /// Hauteur du texte en pixels, de `MIN_SIZE_PX` à `MAX_SIZE_PX`.
+    #[serde(deserialize_with = "deserialize_size")]
+    pub size: u16,
     pub text_color: PaletteColor,
     pub background: CaptionBackground,
     /// Opacité du fond en pour cent, de 0 à 100 par pas de 5.
@@ -121,7 +135,7 @@ impl Default for CaptionStyle {
     fn default() -> Self {
         Self {
             font: CaptionFont::default(),
-            size: CaptionSize::default(),
+            size: DEFAULT_SIZE_PX,
             text_color: PaletteColor::Blanc,
             background: CaptionBackground::default(),
             background_opacity: 70,
@@ -142,10 +156,11 @@ impl CaptionStyle {
         ((percent * u32::from(u8::MAX) + 50) / 100) as u8
     }
 
-    /// L'opacité est dans ses bornes (0 à 100, par pas de 5). Les autres champs sont des énumérations
-    /// fermées : une valeur inconnue n'a pas pu être lue.
+    /// La taille et l'opacité sont dans leurs bornes (24 à 120 px ; 0 à 100 %, par pas de 5). Les
+    /// autres champs sont des énumérations fermées : une valeur inconnue n'a pas pu être lue.
     pub fn is_within_bounds(&self) -> bool {
-        self.background_opacity <= MAX_OPACITY
+        (MIN_SIZE_PX..=MAX_SIZE_PX).contains(&self.size)
+            && self.background_opacity <= MAX_OPACITY
             && self.background_opacity.is_multiple_of(OPACITY_STEP)
     }
 

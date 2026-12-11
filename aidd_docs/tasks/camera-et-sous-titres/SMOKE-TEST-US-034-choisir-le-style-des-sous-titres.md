@@ -12,7 +12,9 @@
 - [ ] Clic gauche sur l'icône de Wouzz près de l'horloge, puis **Réglages**. Dans la liste de gauche, une rubrique **Sous-titres** est présente : cliquez dessus.
 - [ ] Vous voyez Police, Taille, Couleur du texte, Couleur du fond, Opacité du fond, et l'aperçu « Voici une réplique de sous-titre » en blanc, sur un bandeau noir, en Segoe UI.
 - [ ] Choisissez la police **Georgia** : l'aperçu passe aussitôt en Georgia.
-- [ ] Choisissez la taille **Grande** : le texte de l'aperçu grandit.
+- [ ] La fenêtre Réglages est plus large qu'avant (988 au lieu de 760).
+- [ ] Cliquez sur **Taille** : toutes les valeurs apparaissent, de 24 à 120 px. Choisissez **68** : l'aperçu grandit.
+- [ ] Cliquez de nouveau sur **Taille**, tapez **72** puis Entrée : 72 est gardé. Tapez **500** puis Entrée : « Entre 24 et 120 px », et 72 revient.
 - [ ] Couleur du texte : cliquez sur la pastille **Jaune** : le texte de l'aperçu devient jaune.
 - [ ] Couleur du fond : cliquez sur **Bleu**, puis glissez l'opacité jusqu'à **50 %** : le bandeau devient bleu et laisse voir le fond à moitié.
 
@@ -24,7 +26,7 @@
 
 ## Mémorisé
 
-- [ ] Remettez l'opacité à 50 %. Quittez Wouzz (panneau de l'icône, **Quitter**), relancez-le, rouvrez Réglages > Sous-titres : Georgia, Grande, Jaune, Bleu, 50 % sont toujours choisis.
+- [ ] Remettez l'opacité à 50 %. Quittez Wouzz (panneau de l'icône, **Quitter**), relancez-le, rouvrez Réglages > Sous-titres : Georgia, 72 px, Jaune, Bleu, 50 % sont toujours choisis.
 
 ## Refusé pendant un enregistrement
 
