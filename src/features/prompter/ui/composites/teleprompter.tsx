@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import {
+  backgroundPaint,
   cssFontFamily,
   cueOffset,
   effectiveHeight,
@@ -7,6 +8,7 @@ import {
   lineHeightPx,
   maskImage,
   readingAnchor,
+  textLayerMask,
   translateFor,
   viewportHeight,
 } from "@/features/prompter/domain/geometry";
@@ -116,13 +118,41 @@ export function Teleprompter({
     [isLines, effectivePlayback, appearance],
   );
 
+  const textMask = isLines
+    ? textLayerMask(
+        {
+          readOpacity: playback.verticalLayers.read.opacity,
+          aheadOpacity: playback.verticalLayers.ahead.opacity,
+        },
+        appearance.cueLine.position,
+        playback.verticalLayers.band.height,
+        appearance.backgroundOpacity,
+      )
+    : "none";
+  const textStyle: React.CSSProperties = {
+    opacity: appearance.textOpacity < 1 ? appearance.textOpacity : undefined,
+    ...(textMask === "none"
+      ? {}
+      : {
+          maskImage: textMask,
+          WebkitMaskImage: textMask,
+          maskRepeat: "no-repeat",
+          WebkitMaskRepeat: "no-repeat",
+          maskSize: "100% 100%",
+          WebkitMaskSize: "100% 100%",
+        }),
+  };
+
   return (
     <div
       data-role="viewport"
       className="relative overflow-hidden"
       style={{
         height: `${height}px`,
-        backgroundColor: appearance.background,
+        backgroundColor: backgroundPaint(
+          appearance.background,
+          appearance.backgroundOpacity,
+        ),
         fontFamily: cssFontFamily(appearance.fontFamily),
         fontSize: `${appearance.fontSize}px`,
         lineHeight: appearance.lineHeight,
@@ -159,34 +189,39 @@ export function Teleprompter({
           // chercher le bureau derrière la fenêtre au lieu du texte.
           style={isLines ? { isolation: "isolate" } : undefined}
         >
-          <div
-            data-role="scroller"
-            className={isFade ? "" : "will-change-transform"}
-            style={{
-              // Marges horizontales : sur le contenu et non sur la zone, pour que les calques couvrent
-              // toute la largeur.
-              paddingLeft: `${appearance.paddingX}px`,
-              paddingRight: `${appearance.paddingX}px`,
-              // En fondu, le contenu ne glisse pas : il saute et c'est l'opacité
-              // qui fait la transition. En défilement, un seul translate3d
-              // composité GPU.
-              transform: [
-                `translate3d(0, ${translate}px, 0)`,
-                appearance.mirror ? "scaleX(-1)" : "",
-              ]
-                .filter(Boolean)
-                .join(" "),
-            }}
-          >
-            <TokenStage
-              doc={doc}
-              playback={stagePlayback}
-              appearance={appearance}
-              cursor={isLines ? NO_CURSOR : cursor}
-              offsets={offsets}
-              height={height}
-              fadeBlockId={fadeBlockId}
-            />
+          {/* Le texte vit dans un conteneur fixe de pleine hauteur : l'opacité du texte (surligneur compris)
+              et, en mode ligne sur fond transparent, le masque qui garde la différence lu / à venir.
+              Ni les calques ni la ligne de repère n'y sont. */}
+          <div data-role="text" className="h-full" style={textStyle}>
+            <div
+              data-role="scroller"
+              className={isFade ? "" : "will-change-transform"}
+              style={{
+                // Marges horizontales : sur le contenu et non sur la zone, pour que les calques couvrent
+                // toute la largeur.
+                paddingLeft: `${appearance.paddingX}px`,
+                paddingRight: `${appearance.paddingX}px`,
+                // En fondu, le contenu ne glisse pas : il saute et c'est l'opacité
+                // qui fait la transition. En défilement, un seul translate3d
+                // composité GPU.
+                transform: [
+                  `translate3d(0, ${translate}px, 0)`,
+                  appearance.mirror ? "scaleX(-1)" : "",
+                ]
+                  .filter(Boolean)
+                  .join(" "),
+              }}
+            >
+              <TokenStage
+                doc={doc}
+                playback={stagePlayback}
+                appearance={appearance}
+                cursor={isLines ? NO_CURSOR : cursor}
+                offsets={offsets}
+                height={height}
+                fadeBlockId={fadeBlockId}
+              />
+            </div>
           </div>
           {isLines && (
             <VerticalLayers

@@ -27,7 +27,7 @@
 5. **Lecture animée** – **Étant donné** la granularité Karaoké, Mot par mot ou Ligne, **lorsque** le créateur lance la lecture, **alors** le rendu est celui du projet « prompter ».
 6. **Reprise** – **Étant donné** une lecture arrêtée au milieu, **lorsque** le prompteur est rouvert, **alors** il reprend à la même position, même si le texte a changé plus loin.
 7. **Préférences** – **Étant donné** les Réglages ouverts à la rubrique « Prompteur », **lorsque** le créateur change une valeur, **alors** le prompteur ouvert la suit aussitôt et elle est gardée.
-8. **Commandes discrètes** – **Étant donné** la vue « Lire », **lorsque** le créateur clique sur l'icône « Commandes », **alors** de petits boutons apparaissent ; un second clic les cache.
+8. **Commandes discrètes** – **Étant donné** la vue « Lire », **lorsque** le créateur clique sur l'icône « Commandes », **alors** une barre de petits boutons apparaît tout en bas de la fenêtre ; son bouton « Fermer » la cache.
 
 ## Hors périmètre de cette US
 

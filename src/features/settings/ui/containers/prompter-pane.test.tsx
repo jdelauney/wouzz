@@ -149,6 +149,27 @@ describe("rubrique Prompteur", () => {
     ).toBe(0.95);
   });
 
+  it("règle l'opacité du fond (0 à 100 %) et celle du texte (20 à 100 %) par pas de 5", async () => {
+    await showPane();
+    const background = screen.getByRole("slider", { name: "Opacité du fond" });
+    const text = screen.getByRole("slider", { name: "Opacité du texte" });
+
+    expect(background.getAttribute("aria-valuemin")).toBe("0");
+    expect(background.getAttribute("aria-valuemax")).toBe("100");
+    expect(text.getAttribute("aria-valuemin")).toBe("20");
+
+    fireEvent.keyDown(background, { key: "ArrowLeft" });
+    fireEvent.keyDown(text, { key: "ArrowLeft" });
+
+    await waitFor(() => expect(api.savePrompterPreferences).toHaveBeenCalled());
+    await flushPendingWrites();
+    const saved = vi
+      .mocked(api.savePrompterPreferences)
+      .mock.calls.slice(-1)[0]?.[0];
+    expect(saved?.appearance.backgroundOpacity).toBe(0.95);
+    expect(saved?.appearance.textOpacity).toBe(0.95);
+  });
+
   it("un changement venu du prompteur met la rubrique à jour", async () => {
     await showPane();
 

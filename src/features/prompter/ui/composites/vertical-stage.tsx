@@ -1,3 +1,4 @@
+import { layerBounds } from "@/features/prompter/domain/geometry";
 import type {
   LayerStyle,
   PrompterAppearance,
@@ -18,10 +19,14 @@ export type VerticalLayersProps = {
   appearance: PrompterAppearance;
 };
 
-function layerStyle(layer: LayerStyle): React.CSSProperties {
+/** Les calques recouvrent aussi le fond : leur opacité suit celle du fond (inchangée à fond plein). */
+function layerStyle(
+  layer: LayerStyle,
+  backgroundOpacity: number,
+): React.CSSProperties {
   return {
     backgroundColor: layer.color,
-    opacity: layer.opacity,
+    opacity: layer.opacity * backgroundOpacity,
     mixBlendMode: layer.blendMode as React.CSSProperties["mixBlendMode"],
     pointerEvents: "none",
   };
@@ -53,12 +58,11 @@ export function VerticalLayers({ playback, appearance }: VerticalLayersProps) {
   // couvre la ligne en cours, qui est posée juste au-dessus du repère. Centré
   // sur le repère, il mordait sur les lignes à venir et le lu débordait dans le
   // texte pas encore lu.
-  const basBandeau = Math.max(0, Math.min(100, appearance.cueLine.position));
-  // Bornage : le schéma valide la position et la hauteur indépendamment, donc
-  // leur différence peut sortir de [0, 100] — une hauteur négative est une
-  // déclaration invalide que le navigateur jette en silence. Les trois calques
-  // continuent de pincer exactement 100 %.
-  const hautBandeau = Math.max(0, basBandeau - Math.max(0, band.height));
+  const { bandTop: hautBandeau, bandBottom: basBandeau } = layerBounds(
+    appearance.cueLine.position,
+    band.height,
+  );
+  const b = appearance.backgroundOpacity;
 
   return (
     <>
@@ -66,14 +70,14 @@ export function VerticalLayers({ playback, appearance }: VerticalLayersProps) {
         data-layer="read"
         aria-hidden
         className="absolute inset-x-0 top-0"
-        style={{ ...layerStyle(read), height: `${hautBandeau}%` }}
+        style={{ ...layerStyle(read, b), height: `${hautBandeau}%` }}
       />
       <div
         data-layer="band"
         aria-hidden
         className="absolute inset-x-0"
         style={{
-          ...layerStyle(band),
+          ...layerStyle(band, b),
           top: `${hautBandeau}%`,
           height: `${basBandeau - hautBandeau}%`,
         }}
@@ -82,7 +86,7 @@ export function VerticalLayers({ playback, appearance }: VerticalLayersProps) {
         data-layer="ahead"
         aria-hidden
         className="absolute inset-x-0 bottom-0"
-        style={{ ...layerStyle(ahead), height: `${100 - basBandeau}%` }}
+        style={{ ...layerStyle(ahead, b), height: `${100 - basBandeau}%` }}
       />
     </>
   );

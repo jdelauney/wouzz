@@ -377,3 +377,57 @@ describe("Teleprompter : mouvement fondu", () => {
     );
   });
 });
+
+describe("Teleprompter : opacités du fond et du texte", () => {
+  const text = (c: HTMLElement) =>
+    c.querySelector("[data-role='text']") as HTMLElement;
+
+  it("garde le rendu d'origine à fond et texte pleins", () => {
+    const { container } = renderPrompter(DEFAULT_APPEARANCE, {
+      ...DEFAULT_PLAYBACK,
+      granularity: "line",
+    });
+
+    expect(text(container).style.opacity).toBe("");
+    expect(text(container).style.maskImage).toBe("");
+    expect(viewport(container).style.backgroundColor).toBe("rgb(10, 10, 10)");
+  });
+
+  it("applique l'opacité du texte à un conteneur qui n'a ni les calques ni le repère", () => {
+    const { container } = renderPrompter(
+      { ...DEFAULT_APPEARANCE, textOpacity: 0.5 },
+      { ...DEFAULT_PLAYBACK, granularity: "line" },
+    );
+    const conteneur = text(container);
+
+    expect(conteneur.style.opacity).toBe("0.5");
+    expect(
+      conteneur.contains(
+        container.querySelector("[data-role='scroller']") as HTMLElement,
+      ),
+    ).toBe(true);
+    expect(conteneur.querySelector("[data-layer]")).toBeNull();
+    expect(conteneur.querySelector("[data-role='cue-line']")).toBeNull();
+  });
+
+  it("garde la différence lu / à venir sur le texte quand le fond est transparent (mode ligne)", () => {
+    const { container } = renderPrompter(
+      { ...DEFAULT_APPEARANCE, backgroundOpacity: 0 },
+      { ...DEFAULT_PLAYBACK, granularity: "line" },
+    );
+
+    expect(text(container).style.maskImage).toContain("linear-gradient");
+    // Les calques, eux, n'assombrissent plus le fond.
+    const lu = container.querySelector("[data-layer='read']") as HTMLElement;
+    expect(lu.style.opacity).toBe("0");
+  });
+
+  it("ne masque rien hors du mode ligne", () => {
+    const { container } = renderPrompter(
+      { ...DEFAULT_APPEARANCE, backgroundOpacity: 0 },
+      { ...DEFAULT_PLAYBACK, granularity: "word" },
+    );
+
+    expect(text(container).style.maskImage).toBe("");
+  });
+});

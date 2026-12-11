@@ -70,6 +70,51 @@ mod tests {
     }
 
     #[test]
+    fn background_and_text_opacity_are_read_back() {
+        let preferences = with(|v| {
+            v["appearance"]["backgroundOpacity"] = 0.3.into();
+            v["appearance"]["textOpacity"] = 0.7.into();
+        })
+        .unwrap();
+        assert_eq!(preferences.appearance.background_opacity, 0.3);
+        assert_eq!(preferences.appearance.text_opacity, 0.7);
+    }
+
+    #[test]
+    fn an_old_file_without_the_new_opacities_keeps_its_other_values() {
+        let preferences = with(|v| {
+            let appearance = v["appearance"].as_object_mut().unwrap();
+            appearance.remove("backgroundOpacity");
+            appearance.remove("textOpacity");
+            appearance["fontSize"] = 72.into();
+            appearance["windowOpacity"] = 0.6.into();
+        })
+        .unwrap();
+        assert_eq!(preferences.appearance.background_opacity, 1.0);
+        assert_eq!(preferences.appearance.text_opacity, 1.0);
+        assert_eq!(preferences.appearance.font_size, 72.0);
+        assert_eq!(preferences.appearance.window_opacity, 0.6);
+    }
+
+    #[test]
+    fn out_of_bounds_opacities_are_refused_with_their_name() {
+        let refused = |change: fn(&mut serde_json::Value)| with(change).unwrap_err().to_string();
+        assert!(
+            refused(|v| v["appearance"]["backgroundOpacity"] = (-0.1).into())
+                .contains("Opacité du fond")
+        );
+        assert!(
+            refused(|v| v["appearance"]["backgroundOpacity"] = 1.1.into())
+                .contains("Opacité du fond")
+        );
+        assert!(
+            refused(|v| v["appearance"]["textOpacity"] = 0.1.into()).contains("Opacité du texte")
+        );
+        assert!(with(|v| v["appearance"]["backgroundOpacity"] = 0.into()).is_ok());
+        assert!(with(|v| v["appearance"]["textOpacity"] = 0.2.into()).is_ok());
+    }
+
+    #[test]
     fn out_of_bounds_values_are_refused() {
         let refused = |change: fn(&mut serde_json::Value)| with(change).is_err();
         assert!(refused(|v| v["appearance"]["fontSize"] = 900.into()));

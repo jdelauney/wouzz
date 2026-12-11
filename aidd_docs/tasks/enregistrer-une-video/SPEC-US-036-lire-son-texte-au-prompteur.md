@@ -17,6 +17,8 @@
 > - La lecture est **identique** à celle du projet « prompter » : texte en Markdown (titres, gras, italique, souligné, listes, citations, commentaires affichés mais non lus) ; vitesse selon la longueur des mots et pauses de ponctuation ; granularité **Ligne par calques**, **Mot par mot** ou **Karaoké** ; mouvement **Translation fluide** ou **Fondu** ; surligneur du mot ou du bloc ; estompage haut et bas ; ligne de repère ; miroir ; compte à rebours ; molette ; touches (Espace, flèches, Page préc. et suiv., Début, M, F11) ; sections ; temps écoulé, total et restant ; reprise à la dernière position.
 > - Toutes les **préférences du prompteur** sont dans la fenêtre Réglages, rubrique « Prompteur », avec les bornes et les valeurs d'origine de « prompter » (vitesse 20 à 600, 140 à l'origine ; taille 8 à 400 px, 48 à l'origine). Le prompteur ouvert les suit aussitôt.
 > - L'**opacité de la fenêtre** du prompteur se règle de 20 à 100 % (100 % à l'origine), et sa **taille** et sa **position** sont retrouvées à l'ouverture suivante.
+> - L'**opacité du fond** (0 à 100 %) et l'**opacité du texte** (20 à 100 %) se règlent à part, en plus de celle de la fenêtre.
+> - La barre de commandes s'ouvre tout en bas de la fenêtre, à la place de l'icône, et porte un bouton **Fermer** qui la cache.
 > - En lecture, les commandes sont **petites et cachées** : elles apparaissent seulement au clic sur une icône « Commandes ».
 > - Écarts voulus avec « prompter » : la protection contre la capture est toujours active (règle de Wouzz), la zone de lecture s'ajuste à la fenêtre si elle est plus petite que le nombre de lignes demandé, et la bibliothèque de fichiers, l'import et l'export ne font pas partie de la lecture.
 

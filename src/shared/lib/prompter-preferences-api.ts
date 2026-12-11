@@ -36,6 +36,10 @@ export type PrompterAppearance = {
   mirror: boolean;
   /** Opacité de toute la fenêtre (texte compris), de 0,2 à 1 : jamais invisible. Propre à Wouzz. */
   windowOpacity: number;
+  /** Opacité du fond seul, de 0 (on voit l'écran derrière) à 1. Propre à Wouzz. */
+  backgroundOpacity: number;
+  /** Opacité du texte seul, de 0,2 à 1. Propre à Wouzz. */
+  textOpacity: number;
 };
 
 export type PrompterPlayback = {
@@ -74,6 +78,8 @@ export const PROMPTER_RANGES = {
   countdownSec: { min: 0, max: 10, step: 1 },
   opacity: { min: 0, max: 1, step: 0.05 },
   windowOpacity: { min: 0.2, max: 1, step: 0.05 },
+  backgroundOpacity: { min: 0, max: 1, step: 0.05 },
+  textOpacity: { min: 0.2, max: 1, step: 0.05 },
   bandHeight: { min: 1, max: 100, step: 1 },
 } as const;
 
@@ -92,6 +98,8 @@ export const DEFAULT_PROMPTER_PREFERENCES: PrompterPreferences = {
     cueLine: { visible: true, position: 50 },
     mirror: false,
     windowOpacity: 1,
+    backgroundOpacity: 1,
+    textOpacity: 1,
   },
   playback: {
     wpm: 140,

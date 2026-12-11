@@ -201,7 +201,10 @@ export function PrompterReading({
       {problem && (
         <p
           role="alert"
-          className="absolute right-12 bottom-2 left-2 z-30 rounded-(--rayon-controle) bg-(--erreur-fond) px-2 py-1 text-xs text-(--texte)"
+          className={`absolute inset-x-2 z-30 rounded-(--rayon-controle) bg-(--erreur-fond) px-2 py-1 text-xs text-(--texte) ${
+            // Sous la barre de titre (44 px), ou tout en haut en plein écran : jamais sous la barre de commandes.
+            isFullscreen ? "top-2" : "top-12"
+          }`}
         >
           {problem}
         </p>

@@ -26,7 +26,7 @@
 - [ ] Tapez au début du texte `# Introduction`, plus loin `## La suite`, un mot en `**gras**` et un commentaire `<!-- respirer -->` sur sa propre ligne. Cliquez **Lire**.
 - [ ] Le texte est mis en forme. **Aucun bouton** n'est visible, sauf la petite icône en bas à droite. Passer la souris dessus ne l'ouvre pas.
 - [ ] **Espace** : compte à rebours de 3 s, puis la lecture part. **Espace** : pause. **Espace** : elle reprend au même endroit.
-- [ ] Cliquez sur l'icône : une barre de petits boutons apparaît (Lecture, Début, vitesse, taille, section, temps, plein écran, Écrire). Un second clic la cache.
+- [ ] Cliquez sur l'icône : une barre de petits boutons apparaît (Lecture, Début, vitesse, taille, section, temps, plein écran, Écrire). Elle est collée tout en bas de la fenêtre et remplace l'icône. La croix, à droite, la cache ; Échap aussi.
 - [ ] Touches : **↑ ↓** vitesse, **← →** mot par mot, **Page préc. / suiv.** section, **Début** retour au début, **M** miroir, **F11** plein écran. La molette déplace le texte, et la lecture reprend 2 s après.
 - [ ] À 140 mots/min, un texte de 140 mots prend un peu plus d'une minute : les pauses de ponctuation s'ajoutent, comme dans « prompter ».
 
@@ -39,6 +39,7 @@ Gardez le prompteur ouvert en vue Lire à côté des Réglages : chaque changeme
 - [ ] Mouvement **Fondu** : un paragraphe à la fois, y compris loin dans un texte long.
 - [ ] Police, taille, interligne, lignes, marges, couleurs, alignement, estompage, ligne de repère, miroir, compte à rebours : chacun change la lecture.
 - [ ] **Opacité de la fenêtre** à 50 % : on voit l'écran à travers le prompteur ; les petites commandes restent opaques.
+- [ ] **Opacité du fond** à 0 % : seul le texte reste devant l'écran, aussi en mode Ligne. **Opacité du texte** à 50 % : le texte s'atténue, pas le fond.
 - [ ] **Revenir aux valeurs d'origine** remet tout comme au départ.
 
 ## Le raccourci Ctrl + Alt + Pavé 5

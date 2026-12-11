@@ -59,7 +59,7 @@ C'est la même que `/pulse:status`, sauf une fois le site en ligne ou quand des 
 | camera-et-sous-titres | US-033 – Corriger les sous-titres avant de les incruster | Essentiel | 3 | 3/3 | [camera-et-sous-titres/US-033-corriger-les-sous-titres.md](camera-et-sous-titres/US-033-corriger-les-sous-titres.md) |
 | camera-et-sous-titres | US-034 – Choisir le style des sous-titres | Essentiel | 2 | 2/2 | [camera-et-sous-titres/US-034-choisir-le-style-des-sous-titres.md](camera-et-sous-titres/US-034-choisir-le-style-des-sous-titres.md) |
 | montrer-en-direct | US-035 – Changer la couleur des annotations depuis la barre d'enregistrement | Essentiel | 2 | 2/2 | [montrer-en-direct/US-035-changer-la-couleur-depuis-la-barre.md](montrer-en-direct/US-035-changer-la-couleur-depuis-la-barre.md) |
-| enregistrer-une-video | US-036 – Lire son texte au prompteur | Essentiel | 6 | 6/6 | [enregistrer-une-video/US-036-lire-son-texte-au-prompteur.md](enregistrer-une-video/US-036-lire-son-texte-au-prompteur.md) |
+| enregistrer-une-video | US-036 – Lire son texte au prompteur | Essentiel | 7 | 7/7 | [enregistrer-une-video/US-036-lire-son-texte-au-prompteur.md](enregistrer-une-video/US-036-lire-son-texte-au-prompteur.md) |
 
 ## Conventions
 

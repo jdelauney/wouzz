@@ -1,14 +1,17 @@
 import { describe, expect, it } from "vitest";
 import {
+  backgroundPaint,
   cssFontFamily,
   cueOffset,
   effectiveHeight,
   fadeTranslate,
+  layerBounds,
   leadSpace,
   lineHeightPx,
   maskImage,
   readingAnchor,
   tailSpace,
+  textLayerMask,
   translateFor,
   viewportHeight,
 } from "@/features/prompter/domain/geometry";
@@ -309,5 +312,55 @@ describe("cssFontFamily", () => {
 
   it("se rabat sur la police de Wouzz si le nom est vide", () => {
     expect(cssFontFamily("  ")).toBe('"IBM Plex Sans", "Segoe UI", sans-serif');
+  });
+});
+
+describe("layerBounds", () => {
+  it("termine le bandeau sur le repère et le fait remonter de sa hauteur", () => {
+    expect(layerBounds(50, 10)).toEqual({ bandTop: 40, bandBottom: 50 });
+  });
+
+  it("reste dans [0, 100] sur un repère extrême", () => {
+    expect(layerBounds(0, 100)).toEqual({ bandTop: 0, bandBottom: 0 });
+    expect(layerBounds(150, -5)).toEqual({ bandTop: 100, bandBottom: 100 });
+  });
+});
+
+describe("backgroundPaint", () => {
+  it("rend la couleur d'origine inchangée à 100 %", () => {
+    expect(backgroundPaint("#0a0a0acc", 1)).toBe("#0a0a0acc");
+  });
+
+  it("mélange avec le transparent, en gardant l'alpha de la couleur", () => {
+    expect(backgroundPaint("#0a0a0acc", 0.3)).toBe(
+      "color-mix(in srgb, #0a0a0acc 30%, transparent)",
+    );
+    expect(backgroundPaint("#123456", 0)).toBe(
+      "color-mix(in srgb, #123456 0%, transparent)",
+    );
+  });
+});
+
+describe("textLayerMask", () => {
+  const layers = { readOpacity: 0.6, aheadOpacity: 0.35 };
+
+  it("n'ajoute aucun masque quand le fond est plein", () => {
+    expect(textLayerMask(layers, 50, 10, 1)).toBe("none");
+  });
+
+  it("à fond transparent, atténue le texte lu et à venir comme le feraient les calques", () => {
+    const css = textLayerMask(layers, 50, 10, 0);
+
+    // Lu : 1 - 0,6 = 0,4 jusqu'à 40 % ; bandeau : 1 ; à venir : 1 - 0,35 = 0,65 dès 50 %.
+    expect(css).toBe(
+      "linear-gradient(to bottom, rgba(0, 0, 0, 0.4) 0%, rgba(0, 0, 0, 0.4) 40%, rgba(0, 0, 0, 1) 40%, rgba(0, 0, 0, 1) 50%, rgba(0, 0, 0, 0.65) 50%, rgba(0, 0, 0, 0.65) 100%)",
+    );
+  });
+
+  it("atténue moins quand le fond est à moitié opaque", () => {
+    const css = textLayerMask(layers, 50, 10, 0.5);
+
+    expect(css).toContain("rgba(0, 0, 0, 0.7) 0%");
+    expect(css).toContain("rgba(0, 0, 0, 0.825) 50%");
   });
 });

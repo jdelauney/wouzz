@@ -12,8 +12,9 @@ import {
   Play,
   RotateCcw,
   Settings,
+  X,
 } from "lucide-react";
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { formatClock } from "@/features/prompter/domain/clock-format";
 import { PROMPTER_RANGES } from "@/shared/lib/prompter-preferences-api";
 import { Button } from "@/shared/ui/button";
@@ -49,30 +50,57 @@ const BAR_BUTTON = "cursor-pointer";
 
 export function PrompterControls(props: PrompterControlsProps) {
   const barId = useId();
-  const { isOpen, onToggleOpen } = props;
+  const { isOpen, onToggleOpen, onReturnFocus } = props;
   // Le dernier geste dans la barre vient-il de la souris ? Seule la souris rend le focus à la lecture :
   // au clavier, le focus reste où il est.
   const byPointer = useRef(false);
   const giveBackFocus = () => {
-    if (byPointer.current) props.onReturnFocus();
+    if (byPointer.current) onReturnFocus();
   };
+  const icon = useRef<HTMLButtonElement>(null);
+  const bar = useRef<HTMLDivElement>(null);
+  // Où mettre le focus au prochain changement : le premier bouton de la barre (ouverte au clavier) ou
+  // l'icône (fermée au clavier). `null` : fermée autrement (Échap, souris), le focus va à la lecture.
+  const focusAfter = useRef<"first" | "icon" | null>(null);
+
+  useEffect(() => {
+    const target = focusAfter.current;
+    focusAfter.current = null;
+    if (isOpen) {
+      if (target === "first") bar.current?.querySelector("button")?.focus();
+    } else if (target === "icon") {
+      icon.current?.focus();
+    } else if (target === null && wasOpen.current) {
+      onReturnFocus();
+    }
+    wasOpen.current = isOpen;
+  }, [isOpen, onReturnFocus]);
+  const wasOpen = useRef(false);
+
   return (
     <>
-      <Button
-        type="button"
-        variant="outline"
-        size="icon-sm"
-        aria-label="Commandes"
-        title="Commandes"
-        aria-expanded={isOpen}
-        aria-controls={barId}
-        onClick={(event) => onToggleOpen(event.detail > 0)}
-        className="pointer-events-auto absolute right-2 bottom-2 z-30 cursor-pointer border-(--filet) bg-(--surface)/70 text-(--texte-secondaire) hover:bg-(--surface)"
-      >
-        <Settings aria-hidden="true" />
-      </Button>
+      {!isOpen && (
+        <Button
+          ref={icon}
+          type="button"
+          variant="outline"
+          size="icon-sm"
+          aria-label="Commandes"
+          title="Commandes"
+          aria-expanded={false}
+          aria-controls={barId}
+          onClick={(event) => {
+            focusAfter.current = event.detail > 0 ? null : "first";
+            onToggleOpen(event.detail > 0);
+          }}
+          className="pointer-events-auto absolute right-2 bottom-2 z-30 cursor-pointer border-(--filet) bg-(--surface)/70 text-(--texte-secondaire) hover:bg-(--surface)"
+        >
+          <Settings aria-hidden="true" />
+        </Button>
+      )}
       <div
         id={barId}
+        ref={bar}
         role="toolbar"
         aria-label="Commandes de lecture"
         hidden={!isOpen}
@@ -82,9 +110,31 @@ export function PrompterControls(props: PrompterControlsProps) {
         onKeyDown={() => {
           byPointer.current = false;
         }}
-        className="pointer-events-auto absolute inset-x-2 bottom-12 z-20 flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-(--rayon-carte) border border-(--filet) bg-(--surface) p-2 text-xs text-(--texte) shadow-lg"
+        className="pointer-events-auto absolute inset-x-0 bottom-0 z-20 flex items-start gap-2 rounded-b-(--rayon-carte) border-t border-(--filet) bg-(--surface) p-2 text-xs text-(--texte) shadow-lg"
       >
-        {isOpen && <Bar {...props} giveBackFocus={giveBackFocus} />}
+        {isOpen && (
+          <>
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1.5">
+              <Bar {...props} giveBackFocus={giveBackFocus} />
+            </div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Fermer les commandes"
+              title="Fermer les commandes"
+              aria-expanded
+              aria-controls={barId}
+              onClick={(event) => {
+                focusAfter.current = event.detail > 0 ? null : "icon";
+                onToggleOpen(event.detail > 0);
+              }}
+              className="shrink-0 cursor-pointer"
+            >
+              <X aria-hidden="true" />
+            </Button>
+          </>
+        )}
       </div>
     </>
   );

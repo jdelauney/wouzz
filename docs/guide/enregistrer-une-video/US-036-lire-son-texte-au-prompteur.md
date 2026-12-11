@@ -142,6 +142,29 @@ Statut : ✅ terminée · US-036
 🧪 Ce que vous vérifierez : US-036 critère 8
 📄 Fichiers concernés : à modifier : `src/features/prompter/ui/composites/prompter-controls.tsx`, `src/features/prompter/ui/composites/prompter-reader.tsx`
 
+### T90 – Barre tout en bas, opacités du fond et du texte
+
+Statut : ✅ terminée · US-036
+
+> la barre de commandes s'ouvre au bas de la fenêtre avec un bouton « Fermer » ; l'opacité du fond et celle du texte se règlent dans Réglages > Prompteur.
+
+- [x] 🔵 Réaliser
+  ```
+  /pulse:implement US-036 T90
+  ```
+- [x] 🔵 Relire, puis tester vous-même
+  ```
+  /pulse:review T90
+  ```
+- [x] 🔵 Enregistrer la version
+  ```
+  /pulse:commit
+  ```
+- ⚪ Ou les trois d'un coup, avec des points d'arrêt : `/pulse:spirc US-036 T90`
+
+🧪 Ce que vous vérifierez : US-036 critères 7 et 8
+📄 Fichiers concernés : à modifier : `src/features/prompter/ui/composites/prompter-controls.tsx`, `src/features/prompter/ui/composites/teleprompter.tsx`, `src/features/prompter/ui/composites/vertical-stage.tsx`, `src/features/settings/ui/sections/prompter-window-section.tsx`, `src-tauri/src/features/prompter/domain/prompter_appearance.rs`, `src-tauri/tests/prompter.rs`
+
 ## Fin de US-036
 
 - 🔵 Mettre la nouvelle version en ligne (une fois la première version en ligne) : `/pulse:deploy`

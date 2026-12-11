@@ -58,18 +58,79 @@ describe("PrompterControls", () => {
     expect(screen.queryByRole("button", { name: "Écrire" })).toBeNull();
   });
 
-  it("ouvre la barre au clic et la referme au second clic", () => {
+  it("ouvre la barre au clic (l'icône cède sa place) et la referme par la croix", () => {
     render(<Harness />);
     const icon = screen.getByRole("button", { name: "Commandes" });
+    const barId = icon.getAttribute("aria-controls");
 
     fireEvent.click(icon);
-    expect(icon.getAttribute("aria-expanded")).toBe("true");
-    expect(screen.getByRole("toolbar")).not.toBeNull();
+    const bar = screen.getByRole("toolbar");
+    expect(bar.id).toBe(barId);
+    // Collée au bas de la fenêtre, pleine largeur ; l'icône a disparu.
+    expect(bar.className).toContain("inset-x-0");
+    expect(bar.className).toContain("bottom-0");
+    expect(screen.queryByRole("button", { name: "Commandes" })).toBeNull();
     expect(screen.getByRole("button", { name: /Lecture/ })).not.toBeNull();
 
-    fireEvent.click(icon);
-    expect(icon.getAttribute("aria-expanded")).toBe("false");
+    const close = screen.getByRole("button", { name: "Fermer les commandes" });
+    expect(close.getAttribute("aria-expanded")).toBe("true");
+    expect(close.getAttribute("aria-controls")).toBe(barId);
+    fireEvent.click(close);
+
     expect(screen.queryByRole("toolbar")).toBeNull();
+    expect(
+      screen
+        .getByRole("button", { name: "Commandes" })
+        .getAttribute("aria-expanded"),
+    ).toBe("false");
+  });
+
+  it("garde la croix au bout à droite, hors du contenu qui passe à la ligne", () => {
+    render(<Harness startOpen />);
+    const close = screen.getByRole("button", { name: "Fermer les commandes" });
+    const content = screen
+      .getByRole("button", { name: /Lecture/ })
+      .closest(".flex-wrap") as HTMLElement;
+
+    expect(content.className).toContain("min-w-0");
+    expect(content.className).toContain("flex-1");
+    expect(content.contains(close)).toBe(false);
+    expect(close.className).toContain("shrink-0");
+    expect(close.parentElement?.lastElementChild).toBe(close);
+  });
+
+  it("ouverte au clavier : le focus va au premier bouton ; fermée au clavier : à l'icône", () => {
+    render(<Harness />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Commandes" }), {
+      detail: 0,
+    });
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: /Lecture/ }),
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Fermer les commandes" }),
+      { detail: 0 },
+    );
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "Commandes" }),
+    );
+  });
+
+  it("fermée à la souris : le focus retourne à la zone de lecture", () => {
+    const onReturnFocus = vi.fn();
+    render(<Harness startOpen onReturnFocus={onReturnFocus} />);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Fermer les commandes" }),
+      { detail: 1 },
+    );
+
+    expect(onReturnFocus).toHaveBeenCalled();
+    expect(document.activeElement).not.toBe(
+      screen.getByRole("button", { name: "Commandes" }),
+    );
   });
 
   it("ne s'ouvre pas au simple survol", () => {

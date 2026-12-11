@@ -4,6 +4,7 @@
 // Le texte est affiché comme du texte (jamais interprété comme du balisage HTML).
 
 import type { Ref, WheelEventHandler } from "react";
+import { backgroundPaint } from "@/features/prompter/domain/geometry";
 import type { Document } from "@/features/prompter/domain/markdown-types";
 import type { Cursor } from "@/features/prompter/domain/playback-cursor";
 import { Countdown } from "@/features/prompter/ui/composites/countdown";
@@ -41,7 +42,12 @@ export function PrompterReader({
 }: PrompterReaderProps) {
   // Le fond est posé sur la zone de lecture ET sur ses deux marges (et non sur un seul parent) : une
   // couleur avec transparence ne se superpose ainsi jamais à elle-même.
-  const filler = { backgroundColor: appearance.background };
+  const filler = {
+    backgroundColor: backgroundPaint(
+      appearance.background,
+      appearance.backgroundOpacity,
+    ),
+  };
   return (
     <section
       ref={zoneRef}

@@ -102,6 +102,15 @@ describe("PrompterReading", () => {
     expect(screen.queryByRole("toolbar")).toBeNull();
   });
 
+  it("place le message d'échec en haut, sous la barre de titre, jamais sous la barre de commandes", () => {
+    render(<Harness problem="échec" />);
+    fireEvent.click(screen.getByRole("button", { name: "Commandes" }));
+
+    const alert = screen.getByRole("alert");
+    expect(alert.className).toContain("top-12");
+    expect(alert.className).not.toContain("bottom-");
+  });
+
   it("applique l'opacité de la fenêtre au titre et au texte, pas aux commandes ni aux messages", () => {
     const preferences = {
       ...NO_COUNTDOWN,

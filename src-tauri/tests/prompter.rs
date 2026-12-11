@@ -167,6 +167,8 @@ fn preferences_are_read_back_after_a_restart() {
     chosen.playback.wpm = 180.0;
     chosen.appearance.font_size = 60.0;
     chosen.appearance.window_opacity = 0.6;
+    chosen.appearance.background_opacity = 0.3;
+    chosen.appearance.text_opacity = 0.7;
     FilePrompterPreferencesStore::new(folder.0.clone())
         .save(&chosen)
         .expect("écriture");
@@ -208,6 +210,8 @@ fn out_of_bounds_preference_is_refused_and_the_old_ones_are_kept() {
     for change in [
         (|p: &mut PrompterPreferences| p.appearance.font_size = 900.0) as fn(&mut _),
         |p| p.appearance.window_opacity = 0.1,
+        |p| p.appearance.background_opacity = 1.1,
+        |p| p.appearance.text_opacity = 0.1,
         |p| p.playback.wpm = f64::NAN,
         |p| p.appearance.background = "red;}".to_string(),
     ] {

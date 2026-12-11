@@ -188,3 +188,49 @@ export function cssFontFamily(setting: string): string {
   if (/[,"']/.test(name)) return `${name}, ${FONT_FALLBACK}`;
   return `"${name}", ${FONT_FALLBACK}`;
 }
+
+/**
+ * Où finissent la zone lue et le bandeau, en % de la hauteur de la zone de lecture. Le bandeau se
+ * termine SUR le repère et remonte de sa hauteur. Borné : la position et la hauteur sont validées
+ * séparément, leur différence peut sortir de [0, 100] (une hauteur négative est ignorée du navigateur).
+ */
+export function layerBounds(
+  cuePosition: number,
+  bandHeight: number,
+): { bandTop: number; bandBottom: number } {
+  const bandBottom = Math.max(0, Math.min(100, cuePosition));
+  const bandTop = Math.max(0, bandBottom - Math.max(0, bandHeight));
+  return { bandTop, bandBottom };
+}
+
+/**
+ * La couleur du fond à l'opacité demandée, sans rien superposer : `color-mix` garde l'alpha d'une
+ * couleur `#rrggbbaa` (80 % d'une couleur à 50 % donne 40 %). À 100 %, la valeur d'origine inchangée.
+ */
+export function backgroundPaint(color: string, opacity: number): string {
+  if (opacity >= 1) return color;
+  const percent = Math.round(Math.max(0, opacity) * 100);
+  return `color-mix(in srgb, ${color} ${percent}%, transparent)`;
+}
+
+/**
+ * Mode ligne, fond partiellement transparent : les calques « lu » et « à venir » sont atténués par
+ * l'opacité du fond (ils recouvrent aussi le fond), donc la différence lu / à venir doit se retrouver
+ * sur le texte. Masque vertical à arrêts nets : alpha `1 - opacité(calque) × (1 - fond)` dans la zone
+ * lue et dans la zone à venir, 1 dans le bandeau. À fond plein : aucun masque, rendu inchangé.
+ */
+export function textLayerMask(
+  layers: { readOpacity: number; aheadOpacity: number },
+  cuePosition: number,
+  bandHeight: number,
+  backgroundOpacity: number,
+): string {
+  if (backgroundOpacity >= 1) return "none";
+  const missing = 1 - Math.max(0, backgroundOpacity);
+  const read = 1 - layers.readOpacity * missing;
+  const ahead = 1 - layers.aheadOpacity * missing;
+  const { bandTop, bandBottom } = layerBounds(cuePosition, bandHeight);
+  const stop = (alpha: number, from: number, to: number) =>
+    `rgba(0, 0, 0, ${alpha}) ${from}%, rgba(0, 0, 0, ${alpha}) ${to}%`;
+  return `linear-gradient(to bottom, ${stop(read, 0, bandTop)}, ${stop(1, bandTop, bandBottom)}, ${stop(ahead, bandBottom, 100)})`;
+}

@@ -6,7 +6,7 @@
 ## Vue d'ensemble
 
 - **US** : US-036 – Lire son texte au prompteur · **Groupe** : Enregistrer une vidéo · **Priorité** : Essentiel
-- **Tâches** : 6 (T83 à T85, T87 à T89)
+- **Tâches** : 7 (T83 à T85, T87 à T90)
 - **S'appuie sur** : US-004 (fenêtres de contrôle protégées), US-027 (panneau), US-018 (raccourcis)
 - **Statut** : validé le 2026-12-11 (validation déléguée : objectif du créateur « sans me poser de questions »)
 - **Envoi** : local (aucun dépôt distant relié)
@@ -16,7 +16,7 @@
 
 ```mermaid
 flowchart LR
-    T83[T83 – Ouvrir et écrire] --> T84[T84 – Faire défiler] --> T85[T85 – Raccourci] --> T87[T87 – Lecture identique à « prompter »] --> T88[T88 – Préférences dans les Réglages] --> T89[T89 – Commandes derrière une icône]
+    T83[T83 – Ouvrir et écrire] --> T84[T84 – Faire défiler] --> T85[T85 – Raccourci] --> T87[T87 – Lecture identique à « prompter »] --> T88[T88 – Préférences dans les Réglages] --> T89[T89 – Commandes derrière une icône] --> T90[T90 – Barre en bas, opacités du fond et du texte]
 ```
 
 ## Avant de commencer
@@ -161,6 +161,13 @@ Maquette : aucune. Motifs : boutons d'action en bas, compteur, état vide avec i
   - Vérification : US-036 critère 8
   - Tests : « barre fermée à l'ouverture, ouverte au clic » (Vitest)
 
+- [x] **T90 – Barre tout en bas, opacités du fond et du texte** · US-036
+  - Objectif : la barre de commandes s'ouvre au bas de la fenêtre avec un bouton « Fermer » ; l'opacité du fond et celle du texte se règlent dans Réglages > Prompteur.
+  - Dépend de : T88, T89
+  - Fichiers : à modifier : `src/features/prompter/ui/composites/prompter-controls.tsx`, `src/features/prompter/ui/composites/teleprompter.tsx`, `src/features/prompter/ui/composites/vertical-stage.tsx`, `src/features/settings/ui/sections/prompter-window-section.tsx`, `src-tauri/src/features/prompter/domain/prompter_appearance.rs`, `src-tauri/tests/prompter.rs`
+  - Vérification : US-036 critères 7 et 8
+  - Tests : « la barre se ferme par son bouton » (Vitest), opacités relues et bornées (@US-036-7, intégration)
+
 ## Choix faits par Pulse
 
 > Ajouts du 2026-12-11 (retours du créateur) :
@@ -198,3 +205,5 @@ Maquette : aucune. Motifs : boutons d'action en bas, compteur, état vide avec i
 | 2026-12-11 | T87 à T89 | — | retours du créateur au test : lecture identique à « prompter », préférences dans les Réglages, commandes réduites derrière une icône · `marked` 18.0.9 accepté |
 | 2026-12-11 | T88 | — | ajout du créateur : taille et position de la fenêtre gardées, opacité de la fenêtre réglable (20 à 100 %) |
 | 2026-12-11 | T87 à T89 | feat(T87-T89): reprend la lecture de « prompter » et ses préférences | examen : 1 Critique, 5 Moyenne, 3 Basse corrigés · 2 Basse gardées (anciennes vitesse et taille oubliées, `prompter-reading.tsx` long) · suite complète ✅ · test par le créateur en attente |
+| 2026-12-11 | T90 | — | retours du créateur au test : barre mal placée, bouton de fermeture, opacités du fond et du texte |
+| 2026-12-11 | T90 | fix(T90): place la barre du prompteur en bas et règle l'opacité du fond et du texte | rendu contrôlé à l'écran (navigateur) · test par le créateur en attente |

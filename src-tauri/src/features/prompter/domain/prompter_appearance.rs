@@ -1,6 +1,6 @@
 // L'apparence du texte du prompteur : police, taille, couleurs, marges, estompage, ligne de repère,
-// miroir et opacité de la fenêtre. Mêmes champs, bornes et valeurs d'origine que le projet « prompter »
-// (`appearanceSchema`), plus l'opacité de la fenêtre propre à Wouzz. JSON en camelCase, comme la page.
+// miroir et opacités (fenêtre, fond, texte). Mêmes champs, bornes et valeurs d'origine que le projet « prompter »
+// (`appearanceSchema`), plus les opacités propres à Wouzz. JSON en camelCase, comme la page.
 
 use serde::{Deserialize, Serialize};
 
@@ -15,6 +15,11 @@ pub const PADDING_X: (f64, f64) = (0.0, 600.0);
 pub const PERCENT: (f64, f64) = (0.0, 100.0);
 /// Opacité de la fenêtre : jamais sous 20 %, pour que le prompteur ne devienne pas invisible.
 pub const WINDOW_OPACITY: (f64, f64) = (0.2, 1.0);
+
+/// Opacité du fond : de transparent (0) à plein (1).
+pub const BACKGROUND_OPACITY: (f64, f64) = (0.0, 1.0);
+/// Opacité du texte : jamais sous 20 %, pour que le texte reste lisible.
+pub const TEXT_OPACITY: (f64, f64) = (0.2, 1.0);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -53,6 +58,12 @@ pub struct PrompterAppearance {
     /// Absente d'un fichier écrit avant ce réglage : fenêtre pleinement opaque.
     #[serde(default = "full_opacity")]
     pub window_opacity: f64,
+    /// Absente d'un fichier écrit avant ce réglage : fond plein.
+    #[serde(default = "full_opacity")]
+    pub background_opacity: f64,
+    /// Absente d'un fichier écrit avant ce réglage : texte plein.
+    #[serde(default = "full_opacity")]
+    pub text_opacity: f64,
 }
 
 fn full_opacity() -> f64 {
@@ -80,6 +91,8 @@ impl Default for PrompterAppearance {
             },
             mirror: false,
             window_opacity: full_opacity(),
+            background_opacity: full_opacity(),
+            text_opacity: full_opacity(),
         }
     }
 }
@@ -106,6 +119,18 @@ impl PrompterAppearance {
             self.window_opacity,
             WINDOW_OPACITY.0,
             WINDOW_OPACITY.1,
+        )?;
+        check_range(
+            "Opacité du fond",
+            self.background_opacity,
+            BACKGROUND_OPACITY.0,
+            BACKGROUND_OPACITY.1,
+        )?;
+        check_range(
+            "Opacité du texte",
+            self.text_opacity,
+            TEXT_OPACITY.0,
+            TEXT_OPACITY.1,
         )
     }
 }

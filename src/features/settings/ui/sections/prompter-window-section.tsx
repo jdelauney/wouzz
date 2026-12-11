@@ -1,5 +1,5 @@
 // La section « Fenêtre et repère » de la rubrique « Prompteur » : estompage du haut et du bas, ligne de
-// repère (visible, position), miroir, et opacité de la fenêtre (curseur de 20 à 100 % par pas de 5, comme
+// repère (visible, position), miroir, et opacités de la fenêtre, du fond et du texte (curseurs par pas de 5, comme
 // l'opacité du fond des sous-titres). Présentation seule.
 
 import { NumberField } from "@/features/settings/ui/composites/number-field";
@@ -11,8 +11,10 @@ import {
   type PrompterAppearance,
 } from "@/shared/lib/prompter-preferences-api";
 
-/** L'opacité de la fenêtre est réglée en pour cent (20 à 100, pas de 5) et gardée de 0,2 à 1. */
+/** L'opacité de la fenêtre et celle du texte sont réglées en pour cent (20 à 100, pas de 5), gardées de 0,2 à 1. */
 const OPACITY_PERCENT_RANGE = { min: 20, max: 100, step: 5 };
+/** L'opacité du fond va de 0 (transparent) à 100 %. */
+const BACKGROUND_PERCENT_RANGE = { min: 0, max: 100, step: 5 };
 const PERCENT = 100;
 
 type PrompterWindowSectionProps = {
@@ -33,6 +35,26 @@ export function PrompterWindowSection({
         unit="%"
         onChange={(percent) =>
           onChange({ ...value, windowOpacity: percent / PERCENT })
+        }
+        onCommit={() => undefined}
+      />
+      <ValueSlider
+        label="Opacité du fond"
+        value={Math.round(value.backgroundOpacity * PERCENT)}
+        {...BACKGROUND_PERCENT_RANGE}
+        unit="%"
+        onChange={(percent) =>
+          onChange({ ...value, backgroundOpacity: percent / PERCENT })
+        }
+        onCommit={() => undefined}
+      />
+      <ValueSlider
+        label="Opacité du texte"
+        value={Math.round(value.textOpacity * PERCENT)}
+        {...OPACITY_PERCENT_RANGE}
+        unit="%"
+        onChange={(percent) =>
+          onChange({ ...value, textOpacity: percent / PERCENT })
         }
         onCommit={() => undefined}
       />
