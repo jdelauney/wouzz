@@ -128,3 +128,4 @@ Maquette : aucune. Motifs : choisir dans une liste (11 pastilles en grille, au c
 | 2026-12-11 | — | — | plan validé (validation déléguée : objectif « sans me poser de questions ») |
 | 2026-12-11 | T81 | feat(T81): montre la couleur des annotations dans la barre | mode autonome · test reporté · rythme rapide · relecture de l'US à la fin · écart : `recording-bar.tsx`, `recording-bar.test.tsx`, `control_windows.rs` (barre 360 px) |
 | 2026-12-11 | T82 | feat(T82): change la couleur des annotations depuis la barre | mode autonome · test reporté · rythme rapide · relecture de l'US à la fin · échec d'écriture : pastille inchangée, sans message visible (place) |
+| 2026-12-11 | — | fix(US-035): allège la liste des couleurs et ferme-la au clavier | examen de l'US : constat Moyenne et 4 Basse corrigés |
