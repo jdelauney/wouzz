@@ -112,7 +112,7 @@ Le cœur Rust fait tout le travail lourd et garde toutes les données sur le PC.
 
 ## Hébergement et mise en ligne
 
-- Dépôt distant : GitHub, privé (à créer par vous).
+- Dépôt distant : GitHub, privé : https://github.com/jdelauney/wouzz
 - Hébergeur : aucun ; mise en ligne = construire l'installeur et l'installer.
 - Site en ligne : sans objet.
 - Surveillance : aucune.

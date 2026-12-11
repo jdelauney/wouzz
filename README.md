@@ -17,6 +17,8 @@ Voir « Commandes du projet » dans `docs/technical.md` (rempli par `/pulse:tech
 
 ## Mettre en ligne
 
+Dépôt distant (privé) : https://github.com/jdelauney/wouzz
+
 Voir « Hébergement et mise en ligne » dans `docs/technical.md`.
 
 ## Documents du projet

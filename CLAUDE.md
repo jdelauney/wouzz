@@ -10,8 +10,8 @@ Ce projet suit la **méthode Pulse** (plugin `pulse`) : l'idée, le besoin et le
 
 ### Adresses
 
-- Dépôt distant : {{à compléter}}
-- Site en ligne : {{à compléter}}
+- Dépôt distant : https://github.com/jdelauney/wouzz (privé)
+- Site en ligne : sans objet (app installée)
 
 ## Stack technique
 
