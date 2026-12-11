@@ -96,15 +96,26 @@ export interface AnnotationColor {
   hex: string;
 }
 
-/** Demande au cœur la couleur courante des annotations (lecture seule, réservée à la barre et aux Réglages). */
-export async function fetchAnnotationColor(): Promise<AnnotationColor> {
+/** La couleur courante des annotations et la palette fixe où choisir. */
+export interface AnnotationColorChoice {
+  current: AnnotationColor;
+  palette: AnnotationColor[];
+}
+
+/** Demande au cœur la couleur courante des annotations et la palette (lecture seule, réservée à la barre et aux Réglages). */
+export async function fetchAnnotationColor(): Promise<AnnotationColorChoice> {
   const view = await invoke<{ current: string; palette: AnnotationColor[] }>(
     "annotation_color_view",
   );
   const current = view.palette.find((color) => color.id === view.current);
   if (current === undefined)
     throw new Error("couleur des annotations inconnue");
-  return current;
+  return { current, palette: view.palette };
+}
+
+/** Change la couleur des annotations (une pastille de la palette) ; le cœur refuse toute autre valeur. */
+export function chooseAnnotationColor(colorId: string): Promise<void> {
+  return invoke<void>("set_annotation_color", { color: colorId });
 }
 
 /** Quel avertissement du micro afficher : aucun micro branché, ou accès refusé par Windows. */

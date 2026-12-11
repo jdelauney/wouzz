@@ -1,6 +1,8 @@
 import { formatChrono } from "@/shared/lib/format-chrono";
+import type { AnnotationColorChoice } from "@/shared/lib/recording-api";
 import { cn } from "@/shared/lib/utils";
 import { PillButton } from "../elements/pill-button";
+import { AnnotationColorMenu } from "./annotation-color-menu";
 import "../recording.css";
 
 const MIC_LABEL_ACTIVE = "Micro actif";
@@ -19,7 +21,9 @@ interface RecordingPillProps {
   /** Le raccourci réglé dans « Raccourcis » pour arrêter, écrit en clair (lu par le container). */
   stopShortcut: string;
   /** La couleur courante des annotations ; `null` tant que le cœur n'a pas répondu (pas de pastille). */
-  annotationColor?: { label: string; hex: string } | null;
+  annotationColor?: AnnotationColorChoice | null;
+  /** Le créateur choisit une couleur de la liste ; la promesse échoue si le cœur refuse. */
+  onChooseAnnotationColor?: (colorId: string) => Promise<void>;
   onPause: () => void;
   onResume: () => void;
   onStop: () => void;
@@ -37,6 +41,7 @@ export function RecordingPill({
   isStopping,
   stopShortcut,
   annotationColor = null,
+  onChooseAnnotationColor = () => Promise.resolve(),
   onPause,
   onResume,
   onStop,
@@ -157,15 +162,10 @@ export function RecordingPill({
         </span>
       )}
       {annotationColor !== null && (
-        // Élément non interactif jusqu'au choix de couleur depuis la barre ; liseré clair pour rester
-        // lisible, même en blanc, sur le fond de la barre.
-        <span
-          data-tauri-drag-region
-          title={`Couleur des annotations : ${annotationColor.label}`}
-          role="img"
-          aria-label={`Couleur des annotations : ${annotationColor.label}`}
-          className="mx-1.5 inline-block size-4 shrink-0 rounded-full border border-(--texte-secondaire)"
-          style={{ backgroundColor: annotationColor.hex }}
+        <AnnotationColorMenu
+          current={annotationColor.current}
+          palette={annotationColor.palette}
+          onChoose={onChooseAnnotationColor}
         />
       )}
       <PillButton

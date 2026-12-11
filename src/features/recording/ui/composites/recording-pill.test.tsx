@@ -149,3 +149,58 @@ describe("RecordingPill : pause", () => {
     );
   });
 });
+
+describe("RecordingPill : couleur des annotations", () => {
+  afterEach(cleanup);
+
+  const red = { id: "rouge", label: "Rouge", hex: "#e9504d" };
+  const blue = { id: "bleu", label: "Bleu", hex: "#4d8fe9" };
+
+  function renderWithColor(onChoose: (id: string) => Promise<void>) {
+    render(
+      <RecordingPill
+        elapsedSeconds={5}
+        hasVoice
+        isPaused={false}
+        isStopping={false}
+        stopShortcut="Ctrl + Maj + R"
+        annotationColor={{ current: red, palette: [red, blue] }}
+        onChooseAnnotationColor={onChoose}
+        onPause={noop}
+        onResume={noop}
+        onStop={noop}
+      />,
+    );
+  }
+
+  it("un clic ouvre la liste : la couleur courante est cochée, un choix part au cœur", async () => {
+    const onChoose = vi.fn(() => Promise.resolve());
+    renderWithColor(onChoose);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Couleur des annotations : Rouge" }),
+    );
+    expect(
+      screen.getByRole("radio", { name: "Rouge" }).getAttribute("aria-checked"),
+    ).toBe("true");
+    fireEvent.click(screen.getByRole("radio", { name: "Bleu" }));
+
+    expect(onChoose).toHaveBeenCalledWith("bleu");
+    await vi.waitFor(() => expect(screen.queryByRole("radio")).toBeNull());
+  });
+
+  it("Échap ferme la liste sans rien choisir", () => {
+    const onChoose = vi.fn(() => Promise.resolve());
+    renderWithColor(onChoose);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Couleur des annotations : Rouge" }),
+    );
+    fireEvent.keyDown(screen.getByRole("radio", { name: "Rouge" }), {
+      key: "Escape",
+    });
+
+    expect(screen.queryByRole("radio")).toBeNull();
+    expect(onChoose).not.toHaveBeenCalled();
+  });
+});

@@ -104,6 +104,57 @@ fn annotation_color_of(current: PaletteColor) -> AnnotationColorView {
     }
 }
 
+/// La couleur des annotations est le seul réglage que la barre d'enregistrement peut changer, même
+/// pendant un enregistrement ou une pause ; les Réglages gardent la règle commune (jamais pendant un
+/// enregistrement). Toute autre fenêtre est refusée.
+pub fn check_color_change_allowed(label: &str, is_recording: bool) -> Result<(), String> {
+    if label == BAR_LABEL {
+        return Ok(());
+    }
+    check_allowed(label == SETTINGS_LABEL, is_recording)
+}
+
+/// Applique la couleur choisie (une pastille de la palette, sinon refus) et la garde dans
+/// `settings.json`. Si l'écriture échoue, la couleur d'avant est remise : la barre garde sa pastille.
+pub fn choose_annotation_color(settings: &SettingsService, id: &str) -> Result<(), String> {
+    let state = settings.appearance_state();
+    let before = state.current().annotations.color;
+    state
+        .apply(
+            Setting::AnnotationsColor,
+            &SettingValue::Choice(id.to_string()),
+        )
+        .map_err(|_| REFUSED_VALUE_MESSAGE.to_string())?;
+    if let Err(error) = settings.save_appearance() {
+        // Retour à la couleur d'avant : `before` vient de la palette, l'application ne peut pas échouer.
+        let _ = state.apply(
+            Setting::AnnotationsColor,
+            &SettingValue::Choice(before.id().to_string()),
+        );
+        return Err(save_failed(error));
+    }
+    Ok(())
+}
+
+/// Change la couleur des annotations depuis la barre (ou les Réglages) : le calque la relit au trait
+/// suivant, les traits déjà tracés gardent la leur ; le préréglage passe « (modifié) » comme pour tout
+/// réglage d'apparence.
+#[tauri::command]
+pub async fn set_annotation_color(
+    window: tauri::Window,
+    color: String,
+    app: AppHandle,
+    settings: State<'_, SettingsService>,
+    presets: State<'_, PresetService>,
+    recording: State<'_, RecordingService>,
+) -> Result<(), String> {
+    let flags = recording.recording_flags_now();
+    check_color_change_allowed(window.label(), flags.is_recording || flags.is_paused)?;
+    choose_annotation_color(&settings, &color)?;
+    presets.keep_modified_flag(&settings, &live_settings(&app));
+    Ok(())
+}
+
 /// Applique un réglage aussitôt (le calque le relit à l'image suivante), sans écrire le fichier : la
 /// page l'appelle à chaque valeur du curseur. Rend les valeurs bornées par le cœur.
 #[tauri::command]
@@ -231,6 +282,20 @@ mod tests {
         assert_eq!(
             check_allowed(true, true),
             Err(RECORDING_MESSAGE.to_string())
+        );
+    }
+
+    #[test]
+    fn the_bar_changes_the_color_even_while_recording() {
+        assert_eq!(check_color_change_allowed(BAR_LABEL, true), Ok(()));
+        assert_eq!(check_color_change_allowed(SETTINGS_LABEL, false), Ok(()));
+        assert_eq!(
+            check_color_change_allowed(SETTINGS_LABEL, true),
+            Err(RECORDING_MESSAGE.to_string())
+        );
+        assert_eq!(
+            check_color_change_allowed("countdown", false),
+            Err(NOT_ALLOWED.to_string())
         );
     }
 

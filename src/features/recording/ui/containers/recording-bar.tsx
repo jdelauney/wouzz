@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import {
-  type AnnotationColor,
+  type AnnotationColorChoice,
+  chooseAnnotationColor,
   fetchAnnotationColor,
   listenPauseState,
   listenRecordingStarted,
@@ -55,7 +56,7 @@ export function RecordingBar() {
 
   // La couleur courante des annotations, lue à l'ouverture de la barre ; sans réponse, pas de pastille.
   const [annotationColor, setAnnotationColor] =
-    useState<AnnotationColor | null>(null);
+    useState<AnnotationColorChoice | null>(null);
 
   useEffect(() => {
     let isCancelled = false;
@@ -121,6 +122,15 @@ export function RecordingBar() {
     });
   };
 
+  // La pastille ne change qu'une fois le choix accepté et gardé par le cœur : un refus la laisse telle quelle.
+  const chooseColor = async (colorId: string) => {
+    await chooseAnnotationColor(colorId);
+    setAnnotationColor((choice) => {
+      const chosen = choice?.palette.find((color) => color.id === colorId);
+      return choice && chosen ? { ...choice, current: chosen } : choice;
+    });
+  };
+
   // Avant le départ, rien à montrer : la pilule apparaît (avec son animation) quand le cœur
   // montre la fenêtre.
   if (startedAt === null) return null;
@@ -135,6 +145,7 @@ export function RecordingBar() {
         isStopping={isStopping}
         stopShortcut={stopShortcut}
         annotationColor={annotationColor}
+        onChooseAnnotationColor={chooseColor}
         onPause={() => sendOrReport(requestPauseRecording, "pause")}
         onResume={() => sendOrReport(requestResumeRecording, "reprise")}
         onStop={stop}

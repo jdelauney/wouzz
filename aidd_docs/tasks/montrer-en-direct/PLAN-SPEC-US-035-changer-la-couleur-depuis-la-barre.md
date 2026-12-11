@@ -101,10 +101,10 @@ Maquette : aucune. Motifs : choisir dans une liste (11 pastilles en grille, au c
   - Vérification : US-035 critère 1 (la pastille montre Rouge au départ)
   - Tests : aucun (lecture sans règle)
 
-- [ ] **T82 – Choisir la couleur des annotations dans la liste de la barre** · US-035
+- [x] **T82 – Choisir la couleur des annotations dans la liste de la barre** · US-035
   - Objectif : un clic sur la pastille ouvre les 11 couleurs ; un choix change la pastille, les annotations suivantes et Réglages > Annotations ; Échap ferme sans changer.
   - Dépend de : T81
-  - Fichiers : à créer : `src/features/recording/ui/composites/annotation-color-menu.tsx`, `src-tauri/tests/annotation_color_bar.rs` · à modifier : `src-tauri/src/features/settings/infrastructure/appearance_commands.rs`, `src/features/recording/ui/composites/recording-pill.tsx`, `src-tauri/src/features/recording/infrastructure/control_windows.rs` (si la liste ne tient pas)
+  - Fichiers : à créer : `src/features/recording/ui/composites/annotation-color-menu.tsx`, `src-tauri/tests/annotation_color_bar.rs` · à modifier : `src-tauri/src/features/settings/infrastructure/appearance_commands.rs`, `src/features/recording/ui/composites/recording-pill.tsx`, `src-tauri/src/features/recording/infrastructure/control_windows.rs` (si la liste ne tient pas) · réel : `control_windows.rs` intact (la liste tient dans 360 × 128) ; écart : `src-tauri/src/lib.rs`, `src/shared/lib/recording-api.ts`, `src/features/recording/ui/containers/recording-bar.tsx`, `src/features/recording/ui/composites/recording-pill.test.tsx`, `src/features/recording/ui/containers/recording-bar.test.tsx`
   - Vérification : US-035 critères 1, 2, 3, 4
   - Tests : « Choix du Bleu accepté pendant un enregistrement » (@US-035-1, intégration) · « Bleu choisi depuis la barre : relu dans les réglages » (@US-035-4, intégration) · « Une autre fenêtre ne peut pas changer la couleur pendant l'enregistrement » (@US-035-4, intégration, sécurité)
   - Attention : seule la couleur des annotations échappe au refus pendant l'enregistrement ; la barre fait 320 × 128 px (agrandir seulement si nécessaire, sans `SetWindowPos` depuis un autre fil quand le verrou du zoom est tenu, mémoire).
@@ -127,3 +127,4 @@ Maquette : aucune. Motifs : choisir dans une liste (11 pastilles en grille, au c
 |---|---|---|---|
 | 2026-12-11 | — | — | plan validé (validation déléguée : objectif « sans me poser de questions ») |
 | 2026-12-11 | T81 | feat(T81): montre la couleur des annotations dans la barre | mode autonome · test reporté · rythme rapide · relecture de l'US à la fin · écart : `recording-bar.tsx`, `recording-bar.test.tsx`, `control_windows.rs` (barre 360 px) |
+| 2026-12-11 | T82 | feat(T82): change la couleur des annotations depuis la barre | mode autonome · test reporté · rythme rapide · relecture de l'US à la fin · échec d'écriture : pastille inchangée, sans message visible (place) |

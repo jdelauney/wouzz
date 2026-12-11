@@ -28,26 +28,26 @@ Statut : ✅ terminée · US-035
 
 ### T82 – Choisir la couleur des annotations dans la liste de la barre
 
-Statut : ⬜ à faire · US-035
+Statut : ✅ terminée · US-035
 
 > un clic sur la pastille ouvre les 11 couleurs ; un choix change la pastille, les annotations suivantes et Réglages > Annotations ; Échap ferme sans changer.
 
-- [ ] 🔵 Réaliser
+- [x] 🔵 Réaliser
   ```
   /pulse:implement US-035 T82
   ```
-- [ ] 🔵 Relire, puis tester vous-même
+- [x] 🔵 Relire, puis tester vous-même
   ```
   /pulse:review T82
   ```
-- [ ] 🔵 Enregistrer la version
+- [x] 🔵 Enregistrer la version
   ```
   /pulse:commit
   ```
 - ⚪ Ou les trois d'un coup, avec des points d'arrêt : `/pulse:spirc US-035 T82`
 
 🧪 Ce que vous vérifierez : US-035 critères 1, 2, 3, 4
-📄 Fichiers concernés : à créer : `src/features/recording/ui/composites/annotation-color-menu.tsx`, `src-tauri/tests/annotation_color_bar.rs` · à modifier : `src-tauri/src/features/settings/infrastructure/appearance_commands.rs`, `src/features/recording/ui/composites/recording-pill.tsx`, `src-tauri/src/features/recording/infrastructure/control_windows.rs` (si la liste ne tient pas)
+📄 Fichiers concernés : à créer : `src/features/recording/ui/composites/annotation-color-menu.tsx`, `src-tauri/tests/annotation_color_bar.rs` · à modifier : `src-tauri/src/features/settings/infrastructure/appearance_commands.rs`, `src/features/recording/ui/composites/recording-pill.tsx`, `src-tauri/src/features/recording/infrastructure/control_windows.rs` (si la liste ne tient pas) · réel : `control_windows.rs` intact (la liste tient dans 360 × 128) ; écart : `src-tauri/src/lib.rs`, `src/shared/lib/recording-api.ts`, `src/features/recording/ui/containers/recording-bar.tsx`, `src/features/recording/ui/composites/recording-pill.test.tsx`, `src/features/recording/ui/containers/recording-bar.test.tsx`
 
 ## Fin de US-035
 
