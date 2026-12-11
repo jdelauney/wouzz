@@ -114,10 +114,10 @@ Classes : `CaptionStyle` (valeur, porte bornes et origine) · `CaptionPainter::n
 
 > US terminée quand : le créateur règle le style dans Réglages > Sous-titres, le voit dans l'aperçu, le retrouve au redémarrage, et la vidéo sous-titrée suivante le montre.
 
-- [ ] **T79 – Régler le style des sous-titres dans les Réglages** · US-034
+- [x] **T79 – Régler le style des sous-titres dans les Réglages** · US-034
   - Objectif : le créateur ouvre Réglages > Sous-titres, choisit police, taille, couleurs et opacité, voit l'aperçu suivre, et retrouve ses choix au redémarrage.
   - Dépend de : —
-  - Fichiers : à créer : `src-tauri/src/features/settings/domain/caption_style.rs`, `src/features/settings/ui/sections/captions-style-section.tsx`, `src-tauri/tests/caption_style.rs` · à modifier : `src-tauri/src/features/settings/domain/settings.rs`, `src-tauri/src/features/settings/infrastructure/appearance_commands.rs`, `src-tauri/src/lib.rs`, `src/shared/lib/settings-api.ts`, `src/features/settings/ui/categories.ts`, `src/features/settings/ui/containers/settings.tsx`
+  - Fichiers : à créer : `src-tauri/src/features/settings/domain/caption_style.rs`, `src/features/settings/ui/sections/captions-style-section.tsx`, `src-tauri/tests/caption_style.rs` · à modifier : `src-tauri/src/features/settings/domain/settings.rs`, `src-tauri/src/features/settings/infrastructure/appearance_commands.rs`, `src-tauri/src/lib.rs`, `src/shared/lib/settings-api.ts`, `src/features/settings/ui/categories.ts`, `src/features/settings/ui/containers/settings.tsx` · écart : `src-tauri/src/features/settings/mod.rs` (service : lire et garder le style), `src/features/settings/ui/containers/captions-pane.tsx` (conteneur de la rubrique, comme les autres rubriques), `src/features/settings/ui/containers/settings.test.tsx` (onze rubriques au lieu de dix)
   - Attention (taille) : 9 fichiers, au-delà de 3 : gardée en une tâche, car la rubrique n'est testable qu'avec son stockage (tranche verticale, comme les rubriques de US-016)
   - Vérification : US-034 critère 1 (aperçu), critère 3, critère 4
   - Tests : « Style relu après un redémarrage » (@US-034-3, intégration) · « Style abîmé : seul le style revient à l'origine » (@US-034-4, intégration)
@@ -156,3 +156,4 @@ Classes : `CaptionStyle` (valeur, porte bornes et origine) · `CaptionPainter::n
 | Date | Tâche | Commit | Remarque (écart, limite connue, idée pour plus tard) |
 |---|---|---|---|
 | 2026-12-11 | — | — | plan validé (validation déléguée : objectif « sans me poser de questions ») |
+| 2026-12-11 | T79 | feat(T79): règle le style des sous-titres dans les réglages | mode autonome · test reporté · rythme rapide · relecture de l'US à la fin · écart : `mod.rs`, `captions-pane.tsx`, `settings.test.tsx` |

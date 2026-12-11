@@ -177,6 +177,38 @@ export function resetSection(section: SectionId): Promise<Appearance> {
   return inOrder(() => invoke<Appearance>("reset_section", { section }));
 }
 
+/** Les six polices des sous-titres (`CaptionFont` côté Rust) : le nom est aussi celui de la police Windows. */
+export type CaptionFont =
+  | "Segoe UI"
+  | "Arial"
+  | "Calibri"
+  | "Verdana"
+  | "Georgia"
+  | "Consolas";
+
+/** Les quatre tailles des sous-titres (`CaptionSize` côté Rust). */
+export type CaptionSize = "small" | "medium" | "large" | "extra_large";
+
+/** Le style des sous-titres (mêmes noms que dans `settings.json`) ; le fond est « noir » ou l'`id` d'une pastille. */
+export type CaptionStyle = {
+  font: CaptionFont;
+  size: CaptionSize;
+  text_color: string;
+  background: string;
+  /** Opacité du fond en %, de 0 à 100 par pas de 5. */
+  background_opacity: number;
+};
+
+/** Le style des sous-titres en cours, à l'ouverture de la rubrique « Sous-titres ». */
+export function fetchCaptionStyle(): Promise<CaptionStyle> {
+  return invoke<CaptionStyle>("caption_style_view");
+}
+
+/** Garde le style choisi : le cœur le borne, l'écrit et rend ce qu'il a gardé. */
+export function saveCaptionStyle(style: CaptionStyle): Promise<CaptionStyle> {
+  return inOrder(() => invoke<CaptionStyle>("save_caption_style", { style }));
+}
+
 /** Les caméras branchées et celle qui est choisie (`null` : la caméra par défaut de Windows). */
 export type CameraChoices = { cameras: string[]; chosen: string | null };
 

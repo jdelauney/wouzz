@@ -15,6 +15,7 @@ use crate::features::settings::SettingsService;
 use crate::features::settings::domain::appearance::{
     Appearance, PaletteEntry, Section, Setting, SettingValue, palette_entries,
 };
+use crate::features::settings::domain::caption_style::CaptionStyle;
 use crate::features::settings::preset_service::PresetService;
 
 const NOT_ALLOWED: &str = "Réglage refusé.";
@@ -132,6 +133,35 @@ pub async fn reset_section(
         apply_bubble_look(&camera);
     }
     Ok(appearance)
+}
+
+/// Le style des sous-titres en cours, à l'ouverture de la rubrique « Sous-titres ».
+#[tauri::command]
+pub async fn caption_style_view(
+    window: tauri::Window,
+    settings: State<'_, SettingsService>,
+) -> Result<CaptionStyle, String> {
+    if window.label() != SETTINGS_LABEL {
+        return Err(NOT_ALLOWED.to_string());
+    }
+    Ok(settings.caption_style())
+}
+
+/// Garde le style des sous-titres choisi (un choix = un geste fini, donc une écriture). Le cœur
+/// refuse une opacité hors bornes ; les autres champs sont des valeurs fermées, refusées à la lecture.
+#[tauri::command]
+pub async fn save_caption_style(
+    window: tauri::Window,
+    style: CaptionStyle,
+    settings: State<'_, SettingsService>,
+    recording: State<'_, RecordingService>,
+) -> Result<CaptionStyle, String> {
+    ensure_allowed(&window, &recording)?;
+    if !style.is_within_bounds() {
+        return Err(REFUSED_VALUE_MESSAGE.to_string());
+    }
+    settings.save_caption_style(style).map_err(save_failed)?;
+    Ok(style)
 }
 
 /// La forme ou la caméra de la bulle a changé : la bulle ouverte suit. Un échec n'annule pas le réglage

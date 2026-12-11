@@ -11,6 +11,7 @@ use crate::features::input::domain::shortcut::ShortcutMap;
 use crate::features::recording::MicrophoneEntry;
 use domain::appearance::Section;
 pub use domain::appearance_state::AppearanceState;
+use domain::caption_style::CaptionStyle;
 use domain::preset_book::PresetContent;
 pub use domain::presets::Preset;
 pub use domain::settings::{SETTINGS_VERSION, Settings};
@@ -20,6 +21,7 @@ pub mod domain {
     pub mod appearance;
     pub mod appearance_state;
     pub mod camera_appearance;
+    pub mod caption_style;
     pub mod effects_appearance;
     pub mod onboarding_session;
     pub mod palette;
@@ -243,6 +245,16 @@ impl SettingsService {
     /// Garde la table des raccourcis : écrit d'abord, retient ensuite.
     pub fn save_shortcuts(&self, shortcuts: ShortcutMap) -> io::Result<()> {
         self.update(|settings| settings.shortcuts = shortcuts)
+    }
+
+    /// Le style des sous-titres incrustés (celui d'origine tant que rien n'est choisi).
+    pub fn caption_style(&self) -> CaptionStyle {
+        self.snapshot().caption_style
+    }
+
+    /// Garde le style des sous-titres : écrit d'abord, retient ensuite.
+    pub fn save_caption_style(&self, style: CaptionStyle) -> io::Result<()> {
+        self.update(|settings| settings.caption_style = style)
     }
 
     /// Écrit d'abord, retient ensuite : si le fichier ne peut pas être écrit, la mémoire reste telle quelle.

@@ -119,6 +119,7 @@ const EXPECTED_TITLES = [
   "Zoom",
   "Annotations",
   "Bulle caméra",
+  "Sous-titres",
   "Enregistrement",
   "Raccourcis",
 ];
@@ -129,14 +130,14 @@ describe("Settings", () => {
   });
   afterEach(cleanup);
 
-  it("la barre latérale montre les dix rubriques, « Préréglages » ouverte en tête, et la ligne d'état", async () => {
+  it("la barre latérale montre les onze rubriques, « Préréglages » ouverte en tête, et la ligne d'état", async () => {
     await showSettings(false);
 
     const items = screen.getAllByRole("button", {
       name: new RegExp(`^(${EXPECTED_TITLES.join("|")})$`),
     });
     expect(items.map((item) => item.textContent)).toEqual(EXPECTED_TITLES);
-    expect(CATEGORIES).toHaveLength(10);
+    expect(CATEGORIES).toHaveLength(11);
     expect(
       screen
         .getByRole("button", { name: "Préréglages" })

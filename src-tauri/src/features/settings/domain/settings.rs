@@ -9,6 +9,7 @@ use crate::features::recording::MicrophoneEntry;
 
 use super::appearance::Appearance;
 use super::camera_appearance::{is_valid_camera_name, is_valid_folder_text};
+use super::caption_style::{CaptionStyle, deserialize_tolerant};
 use super::preset_book::PresetName;
 use super::presets::{Preset, TUTORIAL_PRESET_NAME};
 
@@ -56,6 +57,15 @@ pub struct Settings {
     /// raccourci absent ou invalide fait reprendre l'origine pour cette action seule. Même version de format.
     #[serde(default, skip_serializing_if = "ShortcutMap::is_default")]
     pub shortcuts: ShortcutMap,
+    /// Le style des sous-titres incrustés (US-034). Facultatif : absent d'un fichier d'avant, et omis
+    /// tant qu'il vaut l'origine. Lu avec tolérance : un style abîmé redonne l'origine pour lui seul,
+    /// il ne passe jamais par `into_valid` et ne fait donc jamais refuser le fichier. Même version de format.
+    #[serde(
+        default,
+        deserialize_with = "deserialize_tolerant",
+        skip_serializing_if = "CaptionStyle::is_default"
+    )]
+    pub caption_style: CaptionStyle,
 }
 
 fn is_unchecked(value: &bool) -> bool {
@@ -76,6 +86,7 @@ impl Default for Settings {
             video_folder: None,
             preset_modified: false,
             shortcuts: ShortcutMap::default(),
+            caption_style: CaptionStyle::default(),
         }
     }
 }
