@@ -1,8 +1,9 @@
-// Le texte du prompteur côté page : lu à l'ouverture, gardé après une courte pause de frappe et à la
-// fermeture. Le cœur décide : il refuse un texte hors bornes et garde l'ancien ; la page ne fait que
-// répéter la limite de 20 000 caractères pour l'arrêter à la saisie.
+// Le texte du prompteur et la position de lecture côté page : lus à l'ouverture, gardés après une
+// courte pause de frappe et à la fermeture. Le cœur décide : il refuse un texte hors bornes et garde
+// l'ancien ; la page ne fait que répéter la limite de 20 000 caractères pour l'arrêter à la saisie.
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { sameProgress } from "@/features/prompter/domain/resume-point";
 import {
   type ClippedText,
   clipInsertion,
@@ -11,6 +12,7 @@ import {
   fetchPrompterDocument,
   MAX_TEXT_CHARS,
   type PrompterDocument,
+  type PrompterProgress,
   savePrompterDocument,
 } from "@/shared/lib/prompter-api";
 
@@ -18,6 +20,9 @@ import {
 const SAVE_DELAY_MS = 500;
 const SAVE_PROBLEM =
   "Le texte n'a pas pu être enregistré. Il reste affiché : continuez ou réessayez.";
+
+/** Rend la position de lecture du moment, ou `null` si la lecture n'est pas ouverte. */
+export type ProgressSource = () => PrompterProgress | null;
 
 export function usePrompterDocument() {
   const [document, setDocument] = useState<PrompterDocument | null>(null);
@@ -30,6 +35,8 @@ export function usePrompterDocument() {
   // Les écritures se suivent : un ancien texte n'arrive jamais après un récent.
   // Chaque maillon dit si son écriture a réussi.
   const queue = useRef<Promise<boolean>>(Promise.resolve(true));
+  // La vue « Lire » : sa position change à chaque image, elle n'est relue qu'au moment de garder.
+  const progressSource = useRef<ProgressSource | null>(null);
 
   useEffect(() => {
     let isCancelled = false;
@@ -46,9 +53,20 @@ export function usePrompterDocument() {
     };
   }, []);
 
+  /** Reprend la position de lecture du moment (fermeture, passage en « Écrire ») avant d'écrire. */
+  const pullProgress = useCallback(() => {
+    const current = progressSource.current?.();
+    if (!current || latest.current === null) return;
+    if (sameProgress(latest.current.progress, current)) return;
+    const next = { ...latest.current, progress: current };
+    latest.current = next;
+    pending.current = next;
+  }, []);
+
   /** Écrit tout de suite ce qui attend ; rend la main une fois l'écriture finie, `true` si elle a réussi. */
   const flush = useCallback((): Promise<boolean> => {
     clearTimeout(timer.current);
+    pullProgress();
     const toWrite = pending.current;
     if (toWrite === null) return queue.current;
     pending.current = null;
@@ -66,7 +84,7 @@ export function usePrompterDocument() {
         return false;
       });
     return queue.current;
-  }, []);
+  }, [pullProgress]);
 
   /** Applique un changement au document et programme son écriture. */
   const update = useCallback(
@@ -96,14 +114,30 @@ export function usePrompterDocument() {
     },
     [update],
   );
-  const changeSpeed = useCallback(
-    (speedWpm: number) => update({ speedWpm }),
-    [update],
-  );
-  const changeTextSize = useCallback(
-    (textSize: number) => update({ textSize }),
+  /** Garde la position de lecture (au plus toutes les 5 s en lecture, à la pause, à la sortie). */
+  const changeProgress = useCallback(
+    (progress: PrompterProgress) => {
+      if (latest.current && sameProgress(latest.current.progress, progress))
+        return;
+      update({ progress });
+    },
     [update],
   );
 
-  return { document, problem, changeText, changeSpeed, changeTextSize, flush };
+  /** La vue « Lire » s'inscrit pour qu'une fermeture garde la position exacte ; `null` au départ. */
+  const registerProgressSource = useCallback(
+    (source: ProgressSource | null) => {
+      progressSource.current = source;
+    },
+    [],
+  );
+
+  return {
+    document,
+    problem,
+    changeText,
+    changeProgress,
+    registerProgressSource,
+    flush,
+  };
 }

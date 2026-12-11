@@ -92,9 +92,9 @@ fn fullscreen_shortcut_starts_on_ctrl_alt_numpad_0_and_is_protected_by_the_confl
         taken,
         Err(ShortcutError::TakenBy(ShortcutAction::BubbleFullscreen))
     );
-    // Les actions de la bulle s'ajoutent à la fin (le prompteur, ensuite) : les identifiants Win32 des autres ne bougent pas.
+    // Les actions de la bulle s'ajoutent à la fin (le prompteur, ensuite : lire, puis revenir au début) : les identifiants Win32 des autres ne bougent pas.
     let rank = ShortcutAction::ALL
         .iter()
         .position(|action| *action == ShortcutAction::BubbleFullscreen);
-    assert_eq!(rank, Some(ShortcutAction::ALL.len() - 3));
+    assert_eq!(rank, Some(ShortcutAction::ALL.len() - 4));
 }

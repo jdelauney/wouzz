@@ -13,6 +13,13 @@
 - **S'appuie sur** : `SPEC-US-004-enregistrer-l-ecran-avec-les-effets.md` (fenêtres de contrôle exclues de la capture), `aidd_docs/tasks/piloter-depuis-l-icone/SPEC-US-027-ouvrir-le-panneau-de-l-icone.md` (panneau), `aidd_docs/tasks/regler-et-memoriser/SPEC-US-018-personnaliser-les-raccourcis.md` (raccourcis).
 - **Remplace ou complète** : aucune.
 
+> **Révision du 2026-12-11, demandée par le créateur au test** (prime sur le reste de la spec en cas d'écart) :
+> - La lecture est **identique** à celle du projet « prompter » : texte en Markdown (titres, gras, italique, souligné, listes, citations, commentaires affichés mais non lus) ; vitesse selon la longueur des mots et pauses de ponctuation ; granularité **Ligne par calques**, **Mot par mot** ou **Karaoké** ; mouvement **Translation fluide** ou **Fondu** ; surligneur du mot ou du bloc ; estompage haut et bas ; ligne de repère ; miroir ; compte à rebours ; molette ; touches (Espace, flèches, Page préc. et suiv., Début, M, F11) ; sections ; temps écoulé, total et restant ; reprise à la dernière position.
+> - Toutes les **préférences du prompteur** sont dans la fenêtre Réglages, rubrique « Prompteur », avec les bornes et les valeurs d'origine de « prompter » (vitesse 20 à 600, 140 à l'origine ; taille 8 à 400 px, 48 à l'origine). Le prompteur ouvert les suit aussitôt.
+> - L'**opacité de la fenêtre** du prompteur se règle de 20 à 100 % (100 % à l'origine), et sa **taille** et sa **position** sont retrouvées à l'ouverture suivante.
+> - En lecture, les commandes sont **petites et cachées** : elles apparaissent seulement au clic sur une icône « Commandes ».
+> - Écarts voulus avec « prompter » : la protection contre la capture est toujours active (règle de Wouzz), la zone de lecture s'ajuste à la fenêtre si elle est plus petite que le nombre de lignes demandé, et la bibliothèque de fichiers, l'import et l'export ne font pas partie de la lecture.
+
 ## 2. Périmètre
 
 **Inclus**
@@ -24,7 +31,6 @@
 - Le texte, la vitesse et la taille du texte sont gardés d'une session à l'autre.
 
 **Hors objectifs** (volontairement exclus)
-- Styles d'apparition (mot par mot, karaoké, fondu, surligneur) et miroir : « En attente » du PRD.
 - Ouverture d'un fichier Markdown, bibliothèque de textes, défilement piloté par la voix.
 - Plusieurs textes à la fois.
 
@@ -118,6 +124,32 @@ Fonctionnalité: Lire son texte au prompteur
       Étant donné un prompteur sans texte
       Quand Camille ouvre la vue « Écrire »
       Alors elle voit « Écrivez ou collez votre texte » et le bouton « Lire » est inactif
+
+  Règle: La lecture et ses préférences sont celles de « prompter » (révision du 2026-12-11)
+
+    @US-036-7 @integration
+    Exemple: Préférences relues après un redémarrage
+      Étant donné le mode Karaoké, la vitesse 180 et la taille 60 enregistrés depuis les Réglages
+      Quand Wouzz relit les préférences du prompteur
+      Alors il retrouve Karaoké, 180 et 60
+
+    @US-036-7 @integration
+    Exemple: Valeur hors bornes refusée, les anciennes préférences sont gardées
+      Étant donné les préférences d'origine
+      Quand une vitesse de 900 mots par minute est demandée
+      Alors la demande est refusée et la vitesse reste 140
+
+    @US-036-5 @manuel
+    Exemple: Karaoké : la couleur balaie chaque mot au fil de la lecture
+      Étant donné la granularité Karaoké
+      Quand Camille lance la lecture
+      Alors la couleur balaie chaque mot de gauche à droite, plus longtemps sur un mot long
+
+    @US-036-8 @manuel
+    Exemple: Commandes cachées, ouvertes par l'icône
+      Étant donné la vue « Lire »
+      Quand Camille clique sur l'icône « Commandes »
+      Alors les petits boutons apparaissent, et un second clic les cache
 ```
 
 ## 7. Données personnelles et accès (obligatoire)

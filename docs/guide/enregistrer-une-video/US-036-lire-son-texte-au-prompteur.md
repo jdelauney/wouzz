@@ -73,6 +73,75 @@ Statut : ✅ terminée · US-036
 🧪 Ce que vous vérifierez : US-036 critère 2
 📄 Fichiers concernés : à modifier : `src-tauri/src/features/input/domain/shortcut_action.rs`, `src-tauri/src/startup.rs`, `src/features/prompter/ui/containers/prompter.tsx` · tests : `src-tauri/tests/prompter.rs` · écart : `src-tauri/src/features/prompter/infrastructure/prompter_window.rs` (événement `prompter-toggle`), `src-tauri/src/features/recording/domain/notice.rs` (raccourci déjà pris), `src/shared/lib/prompter-api.ts`, `src/shared/lib/shortcuts-api.ts`, `src-tauri/tests/shortcuts.rs`, `src-tauri/tests/bubble_fullscreen.rs` (rang de la dernière action)
 
+### T87 – Lire exactement comme dans le projet « prompter »
+
+Statut : ✅ terminée · US-036
+
+> la vue « Lire » reprend tout le rendu et le moteur de `E:/IA-PULSE/projets/prompter` : Markdown, poids et pauses, ligne par calques, mot par mot, karaoké, surligneur, fondu, estompage, ligne de repère, miroir, compte à rebours, molette, touches, sections, temps, reprise, plein écran.
+
+- [x] 🔵 Réaliser
+  ```
+  /pulse:implement US-036 T87
+  ```
+- [x] 🔵 Relire, puis tester vous-même
+  ```
+  /pulse:review T87
+  ```
+- [x] 🔵 Enregistrer la version
+  ```
+  /pulse:commit
+  ```
+- ⚪ Ou les trois d'un coup, avec des points d'arrêt : `/pulse:spirc US-036 T87`
+
+🧪 Ce que vous vérifierez : US-036 critères 1, 5 et 6
+📄 Fichiers concernés : à créer : `src/features/prompter/domain/`, `src/features/prompter/ui/composites/`, `src/features/prompter/ui/containers/` · à modifier : `src/features/prompter/ui/containers/prompter.tsx`, `package.json` (`marked` 18.0.9, accord du créateur)
+
+### T88 – Régler le prompteur dans les Réglages
+
+Statut : ✅ terminée · US-036
+
+> une rubrique « Prompteur » dans les Réglages porte toutes les préférences d'apparence et de lecture ; le prompteur ouvert les suit aussitôt ; elles sont gardées, comme la place de la fenêtre et la position de lecture.
+
+- [x] 🔵 Réaliser
+  ```
+  /pulse:implement US-036 T88
+  ```
+- [x] 🔵 Relire, puis tester vous-même
+  ```
+  /pulse:review T88
+  ```
+- [x] 🔵 Enregistrer la version
+  ```
+  /pulse:commit
+  ```
+- ⚪ Ou les trois d'un coup, avec des points d'arrêt : `/pulse:spirc US-036 T88`
+
+🧪 Ce que vous vérifierez : US-036 critère 7
+📄 Fichiers concernés : à créer : `src-tauri/src/features/prompter/domain/prompter_preferences.rs`, `src-tauri/src/features/prompter/infrastructure/prompter_preferences_store.rs`, `src/shared/lib/prompter-preferences-api.ts`, `src/features/settings/ui/containers/prompter-pane.tsx` · à modifier : `src-tauri/src/features/prompter/infrastructure/prompter_window.rs`, `src-tauri/src/lib.rs`, `src/features/settings/ui/containers/settings.tsx`, `src-tauri/tests/prompter.rs`
+
+### T89 – Cacher les commandes derrière une icône
+
+Statut : ✅ terminée · US-036
+
+> en lecture, seule une petite icône « Commandes » est visible ; un clic ouvre ou ferme une barre de petits boutons (Lecture, Début, vitesse, taille, section, temps, Écrire).
+
+- [x] 🔵 Réaliser
+  ```
+  /pulse:implement US-036 T89
+  ```
+- [x] 🔵 Relire, puis tester vous-même
+  ```
+  /pulse:review T89
+  ```
+- [x] 🔵 Enregistrer la version
+  ```
+  /pulse:commit
+  ```
+- ⚪ Ou les trois d'un coup, avec des points d'arrêt : `/pulse:spirc US-036 T89`
+
+🧪 Ce que vous vérifierez : US-036 critère 8
+📄 Fichiers concernés : à modifier : `src/features/prompter/ui/composites/prompter-controls.tsx`, `src/features/prompter/ui/composites/prompter-reader.tsx`
+
 ## Fin de US-036
 
 - 🔵 Mettre la nouvelle version en ligne (une fois la première version en ligne) : `/pulse:deploy`

@@ -290,7 +290,7 @@ fn a_swap_of_shortcuts_between_two_actions_survives_a_relaunch() {
 #[test]
 fn the_camera_bubble_action_is_on_ctrl_shift_c_and_protected_by_the_conflict_rule() {
     assert_eq!(
-        ShortcutAction::ALL.iter().rev().nth(1),
+        ShortcutAction::ALL.iter().rev().nth(2),
         Some(&ShortcutAction::BubbleToggle)
     );
     assert_eq!(ShortcutAction::BubbleToggle.title(), "Bulle caméra");

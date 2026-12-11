@@ -1,7 +1,8 @@
-// La fenêtre Réglages : une barre latérale à onze rubriques (« Préréglages » en tête), la rubrique ouverte à droite, une ligne
+// La fenêtre Réglages : une barre latérale à douze rubriques (« Préréglages » en tête), la rubrique ouverte à droite, une ligne
 // d'état « Wouzz est actif » en bas. Les réglages de chaque rubrique arrivent avec les tâches
 // suivantes (T53 à T56) ; les huit rubriques sont réglables : « Anneau », « Effets de clic »,
-// « Affichage des touches », « Projecteur », « Zoom », « Annotations », « Bulle caméra » (caméra et forme)
+// « Affichage des touches », « Projecteur », « Zoom », « Annotations », « Bulle caméra » (caméra et forme),
+// « Sous-titres », « Prompteur » (préférences partagées avec la fenêtre du prompteur)
 // et « Enregistrement » (dossier des vidéos) ; « Raccourcis » (US-018) attribue un raccourci à chaque action.
 // Chaque valeur du curseur est envoyée au cœur (l'effet suit en direct) ; le fichier n'est écrit qu'à la
 // fin du geste (relâchement, clic sur une pastille, « Rétablir »).
@@ -19,7 +20,9 @@ import { SettingsSidebar } from "@/features/settings/ui/composites/settings-side
 import { SettingsTitleBar } from "@/features/settings/ui/composites/settings-title-bar";
 import { CameraPane } from "@/features/settings/ui/containers/camera-pane";
 import { CaptionsPane } from "@/features/settings/ui/containers/captions-pane";
+import { flushPendingWrites } from "@/features/settings/ui/containers/pending-writes";
 import { PresetsPane } from "@/features/settings/ui/containers/presets-pane";
+import { PrompterPane } from "@/features/settings/ui/containers/prompter-pane";
 import { RecordingPane } from "@/features/settings/ui/containers/recording-pane";
 import { ShortcutsPane } from "@/features/settings/ui/containers/shortcuts-pane";
 import { useAppearance } from "@/features/settings/ui/containers/use-appearance";
@@ -46,8 +49,13 @@ function logFailure(what: string) {
   return (error: unknown) => console.error(`réglages : ${what}`, error);
 }
 
+/** Ferme les Réglages, après avoir envoyé ce qu'une rubrique garde encore en attente. */
 function close() {
-  closeSettings().catch(logFailure("fermeture impossible"));
+  const closeNow = () =>
+    closeSettings().catch(logFailure("fermeture impossible"));
+  const pending = flushPendingWrites();
+  if (pending) pending.finally(closeNow);
+  else closeNow();
 }
 
 /** L'état : lu à l'ouverture, puis suit les événements du cœur. */
@@ -172,6 +180,7 @@ const PANES: Record<CategoryId, PaneRender> = {
       />
     ),
   captions: (view) => view && <CaptionsPane palette={view.palette} />,
+  prompter: () => <PrompterPane />,
   recording: (_view, api) => (
     <RecordingPane onReset={() => api.reset("recording")} />
   ),

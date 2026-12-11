@@ -8,12 +8,9 @@ use windows::Win32::UI::WindowsAndMessaging::{GetWindowDisplayAffinity, WDA_EXCL
 use super::capture_protection::capture_protection_enabled;
 use super::control_windows::{Anchor, WindowSpec};
 
-/// Protège la fenêtre de la capture, règle son comportement et la pose sur l'écran.
-pub(super) fn protect_and_place(
-    window: &WebviewWindow,
-    spec: &WindowSpec,
-    monitor: &Monitor,
-) -> Result<(), String> {
+/// Pose (ou repose) la protection de la capture, puis relit l'état : une erreur au moindre doute.
+/// Le prompteur la rappelle après un passage en plein écran : la fenêtre ne doit jamais être filmée.
+pub(crate) fn ensure_protected(window: &WebviewWindow) -> Result<(), String> {
     let protected = capture_protection_enabled();
     window
         .set_content_protected(protected)
@@ -22,6 +19,16 @@ pub(super) fn protect_and_place(
     if protected && !is_hidden_from_capture(window) {
         return Err("protection de la capture non appliquée par Windows".to_string());
     }
+    Ok(())
+}
+
+/// Protège la fenêtre de la capture, règle son comportement et la pose sur l'écran.
+pub(super) fn protect_and_place(
+    window: &WebviewWindow,
+    spec: &WindowSpec,
+    monitor: &Monitor,
+) -> Result<(), String> {
+    ensure_protected(window)?;
     if !spec.is_interactive {
         window
             .set_ignore_cursor_events(true)

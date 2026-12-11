@@ -24,6 +24,10 @@
 2. **Raccourci** – **Étant donné** la lecture en cours et une autre application au premier plan, **lorsque** le créateur appuie sur Ctrl + Alt + Pavé 5, **alors** le défilement s'arrête, et reprend au même endroit au Ctrl + Alt + Pavé 5 suivant.
 3. **Mémorisé** – **Étant donné** un texte écrit dans le prompteur, **lorsque** le créateur ferme le prompteur, quitte puis relance Wouzz et le rouvre, **alors** il retrouve son texte.
 4. **Cas limite** – **Étant donné** un prompteur sans texte, **lorsque** le créateur veut lancer la lecture, **alors** la lecture reste impossible et le prompteur l'invite à écrire ou coller son texte ; au-delà de 20 000 caractères, la saisie s'arrête et le compteur le signale.
+5. **Lecture animée** – **Étant donné** la granularité Karaoké, Mot par mot ou Ligne, **lorsque** le créateur lance la lecture, **alors** le rendu est celui du projet « prompter ».
+6. **Reprise** – **Étant donné** une lecture arrêtée au milieu, **lorsque** le prompteur est rouvert, **alors** il reprend à la même position, même si le texte a changé plus loin.
+7. **Préférences** – **Étant donné** les Réglages ouverts à la rubrique « Prompteur », **lorsque** le créateur change une valeur, **alors** le prompteur ouvert la suit aussitôt et elle est gardée.
+8. **Commandes discrètes** – **Étant donné** la vue « Lire », **lorsque** le créateur clique sur l'icône « Commandes », **alors** de petits boutons apparaissent ; un second clic les cache.
 
 ## Hors périmètre de cette US
 

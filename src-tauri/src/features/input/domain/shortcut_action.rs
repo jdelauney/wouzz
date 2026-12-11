@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use super::shortcut::Shortcut;
 
-// Touches du pavé numérique (codes virtuels Windows, NumLock allumé) : les origines des bulles et du prompteur, avec Ctrl + Alt.
+// Touches du pavé numérique (codes virtuels Windows, NumLock allumé) : les origines des bulles et de la lecture du prompteur, avec Ctrl + Alt.
 // Avec Maj, Windows envoie un faux relâchement de Maj avant la touche du pavé : Ctrl + Maj ne marchait donc pas.
 pub(super) const VK_NUMPAD0: u32 = 0x60;
 pub(super) const VK_NUMPAD1: u32 = 0x61;
@@ -40,12 +40,14 @@ pub enum ShortcutAction {
     BubbleToggle,
     /// Lire ou mettre en pause le texte du prompteur (US-036) : en dernier aussi.
     PrompterPlayPause,
+    /// Revenir au début du texte du prompteur (US-036) : en dernier aussi.
+    PrompterRestart,
 }
 
 impl ShortcutAction {
     /// Toutes les actions, dans l'ordre de la liste des Réglages. Le rang donne l'identifiant Win32 : une
     /// action de plus va à la fin, pour ne pas changer les identifiants des autres.
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 12] = [
         Self::Record,
         Self::Spotlight,
         Self::Zoom,
@@ -57,6 +59,7 @@ impl ShortcutAction {
         Self::BubbleFullscreen,
         Self::BubbleToggle,
         Self::PrompterPlayPause,
+        Self::PrompterRestart,
     ];
 
     /// Le nom de l'action dans les Réglages.
@@ -73,12 +76,13 @@ impl ShortcutAction {
             Self::BubbleFullscreen => "Bulle caméra en plein écran",
             Self::BubbleToggle => "Bulle caméra",
             Self::PrompterPlayPause => "Prompteur : lire ou mettre en pause",
+            Self::PrompterRestart => "Prompteur : revenir au début",
         }
     }
 
     /// Le raccourci d'origine, celui des specs des actions (US-004, 008, 009, 010, 032, 036) : Ctrl + Maj + une
-    /// touche (R, S, G, D ; C pour la bulle). Les quatre coins et le plein écran de la bulle, et le prompteur, sont sur
-    /// le pavé numérique avec Ctrl + Alt : Ctrl + Maj ne marche pas avec le pavé (faux relâchement de Maj de Windows).
+    /// touche (R, S, G, D ; C pour la bulle). Les quatre coins et le plein écran de la bulle, et la lecture du prompteur,
+    /// sont sur le pavé numérique avec Ctrl + Alt, et le retour au début du prompteur sur Début avec Ctrl + Alt : Ctrl + Maj ne marche pas avec le pavé (faux relâchement de Maj de Windows).
     pub fn origin(self) -> Shortcut {
         let key = match self {
             Self::Record => 0x52,    // R
@@ -92,16 +96,17 @@ impl ShortcutAction {
             Self::BubbleFullscreen => VK_NUMPAD0,
             Self::BubbleToggle => 0x43, // C
             Self::PrompterPlayPause => VK_NUMPAD5,
+            Self::PrompterRestart => VK_HOME,
         };
-        if self.is_numpad_action() {
+        if self.is_ctrl_alt_action() {
             ctrl_alt(key)
         } else {
             ctrl_shift(key)
         }
     }
 
-    /// Les coins et le plein écran de la bulle, et le prompteur : leur origine est sur le pavé numérique.
-    fn is_numpad_action(self) -> bool {
+    /// Les coins et le plein écran de la bulle, et le prompteur : leur origine prend Ctrl + Alt (pavé numérique, ou Début).
+    fn is_ctrl_alt_action(self) -> bool {
         matches!(
             self,
             Self::BubbleTopLeft
@@ -110,6 +115,7 @@ impl ShortcutAction {
                 | Self::BubbleBottomRight
                 | Self::BubbleFullscreen
                 | Self::PrompterPlayPause
+                | Self::PrompterRestart
         )
     }
 
@@ -140,7 +146,7 @@ fn ctrl_shift(key: u32) -> Shortcut {
     }
 }
 
-/// Ctrl + Alt + une touche : la forme des raccourcis d'origine sur le pavé numérique.
+/// Ctrl + Alt + une touche : la forme des raccourcis d'origine du pavé numérique et du prompteur.
 fn ctrl_alt(key: u32) -> Shortcut {
     Shortcut {
         ctrl: true,

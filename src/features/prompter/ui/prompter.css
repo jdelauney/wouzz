@@ -1,0 +1,8 @@
+/* La fenêtre du prompteur est transparente : l'opacité réglée dans les Réglages laisse voir l'écran
+   derrière, et un fond de couleur avec transparence aussi. Réservé à cette fenêtre (l'attribut est
+   posé par le prompteur, voir `prompter.tsx`). */
+html[data-prompter-window],
+html[data-prompter-window] body {
+  background: transparent;
+  overflow: hidden;
+}

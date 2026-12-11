@@ -207,6 +207,11 @@ fn run_action(app: &tauri::AppHandle, action: ShortcutAction) {
                 app,
             )
         }
+        ShortcutAction::PrompterRestart => {
+            crate::features::prompter::infrastructure::prompter_window::restart_prompter_playback(
+                app,
+            )
+        }
     }
 }
 

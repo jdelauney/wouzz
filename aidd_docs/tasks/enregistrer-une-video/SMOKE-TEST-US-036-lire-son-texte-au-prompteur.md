@@ -23,16 +23,30 @@
 
 ## Lire
 
-- [ ] Cliquez **Lire** : texte clair en grand sur fond sombre, ligne pointillée au tiers haut ; en bas **Lecture**, **Recommencer**, « − 140 mots/min + », « A− 40 px A+ », **Écrire**. Le focus est sur **Lecture**.
-- [ ] Cliquez **Lecture** et chronométrez : le texte de 140 mots défile en environ **1 minute**, de façon fluide. **Pause** fige ; **Lecture** reprend au même endroit.
-- [ ] **Ralentir** jusqu'à 60 puis **Accélérer** jusqu'à 300 : chaque bouton se grise à sa borne. Même chose pour la taille (24 et 72). Pendant la lecture, changer la vitesse ou la taille ne fait pas sauter le texte.
-- [ ] À la fin du texte : le défilement s'arrête, le bouton devient **Relire**, **Recommencer** est proposé.
+- [ ] Tapez au début du texte `# Introduction`, plus loin `## La suite`, un mot en `**gras**` et un commentaire `<!-- respirer -->` sur sa propre ligne. Cliquez **Lire**.
+- [ ] Le texte est mis en forme. **Aucun bouton** n'est visible, sauf la petite icône en bas à droite. Passer la souris dessus ne l'ouvre pas.
+- [ ] **Espace** : compte à rebours de 3 s, puis la lecture part. **Espace** : pause. **Espace** : elle reprend au même endroit.
+- [ ] Cliquez sur l'icône : une barre de petits boutons apparaît (Lecture, Début, vitesse, taille, section, temps, plein écran, Écrire). Un second clic la cache.
+- [ ] Touches : **↑ ↓** vitesse, **← →** mot par mot, **Page préc. / suiv.** section, **Début** retour au début, **M** miroir, **F11** plein écran. La molette déplace le texte, et la lecture reprend 2 s après.
+- [ ] À 140 mots/min, un texte de 140 mots prend un peu plus d'une minute : les pauses de ponctuation s'ajoutent, comme dans « prompter ».
+
+## Les préférences, dans Réglages > Prompteur
+
+Gardez le prompteur ouvert en vue Lire à côté des Réglages : chaque changement s'y voit aussitôt.
+
+- [ ] Granularité **Karaoké** : la couleur balaie chaque mot de gauche à droite. **Mot par mot** : trois couleurs (lu, courant, à venir). **Ligne – calques** : un bandeau fixe sur la ligne lue.
+- [ ] Surligneur (Mot par mot) : activé, portée mot puis bloc, couleur, contraste auto.
+- [ ] Mouvement **Fondu** : un paragraphe à la fois, y compris loin dans un texte long.
+- [ ] Police, taille, interligne, lignes, marges, couleurs, alignement, estompage, ligne de repère, miroir, compte à rebours : chacun change la lecture.
+- [ ] **Opacité de la fenêtre** à 50 % : on voit l'écran à travers le prompteur ; les petites commandes restent opaques.
+- [ ] **Revenir aux valeurs d'origine** remet tout comme au départ.
 
 ## Le raccourci Ctrl + Alt + Pavé 5
 
-- [ ] Remettez 140, cliquez **Recommencer**, puis cliquez dans le Bloc-notes. Appuyez sur **Ctrl + Alt + Pavé 5** : le texte défile, le Bloc-notes garde le focus. Encore : pause au même endroit. Encore : reprise.
+- [ ] Compte à rebours à 0 s dans les Réglages. Cliquez sur **Début**, puis cliquez dans le Bloc-notes. Appuyez sur **Ctrl + Alt + Pavé 5** : le texte défile, le Bloc-notes garde le focus. Encore : pause au même endroit. Encore : reprise.
 - [ ] Cliquez **Écrire**, revenez au Bloc-notes, Ctrl + Alt + Pavé 5 : rien ne se passe. Fermez le prompteur par sa croix, Ctrl + Alt + Pavé 5 : rien, aucune fenêtre ne s'ouvre.
 - [ ] Réglages > Raccourcis : « Prompteur : lire ou mettre en pause » est listé, et se change comme les autres.
+- [ ] **Ctrl + Alt + Début** : la lecture revient au début, même depuis une autre application.
 
 ## Jamais dans la vidéo
 
@@ -41,12 +55,12 @@
 
 ## Mémorisé
 
-- [ ] Tapez « Bonjour ! Aujourd'hui, on crée une facture. », réglez 160 mots/min et 48 px, fermez avec **Échap**. Quittez Wouzz, relancez, rouvrez le prompteur : même texte ; en vue Lire, 160 et 48.
-- [ ] Tapez un mot, fermez par **Alt + F4** : à la réouverture, le mot est là.
+- [ ] Tapez « Bonjour ! Aujourd'hui, on crée une facture. », réglez 160 mots/min et 60 px, déplacez et agrandissez la fenêtre, lisez jusqu'au milieu, fermez avec **Échap**. Quittez Wouzz, relancez, rouvrez le prompteur : même texte, même place, même taille de fenêtre ; en vue Lire, 160, 60 px et la lecture reprend où elle était.
+- [ ] Tapez un mot, fermez par **Alt + F4** : à la réouverture, le mot est là. Même chose avec **Quitter** dans le panneau, prompteur ouvert.
 
 ## Fichier abîmé (facultatif)
 
-- [ ] Wouzz fermé, ouvrez `%APPDATA%\Wouzz\prompter.json` dans le Bloc-notes et remplacez tout par `{"text":"x","speedWpm":999,"textSize":40}`. Relancez Wouzz, ouvrez le prompteur : il s'ouvre vide, à 140 et 40, sans plantage.
+- [ ] Wouzz fermé, ouvrez `%APPDATA%\Wouzz\prompter.json` dans le Bloc-notes et remplacez tout par `abc`. Relancez Wouzz, ouvrez le prompteur : il s'ouvre vide, sans plantage.
 
 ## Résultat
 

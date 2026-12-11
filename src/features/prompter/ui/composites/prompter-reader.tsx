@@ -1,51 +1,67 @@
-// La vue « Lire » du prompteur : le texte en grand, clair sur fond sombre, qui défile sous une ligne de
-// lecture placée au tiers haut, et la barre de commandes. Rien ne se décide ici : l'avancée est
-// pilotée par `textRef` (le conteneur écrit le décalage à chaque image), chaque geste remonte par un
-// rappel. Le texte est affiché comme du texte (jamais interprété comme du balisage).
+// La zone de lecture du prompteur : le texte qui défile sous la ligne de repère, centré dans la hauteur
+// disponible, sur le fond choisi dans les réglages. Rien ne se décide ici : le conteneur donne
+// l'état de lecture, la molette remonte par un rappel.
+// Le texte est affiché comme du texte (jamais interprété comme du balisage HTML).
 
-import { PrompterControls } from "@/features/prompter/ui/composites/prompter-controls";
+import type { Ref, WheelEventHandler } from "react";
+import type { Document } from "@/features/prompter/domain/markdown-types";
+import type { Cursor } from "@/features/prompter/domain/playback-cursor";
+import { Countdown } from "@/features/prompter/ui/composites/countdown";
+import { Teleprompter } from "@/features/prompter/ui/composites/teleprompter";
+import type {
+  PrompterAppearance,
+  PrompterPlayback,
+} from "@/shared/lib/prompter-preferences-api";
 
 type PrompterReaderProps = {
-  text: string;
-  speedWpm: number;
-  textSize: number;
-  isPlaying: boolean;
-  isFinished: boolean;
-  problem: string | null;
-  /** Fonction de référence de l'élément qui défile. */
-  textRef: (element: HTMLDivElement | null) => void;
-  onToggle: () => void;
-  onRestart: () => void;
-  onChangeSpeed: (speedWpm: number) => void;
-  onChangeTextSize: (textSize: number) => void;
-  onWrite: () => void;
+  doc: Document;
+  appearance: PrompterAppearance;
+  playback: PrompterPlayback;
+  cursor: Cursor;
+  /** Hauteur de la zone de lecture, mesurée par le conteneur (0 : pas encore). */
+  availableHeight: number;
+  /** Le compte à rebours de départ est en cours. */
+  isCountingDown: boolean;
+  onCountdownDone: () => void;
+  onWheel: WheelEventHandler<HTMLElement>;
+  /** La zone elle-même : le conteneur la mesure et lui rend le focus (les touches marchent sans bouton). */
+  zoneRef: Ref<HTMLElement>;
 };
 
 export function PrompterReader({
-  text,
-  textSize,
-  textRef,
-  ...controls
+  doc,
+  appearance,
+  playback,
+  cursor,
+  availableHeight,
+  isCountingDown,
+  onCountdownDone,
+  onWheel,
+  zoneRef,
 }: PrompterReaderProps) {
+  // Le fond est posé sur la zone de lecture ET sur ses deux marges (et non sur un seul parent) : une
+  // couleur avec transparence ne se superpose ainsi jamais à elle-même.
+  const filler = { backgroundColor: appearance.background };
   return (
-    <main className="grid min-h-0 grid-rows-[minmax(0,1fr)_auto]">
-      <section
-        aria-label="Texte à lire"
-        className="relative overflow-hidden bg-neutral-950 text-neutral-50"
-      >
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-[33%] z-10 border-t border-dashed border-neutral-50/40"
-        />
-        <div
-          ref={textRef}
-          style={{ fontSize: textSize }}
-          className="absolute inset-x-0 top-[33%] px-8 leading-snug break-words whitespace-pre-wrap will-change-transform"
-        >
-          {text}
-        </div>
-      </section>
-      <PrompterControls textSize={textSize} {...controls} />
-    </main>
+    <section
+      ref={zoneRef}
+      aria-label="Texte à lire"
+      tabIndex={-1}
+      onWheel={onWheel}
+      className="relative grid min-h-0 flex-1 grid-rows-[1fr_auto_1fr] overflow-hidden outline-none"
+    >
+      <div aria-hidden="true" style={filler} />
+      <Teleprompter
+        doc={doc}
+        appearance={appearance}
+        playback={playback}
+        cursor={cursor}
+        availableHeight={availableHeight}
+      />
+      <div aria-hidden="true" style={filler} />
+      {isCountingDown && (
+        <Countdown seconds={playback.countdownSec} onDone={onCountdownDone} />
+      )}
+    </section>
   );
 }

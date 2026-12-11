@@ -1,158 +1,289 @@
-// La barre de commandes de la vue « Lire » : lecture / pause, recommencer, vitesse, taille du texte,
-// retour à « Écrire ». À l'arrivée dans la vue, le focus va sur « Lecture » : Espace ou Entrée lance
-// aussitôt la lecture, sans souris.
+// Les commandes de la vue « Lire » : par défaut, seule une petite icône « Commandes » se voit, dans un
+// coin de la zone de lecture. Un clic (jamais le survol) ouvre ou ferme une barre compacte posée par-
+// dessus le texte, sans changer sa mise en page : lecture / pause, début, vitesse, taille, section,
+// temps, plein écran, « Écrire ».
+// Rien ne se décide ici : chaque geste remonte par un rappel.
 
-import { useEffect, useRef } from "react";
-import { SPEED_RANGE, TEXT_SIZE_RANGE } from "@/shared/lib/prompter-api";
+import {
+  Maximize,
+  Minimize,
+  Pause,
+  PenLine,
+  Play,
+  RotateCcw,
+  Settings,
+} from "lucide-react";
+import { useId, useRef, useState } from "react";
+import { formatClock } from "@/features/prompter/domain/clock-format";
+import { PROMPTER_RANGES } from "@/shared/lib/prompter-preferences-api";
 import { Button } from "@/shared/ui/button";
 
+export type SectionChoice = { id: string; title: string; ms: number };
+
 type PrompterControlsProps = {
-  speedWpm: number;
-  textSize: number;
+  isOpen: boolean;
+  /** `byPointer` : l'ouverture vient d'un clic de souris (le focus retourne alors à la zone de lecture). */
+  onToggleOpen: (byPointer: boolean) => void;
   isPlaying: boolean;
-  isFinished: boolean;
-  /** Problème d'enregistrement à dire à la personne, ou `null`. */
-  problem: string | null;
+  wpm: number;
+  fontSize: number;
+  elapsedMs: number;
+  totalMs: number;
+  remainingMs: number;
+  /** Les sections du texte ; la liste de choix n'apparaît que s'il y en a plusieurs. */
+  sections: SectionChoice[];
+  currentSectionId: string | null;
+  isFullscreen: boolean;
   onToggle: () => void;
   onRestart: () => void;
-  onChangeSpeed: (speedWpm: number) => void;
-  onChangeTextSize: (textSize: number) => void;
+  onChangeSpeed: (wpm: number) => void;
+  onChangeFontSize: (fontSize: number) => void;
+  onSeekSection: (sectionId: string) => void;
+  onToggleFullscreen: () => void;
   onWrite: () => void;
+  /** Rend le focus à la zone de lecture : Espace reste lecture / pause après un geste à la souris. */
+  onReturnFocus: () => void;
 };
 
-const CONTROL_CLASS = "h-(--cible) cursor-pointer";
-const STEP_CLASS = `${CONTROL_CLASS} w-(--cible) px-0 text-base`;
+const BAR_BUTTON = "cursor-pointer";
 
-function playLabel(isPlaying: boolean, isFinished: boolean): string {
-  if (isPlaying) return "Pause";
-  return isFinished ? "Relire" : "Lecture";
-}
-
-export function PrompterControls({
-  speedWpm,
-  textSize,
-  isPlaying,
-  isFinished,
-  problem,
-  onToggle,
-  onRestart,
-  onChangeSpeed,
-  onChangeTextSize,
-  onWrite,
-}: PrompterControlsProps) {
-  const playButton = useRef<HTMLButtonElement>(null);
-  useEffect(() => playButton.current?.focus(), []);
-
+export function PrompterControls(props: PrompterControlsProps) {
+  const barId = useId();
+  const { isOpen, onToggleOpen } = props;
+  // Le dernier geste dans la barre vient-il de la souris ? Seule la souris rend le focus à la lecture :
+  // au clavier, le focus reste où il est.
+  const byPointer = useRef(false);
+  const giveBackFocus = () => {
+    if (byPointer.current) props.onReturnFocus();
+  };
   return (
-    <div className="border-t border-(--filet) bg-(--surface) p-3">
-      {problem && (
-        <p role="alert" className="mb-2 text-xs text-(--erreur)">
-          {problem}
-        </p>
-      )}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <Button
-            ref={playButton}
-            type="button"
-            onClick={onToggle}
-            className={`${CONTROL_CLASS} min-w-28 px-5`}
-          >
-            {playLabel(isPlaying, isFinished)}
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={onRestart}
-            className={`${CONTROL_CLASS} px-4`}
-          >
-            Recommencer
-          </Button>
-        </div>
-        <Stepper
-          label="Vitesse"
-          valueText={`${speedWpm} mots/min`}
-          range={SPEED_RANGE}
-          value={speedWpm}
-          onChange={onChangeSpeed}
-          lessName="Ralentir"
-          moreName="Accélérer"
-          lessText="−"
-          moreText="+"
-        />
-        <Stepper
-          label="Taille"
-          valueText={`${textSize} px`}
-          range={TEXT_SIZE_RANGE}
-          value={textSize}
-          onChange={onChangeTextSize}
-          lessName="Réduire le texte"
-          moreName="Agrandir le texte"
-          lessText="A−"
-          moreText="A+"
-        />
-        <Button
-          type="button"
-          variant="outline"
-          onClick={onWrite}
-          className={`${CONTROL_CLASS} px-4`}
-        >
-          Écrire
-        </Button>
+    <>
+      <Button
+        type="button"
+        variant="outline"
+        size="icon-sm"
+        aria-label="Commandes"
+        title="Commandes"
+        aria-expanded={isOpen}
+        aria-controls={barId}
+        onClick={(event) => onToggleOpen(event.detail > 0)}
+        className="pointer-events-auto absolute right-2 bottom-2 z-30 cursor-pointer border-(--filet) bg-(--surface)/70 text-(--texte-secondaire) hover:bg-(--surface)"
+      >
+        <Settings aria-hidden="true" />
+      </Button>
+      <div
+        id={barId}
+        role="toolbar"
+        aria-label="Commandes de lecture"
+        hidden={!isOpen}
+        onPointerDown={() => {
+          byPointer.current = true;
+        }}
+        onKeyDown={() => {
+          byPointer.current = false;
+        }}
+        className="pointer-events-auto absolute inset-x-2 bottom-12 z-20 flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-(--rayon-carte) border border-(--filet) bg-(--surface) p-2 text-xs text-(--texte) shadow-lg"
+      >
+        {isOpen && <Bar {...props} giveBackFocus={giveBackFocus} />}
       </div>
-    </div>
+    </>
   );
 }
 
-type StepperProps = {
-  label: string;
-  valueText: string;
-  range: { min: number; max: number; step: number };
+type BarProps = PrompterControlsProps & { giveBackFocus: () => void };
+
+function Bar({
+  isPlaying,
+  wpm,
+  fontSize,
+  elapsedMs,
+  totalMs,
+  remainingMs,
+  sections,
+  currentSectionId,
+  isFullscreen,
+  onToggle,
+  onRestart,
+  onChangeSpeed,
+  onChangeFontSize,
+  onSeekSection,
+  onToggleFullscreen,
+  onWrite,
+  onReturnFocus,
+  giveBackFocus,
+}: BarProps) {
+  const playLabel = isPlaying ? "Pause" : "Lecture";
+  /** Un bouton : son geste, puis le focus à la lecture si c'était la souris. */
+  const then = (gesture: () => void) => () => {
+    gesture();
+    giveBackFocus();
+  };
+  return (
+    <>
+      <div className="flex items-center gap-1">
+        <Button
+          type="button"
+          size="sm"
+          onClick={then(onToggle)}
+          title={`${playLabel} (Espace)`}
+          className={`${BAR_BUTTON} text-xs`}
+        >
+          {isPlaying ? (
+            <Pause aria-hidden="true" />
+          ) : (
+            <Play aria-hidden="true" />
+          )}
+          {playLabel}
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          size="icon-sm"
+          aria-label="Début"
+          title="Retour au début (Début)"
+          onClick={then(onRestart)}
+          className={BAR_BUTTON}
+        >
+          <RotateCcw aria-hidden="true" />
+        </Button>
+      </div>
+
+      <label className="flex items-center gap-2">
+        Vitesse
+        <input
+          type="range"
+          min={PROMPTER_RANGES.wpm.min}
+          max={PROMPTER_RANGES.wpm.max}
+          // Pas de 1, comme dans « prompter » ; les flèches haut et bas du clavier gardent 5.
+          step={1}
+          onPointerUp={giveBackFocus}
+          value={wpm}
+          onChange={(event) => onChangeSpeed(Number(event.currentTarget.value))}
+          title="Vitesse de lecture (flèches haut et bas)"
+          className="w-28 accent-(--accent)"
+        />
+        <span className="w-20 tabular-nums">{wpm} mots/min</span>
+      </label>
+
+      <FontSizeField
+        value={fontSize}
+        onCommit={onChangeFontSize}
+        onReturnFocus={onReturnFocus}
+      />
+
+      {sections.length > 1 && (
+        <label className="flex items-center gap-2">
+          Section
+          <select
+            value={currentSectionId ?? ""}
+            onChange={(event) => {
+              onSeekSection(event.currentTarget.value);
+              giveBackFocus();
+            }}
+            title="Aller à une section (pages précédente et suivante)"
+            className="h-7 max-w-40 rounded-(--rayon-controle) border border-(--filet) bg-(--surface) px-1.5 text-xs"
+          >
+            {/* Sans cette option, un navigateur afficherait la première section comme en cours. */}
+            {currentSectionId === null && <option value="">Aucune</option>}
+            {sections.map((section) => (
+              <option key={section.id} value={section.id}>
+                {section.title} — {formatClock(section.ms)}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+
+      <p className="flex items-center gap-1.5 tabular-nums">
+        <span title="Temps de lecture écoulé">{formatClock(elapsedMs)}</span>
+        <span className="text-(--texte-secondaire)">/</span>
+        <span title="Durée totale estimée">{formatClock(totalMs)}</span>
+        <span
+          className="text-(--texte-secondaire)"
+          title="Temps restant estimé"
+        >
+          reste {formatClock(remainingMs)}
+        </span>
+      </p>
+
+      <div className="ml-auto flex items-center gap-1">
+        <Button
+          type="button"
+          variant="outline"
+          size="icon-sm"
+          aria-label={isFullscreen ? "Quitter le plein écran" : "Plein écran"}
+          title={
+            isFullscreen ? "Quitter le plein écran (F11)" : "Plein écran (F11)"
+          }
+          onClick={then(onToggleFullscreen)}
+          className={BAR_BUTTON}
+        >
+          {isFullscreen ? (
+            <Minimize aria-hidden="true" />
+          ) : (
+            <Maximize aria-hidden="true" />
+          )}
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={then(onWrite)}
+          title="Revenir au texte"
+          className={`${BAR_BUTTON} text-xs`}
+        >
+          <PenLine aria-hidden="true" />
+          Écrire
+        </Button>
+      </div>
+    </>
+  );
+}
+
+type FontSizeFieldProps = {
   value: number;
-  onChange: (value: number) => void;
-  lessName: string;
-  moreName: string;
-  lessText: string;
-  moreText: string;
+  onCommit: (fontSize: number) => void;
+  onReturnFocus: () => void;
 };
 
-/** Un réglage par pas : « − valeur + », boutons inactifs aux bornes. */
-function Stepper({
-  label,
-  valueText,
-  range,
-  value,
-  onChange,
-  lessName,
-  moreName,
-  lessText,
-  moreText,
-}: StepperProps) {
+/** La taille en px, modifiable au clavier : la saisie reste libre jusqu'à Entrée ou la sortie du champ. */
+function FontSizeField({ value, onCommit, onReturnFocus }: FontSizeFieldProps) {
+  const { min, max } = PROMPTER_RANGES.fontSize;
+  // `null` : pas de saisie en cours, le champ montre la valeur réelle.
+  const [draft, setDraft] = useState<string | null>(null);
+
+  const commit = () => {
+    if (draft === null) return;
+    const typed = Number.parseInt(draft, 10);
+    if (Number.isFinite(typed)) {
+      const next = Math.max(min, Math.min(max, typed));
+      if (next !== value) onCommit(next);
+    }
+    setDraft(null);
+  };
+
   return (
-    <fieldset aria-label={label} className="flex items-center gap-1">
-      <Button
-        type="button"
-        variant="outline"
-        aria-label={lessName}
-        disabled={value <= range.min}
-        onClick={() => onChange(Math.max(range.min, value - range.step))}
-        className={STEP_CLASS}
-      >
-        {lessText}
-      </Button>
-      <output className="min-w-24 text-center text-sm tabular-nums">
-        {valueText}
-      </output>
-      <Button
-        type="button"
-        variant="outline"
-        aria-label={moreName}
-        disabled={value >= range.max}
-        onClick={() => onChange(Math.min(range.max, value + range.step))}
-        className={STEP_CLASS}
-      >
-        {moreText}
-      </Button>
-    </fieldset>
+    <label className="flex items-center gap-1.5">
+      Taille
+      <input
+        type="number"
+        inputMode="numeric"
+        min={min}
+        max={max}
+        step={PROMPTER_RANGES.fontSize.step}
+        value={draft ?? String(value)}
+        onChange={(event) => setDraft(event.currentTarget.value)}
+        onBlur={commit}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") {
+            commit();
+            onReturnFocus();
+          }
+        }}
+        title={`Taille du texte, de ${min} à ${max} px`}
+        className="h-7 w-16 rounded-(--rayon-controle) border border-(--filet) bg-(--surface) px-1.5 text-xs tabular-nums"
+      />
+      px
+    </label>
   );
 }

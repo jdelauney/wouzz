@@ -45,10 +45,13 @@ use features::input::infrastructure::keyboard_hook::KeyboardHook;
 use features::input::infrastructure::mouse_hook::MouseHook;
 use features::overlay::EffectsState;
 use features::overlay::infrastructure::overlay_window::OverlayWindow;
-use features::prompter::infrastructure::prompter_store::FilePrompterStore;
-use features::prompter::infrastructure::prompter_window::{
-    PrompterWindow, close_prompter, open_prompter, prompter_document, save_prompter_document,
+use features::prompter::infrastructure::prompter_commands::{
+    close_prompter, open_prompter, prompter_document, prompter_preferences, save_prompter_document,
+    save_prompter_preferences, toggle_prompter_fullscreen,
 };
+use features::prompter::infrastructure::prompter_preferences_store::FilePrompterPreferencesStore;
+use features::prompter::infrastructure::prompter_store::FilePrompterStore;
+use features::prompter::infrastructure::prompter_window::PrompterWindow;
 use features::recording::infrastructure::capture_protection::warn_if_lifted;
 use features::recording::infrastructure::control_windows::{ControlWindows, window_ready};
 use features::recording::infrastructure::disk_space::{VolumeDiskSpace, configured_limits};
@@ -259,6 +262,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     app.manage(SettingsWindow::new(controls.clone()));
     // Le prompteur : fenêtre de contrôle aussi, ouverte depuis le panneau ; son texte est gardé à part.
     app.manage(FilePrompterStore::in_app_data());
+    app.manage(FilePrompterPreferencesStore::in_app_data());
     app.manage(PrompterWindow::new(controls.clone(), Arc::clone(&notifier)));
     // Une seule boîte « Choisir un dossier » à la fois.
     app.manage(FolderPickerGate::default());
@@ -312,6 +316,10 @@ fn stop_features(app: &tauri::AppHandle) {
     // L'écran revient à la normale avant la finalisation, qui peut durer.
     if let Some(magnifier) = app.try_state::<Magnifier>() {
         magnifier.stop();
+    }
+    // Sortie par un autre chemin que « Quitter » : au moins la place du prompteur est écrite.
+    if let Some(prompter) = app.try_state::<PrompterWindow>() {
+        prompter.keep_geometry_now();
     }
     finish_recording_on_exit(app);
     if let Some(hook) = app.try_state::<MouseHook>() {
@@ -413,6 +421,9 @@ pub fn run() {
             open_prompter,
             prompter_document,
             save_prompter_document,
+            prompter_preferences,
+            save_prompter_preferences,
+            toggle_prompter_fullscreen,
             close_prompter,
             appearance_view,
             annotation_color_view,

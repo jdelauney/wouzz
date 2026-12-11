@@ -6,7 +6,7 @@
 ## Vue d'ensemble
 
 - **US** : US-036 – Lire son texte au prompteur · **Groupe** : Enregistrer une vidéo · **Priorité** : Essentiel
-- **Tâches** : 3 (T83 à T85)
+- **Tâches** : 6 (T83 à T85, T87 à T89)
 - **S'appuie sur** : US-004 (fenêtres de contrôle protégées), US-027 (panneau), US-018 (raccourcis)
 - **Statut** : validé le 2026-12-11 (validation déléguée : objectif du créateur « sans me poser de questions »)
 - **Envoi** : local (aucun dépôt distant relié)
@@ -16,7 +16,7 @@
 
 ```mermaid
 flowchart LR
-    T83[T83 – Ouvrir et écrire] --> T84[T84 – Faire défiler] --> T85[T85 – Raccourci]
+    T83[T83 – Ouvrir et écrire] --> T84[T84 – Faire défiler] --> T85[T85 – Raccourci] --> T87[T87 – Lecture identique à « prompter »] --> T88[T88 – Préférences dans les Réglages] --> T89[T89 – Commandes derrière une icône]
 ```
 
 ## Avant de commencer
@@ -139,7 +139,35 @@ Maquette : aucune. Motifs : boutons d'action en bas, compteur, état vide avec i
   - Tests : « Le raccourci du prompteur vaut Ctrl + Alt + Pavé 5 à l'origine, sans conflit » (@US-036-2, intégration)
   - Attention : l'action va à la fin de `ALL` (identifiants Win32 inchangés) ; le raccourci est masqué de l'affichage des touches comme les autres raccourcis de Wouzz.
 
+- [x] **T87 – Lire exactement comme dans le projet « prompter »** · US-036
+  - Objectif : la vue « Lire » reprend tout le rendu et le moteur de `E:/IA-PULSE/projets/prompter` : Markdown, poids et pauses, ligne par calques, mot par mot, karaoké, surligneur, fondu, estompage, ligne de repère, miroir, compte à rebours, molette, touches, sections, temps, reprise, plein écran.
+  - Dépend de : T85
+  - Fichiers : à créer : `src/features/prompter/domain/`, `src/features/prompter/ui/composites/`, `src/features/prompter/ui/containers/` · à modifier : `src/features/prompter/ui/containers/prompter.tsx`, `package.json` (`marked` 18.0.9, accord du créateur)
+  - Vérification : US-036 critères 1, 5 et 6
+  - Tests : les tests du projet « prompter » repris avec le code (Vitest)
+  - Attention : repris à l'identique ; seuls changent l'organisation des fichiers, les noms et l'ajustement à la hauteur de la fenêtre.
+
+- [x] **T88 – Régler le prompteur dans les Réglages** · US-036
+  - Objectif : une rubrique « Prompteur » dans les Réglages porte toutes les préférences d'apparence et de lecture ; le prompteur ouvert les suit aussitôt ; elles sont gardées, comme la place de la fenêtre et la position de lecture.
+  - Dépend de : T87
+  - Fichiers : à créer : `src-tauri/src/features/prompter/domain/prompter_preferences.rs`, `src-tauri/src/features/prompter/infrastructure/prompter_preferences_store.rs`, `src/shared/lib/prompter-preferences-api.ts`, `src/features/settings/ui/containers/prompter-pane.tsx` · à modifier : `src-tauri/src/features/prompter/infrastructure/prompter_window.rs`, `src-tauri/src/lib.rs`, `src/features/settings/ui/containers/settings.tsx`, `src-tauri/tests/prompter.rs`
+  - Vérification : US-036 critère 7
+  - Tests : « Préférences relues après un redémarrage » et « Valeur hors bornes refusée » (@US-036-7, intégration)
+
+- [x] **T89 – Cacher les commandes derrière une icône** · US-036
+  - Objectif : en lecture, seule une petite icône « Commandes » est visible ; un clic ouvre ou ferme une barre de petits boutons (Lecture, Début, vitesse, taille, section, temps, Écrire).
+  - Dépend de : T87
+  - Fichiers : à modifier : `src/features/prompter/ui/composites/prompter-controls.tsx`, `src/features/prompter/ui/composites/prompter-reader.tsx`
+  - Vérification : US-036 critère 8
+  - Tests : « barre fermée à l'ouverture, ouverte au clic » (Vitest)
+
 ## Choix faits par Pulse
+
+> Ajouts du 2026-12-11 (retours du créateur) :
+> - Deux défauts de « prompter » non repris : en Fondu, le texte n'avançait jamais (illisible après le premier écran) ; en mode Ligne, les calques défilaient avec le texte.
+> - L'opacité de la fenêtre agit en vue « Lire » ; la vue « Écrire », les commandes et les messages restent opaques. Minimum 20 %, pour que la fenêtre reste trouvable.
+> - Ctrl + Alt + Début ramène la lecture au début, comme dans « prompter ».
+> - L'ancienne vitesse et l'ancienne taille de texte repartent aux valeurs d'origine (140 et 48) ; le texte est gardé.
 
 - T83 · validation de la spec et du plan prise sans vous, à la demande de l'objectif « sans me poser de questions » · Autre possibilité : s'arrêter pour votre accord · Raison : votre consigne ; tout est à revoir au test groupé
 - T83 · texte gardé dans un fichier à part `prompter.json` · Autre possibilité : dans `settings.json` · Raison : `settings.json` est lu borné à 64 Ko
@@ -167,3 +195,6 @@ Maquette : aucune. Motifs : boutons d'action en bas, compteur, état vide avec i
 | 2026-12-11 | — | fix(US-036): garde la fin du texte à la limite et cache la frappe dans Wouzz | examen de l'US : 1 Critique, 1 Haute, 4 Moyenne, 3 Basse corrigés · écart de besoin (Ctrl + Maj + P global) en attente de décision |
 | 2026-12-11 | — | — | audit de sécurité de fin : 🟢 Bon, 0 bloquant(s), 0 corrigé(s) · aidd_docs/securite/2026-12-11-US-034-US-035-US-036.md |
 | 2026-12-11 | T85 | fix(US-036): passe le raccourci du prompteur sur le pavé numérique | décision du créateur : Ctrl + Alt + Pavé 5 remplace Ctrl + Maj + P (déjà pris par VS Code et Firefox) |
+| 2026-12-11 | T87 à T89 | — | retours du créateur au test : lecture identique à « prompter », préférences dans les Réglages, commandes réduites derrière une icône · `marked` 18.0.9 accepté |
+| 2026-12-11 | T88 | — | ajout du créateur : taille et position de la fenêtre gardées, opacité de la fenêtre réglable (20 à 100 %) |
+| 2026-12-11 | T87 à T89 | feat(T87-T89): reprend la lecture de « prompter » et ses préférences | examen : 1 Critique, 5 Moyenne, 3 Basse corrigés · 2 Basse gardées (anciennes vitesse et taille oubliées, `prompter-reading.tsx` long) · suite complète ✅ · test par le créateur en attente |

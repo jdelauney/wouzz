@@ -7,21 +7,26 @@ import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 /** Le nombre de caractères du texte au plus : le cœur refuse au-delà (voir `MAX_TEXT_CHARS`). */
 export const MAX_TEXT_CHARS = 20_000;
 
-/** Bornes et pas de la vitesse (mots par minute) et de la taille du texte (px) : le cœur les revérifie. */
-export const SPEED_RANGE = { min: 60, max: 300, step: 10 } as const;
-export const TEXT_SIZE_RANGE = { min: 24, max: 72, step: 4 } as const;
+/** Où la lecture s'est arrêtée : quelques mots autour, pour la retrouver après une retouche du texte. */
+export type PrompterProgress = {
+  wordIndex: number;
+  contextSnippet: string[];
+  contextOffset: number;
+  sectionTitle: string;
+};
 
-/** Ce que garde le prompteur : le texte, la vitesse (mots par minute) et la taille du texte. */
+/** Ce que garde le prompteur : le texte et la position de lecture (les préférences sont à part). */
 export type PrompterDocument = {
   text: string;
-  speedWpm: number;
-  textSize: number;
+  progress: PrompterProgress;
 };
 
 // Nom de l'événement envoyé par le cœur (voir `prompter_window.rs`) : Alt + F4 sur la fenêtre.
 const CLOSE_REQUESTED_EVENT = "prompter-close-requested";
 // Envoyé par le raccourci global « lire ou mettre en pause » (voir `toggle_prompter_playback`).
 const TOGGLE_EVENT = "prompter-toggle";
+// Envoyé par le raccourci global « revenir au début » (voir `restart_prompter_playback`).
+const RESTART_EVENT = "prompter-restart";
 
 /** Le document gardé, ou celui d'origine si rien n'est gardé. */
 export function fetchPrompterDocument(): Promise<PrompterDocument> {
@@ -57,4 +62,16 @@ export function listenToggleRequested(
   onRequested: () => void,
 ): Promise<() => void> {
   return getCurrentWebviewWindow().listen(TOGGLE_EVENT, () => onRequested());
+}
+
+/** Écoute le raccourci global « revenir au début ». Renvoie la fonction qui arrête l'écoute. */
+export function listenRestartRequested(
+  onRequested: () => void,
+): Promise<() => void> {
+  return getCurrentWebviewWindow().listen(RESTART_EVENT, () => onRequested());
+}
+
+/** Met le prompteur en plein écran, ou le rend à sa taille ; renvoie le nouvel état. */
+export function togglePrompterFullscreen(): Promise<boolean> {
+  return invoke<boolean>("toggle_prompter_fullscreen");
 }

@@ -12,6 +12,7 @@ use super::panel_state::PanelController;
 use super::{MenuControls, StartupStatus, TOOLTIP_RECORDING, TRAY_ID, tooltip};
 use crate::features::input::domain::shortcut::{ShortcutAction, ShortcutMap};
 use crate::features::input::infrastructure::hotkey::GlobalHotkeys;
+use crate::features::prompter::infrastructure::prompter_window::PrompterWindow;
 use crate::features::recording::{
     RecorderError, RecordingService, ScreenTarget, SessionError, ToggleOutcome,
 };
@@ -206,6 +207,10 @@ pub(super) fn quit_wouzz<R: Runtime>(app: &AppHandle<R>, service: &RecordingServ
     thread::spawn(move || {
         if let Some(hotkey) = app.try_state::<GlobalHotkeys>() {
             hotkey.stop();
+        }
+        // Le prompteur ouvert garde son texte et sa place avant que Wouzz ne s'arrête.
+        if let Some(prompter) = app.try_state::<PrompterWindow>() {
+            prompter.close_for_exit();
         }
         service.close_windows();
         if let Err(error) = service.finish() {

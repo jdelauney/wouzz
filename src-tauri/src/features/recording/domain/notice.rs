@@ -139,6 +139,9 @@ fn taken_consequence(action: ShortcutAction) -> &'static str {
         ShortcutAction::PrompterPlayPause => {
             "Vous ne pourrez pas lire ou mettre en pause le prompteur au clavier."
         }
+        ShortcutAction::PrompterRestart => {
+            "Vous ne pourrez pas revenir au début du prompteur au clavier."
+        }
         ShortcutAction::BubbleTopLeft
         | ShortcutAction::BubbleTopRight
         | ShortcutAction::BubbleBottomLeft
