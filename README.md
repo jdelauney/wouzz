@@ -93,7 +93,7 @@ Wouzz enregistre vos tutoriels sous Windows 11 et guide l'œil du spectateur : c
 | Windows 11 (64 bits) | Oui |
 | Windows 10, macOS, Linux | Non |
 
-1. Téléchargez `Wouzz_0.1.1_x64-setup.exe` depuis la [page des versions](https://github.com/jdelauney/wouzz/releases). Le dépôt est privé : il faut y avoir été invité.
+1. Téléchargez `Wouzz_0.1.1_x64-setup.exe` depuis la [page des versions](https://github.com/jdelauney/wouzz/releases).
 2. Lancez l'installeur. Windows SmartScreen affiche un avertissement, car le certificat est auto-signé (`CN=IA-PULSE`) : cliquez sur « Informations complémentaires », puis sur « Exécuter quand même ».
 3. Au premier lancement, choisissez le préréglage « Tutoriel », vérifiez votre micro, puis cliquez sur « Terminer ». L'icône de Wouzz apparaît près de l'horloge.
 
@@ -183,7 +183,7 @@ Wouzz fonctionne entièrement sur votre PC : aucun compte, aucun serveur, aucune
 
 ## 🤝 Contribution
 
-Les contributions sont les bienvenues. Le dépôt est privé pour l'instant : elles sont ouvertes aux personnes invitées.
+Les contributions sont les bienvenues.
 
 1. Ouvrez une [issue](https://github.com/jdelauney/wouzz/issues) pour décrire le problème ou l'idée avant de coder. Le périmètre du projet est dans [docs/prd.md](docs/prd.md).
 2. Créez une branche et limitez-la à un seul sujet.
