@@ -21,28 +21,66 @@ Wouzz enregistre vos tutoriels sous Windows 11 et guide l'œil du spectateur : c
 
 ## ✨ Fonctionnalités
 
-**Guider l'œil**
+### Curseur, clics et touches
 
-- Anneau autour du curseur, effet à chaque clic (gauche ou droit) et projecteur qui assombrit le reste de l'écran.
-- Affichage des touches et des raccourcis pressés, masqué dans les champs de mot de passe.
-- Zoom en direct de 1,5 à 4 fois, qui suit la souris.
-- Annotations dessinées à l'écran : tracé libre, ligne, flèche, rectangle (coins droits ou arrondis), ellipse.
+- **Anneau** autour du curseur, sur tous les écrans : couleur, taille, épaisseur et opacité au choix.
+- **Effets de clic** distincts pour le clic gauche et le clic droit : couleurs, taille et durée au choix.
+- **Projecteur** qui assombrit tout sauf le tour du curseur : rayon et assombrissement au choix.
+- **Affichage des touches** : raccourcis et touches spéciales, avec le nombre de répétitions (« Ctrl + Z ×3 »). Position, taille et durée au choix.
+- **Affichage de la frappe** en option, pour montrer aussi le texte tapé.
+- Rien ne s'affiche dans les champs de mot de passe reconnus.
 
-**Enregistrer**
+### Zoom et annotations
 
-- Vidéo MP4 en 1080p à 30 images par seconde, effets incrustés, avec votre micro et le son du PC.
-- Pause et reprise pendant l'enregistrement.
-- Bulle caméra ronde, carrée ou rectangulaire, à placer dans un coin ou en plein écran.
-- Prompteur qui fait défiler votre texte sans jamais apparaître dans la vidéo.
+- **Zoom en direct** de 1,5 à 4 fois, qui suit la souris et se règle à la molette. Le grossissement de départ est au choix.
+- **Annotations** dessinées à la souris par-dessus n'importe quelle application, en six formes : tracé libre, ligne, flèche, rectangle, rectangle arrondi, cercle ou ellipse.
+- Changement de forme à la molette pendant le dessin ; couleur et épaisseur au choix.
+- **Effacement des annotations** au choix dans les Réglages : automatique, de 2 à 10 secondes après chaque tracé, ou jamais. <kbd>Échap</kbd> les efface toutes à tout moment.
 
-**Sous-titrer**
+### Enregistrement
 
-- Transcription en français calculée sur votre PC, enregistrée en fichier `.srt`.
-- Correction du texte dans Wouzz, puis création d'une seconde vidéo avec les sous-titres incrustés.
+- **Vidéo MP4** en 1080p à 30 images par seconde, effets incrustés. L'écran enregistré est celui où se trouve le curseur, et ses proportions sont gardées.
+- **Décompte** 3, 2, 1 avant le départ et avant chaque reprise.
+- **Pause et reprise** : rien de ce qui se passe pendant la pause n'entre dans la vidéo.
+- **Barre d'enregistrement** déplaçable : durée, pause, arrêt, état du micro et du son du PC, couleur des annotations.
+- **Voix** : choix du micro, jauge de niveau, et enregistrement sans voix possible si aucun micro n'est disponible.
+- **Son du PC** en option, baissé automatiquement quand vous parlez.
+- **Dossier des vidéos** au choix, fichiers nommés par date et heure.
+- **Fenêtre de fin** pour renommer la vidéo, l'ouvrir ou l'afficher dans son dossier.
+- **Protection de la vidéo** : si le disque se remplit ou si l'écran est débranché, l'enregistrement s'arrête et garde ce qui est déjà filmé. Si le micro est débranché, l'image continue.
 
-**Adapter**
+### Bulle caméra
 
-- Réglages de chaque effet, préréglages à votre nom et raccourcis personnalisables.
+- Image de la webcam posée sur l'écran et dans la vidéo, en miroir, avec choix de la caméra.
+- Forme ronde, carrée ou rectangulaire, avec ou sans ombre.
+- Déplacement à la souris, redimensionnement à la molette, place et taille gardées d'un lancement à l'autre.
+- Raccourcis pour l'afficher, la placer dans un des quatre coins ou la mettre en plein écran.
+
+### Prompteur
+
+- Texte qui défile devant vous sans jamais apparaître dans la vidéo, jusqu'à 20 000 caractères, gardé d'une session à l'autre.
+- Mise en forme Markdown : titres, gras, italique, souligné, listes, citations et commentaires affichés mais non lus.
+- Lecture ligne par ligne, mot par mot ou karaoké, en défilement fluide ou en fondu.
+- Vitesse de 20 à 600 mots par minute, compte à rebours, temps écoulé et restant, reprise à la dernière position.
+- Navigation par ligne ou par section, au clavier ou à la molette.
+- Apparence au choix : police, taille, interligne, marges, alignement, couleurs, surligneur, calques, estompage, ligne de repère, miroir, plein écran et opacité de la fenêtre, du fond et du texte.
+
+### Sous-titres
+
+- **Transcription en français** calculée sur votre PC, sans connexion une fois le modèle téléchargé, enregistrée en fichier `.srt` à côté de la vidéo.
+- **Éditeur** avec lecteur vidéo : correction phrase par phrase, remplacement d'un mot dans tout le texte et retour à la transcription d'origine.
+- **Version sous-titrée** : une seconde vidéo avec les sous-titres incrustés, placés au-dessus de la bulle caméra si elle est en bas. L'originale est conservée.
+- **Style** au choix : six polices, taille, couleur du texte, couleur et opacité du fond.
+
+### Pilotage et réglages
+
+- **Accueil** en deux étapes au premier lancement : préréglage « Tutoriel », puis vérification du micro.
+- **Panneau** ouvert depuis l'icône près de l'horloge : préréglage, interrupteur général, un interrupteur par effet, enregistrement, son, sous-titres et micro. Il s'utilise aussi au clavier.
+- **Menu de secours** au clic droit sur l'icône.
+- **Préréglages** : jusqu'à 20, « Tutoriel » compris, à enregistrer, choisir, mettre à jour, renommer ou supprimer.
+- **Raccourcis** utilisables dans toutes les applications et personnalisables, avec une alerte s'ils sont déjà pris.
+- **Réglages appliqués aussitôt**, avec un bouton « Rétablir » pour revenir aux valeurs du préréglage.
+- **100 % local** : aucun compte, aucun serveur, et les fenêtres de contrôle de Wouzz n'apparaissent jamais dans les vidéos.
 
 <a id="installation"></a>
 
@@ -109,6 +147,8 @@ Ces raccourcis fonctionnent dans toutes les applications, quand « Effets » est
 | Afficher ou cacher la bulle caméra | <kbd>Ctrl</kbd> + <kbd>Maj</kbd> + <kbd>C</kbd> |
 | Placer la bulle dans un coin | <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>7</kbd>, <kbd>9</kbd>, <kbd>1</kbd> ou <kbd>3</kbd> du pavé numérique |
 | Mettre la bulle en plein écran | <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>0</kbd> du pavé numérique |
+
+Les annotations peuvent aussi s'effacer seules : dans Réglages > Annotations, « Effacer après » propose « Jamais » (choix d'origine) ou un délai de 2 à 10 secondes.
 
 Le prompteur s'ouvre depuis le panneau. <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>5</kbd> du pavé numérique lance ou met en pause la lecture, même quand les effets sont coupés.
 
