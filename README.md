@@ -2,7 +2,7 @@
 
 Wouzz enregistre vos tutoriels sous Windows 11 et guide l'œil du spectateur : curseur entouré, clics et touches visibles, zoom, annotations, caméra et sous-titres. Un seul outil, prêt en un clic, à la place d'OBS et de ses plugins.
 
-![Version 0.1.2](https://img.shields.io/badge/version-0.1.2-b85df1)
+![Version 0.1.3](https://img.shields.io/badge/version-0.1.3-b85df1)
 ![Windows 11](https://img.shields.io/badge/Windows-11-0078d4)
 ![Rust et Tauri 2](https://img.shields.io/badge/Rust-Tauri%202-e8a127)
 ![100 % local](https://img.shields.io/badge/donn%C3%A9es-100%20%25%20local-3eab5e)
@@ -93,7 +93,7 @@ Wouzz enregistre vos tutoriels sous Windows 11 et guide l'œil du spectateur : c
 | Windows 11 (64 bits) | Oui |
 | Windows 10, macOS, Linux | Non |
 
-1. Téléchargez `Wouzz_0.1.2_x64-setup.exe` depuis la [page des versions](https://github.com/jdelauney/wouzz/releases).
+1. Téléchargez `Wouzz_0.1.3_x64-setup.exe` depuis la [page des versions](https://github.com/jdelauney/wouzz/releases).
 2. Lancez l'installeur. Windows SmartScreen affiche un avertissement, car le certificat est auto-signé (`CN=IA-PULSE`) : cliquez sur « Informations complémentaires », puis sur « Exécuter quand même ».
 3. Au premier lancement, choisissez le préréglage « Tutoriel », vérifiez votre micro, puis cliquez sur « Terminer ». L'icône de Wouzz apparaît près de l'horloge.
 
@@ -177,7 +177,13 @@ Wouzz fonctionne entièrement sur votre PC : aucun compte, aucun serveur, aucune
 - **Seul accès à Internet** : le téléchargement unique du modèle de sous-titres (environ 190 Mo, depuis Hugging Face), proposé à la première activation des sous-titres et jamais lancé sans votre accord.
 - **Mots de passe** : les champs de mot de passe reconnus ne sont jamais affichés. Coupez « Afficher la frappe » avant d'en saisir un dans un terminal, un bureau à distance ou une machine virtuelle, où Wouzz ne peut pas les reconnaître.
 - **Fenêtres de Wouzz** : le panneau, les réglages et le prompteur n'apparaissent jamais dans les vidéos. Seuls les effets et la bulle caméra y figurent.
-- **Désinstallation** : vos réglages (`%APPDATA%\Wouzz`) et le modèle (`%LOCALAPPDATA%\Wouzz\models`) peuvent rester sur le PC ; supprimez ces dossiers pour tout effacer. Vos vidéos ne sont jamais supprimées.
+- **Désinstallation** : des données peuvent rester sur le PC. Pour tout effacer, désinstallez Wouzz, puis supprimez ces dossiers :
+  - `%APPDATA%\Wouzz` : réglages, préréglages et texte du prompteur ;
+  - `%LOCALAPPDATA%\Wouzz` : modèle de sous-titres, transcriptions de départ des vidéos corrigées et emplacement de ces vidéos ;
+  - `%LOCALAPPDATA%\ch.wouzz.app` : données du composant Windows (WebView2) qui affiche les fenêtres ;
+  - `%TEMP%\Wouzz` : copie temporaire de la voix, normalement effacée après chaque transcription.
+
+  Vos vidéos et leurs sous-titres, dans `Vidéos\Wouzz`, ne sont jamais supprimés.
 
 <a id="contribution"></a>
 
@@ -207,5 +213,7 @@ Pour comprendre le projet : [les choix techniques](docs/technical.md), [les user
 ## 📄 Licence
 
 [MIT](LICENSE) © 2026 jdelauney
+
+Wouzz embarque des composants tiers, dont whisper.cpp, Tauri, React et les polices IBM Plex. Leurs licences sont dans [LICENCES-TIERCES.txt](LICENCES-TIERCES.txt), joint à l'installeur.
 
 Wouzz s'inspire de [Mouzz Pro](https://mouzz.dev/fr), application macOS d'un autre éditeur, avec laquelle il n'a aucun lien.

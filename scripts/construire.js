@@ -26,6 +26,14 @@ const clFlags = [process.env.CL, `/d1trimfile:"${root}\\\\"`]
   .filter(Boolean)
   .join(" ");
 
+// Les licences des composants embarqués, jointes à l'installeur, suivent les versions construites.
+const licenses = spawnSync(
+  process.execPath,
+  [path.join(import.meta.dirname, "licences.js")],
+  { cwd: root, stdio: "inherit" },
+);
+if (licenses.status !== 0) process.exit(licenses.status ?? 1);
+
 const build = spawnSync(
   process.execPath,
   [
