@@ -15,7 +15,7 @@ use std::time::{Duration, Instant};
 
 use tauri::{AppHandle, Manager, State, WebviewWindow, WindowEvent};
 
-use super::panel_placement::PixelRect;
+use super::panel_placement::{PixelRect, panel_height};
 use super::place_above;
 use crate::features::recording::ScreenTarget;
 use crate::features::recording::infrastructure::control_windows::{
@@ -29,9 +29,6 @@ pub const PANEL_LABEL: &str = "panel";
 /// La hauteur de départ : ensuite, la page donne la hauteur de son contenu.
 pub(super) const PANEL_WIDTH: f64 = 320.0;
 const PANEL_HEIGHT: f64 = 520.0;
-/// Bornes de la hauteur demandée par la page, en points.
-const MIN_HEIGHT: f64 = 200.0;
-const MAX_HEIGHT: f64 = 900.0;
 
 const PANEL_WINDOW: WindowSpec = WindowSpec {
     label: Cow::Borrowed(PANEL_LABEL),
@@ -219,10 +216,7 @@ impl PanelWindow {
 
     /// La hauteur du contenu (points) est retenue ; le panneau posé s'y cale, le bas restant collé à l'icône.
     fn fit(&self, height: f64) -> Result<(), String> {
-        if !height.is_finite() {
-            return Err("hauteur du panneau invalide".to_string());
-        }
-        let height = height.clamp(MIN_HEIGHT, MAX_HEIGHT);
+        let height = panel_height(height).ok_or("hauteur du panneau invalide")?;
         self.update_placement(|placement| placement.height = height);
         let (Some(icon), Some(window)) = (
             self.placement().icon,

@@ -129,48 +129,51 @@ export function Panel() {
   if (snapshot === null) return null;
 
   return (
-    <main ref={ref} className="w-screen p-2">
-      <section
-        aria-label="Panneau de Wouzz"
-        className="flex flex-col justify-start gap-3 rounded-(--rayon-carte) bg-(--surface) p-4 text-(--texte) [box-shadow:var(--ombre-flottante)]"
-      >
-        <PresetSelect
-          presets={snapshot.presets}
-          active={snapshot.activePreset}
-          isModified={snapshot.presetModified}
-          onChoose={requestPreset}
-        />
-        <PanelToggles
-          snapshot={snapshot}
-          onAction={request}
-          onChooseMicrophone={requestMicrophone}
-          micGauge={<MicLevel labelId={MIC_LABEL_ID} />}
-        />
-        <Button
-          type="button"
-          variant="ghost"
-          className="h-(--cible) cursor-pointer justify-start px-3 text-sm"
-          onClick={showPrompter}
+    // Écran trop petit pour tout le panneau : il défile. La hauteur demandée reste celle du contenu.
+    <div className="h-screen overflow-y-auto [scrollbar-width:thin]">
+      <main ref={ref} className="p-2">
+        <section
+          aria-label="Panneau de Wouzz"
+          className="flex flex-col justify-start gap-3 rounded-(--rayon-carte) bg-(--surface) p-4 text-(--texte) [box-shadow:var(--ombre-flottante)]"
         >
-          Prompteur
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          className="h-(--cible) cursor-pointer justify-start px-3 text-sm"
-          onClick={openSettings}
-        >
-          Réglages
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          className="h-(--cible) cursor-pointer justify-start px-3 text-sm"
-          onClick={quitWouzz}
-        >
-          Quitter
-        </Button>
-      </section>
-    </main>
+          <PresetSelect
+            presets={snapshot.presets}
+            active={snapshot.activePreset}
+            isModified={snapshot.presetModified}
+            onChoose={requestPreset}
+          />
+          <PanelToggles
+            snapshot={snapshot}
+            onAction={request}
+            onChooseMicrophone={requestMicrophone}
+            micGauge={<MicLevel labelId={MIC_LABEL_ID} />}
+          />
+          <Button
+            type="button"
+            variant="ghost"
+            className="h-(--cible) cursor-pointer justify-start px-3 text-sm"
+            onClick={showPrompter}
+          >
+            Prompteur
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            className="h-(--cible) cursor-pointer justify-start px-3 text-sm"
+            onClick={openSettings}
+          >
+            Réglages
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            className="h-(--cible) cursor-pointer justify-start px-3 text-sm"
+            onClick={quitWouzz}
+          >
+            Quitter
+          </Button>
+        </section>
+      </main>
+    </div>
   );
 }

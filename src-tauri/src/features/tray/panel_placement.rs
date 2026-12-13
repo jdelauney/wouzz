@@ -16,6 +16,18 @@ pub struct PixelRect {
 /// Espace laissé entre l'icône et le panneau, en pixels physiques.
 const GAP: i32 = 8;
 
+/// Garde-fous de la hauteur demandée par la page, en points. Le maximum dépasse largement le panneau
+/// le plus long (environ 1 020) : c'est l'écran qui limite sa hauteur, et la page défile alors.
+const MIN_HEIGHT: f64 = 200.0;
+const MAX_HEIGHT: f64 = 1600.0;
+
+/// La hauteur à donner au panneau pour celle que demande la page ; `None` si ce n'est pas un nombre fini.
+pub fn panel_height(requested: f64) -> Option<f64> {
+    requested
+        .is_finite()
+        .then(|| requested.clamp(MIN_HEIGHT, MAX_HEIGHT))
+}
+
 /// Coin haut gauche du panneau (de taille `width` × `height`) : au-dessus de l'icône, centré sur
 /// elle. Si l'icône est sous une barre des tâches en haut de l'écran, il se pose dessous. Dans tous
 /// les cas il reste dans `work` ; un panneau plus grand que la zone se cale en haut à gauche.
@@ -58,6 +70,19 @@ mod tests {
             right: left + size,
             bottom: top + size,
         }
+    }
+
+    #[test]
+    fn the_longest_panel_keeps_its_full_height() {
+        // Enregistrement en cours et micro choisi débranché : « Quitter » est tout en bas.
+        assert_eq!(panel_height(1019.0), Some(1019.0));
+    }
+
+    #[test]
+    fn an_absurd_height_is_bounded_or_refused() {
+        assert_eq!(panel_height(0.0), Some(MIN_HEIGHT));
+        assert_eq!(panel_height(1e9), Some(MAX_HEIGHT));
+        assert_eq!(panel_height(f64::NAN), None);
     }
 
     #[test]

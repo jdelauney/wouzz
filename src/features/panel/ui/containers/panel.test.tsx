@@ -108,6 +108,19 @@ describe("Panel", () => {
     expect(api.resizePanel).toHaveBeenCalledWith(expect.any(Number));
   });
 
+  it("sur un écran trop petit, le panneau défile jusqu'à « Quitter »", async () => {
+    await showPanel(IDLE);
+
+    const scrollArea = screen.getByRole("main").parentElement;
+
+    // jsdom ne calcule pas la mise en page : on vérifie la zone qui défile, « Quitter » compris.
+    expect(scrollArea?.className).toContain("h-screen");
+    expect(scrollArea?.className).toContain("overflow-y-auto");
+    expect(
+      scrollArea?.contains(screen.getByRole("button", { name: "Quitter" })),
+    ).toBe(true);
+  });
+
   it("« Enregistrer » devient « Arrêter » quand le cœur annonce l'enregistrement", async () => {
     await showPanel(IDLE);
     expect(screen.getByRole("button", { name: "Enregistrer" })).toBeDefined();
