@@ -10,7 +10,7 @@ Wouzz est une app de bureau Windows 11 construite avec Rust et Tauri 2 (cœur na
 
 | Élément | Choix | Version |
 |---|---|---|
-| Langage(s) | Rust (cœur : capture, encodage, son, raccourcis, calque, transcription) ; TypeScript (fenêtres de contrôle) | Rust 1.99 (MSVC), édition 2024 ; TypeScript 6.0.3 (version du modèle officiel Tauri) |
+| Langage(s) | Rust (cœur : capture, encodage, son, raccourcis, calque, transcription) ; TypeScript (fenêtres de contrôle) | Rust 1.100 (MSVC), édition 2024 ; TypeScript 6.0.3 (version du modèle officiel Tauri) |
 | Framework (ou aucun) | Tauri 2 (app de bureau, WebView2) ; React + Vite ; Tailwind CSS ; shadcn/ui (composants copiés dans le projet) | `tauri` 2.13, `@tauri-apps/cli` 2.13.0, `@tauri-apps/api` 2.13.0 ; React 19.3.1 ; Vite 8.4.1 ; Tailwind 4.3.5 (`@tailwindcss/vite`) ; `shadcn` 4.24.1 (préréglage radix-nova, base Radix `radix-ui` 1.8.2, utilitaire `cn` 0.5.2, icônes `lucide-react` 1.88.0) ; `marked` 18.0.9 (lecture du Markdown du prompteur, jamais rendu en HTML) ; polices `@fontsource/ibm-plex-sans` 5.3.1 et `@fontsource/ibm-plex-mono` 5.3.2 (embarquées, aucun chargement réseau) |
 | Calque d'effets | Fenêtre Win32 transparente, toujours au-dessus, qui laisse passer les clics, dessinée en Direct2D via `windows` (windows-rs) – hors WebView pour la fluidité | `windows` 0.101 |
 | Capture et encodage | `windows-capture` (Windows.Graphics.Capture + encodeur MP4 matériel Media Foundation, piste audio AAC) | 2.0.1 |
@@ -21,7 +21,7 @@ Wouzz est une app de bureau Windows 11 construite avec Rust et Tauri 2 (cœur na
 | Données (stockage) | Fichiers locaux : réglages et préréglages en JSON dans `%APPDATA%\Wouzz\` ; vidéos et `.srt` dans `Vidéos\Wouzz\` | — |
 | Connexion des utilisateurs (ou aucune) | aucune | — |
 | Code serveur (ou aucun) | aucun | — |
-| Hébergement | aucun (app installée) ; code dans un dépôt GitHub privé | — |
+| Hébergement | aucun (app installée) ; code dans un dépôt GitHub public, licence MIT | — |
 | Services externes | aucun envoi de données : seul accès réseau, le téléchargement unique du modèle de transcription (Hugging Face, dépôt public `ggerganov/whisper.cpp`, en lecture, après accord du créateur, empreinte SHA-256 vérifiée) | — |
 | Tests automatiques | Rust : `cargo test` (tests dans le fichier + `src-tauri/tests/`) ; front : Vitest + Testing Library (jsdom) ; bout en bout : aucun | Vitest 5.1.2 ; `@testing-library/react` 16.3.3 ; jsdom 31.0.1 |
 | Qualité | `cargo fmt`, `cargo clippy` ; Biome (lint + format du front, hors Markdown) ; `tsc` (types) | Biome 2.6.10 |
@@ -76,7 +76,7 @@ Le cœur Rust fait tout le travail lourd et garde toutes les données sur le PC.
 │   └── styles/theme.css               thème : nuances, rôles de `docs/design.md`, variables shadcn/Tailwind
 ├── public/                            fichiers servis tels quels (icônes)
 ├── index.html, vite.config.ts, tsconfig.json, biome.json, components.json, package.json
-├── docs/, aidd_docs/                  privés
+├── docs/, aidd_docs/                  documents du projet, publics
 └── CLAUDE.md, README.md, .gitignore, .env.example
 ```
 
@@ -94,8 +94,8 @@ Le cœur Rust fait tout le travail lourd et garde toutes les données sur le PC.
 | Tester de bout en bout (navigateur) | aucune |
 | Contrôles automatiques (lint, format, types) | `cargo fmt --manifest-path src-tauri/Cargo.toml --check` et `cargo clippy --manifest-path src-tauri/Cargo.toml -- -D warnings` et `npm run check` |
 | Auditer les dépendances | `npm audit` et `cargo audit` (après `cargo install cargo-audit`) |
-| Construire | `npm run tauri build` (installeur produit dans le dossier bundle/nsis de src-tauri/target/release) |
-| Déployer | tag « vX.Y.Z » sur main, puis GitHub Release privée « Wouzz X.Y.Z » avec le seul « Wouzz_X.Y.Z_x64-setup.exe » |
+| Construire | `npm run installeur` (lance `tauri build` sans laisser de chemin personnel (session Windows, dossier du projet) dans le programme, puis le vérifie ; installeur produit dans le dossier bundle/nsis de src-tauri/target/release) |
+| Déployer | tag « vX.Y.Z » sur main, puis GitHub Release « Wouzz X.Y.Z » avec le seul « Wouzz_X.Y.Z_x64-setup.exe » |
 
 ## Données et contrôle d'accès
 
@@ -112,9 +112,9 @@ Le cœur Rust fait tout le travail lourd et garde toutes les données sur le PC.
 
 ## Hébergement et mise en ligne
 
-- Dépôt distant : GitHub, privé : https://github.com/jdelauney/wouzz
+- Dépôt distant : GitHub, public, licence MIT : https://github.com/jdelauney/wouzz
 - Hébergeur : aucun ; mise en ligne = construire l'installeur et l'installer.
-- Signature : faite par `npm run tauri build` (`bundle.windows` de `src-tauri/tauri.conf.json`), avec le certificat `CN=IA-PULSE` du magasin Windows de la session (`Cert:\CurrentUser\My`), retrouvé par son empreinte, sans mot de passe ; `signtool.exe` du SDK Windows et Internet (horodatage DigiCert) sont nécessaires. Certificat valable jusqu'au 2029-11-28 : au renouvellement, changer `certificateThumbprint`. Si la signature échoue, ne pas publier l'installeur non signé à la place.
+- Signature : faite par `npm run installeur` (`bundle.windows` de `src-tauri/tauri.conf.json`), avec le certificat `CN=IA-PULSE` du magasin Windows de la session (`Cert:\CurrentUser\My`), retrouvé par son empreinte, sans mot de passe ; `signtool.exe` du SDK Windows et Internet (horodatage DigiCert) sont nécessaires. Certificat valable jusqu'au 2029-11-28 : au renouvellement, changer `certificateThumbprint`. Si la signature échoue, ne pas publier l'installeur non signé à la place.
 - Site en ligne : sans objet.
 - Surveillance : aucune.
 - Contrôle automatique avant mise en ligne (CI) : à mettre en place avec `/pulse:cicd` (facultatif ; runner Windows).
@@ -141,7 +141,7 @@ Le squelette s'initialise selon la documentation officielle, versions fixées ; 
 
 **État : faite le 2026-12-06** (squelette lancé avec `npm run tauri dev`, fenêtre ouverte ; contrôles et tests ✅).
 
-1. ✅ Prérequis présents sur ce PC : Rust 1.99 MSVC, Visual Studio Build Tools (C++), Node.js 26, CMake 4.4 (pour `whisper-rs`, plus tard), WebView2 (Windows 11).
+1. ✅ Prérequis présents sur ce PC : Rust 1.100 MSVC, Visual Studio Build Tools (C++), Node.js 26, CMake 4.5 (pour `whisper-rs` ; si un CMake plus ancien passe avant lui dans le PATH, comme celui de Strawberry Perl, donner son chemin dans la variable `CMAKE`), WebView2 (Windows 11).
 2. ✅ Squelette : `create-tauri-app` (modèle `react-ts`, npm, identifiant `ch.wouzz.app`, Tauri 2) créé dans un dossier temporaire puis rapatrié ; renommé `wouzz` / `wouzz_lib`, produit « Wouzz », cible d'installeur `nsis` ; démo « greet » retirée.
 3. ✅ Tailwind 4.3.5 (`@tailwindcss/vite`) ; shadcn/ui 4.24.1 initialisé (`-t vite -b radix -p nova`), alias `@/shared/ui`, `@/shared/lib`, `@/shared/hooks` ; composant `button` ajouté. `shadcn` échoue à installer ses dépendances lui-même (erreur npm `EALLOWSCRIPTS`) : installer d'abord la dépendance avec `npm install --save-exact <paquet>@<version>`, puis relancer `npx shadcn@4.24.1 add <composant>`.
 4. ✅ Thème : `src/styles/theme.css` (nuances, rôles, variables shadcn/Tailwind) ; polices IBM Plex Sans et Mono embarquées par `@fontsource`.

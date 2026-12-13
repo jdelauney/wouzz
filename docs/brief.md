@@ -47,8 +47,8 @@ Les mots du métier et leur définition commune sont dans le glossaire : `aidd_d
 - ✔ Promesse : « un seul outil qui fait tout, prêt en un clic »
 - ✔ Nom de l'app : **Wouzz**
 - ✔ Toutes les fonctions de Mouzz Pro, sans version gratuite séparée
-- ✔ Pas de vente pour l'instant : pas de licence, pas de site web
-- ✔ Code dans un dépôt GitHub privé ; ouverture en open source plus tard
+- ✔ Pas de vente pour l'instant, pas de site web
+- ✔ Code ouvert dans un dépôt GitHub public, sous licence MIT (décidé le 2026-12-13 ; privé jusque-là)
 - ✔ Tout reste sur le PC, transcription des sous-titres comprise
 - ✔ Windows 11 seulement ; app et sous-titres en français ; pas d'échéance
 - ✔ Les 7 écrans : premier lancement, icône près de l'horloge, effets à l'écran, barre d'enregistrement, bulle caméra, fin d'enregistrement, réglages

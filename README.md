@@ -101,7 +101,7 @@ Wouzz enregistre vos tutoriels sous Windows 11 et guide l'œil du spectateur : c
 
 Prérequis, sous Windows 11 :
 
-- [Rust](https://rustup.rs) 1.99 (chaîne MSVC) et les Visual Studio Build Tools (C++) ;
+- [Rust](https://rustup.rs) 1.100 (chaîne MSVC) et les Visual Studio Build Tools (C++) ;
 - [Node.js](https://nodejs.org) 22.22.2 ou plus, 24.15 ou plus, ou 26 ;
 - CMake et LLVM, pour compiler la transcription (`whisper-rs`). La variable `LIBCLANG_PATH` pointe vers le dossier `bin` de LLVM.
 
@@ -115,7 +115,7 @@ npm run tauri dev
 La première compilation prend plusieurs minutes. Pour produire un installeur sans le certificat du projet :
 
 ```bash
-npm run tauri build -- --no-sign
+npm run installeur -- --no-sign
 ```
 
 L'installeur se trouve ensuite dans `src-tauri/target/release/bundle/nsis/`. La pile, l'organisation du code et la signature sont décrites dans [docs/technical.md](docs/technical.md).

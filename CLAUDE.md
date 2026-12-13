@@ -10,7 +10,7 @@ Ce projet suit la **méthode Pulse** (plugin `pulse`) : l'idée, le besoin et le
 
 ### Adresses
 
-- Dépôt distant : https://github.com/jdelauney/wouzz (privé)
+- Dépôt distant : https://github.com/jdelauney/wouzz (public, licence MIT)
 - Site en ligne : sans objet (app installée)
 
 ## Stack technique
@@ -18,11 +18,11 @@ Ce projet suit la **méthode Pulse** (plugin `pulse`) : l'idée, le besoin et le
 Ce bloc est mis à jour par `/pulse:tech`. Détails (« Pile retenue », secrets, hébergement) : [docs/technical.md](docs/technical.md).
 
 <!-- pulse_pile:debut -->
-- App de bureau Windows 11 : Rust 1.99 + Tauri 2.13 (cœur natif) ; fenêtres de contrôle en React 19 + Vite 8 + Tailwind 4 + shadcn/ui, TypeScript 6.
+- App de bureau Windows 11 : Rust 1.100 + Tauri 2.13 (cœur natif) ; fenêtres de contrôle en React 19 + Vite 8 + Tailwind 4 + shadcn/ui, TypeScript 6.
 - Calque d'effets en Win32 + Direct2D (`windows` 0.101), hors WebView ; capture `windows-capture` 2.0.1 ; son `wasapi` 0.28 ; transcription `whisper-rs` 0.16.
 - 100 % local : aucun serveur, aucun compte, aucun service en ligne ; données en fichiers (`%APPDATA%\Wouzz\`, `Vidéos\Wouzz\`).
 - Fenêtres de contrôle exclues de la capture (`set_content_protected`) ; le calque, lui, est capturé.
-- Installeur NSIS `.exe` (Tauri) ; dépôt GitHub privé.
+- Installeur NSIS `.exe` (Tauri) ; dépôt GitHub public, licence MIT.
 
 Installer : `npm install`
 Lancer en local : `npm run tauri dev`
@@ -30,7 +30,7 @@ Tester : `cargo test --manifest-path src-tauri/Cargo.toml` et `npm run test`
 Tester de bout en bout : aucune
 Contrôles : `cargo fmt --manifest-path src-tauri/Cargo.toml --check`, `cargo clippy --manifest-path src-tauri/Cargo.toml -- -D warnings`, `npm run check`
 Auditer : `npm audit` et `cargo audit`
-Construire : `npm run tauri build`
+Construire : `npm run installeur`
 Déployer : aucune
 
 Détails : `docs/technical.md`

@@ -10,7 +10,7 @@
 ## Périmètre de la première version
 
 - Inclus : US-001 à US-007 (anneau, clics, touches, enregistrement MP4 avec effets, micro, fin d'enregistrement, préréglage « Tutoriel ») – détail : `docs/prd.md`
-- Exclu : site web, licence et vente, Windows 10, app en anglais, sous-titres multilingues, transcription en ligne
+- Exclu : site web, vente, Windows 10, app en anglais, sous-titres multilingues, transcription en ligne
 
 ## Règles produit stables
 
@@ -28,7 +28,8 @@
 
 ## Décisions importantes
 
-- 2026-12-06 : pas de vente ni de licence pour l'instant ; dépôt GitHub privé, ouverture en open source plus tard.
+- 2026-12-06 : pas de vente pour l'instant.
+- 2026-12-13 : code ouvert, licence MIT, dépôt GitHub public à l'historique réécrit (adresse `noreply`) ; l'ancien dépôt, `wouzz-archive`, reste privé.
 - 2026-12-06 : Windows 11 seulement, app et sous-titres en français.
 - 2026-12-09 : téléchargement du modèle de transcription autorisé une fois (exception au 100 % local).
 - 2026-12-09 : effets coupés au lancement ; raccourcis de Wouzz masqués dans l'affichage des touches ; Réglages hauts de 600 px, avec défilement.

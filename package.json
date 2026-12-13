@@ -8,6 +8,7 @@
     "build": "tsc && vite build",
     "preview": "vite preview",
     "tauri": "tauri",
+    "installeur": "node scripts/construire.js",
     "check": "biome check . && tsc --noEmit",
     "format": "biome check --write .",
     "test": "vitest run"
