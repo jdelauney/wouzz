@@ -4,8 +4,8 @@
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-/// Part du plus petit côté que prend le diamètre d'un angle du carré, du rectangle et du portrait, en pour cent (rayon de 22 %).
-const CORNER_PERCENT: u32 = 44;
+/// Arrondi des coins avant les Réglages, en pour cent du plus petit côté (diamètre d'angle ; rayon de 22 %).
+pub const DEFAULT_CORNER_PERCENT: u16 = 44;
 
 /// Les proportions (largeur : hauteur) du portrait : une liste fermée.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -102,13 +102,16 @@ impl BubbleShape {
     }
 
     /// Diamètre de l'ellipse qui arrondit chaque angle, pour une bulle de `width` sur `height` pixels : le
-    /// côté entier pour un disque, 44 % du plus petit côté pour les autres formes.
-    pub fn corner_diameter(self, width: i32, height: i32) -> i32 {
+    /// côté entier pour un disque, `corner_percent` % du plus petit côté pour les autres formes (0 : coins
+    /// droits ; 100 : les côtés courts en demi-cercle). La page calcule le même rayon : plus petit côté ×
+    /// arrondi / 200 (`bubbleFrame`).
+    pub fn corner_diameter(self, width: i32, height: i32, corner_percent: u16) -> i32 {
         match self {
             Self::Round => height,
             Self::RoundedSquare | Self::Rectangle | Self::Portrait(_) => {
                 let shorter = u32::try_from(width.min(height)).unwrap_or(0);
-                i32::try_from(shorter * CORNER_PERCENT / 100).unwrap_or(0)
+                let percent = u32::from(corner_percent.min(100));
+                i32::try_from(shorter * percent / 100).unwrap_or(0)
             }
         }
     }
@@ -144,16 +147,44 @@ mod tests {
 
     #[test]
     fn a_disc_rounds_with_the_whole_side_and_a_rounded_square_with_a_part_of_it() {
-        assert_eq!(BubbleShape::Round.corner_diameter(200, 200), 200);
-        assert_eq!(BubbleShape::RoundedSquare.corner_diameter(200, 200), 88);
-        assert_eq!(BubbleShape::Rectangle.corner_diameter(356, 200), 88);
-        assert_eq!(BubbleShape::RoundedSquare.corner_diameter(-5, -5), 0);
+        let default = DEFAULT_CORNER_PERCENT;
+        assert_eq!(BubbleShape::Round.corner_diameter(200, 200, default), 200);
+        assert_eq!(BubbleShape::Round.corner_diameter(200, 200, 0), 200);
+        assert_eq!(
+            BubbleShape::RoundedSquare.corner_diameter(200, 200, default),
+            88
+        );
+        assert_eq!(
+            BubbleShape::Rectangle.corner_diameter(356, 200, default),
+            88
+        );
+        assert_eq!(
+            BubbleShape::RoundedSquare.corner_diameter(-5, -5, default),
+            0
+        );
+    }
+
+    #[test]
+    fn the_corner_percent_goes_from_straight_corners_to_half_circle_short_sides() {
+        let portrait = BubbleShape::Portrait(PortraitRatio::NineSixteenths);
+        for (shape, width, height, shorter) in [
+            (BubbleShape::RoundedSquare, 200, 200, 200),
+            (BubbleShape::Rectangle, 356, 200, 200),
+            (portrait, 112, 200, 112),
+        ] {
+            assert_eq!(shape.corner_diameter(width, height, 0), 0);
+            assert_eq!(shape.corner_diameter(width, height, 100), shorter);
+            assert_eq!(shape.corner_diameter(width, height, 250), shorter);
+        }
     }
 
     #[test]
     fn a_portrait_rounds_with_a_part_of_its_width_not_its_height() {
         let portrait = BubbleShape::Portrait(PortraitRatio::ThreeFourths);
-        assert_eq!(portrait.corner_diameter(150, 200), 66);
+        assert_eq!(
+            portrait.corner_diameter(150, 200, DEFAULT_CORNER_PERCENT),
+            66
+        );
     }
 
     #[test]

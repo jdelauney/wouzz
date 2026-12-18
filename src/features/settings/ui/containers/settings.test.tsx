@@ -84,6 +84,7 @@ const TUTORIAL_APPEARANCE: api.Appearance = {
     shadow: false,
     border_width: 3,
     border_color: "graphite",
+    corner_percent: 44,
   },
 };
 
@@ -474,6 +475,26 @@ describe("Settings", () => {
         "violet",
       );
       expect(api.commitAppearance).toHaveBeenCalledTimes(1);
+    });
+
+    it("l'arrondi : curseur grisé en rond, actif sinon, valeur à droite, appliqué puis gardé", async () => {
+      await openCamera();
+
+      const slider = screen.getByRole("slider", { name: "Arrondi" });
+      expect(screen.getByText("44 %")).toBeDefined();
+      expect(slider.hasAttribute("data-disabled")).toBe(true);
+
+      fireEvent.click(screen.getByRole("radio", { name: "Rectangle" }));
+      expect(
+        screen
+          .getByRole("slider", { name: "Arrondi" })
+          .hasAttribute("data-disabled"),
+      ).toBe(false);
+      fireEvent.keyDown(screen.getByRole("slider", { name: "Arrondi" }), {
+        key: "End",
+      });
+
+      expect(api.applySetting).toHaveBeenCalledWith("camera_corner", 100);
     });
 
     it("le contour à 0 s'écrit « Aucun »", async () => {

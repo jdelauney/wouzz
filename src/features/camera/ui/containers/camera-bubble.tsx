@@ -31,6 +31,7 @@ const DEFAULT_LOOK: BubbleLook = {
   shadowMargin: 0,
   borderWidth: 3,
   borderColor: "#111114",
+  cornerPercent: 44,
   cameraName: null,
   isFullscreen: false,
 };

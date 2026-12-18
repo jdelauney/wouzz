@@ -11,7 +11,7 @@ use crate::features::overlay::domain::annotation_shape::AnnotationShape;
 
 use super::appearance::{Appearance, RING_OPACITY_RANGE, RING_SIZE_RANGE, RING_THICKNESS_RANGE};
 use super::border_color::BorderColor;
-use super::camera_appearance::BORDER_WIDTH_RANGE;
+use super::camera_appearance::{BORDER_WIDTH_RANGE, CORNER_PERCENT_RANGE};
 use super::effects_appearance::{
     CLICK_DURATION_RANGE, CLICK_SIZE_RANGE, KEYS_DURATION_RANGE, KEYS_TEXT_SIZE_RANGE, KeysPosition,
 };
@@ -48,6 +48,7 @@ pub enum Setting {
     CameraShadow,
     CameraBorderWidth,
     CameraBorderColor,
+    CameraCorner,
 }
 
 /// La valeur reçue de la page : un nombre (curseur) ou le nom d'une pastille.
@@ -101,6 +102,9 @@ impl Setting {
                 appearance.camera.border_width = number_in(value, &BORDER_WIDTH_RANGE)?;
             }
             Self::CameraBorderColor => appearance.camera.border_color = border_color_from(value)?,
+            Self::CameraCorner => {
+                appearance.camera.corner_percent = number_in(value, &CORNER_PERCENT_RANGE)?;
+            }
             _ => self.apply_effect(appearance, value)?,
         }
         Ok(())
@@ -140,7 +144,8 @@ impl Setting {
             | Self::CameraPortraitRatio
             | Self::CameraShadow
             | Self::CameraBorderWidth
-            | Self::CameraBorderColor => {}
+            | Self::CameraBorderColor
+            | Self::CameraCorner => {}
         }
         Ok(())
     }
@@ -378,6 +383,32 @@ mod tests {
         );
         appearance.reset(Section::Camera);
         assert_eq!(appearance, Appearance::tutorial());
+        assert_eq!(appearance.camera.border_width, 3);
+    }
+
+    #[test]
+    fn bubble_corner_is_bounded_and_the_camera_reset_brings_back_the_whole_frame() {
+        let mut appearance = Appearance::tutorial();
+        Setting::CameraCorner
+            .apply(&mut appearance, &number(-5))
+            .unwrap();
+        assert_eq!(appearance.camera.corner_percent, 0);
+        Setting::CameraCorner
+            .apply(&mut appearance, &number(150))
+            .unwrap();
+        assert_eq!(appearance.camera.corner_percent, 100);
+        let refused =
+            Setting::CameraCorner.apply(&mut appearance, &SettingValue::Choice("a".into()));
+        assert_eq!(refused, Err(SettingRefused));
+        Setting::CameraShape
+            .apply(&mut appearance, &SettingValue::Choice("rectangle".into()))
+            .unwrap();
+        Setting::CameraBorderWidth
+            .apply(&mut appearance, &number(9))
+            .unwrap();
+        appearance.reset(Section::Camera);
+        assert_eq!(appearance, Appearance::tutorial());
+        assert_eq!(appearance.camera.corner_percent, 44);
         assert_eq!(appearance.camera.border_width, 3);
     }
 

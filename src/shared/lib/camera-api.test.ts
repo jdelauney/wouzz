@@ -137,6 +137,7 @@ describe("bubbleFrame", () => {
     shadowMargin,
     borderWidth: 3,
     borderColor: "#111114",
+    cornerPercent: 44,
     cameraName: null,
     isFullscreen: false,
   });
@@ -148,6 +149,17 @@ describe("bubbleFrame", () => {
     expect(bubbleFrame(look("portrait", 0), 1).borderRadius).toContain(
       "min(100vw, 100vh)",
     );
+  });
+
+  it("l'arrondi règle le rayon : plus petit côté × arrondi / 200, comme la découpe du cœur", () => {
+    const radiusAt = (cornerPercent: number) =>
+      bubbleFrame({ ...look("rectangle", 0), cornerPercent }, 1).borderRadius;
+    expect(radiusAt(0)).toContain("* 0)");
+    expect(radiusAt(100)).toContain("* 0.5)");
+    // Le disque ignore l'arrondi.
+    expect(
+      bubbleFrame({ ...look("round", 0), cornerPercent: 0 }, 1).borderRadius,
+    ).toBe("9999px");
   });
 
   it("sans ombre : pas de marge et pas d'ombre", () => {
@@ -184,7 +196,7 @@ describe("bubbleFrame", () => {
     const square = look("rounded_square", 0);
     const frame = bubbleFrame({ ...square, borderWidth: 12 }, 1);
     expect(bubbleVideoRadius({ ...square, borderWidth: 12 }, frame)).toBe(
-      `calc(${frame.borderRadius} - 12px)`,
+      `max(0px, calc(${frame.borderRadius} - 12px))`,
     );
     expect(bubbleVideoRadius({ ...square, borderWidth: 0 }, frame)).toBe(
       frame.borderRadius,

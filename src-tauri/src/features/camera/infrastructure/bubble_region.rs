@@ -2,17 +2,19 @@
 // angles arrondis) : région Win32 posée par `SetWindowRgn`. Avec l'ombre, la fenêtre a une marge autour de la bulle
 // et la région la suit : la forme de la bulle élargie de cette marge.
 
-use tauri::WebviewWindow;
+use tauri::{Manager, WebviewWindow};
 use windows::Win32::Foundation::HWND;
 use windows::Win32::Graphics::Gdi::{
     CreateEllipticRgn, CreateRoundRectRgn, DeleteObject, HGDIOBJ, HRGN, SetWindowRgn,
 };
 
 use crate::features::camera::domain::bubble_shape::BubbleShape;
+use crate::features::camera::infrastructure::bubble_look::current_look;
 
 /// Découpe la fenêtre de `size` = (largeur, hauteur), marge d'ombre `margin` comprise, selon la forme
-/// (`SetWindowRgn`), comme le
-/// projecteur : tout ce qui est hors de la forme laisse passer la souris et ne s'affiche pas.
+/// (`SetWindowRgn`), comme le projecteur : tout ce qui est hors de la forme laisse passer la souris et ne
+/// s'affiche pas. L'arrondi des coins est lu dans les Réglages à chaque découpe : toutes les poses de la
+/// fenêtre (placement, zoom, échelle d'écran) suivent ainsi le réglage sans le porter une par une.
 pub(super) fn make_shape(
     window: &WebviewWindow,
     size: (i32, i32),
@@ -23,9 +25,10 @@ pub(super) fn make_shape(
         .hwnd()
         .map_err(|error| format!("poignée de la bulle caméra : {error}"))?;
     let hwnd = HWND(handle.0);
+    let corner_percent = current_look(window.app_handle()).corner_percent;
     // SAFETY : région créée ici ; en cas de succès Windows en devient propriétaire, sinon on la libère.
     unsafe {
-        let region = create_region(size, margin, shape);
+        let region = create_region(size, margin, (shape, corner_percent));
         if SetWindowRgn(hwnd, Some(region), true) == 0 {
             let _ = DeleteObject(HGDIOBJ(region.0));
             return Err("découpe de la bulle caméra refusée par Windows".to_string());
@@ -48,9 +51,14 @@ pub(super) fn clear_shape(window: &WebviewWindow) -> Result<(), String> {
 }
 
 /// SAFETY : appel Win32 sans pointeur ; la région rendue est à confier à `SetWindowRgn` ou à libérer.
-unsafe fn create_region((width, height): (i32, i32), margin: i32, shape: BubbleShape) -> HRGN {
-    // Les angles de la bulle (sa hauteur sans les marges), élargis de la marge de chaque côté.
-    let corner = shape.corner_diameter(width - 2 * margin, height - 2 * margin) + 2 * margin;
+unsafe fn create_region(
+    (width, height): (i32, i32),
+    margin: i32,
+    (shape, corner_percent): (BubbleShape, u16),
+) -> HRGN {
+    // Les angles de la bulle (sans les marges), élargis de la marge de chaque côté.
+    let corner =
+        shape.corner_diameter(width - 2 * margin, height - 2 * margin, corner_percent) + 2 * margin;
     // SAFETY : voir la règle de la fonction.
     unsafe {
         match shape {

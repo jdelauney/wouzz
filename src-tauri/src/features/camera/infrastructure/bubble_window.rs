@@ -240,6 +240,26 @@ impl BubbleWindow {
         self.emit_look()
     }
 
+    /// L'arrondi des coins a changé : la découpe de la fenêtre est refaite à la même taille et à la même
+    /// place, puis la page est prévenue. La découpe passe par le même chemin que la forme (`shape_and_place`,
+    /// qui tient le verrou du zoom) plutôt que par un `SetWindowRgn` isolé : un appel Win32 sur la fenêtre
+    /// pendant que le zoom la pose peut tout figer, et le curseur envoie une valeur à chaque cran. La
+    /// fenêtre n'est ni redimensionnée ni ramenée dans l'écran (la place lue est celle qui est posée).
+    /// En plein écran il n'y a pas de découpe : seule la page est prévenue. Sans bulle ouverte, ne fait rien.
+    pub fn refresh_corners(&self) -> Result<(), String> {
+        let Some(window) = self.app.get_webview_window(CAMERA_BUBBLE_LABEL) else {
+            return Ok(());
+        };
+        if !self.frame.is_fullscreen() {
+            let look = current_look(&self.app);
+            if let Some(place) = self.frame.read_place(&window) {
+                self.frame
+                    .shape_and_place(&window, place, look.shape, look.shadow_margin)?;
+            }
+        }
+        self.emit_look()
+    }
+
     /// Envoie à la page ce qu'elle doit montrer : les Réglages, et si la webcam est en plein écran.
     fn emit_look(&self) -> Result<(), String> {
         self.app

@@ -1,4 +1,4 @@
-// Ce que la page de la bulle caméra doit montrer, décidé par les Réglages : la forme, l'ombre, le contour et la caméra.
+// Ce que la page de la bulle caméra doit montrer, décidé par les Réglages : la forme, l'arrondi, l'ombre, le contour et la caméra.
 
 use serde::Serialize;
 use tauri::{AppHandle, Manager};
@@ -20,6 +20,8 @@ pub struct BubbleLook {
     pub shadow_margin: i32,
     pub border_width: u16,
     pub border_color: String,
+    /// Arrondi des coins du carré, du rectangle et du portrait, de 0 à 100 % (le rond l'ignore).
+    pub corner_percent: u16,
     pub camera_name: Option<String>,
     /// La webcam couvre tout l'écran : la page dessine un rectangle plein, sans bordure ni ombre.
     pub is_fullscreen: bool,
@@ -39,6 +41,7 @@ pub fn current_look(app: &AppHandle) -> BubbleLook {
         shadow_margin: shadow_margin(camera.shadow),
         border_width: camera.border_width,
         border_color: camera.border_color.hex(),
+        corner_percent: camera.corner_percent,
         camera_name: settings.and_then(|settings| settings.camera_device()),
         is_fullscreen: false,
     }

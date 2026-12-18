@@ -1,7 +1,8 @@
 // La rubrique « Bulle caméra » : la caméra utilisée parmi celles qui sont branchées (« Caméra par défaut de
 // Windows » en tête), la forme de la bulle (rond, carré, rectangle ou portrait, avec sa proportion), son ombre,
-// son contour (épaisseur de 0 à 12 px, couleur), et « Rétablir » qui ramène la bulle ronde, sans ombre, au
-// liseré graphite de 3 px, et la caméra par défaut. La caméra est désignée par son nom : le cœur la garde, la bulle la retrouve
+// son contour (épaisseur de 0 à 12 px, couleur), l'arrondi des coins (de 0 à 100 %, grisé pour le rond), et
+// « Rétablir » qui ramène la bulle ronde, sans ombre, au liseré graphite de 3 px, arrondi à 44 %, et la
+// caméra par défaut. La caméra est désignée par son nom : le cœur la garde, la bulle la retrouve
 // parmi celles que sa page voit. Une caméra choisie puis débranchée garde son nom, marqué « absente », et
 // la bulle prendra la caméra par défaut.
 // Présentation seule : les valeurs et les callbacks viennent du container.
@@ -51,6 +52,8 @@ const PORTRAIT_RATIOS: readonly Choice[] = [
 
 // Bornes du contour : celles du cœur (`BORDER_WIDTH_RANGE`), qui les revérifie.
 const BORDER_RANGE = { min: 0, max: 12 };
+// Bornes de l'arrondi : celles du cœur (`CORNER_PERCENT_RANGE`).
+const CORNER_RANGE = { min: 0, max: 100 };
 
 type CameraSectionProps = {
   /** Les caméras branchées ; vide tant qu'elles ne sont pas lues ou si aucune n'est branchée. */
@@ -67,6 +70,8 @@ type CameraSectionProps = {
   borderColor: string;
   /** Les pastilles du contour, Graphite comprise, telles que le cœur les envoie. */
   borderPalette: readonly PaletteEntry[];
+  /** Arrondi des coins en % : 0 coins droits, 100 côtés courts en demi-cercle. */
+  cornerPercent: number;
   onChooseCamera: (name: string | null) => void;
   onChange: (setting: SettingId, value: SettingValue) => void;
   onCommit: () => void;
@@ -212,6 +217,31 @@ function LookFields({
   );
 }
 
+type CornerFieldProps = Pick<
+  CameraSectionProps,
+  "shape" | "cornerPercent" | "onChange" | "onCommit"
+>;
+
+/** L'arrondi des coins ; grisé quand la bulle est ronde (le disque n'a pas de coins). */
+function CornerField({
+  shape,
+  cornerPercent,
+  onChange,
+  onCommit,
+}: CornerFieldProps) {
+  return (
+    <ValueSlider
+      label="Arrondi"
+      value={cornerPercent}
+      {...CORNER_RANGE}
+      unit="%"
+      isDisabled={shape === "round"}
+      onChange={(value) => onChange("camera_corner", value)}
+      onCommit={onCommit}
+    />
+  );
+}
+
 type BorderFieldsProps = Pick<
   CameraSectionProps,
   "borderWidth" | "borderColor" | "borderPalette" | "onChange" | "onCommit"
@@ -275,6 +305,7 @@ export function CameraSection({
   borderWidth,
   borderColor,
   borderPalette,
+  cornerPercent,
   onChooseCamera,
   onChange,
   onCommit,
@@ -292,6 +323,12 @@ export function CameraSection({
         shape={shape}
         portraitRatio={portraitRatio}
         shadow={shadow}
+        onChange={onChange}
+        onCommit={onCommit}
+      />
+      <CornerField
+        shape={shape}
+        cornerPercent={cornerPercent}
         onChange={onChange}
         onCommit={onCommit}
       />

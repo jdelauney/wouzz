@@ -109,6 +109,10 @@ const SETTING_WRITERS: Record<SettingId, SettingWriter> = {
     ...a,
     camera: { ...a.camera, border_color: String(v) },
   }),
+  camera_corner: (a, v) => ({
+    ...a,
+    camera: { ...a.camera, corner_percent: Number(v) },
+  }),
   camera_portrait_ratio: (a, v) => ({
     ...a,
     camera: { ...a.camera, portrait_ratio: String(v) as PortraitRatio },

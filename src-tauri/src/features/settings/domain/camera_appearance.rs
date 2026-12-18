@@ -9,7 +9,9 @@ use std::ops::RangeInclusive;
 use serde::{Deserialize, Deserializer, Serialize};
 
 use super::border_color::BorderColor;
-use crate::features::camera::domain::bubble_shape::{BubbleShape, PortraitRatio};
+use crate::features::camera::domain::bubble_shape::{
+    BubbleShape, DEFAULT_CORNER_PERCENT, PortraitRatio,
+};
 
 /// Longueur la plus longue d'un nom de caméra, en caractères.
 pub const CAMERA_NAME_MAX_CHARS: usize = 256;
@@ -17,6 +19,8 @@ pub const CAMERA_NAME_MAX_CHARS: usize = 256;
 pub const VIDEO_FOLDER_MAX_CHARS: usize = 260;
 /// Épaisseur du contour de la bulle, en pixels : de 0 (« Aucun ») à 12.
 pub const BORDER_WIDTH_RANGE: RangeInclusive<u16> = 0..=12;
+/// Arrondi des coins de la bulle, en pour cent : de 0 (coins droits) à 100 (côtés courts en demi-cercle).
+pub const CORNER_PERCENT_RANGE: RangeInclusive<u16> = 0..=100;
 /// Épaisseur du contour avant les Réglages : le liseré d'origine.
 const DEFAULT_BORDER_WIDTH: u16 = 3;
 
@@ -42,6 +46,10 @@ pub struct CameraAppearance {
     /// La couleur du contour. Un nom inconnu du fichier donne Graphite.
     #[serde(deserialize_with = "border_color_or_graphite")]
     pub border_color: BorderColor,
+    /// L'arrondi des coins du carré, du rectangle et du portrait, en pour cent. Un fichier hors bornes
+    /// est ramené à la borne ; une valeur qui n'est pas un nombre donne 44 %.
+    #[serde(deserialize_with = "corner_percent_or_default")]
+    pub corner_percent: u16,
 }
 
 impl Default for CameraAppearance {
@@ -71,6 +79,20 @@ fn border_width_or_default<'de, D: Deserializer<'de>>(deserializer: D) -> Result
         i64::from(*BORDER_WIDTH_RANGE.end()),
     );
     Ok(u16::try_from(bounded).unwrap_or(DEFAULT_BORDER_WIDTH))
+}
+
+/// Lit l'arrondi sans confiance : un nombre hors bornes est ramené à la borne, tout autre genre de
+/// valeur donne 44 %, jamais une erreur qui ferait perdre le fichier.
+fn corner_percent_or_default<'de, D: Deserializer<'de>>(deserializer: D) -> Result<u16, D::Error> {
+    let value = serde_json::Value::deserialize(deserializer)?;
+    let Some(number) = value.as_i64() else {
+        return Ok(DEFAULT_CORNER_PERCENT);
+    };
+    let bounded = number.clamp(
+        i64::from(*CORNER_PERCENT_RANGE.start()),
+        i64::from(*CORNER_PERCENT_RANGE.end()),
+    );
+    Ok(u16::try_from(bounded).unwrap_or(DEFAULT_CORNER_PERCENT))
 }
 
 /// Lit la couleur du contour sans confiance : un nom inconnu ou d'un autre genre donne Graphite.
@@ -106,6 +128,7 @@ impl CameraAppearance {
             shadow: false,
             border_width: DEFAULT_BORDER_WIDTH,
             border_color: BorderColor::Graphite,
+            corner_percent: DEFAULT_CORNER_PERCENT,
         }
     }
 
@@ -188,6 +211,21 @@ mod tests {
             (odd.border_width, odd.border_color),
             (3, BorderColor::Graphite)
         );
+    }
+
+    #[test]
+    fn the_corner_percent_from_the_file_is_bounded_and_defaults_to_forty_four() {
+        let old: CameraAppearance = serde_json::from_str(r#"{"shape":"rectangle"}"#).unwrap();
+        assert_eq!(old.corner_percent, 44);
+        let read = |text: &str| -> u16 {
+            serde_json::from_str::<CameraAppearance>(text)
+                .unwrap()
+                .corner_percent
+        };
+        assert_eq!(read(r#"{"corner_percent":-5}"#), 0);
+        assert_eq!(read(r#"{"corner_percent":150}"#), 100);
+        assert_eq!(read(r#"{"corner_percent":70}"#), 70);
+        assert_eq!(read(r#"{"corner_percent":"rond"}"#), 44);
     }
 
     #[test]

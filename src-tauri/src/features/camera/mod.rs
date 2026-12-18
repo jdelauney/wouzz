@@ -195,6 +195,11 @@ impl CameraBubble {
         self.window.refresh_look()
     }
 
+    /// L'arrondi des coins a changé dans les Réglages : la découpe de la fenêtre est refaite à sa place, et la page prévenue.
+    pub fn refresh_corners(&self) -> Result<(), String> {
+        self.window.refresh_corners()
+    }
+
     /// Ce que la page de la bulle montre maintenant : la forme, l'ombre, la caméra et le plein écran réel.
     pub fn look(&self) -> BubbleLook {
         self.window.look()

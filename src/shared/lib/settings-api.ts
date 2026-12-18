@@ -101,6 +101,8 @@ export type CameraAppearance = {
   border_width: number;
   /** `graphite` ou l'`id` d'une pastille de la palette. */
   border_color: string;
+  /** Arrondi des coins du carré, du rectangle et du portrait, de 0 à 100 %. */
+  corner_percent: number;
 };
 
 /** Tous les réglages d'apparence ; une rubrique de plus s'ajoute ici avec sa sous-structure. */
@@ -145,7 +147,8 @@ export type SettingId =
   | "camera_portrait_ratio"
   | "camera_shadow"
   | "camera_border_width"
-  | "camera_border_color";
+  | "camera_border_color"
+  | "camera_corner";
 
 /** Les rubriques que « Rétablir » sait ramener (`Section` côté Rust). */
 export type SectionId =

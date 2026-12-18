@@ -14,6 +14,8 @@ type ValueSliderProps = {
   step?: number;
   /** Écriture de la valeur (« 2,5 s ») ; sinon « valeur unité ». */
   format?: (value: number) => string;
+  /** Grisé : la valeur se lit mais ne se change pas. */
+  isDisabled?: boolean;
   onChange: (value: number) => void;
   onCommit: () => void;
 };
@@ -26,6 +28,7 @@ export function ValueSlider({
   unit,
   step = 1,
   format,
+  isDisabled = false,
   onChange,
   onCommit,
 }: ValueSliderProps) {
@@ -42,6 +45,7 @@ export function ValueSlider({
         max={max}
         step={step}
         value={[value]}
+        disabled={isDisabled}
         onValueChange={([next]) => onChange(next)}
         onValueCommit={onCommit}
       />

@@ -84,6 +84,7 @@ export function CameraPane({
         shadow={camera.shadow}
         borderWidth={camera.border_width}
         borderColor={camera.border_color}
+        cornerPercent={camera.corner_percent}
         borderPalette={borderPalette}
         onChooseCamera={choices.choose}
         onChange={onChange}

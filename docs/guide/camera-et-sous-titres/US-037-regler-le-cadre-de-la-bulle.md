@@ -53,27 +53,27 @@ Statut : ✅ terminée · US-037
 
 ### T93 – Régler l'arrondi des coins
 
-Statut : ⬜ à faire · US-037
+Statut : ✅ terminée · US-037
 
 > le créateur règle l'arrondi de 0 % (coins droits) à 100 % (côtés courts en demi-cercle) pour le carré, le rectangle et le portrait ; grisé en rond ; « Rétablir » ramène le cadre « Tutoriel ».
 
 - ⚠️ Action de votre part : Tests : « Arrondi réglé sur une bulle ronde », « Les bornes de l'arrondi sur un rectangle », « Rétablir revient au cadre du préréglage Tutoriel », « Wouzz relancé avec un médaillon portrait » (@manuel) ; tests Rust du diamètre des angles selon l'arrondi (0, 44, 100 %) et de l'arrondi borné
-- [ ] 🔵 Réaliser
+- [x] 🔵 Réaliser
   ```
   /pulse:implement US-037 T93
   ```
-- [ ] 🔵 Relire, puis tester vous-même
+- [x] 🔵 Relire, puis tester vous-même
   ```
   /pulse:review T93
   ```
-- [ ] 🔵 Enregistrer la version
+- [x] 🔵 Enregistrer la version
   ```
   /pulse:commit
   ```
 - ⚪ Ou les trois d'un coup, avec des points d'arrêt : `/pulse:spirc US-037 T93`
 
 🧪 Ce que vous vérifierez : US-037 critère 3 – arrondi sur une bulle ronde : grisé, la bulle reste ronde ; 0 % puis 100 % sur un rectangle · critère 4 – « Rétablir » : bulle ronde, liseré graphite 3 px ; un préréglage enregistré garde le cadre
-📄 Fichiers concernés : à modifier : `src-tauri/src/features/camera/domain/bubble_shape.rs`, `src-tauri/src/features/settings/domain/camera_appearance.rs`, `src-tauri/src/features/settings/domain/setting.rs`, `src-tauri/src/features/camera/infrastructure/bubble_look.rs`, `src-tauri/src/features/camera/infrastructure/bubble_region.rs`, `src/shared/lib/camera-api.ts`, `src/features/settings/ui/sections/camera-section.tsx`
+📄 Fichiers concernés : à modifier : `src-tauri/src/features/camera/domain/bubble_shape.rs`, `src-tauri/src/features/settings/domain/camera_appearance.rs`, `src-tauri/src/features/settings/domain/setting.rs`, `src-tauri/src/features/camera/infrastructure/bubble_look.rs`, `src-tauri/src/features/camera/infrastructure/bubble_region.rs`, `src/shared/lib/camera-api.ts`, `src/features/settings/ui/sections/camera-section.tsx` ; écarts : `src-tauri/src/features/camera/infrastructure/bubble_window.rs` et `src-tauri/src/features/camera/mod.rs` (refaire la découpe sans déplacer la fenêtre), `src-tauri/src/features/settings/infrastructure/appearance_commands.rs`, `src/shared/lib/settings-api.ts`, `src/features/settings/ui/containers/camera-pane.tsx`, `src/features/settings/ui/containers/use-appearance.ts`, `src/features/camera/ui/containers/camera-bubble.tsx` (transmission), `src/features/settings/ui/composites/value-slider.tsx` (curseur grisable)
 
 ## Fin de US-037
 

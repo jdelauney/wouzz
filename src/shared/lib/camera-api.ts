@@ -93,6 +93,8 @@ export type BubbleLook = {
   borderWidth: number;
   /** Couleur du contour, `#rrggbb`, choisie par le cœur. */
   borderColor: string;
+  /** Arrondi des coins du carré, du rectangle et du portrait, de 0 à 100 % (le rond l'ignore). */
+  cornerPercent: number;
   cameraName: string | null;
   /** La webcam couvre tout l'écran (US-032) : un rectangle plein, sans bordure ni ombre, qu'on ne glisse pas. */
   isFullscreen: boolean;
@@ -163,8 +165,9 @@ export function findCameraByName(
 /**
  * Le cadre de la bulle dans la page. La fenêtre déborde de la bulle de la marge d'ombre (`shadowMargin`,
  * en pixels physiques, donc divisée par l'échelle de l'écran) ; la bulle est le cadre intérieur. Ses
- * coins sont ronds pour un disque ; pour les autres formes, un rayon de 22 % du plus petit côté de la
- * bulle (comme la découpe du cœur : sa hauteur, sauf pour le portrait, plus haut que large), le même sur les quatre coins. L'ombre est proportionnelle à la marge :
+ * coins sont ronds pour un disque ; pour les autres formes, un rayon de plus petit côté × arrondi / 200
+ * (comme la découpe du cœur, dont le diamètre d'angle est plus petit côté × arrondi / 100 : 0 % donne des
+ * coins droits, 100 % des côtés courts en demi-cercle), le même sur les quatre coins. L'ombre est proportionnelle à la marge :
  * elle y tient toujours, à toute échelle. Le contour est une bordure du cadre : prise à l'intérieur,
  * elle ne change ni la taille ni la place de la bulle (l'image rétrécit dedans).
  */
@@ -185,7 +188,7 @@ export function bubbleFrame(
     borderRadius:
       look.shape === "round"
         ? "9999px"
-        : "calc((min(100vw, 100vh) - 2 * var(--marge-ombre)) * 0.22)",
+        : `calc((min(100vw, 100vh) - 2 * var(--marge-ombre)) * ${look.cornerPercent / 200})`,
     boxShadow:
       look.shadowMargin > 0
         ? "0 calc(var(--marge-ombre) * 0.15) calc(var(--marge-ombre) * 0.5) rgb(0 0 0 / 0.5)"
@@ -196,7 +199,8 @@ export function bubbleFrame(
 /**
  * Le rayon de la vidéo : celui du cadre moins l'épaisseur du contour (le rayon du bord intérieur). Sans
  * lui, l'image dépasserait dans les coins : WebView2 ne découpe pas la vidéo par le `overflow-hidden`
- * du cadre. Le disque, le plein écran et l'absence de contour gardent le rayon du cadre.
+ * du cadre. Le rayon ne descend jamais sous 0 (un contour épais sur des coins peu arrondis). Le disque,
+ * le plein écran et l'absence de contour gardent le rayon du cadre.
  */
 export function bubbleVideoRadius(
   look: BubbleLook,
@@ -205,5 +209,5 @@ export function bubbleVideoRadius(
   if (look.isFullscreen || look.shape === "round" || look.borderWidth === 0) {
     return frame.borderRadius;
   }
-  return `calc(${frame.borderRadius} - ${look.borderWidth}px)`;
+  return `max(0px, calc(${frame.borderRadius} - ${look.borderWidth}px))`;
 }
