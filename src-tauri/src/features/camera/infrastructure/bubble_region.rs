@@ -1,5 +1,5 @@
-// La découpe de la fenêtre de la bulle caméra selon sa forme (disque, carré ou rectangle aux angles
-// arrondis) : région Win32 posée par `SetWindowRgn`. Avec l'ombre, la fenêtre a une marge autour de la bulle
+// La découpe de la fenêtre de la bulle caméra selon sa forme (disque, carré, rectangle ou portrait aux
+// angles arrondis) : région Win32 posée par `SetWindowRgn`. Avec l'ombre, la fenêtre a une marge autour de la bulle
 // et la région la suit : la forme de la bulle élargie de cette marge.
 
 use tauri::WebviewWindow;
@@ -50,12 +50,12 @@ pub(super) fn clear_shape(window: &WebviewWindow) -> Result<(), String> {
 /// SAFETY : appel Win32 sans pointeur ; la région rendue est à confier à `SetWindowRgn` ou à libérer.
 unsafe fn create_region((width, height): (i32, i32), margin: i32, shape: BubbleShape) -> HRGN {
     // Les angles de la bulle (sa hauteur sans les marges), élargis de la marge de chaque côté.
-    let corner = shape.corner_diameter(height - 2 * margin) + 2 * margin;
+    let corner = shape.corner_diameter(width - 2 * margin, height - 2 * margin) + 2 * margin;
     // SAFETY : voir la règle de la fonction.
     unsafe {
         match shape {
             BubbleShape::Round => CreateEllipticRgn(0, 0, width, height),
-            BubbleShape::RoundedSquare | BubbleShape::Rectangle => {
+            BubbleShape::RoundedSquare | BubbleShape::Rectangle | BubbleShape::Portrait(_) => {
                 CreateRoundRectRgn(0, 0, width, height, corner, corner)
             }
         }

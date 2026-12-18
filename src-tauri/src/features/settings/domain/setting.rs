@@ -6,7 +6,7 @@ use std::ops::RangeInclusive;
 use serde::de::IntoDeserializer;
 use serde::{Deserialize, Serialize};
 
-use crate::features::camera::domain::bubble_shape::BubbleShape;
+use crate::features::camera::domain::bubble_shape::{BubbleShape, PortraitRatio};
 use crate::features::overlay::domain::annotation_shape::AnnotationShape;
 
 use super::appearance::{Appearance, RING_OPACITY_RANGE, RING_SIZE_RANGE, RING_THICKNESS_RANGE};
@@ -42,6 +42,7 @@ pub enum Setting {
     AnnotationsShape,
     AnnotationsClearAfter,
     CameraShape,
+    CameraPortraitRatio,
     CameraShadow,
 }
 
@@ -90,6 +91,7 @@ impl Setting {
                 appearance.annotations.clear_after_secs = clear_after_from(value)?;
             }
             Self::CameraShape => appearance.camera.shape = shape_from(value)?,
+            Self::CameraPortraitRatio => appearance.camera.portrait_ratio = ratio_from(value)?,
             Self::CameraShadow => appearance.camera.shadow = switch_from(value)?,
             _ => self.apply_effect(appearance, value)?,
         }
@@ -127,6 +129,7 @@ impl Setting {
             | Self::AnnotationsShape
             | Self::AnnotationsClearAfter
             | Self::CameraShape
+            | Self::CameraPortraitRatio
             | Self::CameraShadow => {}
         }
         Ok(())
@@ -150,6 +153,13 @@ fn position_from(value: &SettingValue) -> Result<KeysPosition, SettingRefused> {
 fn shape_from(value: &SettingValue) -> Result<BubbleShape, SettingRefused> {
     match value {
         SettingValue::Choice(id) => BubbleShape::from_id(id).ok_or(SettingRefused),
+        SettingValue::Number(_) => Err(SettingRefused),
+    }
+}
+
+fn ratio_from(value: &SettingValue) -> Result<PortraitRatio, SettingRefused> {
+    match value {
+        SettingValue::Choice(id) => PortraitRatio::from_id(id).ok_or(SettingRefused),
         SettingValue::Number(_) => Err(SettingRefused),
     }
 }
@@ -284,6 +294,41 @@ mod tests {
         assert_eq!([unknown, by_number], [Err(SettingRefused); 2]);
         appearance.reset(Section::Camera);
         assert_eq!(appearance, Appearance::tutorial());
+    }
+
+    #[test]
+    fn portrait_ratio_takes_three_names_only_and_is_kept_when_the_shape_changes() {
+        let mut appearance = Appearance::tutorial();
+        let wide = SettingValue::Choice("9_16".into());
+        Setting::CameraPortraitRatio
+            .apply(&mut appearance, &wide)
+            .unwrap();
+        let portrait = SettingValue::Choice("portrait".into());
+        Setting::CameraShape
+            .apply(&mut appearance, &portrait)
+            .unwrap();
+        assert_eq!(appearance.camera.bubble_shape().width_for(400), 225);
+        let round = SettingValue::Choice("round".into());
+        Setting::CameraShape.apply(&mut appearance, &round).unwrap();
+        assert_eq!(
+            appearance.camera.portrait_ratio,
+            PortraitRatio::NineSixteenths
+        );
+        let unknown = SettingValue::Choice("2_1".into());
+        let refused = [
+            Setting::CameraPortraitRatio.apply(&mut appearance, &unknown),
+            Setting::CameraPortraitRatio.apply(&mut appearance, &number(34)),
+        ];
+        assert_eq!(refused, [Err(SettingRefused); 2]);
+        assert_eq!(
+            appearance.camera.portrait_ratio,
+            PortraitRatio::NineSixteenths
+        );
+        appearance.reset(Section::Camera);
+        assert_eq!(
+            appearance.camera.portrait_ratio,
+            PortraitRatio::ThreeFourths
+        );
     }
 
     fn number(value: i64) -> SettingValue {

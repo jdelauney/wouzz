@@ -123,10 +123,10 @@ Classes et patrons de conception : `BubbleShape` (valeur, porte la largeur et l'
 
 > US terminée quand : le créateur règle le format (dont portrait), le contour et l'arrondi de sa bulle ; elle change aussitôt, à l'écran et dans la vidéo, garde ce cadre à la relance et dans les préréglages.
 
-- [ ] **T91 – Choisir le format portrait de la bulle** · US-037
+- [x] **T91 – Choisir le format portrait de la bulle** · US-037
   - Objectif : dans la rubrique « Bulle caméra », le créateur choisit « Portrait » et sa proportion (4:5, 3:4, 9:16) ; la bulle devient verticale aussitôt, image recadrée, à l'écran et dans la vidéo.
   - Dépend de : — (US-031 terminée)
-  - Fichiers : à modifier : `src-tauri/src/features/camera/domain/bubble_shape.rs`, `src-tauri/src/features/settings/domain/camera_appearance.rs`, `src-tauri/src/features/settings/domain/setting.rs`, `src-tauri/src/features/camera/infrastructure/bubble_look.rs`, `src-tauri/src/features/camera/infrastructure/bubble_region.rs`, `src/shared/lib/settings-api.ts`, `src/shared/lib/camera-api.ts`, `src/features/settings/ui/sections/camera-section.tsx`, `src/features/settings/ui/containers/camera-pane.tsx`
+  - Fichiers : à modifier : `src-tauri/src/features/camera/domain/bubble_shape.rs`, `src-tauri/src/features/settings/domain/camera_appearance.rs`, `src-tauri/src/features/settings/domain/setting.rs`, `src-tauri/src/features/camera/infrastructure/bubble_look.rs`, `src-tauri/src/features/camera/infrastructure/bubble_region.rs`, `src/shared/lib/settings-api.ts`, `src/shared/lib/camera-api.ts`, `src/features/settings/ui/sections/camera-section.tsx`, `src/features/settings/ui/containers/camera-pane.tsx`, `src-tauri/src/features/settings/infrastructure/appearance_commands.rs` (écart : rafraîchit la bulle quand la proportion change), `src/features/settings/ui/containers/use-appearance.ts` (écart : écrit le nouveau réglage)
   - Vérification : US-037 critère 1 – choisir Portrait 3:4, puis 4:5 et 9:16 : la bulle prend chaque proportion sans déformer le visage ; « Proportion » n'apparaît qu'en portrait · critère 4 – relancer Wouzz : le portrait reste
   - Tests : « Chaque proportion du portrait recadre l'image sans la déformer » (@manuel) ; tests Rust de la largeur du portrait, de la proportion bornée et de la lecture d'un fichier ancien
   - Attention : la largeur passe par `BubbleShape::width_for`, appelée par le placement, les coins, le plein écran et le redimensionnement : garder ces appels inchangés en donnant à la forme sa proportion. `CameraAppearance` dérive `Default` : les champs absents d'un fichier ancien doivent prendre les valeurs « Tutoriel », pas zéro.
@@ -162,3 +162,4 @@ Classes et patrons de conception : `BubbleShape` (valeur, porte la largeur et l'
 | Date | Tâche | Commit | Remarque (écart, limite connue, idée pour plus tard) |
 |---|---|---|---|
 | 2026-12-18 | — | — | plan validé |
+| 2026-12-18 | T91 | feat(T91): ajoute le format portrait de la bulle caméra | mode autonome · test reporté · rythme rapide, relecture de l'US à la fin · écart : appearance_commands.rs, use-appearance.ts |

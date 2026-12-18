@@ -79,6 +79,7 @@ describe("forme de la vidéo de la bulle", () => {
   it.each([
     ["carré arrondi", "rounded_square"],
     ["rectangle", "rectangle"],
+    ["portrait", "portrait"],
   ] as const)("%s : la vidéo a le rayon du cadre", async (_label, shape) => {
     const { video, frame } = await renderBubble(look({ shape }));
 

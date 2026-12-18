@@ -141,6 +141,10 @@ describe("bubbleFrame", () => {
   it("arrondit en disque ou en carré arrondi", () => {
     expect(bubbleFrame(look("round", 0), 1).borderRadius).toBe("9999px");
     expect(bubbleFrame(look("rectangle", 0), 1).borderRadius).toContain("0.22");
+    // Le portrait est plus haut que large : le rayon suit le plus petit côté, comme la découpe du cœur.
+    expect(bubbleFrame(look("portrait", 0), 1).borderRadius).toContain(
+      "min(100vw, 100vh)",
+    );
   });
 
   it("sans ombre : pas de marge et pas d'ombre", () => {

@@ -7,7 +7,7 @@ use common::TempFolder;
 use wouzz_lib::features::camera::domain::bubble_corner::BubbleCorner;
 use wouzz_lib::features::camera::domain::bubble_placement::{BubblePlace, WorkArea, shadow_margin};
 use wouzz_lib::features::camera::domain::bubble_rules::{accepts_bubble_shortcut, is_bubble_shown};
-use wouzz_lib::features::camera::domain::bubble_shape::BubbleShape;
+use wouzz_lib::features::camera::domain::bubble_shape::{BubbleShape, PortraitRatio};
 use wouzz_lib::features::input::domain::shortcut::{ShortcutAction, ShortcutError, ShortcutMap};
 
 const LAPTOP: WorkArea = WorkArea {
@@ -74,6 +74,7 @@ fn every_corner_keeps_the_shadow_inside_the_work_area() {
         BubbleShape::Round,
         BubbleShape::RoundedSquare,
         BubbleShape::Rectangle,
+        BubbleShape::Portrait(PortraitRatio::NineSixteenths),
     ] {
         for corner in [
             BubbleCorner::TopLeft,

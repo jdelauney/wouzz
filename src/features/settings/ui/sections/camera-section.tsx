@@ -1,5 +1,5 @@
 // La rubrique « Bulle caméra » : la caméra utilisée parmi celles qui sont branchées (« Caméra par défaut de
-// Windows » en tête), la forme de la bulle (rond, carré ou rectangle), son ombre, et « Rétablir » qui ramène la bulle
+// Windows » en tête), la forme de la bulle (rond, carré, rectangle ou portrait, avec sa proportion), son ombre, et « Rétablir » qui ramène la bulle
 // ronde, sans ombre, et la caméra par défaut. La caméra est désignée par son nom : le cœur la garde, la bulle la retrouve
 // parmi celles que sa page voit. Une caméra choisie puis débranchée garde son nom, marqué « absente », et
 // la bulle prendra la caméra par défaut.
@@ -12,6 +12,7 @@ import {
 } from "@/features/settings/ui/composites/choice-radios";
 import type {
   BubbleShape,
+  PortraitRatio,
   SettingId,
   SettingValue,
 } from "@/shared/lib/settings-api";
@@ -36,6 +37,12 @@ const SHAPES: readonly Choice[] = [
   { id: "round", label: "Rond" },
   { id: "rounded_square", label: "Carré" },
   { id: "rectangle", label: "Rectangle" },
+  { id: "portrait", label: "Portrait" },
+];
+const PORTRAIT_RATIOS: readonly Choice[] = [
+  { id: "4_5", label: "4:5" },
+  { id: "3_4", label: "3:4" },
+  { id: "9_16", label: "9:16" },
 ];
 
 type CameraSectionProps = {
@@ -46,6 +53,7 @@ type CameraSectionProps = {
   /** Le nom de la caméra choisie ; `null` : la caméra par défaut de Windows. */
   chosen: string | null;
   shape: BubbleShape;
+  portraitRatio: PortraitRatio;
   shadow: boolean;
   onChooseCamera: (name: string | null) => void;
   onChange: (setting: SettingId, value: SettingValue) => void;
@@ -148,11 +156,17 @@ function CameraField({
 
 type LookFieldsProps = Pick<
   CameraSectionProps,
-  "shape" | "shadow" | "onChange" | "onCommit"
+  "shape" | "portraitRatio" | "shadow" | "onChange" | "onCommit"
 >;
 
-/** La forme et l'ombre de la bulle : chaque choix s'enregistre aussitôt. */
-function LookFields({ shape, shadow, onChange, onCommit }: LookFieldsProps) {
+/** La forme, la proportion du portrait (seulement avec « Portrait ») et l'ombre : chaque choix s'enregistre aussitôt. */
+function LookFields({
+  shape,
+  portraitRatio,
+  shadow,
+  onChange,
+  onCommit,
+}: LookFieldsProps) {
   return (
     <>
       <ChoiceRadios
@@ -164,6 +178,17 @@ function LookFields({ shape, shadow, onChange, onCommit }: LookFieldsProps) {
           onCommit();
         }}
       />
+      {shape === "portrait" ? (
+        <ChoiceRadios
+          label="Proportion"
+          choices={PORTRAIT_RATIOS}
+          selectedId={portraitRatio}
+          onSelect={(id) => {
+            onChange("camera_portrait_ratio", id);
+            onCommit();
+          }}
+        />
+      ) : null}
       <ShadowSwitch
         isChecked={shadow}
         onToggle={(isOn) => {
@@ -196,6 +221,7 @@ export function CameraSection({
   isLoaded,
   chosen,
   shape,
+  portraitRatio,
   shadow,
   onChooseCamera,
   onChange,
@@ -212,6 +238,7 @@ export function CameraSection({
       />
       <LookFields
         shape={shape}
+        portraitRatio={portraitRatio}
         shadow={shadow}
         onChange={onChange}
         onCommit={onCommit}

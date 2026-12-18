@@ -74,7 +74,7 @@ const TUTORIAL_APPEARANCE: api.Appearance = {
     shape: "free",
     clear_after_secs: 0,
   },
-  camera: { shape: "round", shadow: false },
+  camera: { shape: "round", portrait_ratio: "3_4", shadow: false },
 };
 
 // Radix mesure la poignée du curseur avec ResizeObserver, absent de jsdom.
@@ -424,6 +424,21 @@ describe("Settings", () => {
         "rounded_square",
       );
       expect(api.commitAppearance).toHaveBeenCalledTimes(1);
+    });
+
+    it("la proportion n'apparaît qu'avec Portrait, puis elle est appliquée et gardée", async () => {
+      await openCamera();
+      expect(screen.queryByRole("radio", { name: "9:16" })).toBeNull();
+
+      fireEvent.click(screen.getByRole("radio", { name: "Portrait" }));
+      fireEvent.click(await screen.findByRole("radio", { name: "9:16" }));
+
+      expect(api.applySetting).toHaveBeenCalledWith("camera_shape", "portrait");
+      expect(api.applySetting).toHaveBeenCalledWith(
+        "camera_portrait_ratio",
+        "9_16",
+      );
+      expect(api.commitAppearance).toHaveBeenCalledTimes(2);
     });
 
     it("l'ombre est appliquée puis gardée", async () => {

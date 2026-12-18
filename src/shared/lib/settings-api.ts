@@ -86,11 +86,18 @@ export type AnnotationsAppearance = {
   clear_after_secs: number;
 };
 
-/** La forme de la bulle caméra : trois valeurs, comme `BubbleShape` côté Rust. */
-export type BubbleShape = "round" | "rounded_square" | "rectangle";
+/** La forme de la bulle caméra : quatre valeurs, comme `BubbleShape` côté Rust. */
+export type BubbleShape = "round" | "rounded_square" | "rectangle" | "portrait";
 
-/** Les réglages de la rubrique « Bulle caméra » (la forme et l'ombre ; la caméra est gardée à part, par son nom). */
-export type CameraAppearance = { shape: BubbleShape; shadow: boolean };
+/** La proportion (largeur : hauteur) du portrait, comme `PortraitRatio` côté Rust. */
+export type PortraitRatio = "4_5" | "3_4" | "9_16";
+
+/** Les réglages de la rubrique « Bulle caméra » (la forme, la proportion du portrait et l'ombre ; la caméra est gardée à part, par son nom). */
+export type CameraAppearance = {
+  shape: BubbleShape;
+  portrait_ratio: PortraitRatio;
+  shadow: boolean;
+};
 
 /** Tous les réglages d'apparence ; une rubrique de plus s'ajoute ici avec sa sous-structure. */
 export type Appearance = {
@@ -129,6 +136,7 @@ export type SettingId =
   | "annotations_shape"
   | "annotations_clear_after"
   | "camera_shape"
+  | "camera_portrait_ratio"
   | "camera_shadow";
 
 /** Les rubriques que « Rétablir » sait ramener (`Section` côté Rust). */

@@ -13,6 +13,7 @@ import {
   fetchAppearance,
   type KeysPosition,
   listenPresetsChanged,
+  type PortraitRatio,
   resetSection,
   type SectionId,
   type SettingId,
@@ -99,6 +100,10 @@ const SETTING_WRITERS: Record<SettingId, SettingWriter> = {
   camera_shadow: (a, v) => ({
     ...a,
     camera: { ...a.camera, shadow: Number(v) === 1 },
+  }),
+  camera_portrait_ratio: (a, v) => ({
+    ...a,
+    camera: { ...a.camera, portrait_ratio: String(v) as PortraitRatio },
   }),
   camera_shape: (a, v) => ({
     ...a,

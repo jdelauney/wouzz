@@ -34,7 +34,7 @@ pub fn current_look(app: &AppHandle) -> BubbleLook {
         |settings| {
             let camera = settings.appearance_state().current().camera;
             BubbleLook {
-                shape: camera.shape,
+                shape: camera.bubble_shape(),
                 shadow_margin: shadow_margin(camera.shadow),
                 camera_name: settings.camera_device(),
                 is_fullscreen: false,

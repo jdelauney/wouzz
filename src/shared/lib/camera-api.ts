@@ -81,8 +81,8 @@ export function openCameraSettings(): Promise<void> {
   return invoke<void>("open_camera_settings");
 }
 
-/** La forme de la bulle : trois valeurs, comme `BubbleShape` côté Rust. */
-export type BubbleShape = "round" | "rounded_square" | "rectangle";
+/** La forme de la bulle : quatre valeurs, comme `BubbleShape` côté Rust (le portrait est déjà proportionné par le cœur). */
+export type BubbleShape = "round" | "rounded_square" | "rectangle" | "portrait";
 
 /** Ce que la bulle doit montrer, décidé par les Réglages : sa forme, son ombre et le nom de la caméra voulue (`null` : la caméra par défaut). */
 export type BubbleLook = {
@@ -159,8 +159,8 @@ export function findCameraByName(
 /**
  * Le cadre de la bulle dans la page. La fenêtre déborde de la bulle de la marge d'ombre (`shadowMargin`,
  * en pixels physiques, donc divisée par l'échelle de l'écran) ; la bulle est le cadre intérieur. Ses
- * coins sont ronds pour un disque ; pour le carré et le rectangle, un rayon de 22 % de la hauteur de la
- * bulle (comme la découpe du cœur), le même sur les quatre coins. L'ombre est proportionnelle à la marge :
+ * coins sont ronds pour un disque ; pour les autres formes, un rayon de 22 % du plus petit côté de la
+ * bulle (comme la découpe du cœur : sa hauteur, sauf pour le portrait, plus haut que large), le même sur les quatre coins. L'ombre est proportionnelle à la marge :
  * elle y tient toujours, à toute échelle.
  */
 export function bubbleFrame(
@@ -178,7 +178,7 @@ export function bubbleFrame(
     borderRadius:
       look.shape === "round"
         ? "9999px"
-        : "calc((100vh - 2 * var(--marge-ombre)) * 0.22)",
+        : "calc((min(100vw, 100vh) - 2 * var(--marge-ombre)) * 0.22)",
     boxShadow:
       look.shadowMargin > 0
         ? "0 calc(var(--marge-ombre) * 0.15) calc(var(--marge-ombre) * 0.5) rgb(0 0 0 / 0.5)"
