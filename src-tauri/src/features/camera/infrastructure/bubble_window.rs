@@ -10,7 +10,7 @@
 // redimensionne à la molette (commande `resize_camera_bubble`) ; la place est gardée dans
 // `settings.json` une seule fois, quand plus rien ne bouge depuis un court instant.
 
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
@@ -61,6 +61,9 @@ pub struct BubbleWindow {
     diameter: Arc<AtomicU32>,
     /// Où est la bulle maintenant : lu par la capture pour noter sa place dans la vidéo.
     spot: BubbleSpot,
+    /// « Coller au bord » tel que la bulle l'a connu en dernier : un changement dans les Réglages se reconnaît
+    /// en le comparant à ce qu'ils disent maintenant.
+    stuck: Arc<AtomicBool>,
 }
 
 impl BubbleWindow {
@@ -85,6 +88,7 @@ impl BubbleWindow {
             keeper,
             diameter: Arc::new(AtomicU32::new(DEFAULT_DIAMETER)),
             spot,
+            stuck: Arc::new(AtomicBool::new(false)),
         }
     }
 
@@ -93,11 +97,12 @@ impl BubbleWindow {
     /// WebView2 y bloque).
     pub fn open(&self) -> Result<(), String> {
         self.frame.forget_window();
-        let outline = current_look(&self.app).outline();
-        let (shape, margin) = (outline.shape, outline.margin);
+        let look = current_look(&self.app);
+        let (outline, shape) = (look.outline(), look.shape);
+        self.stuck.store(look.stick_to_edge, Ordering::SeqCst);
         let place = self
             .frame
-            .fitted(self.starting_place(shape)?, shape, margin);
+            .fitted(self.starting_place(shape)?, shape, look.keep_margin());
         let window = build_hidden(&self.app)?;
         if let Err(reason) = self.frame.shape_and_place(&window, place, outline) {
             let _ = window.destroy();
@@ -204,11 +209,13 @@ impl BubbleWindow {
         if wanted == current.diameter {
             return Ok(current.diameter);
         }
-        let outline = current_look(&self.app).outline();
-        let (shape, margin) = (outline.shape, outline.margin);
-        let next = self
-            .frame
-            .fitted(resized_around_center(current, shape, wanted), shape, margin);
+        let look = current_look(&self.app);
+        let (outline, shape) = (look.outline(), look.shape);
+        let next = self.frame.fitted(
+            resized_around_center(current, shape, wanted),
+            shape,
+            look.keep_margin(),
+        );
         self.frame.shape_and_place(window, next, outline)?;
         self.diameter.store(next.diameter, Ordering::SeqCst);
         self.spot.set(Some(next), shape.width_for(next.diameter));
@@ -283,11 +290,23 @@ impl BubbleWindow {
             return Ok(());
         };
         let look = current_look(&self.app);
+        let was_stuck = self.stuck.swap(look.stick_to_edge, Ordering::SeqCst);
         // Plein écran : la forme et l'ombre attendent le retour dans un coin.
         if self.frame.is_fullscreen() {
             return self.emit_look();
         }
-        if let Some(next) = self.frame.reshape(&window, &look)? {
+        // « Coller au bord » cochée ou décochée : une bulle posée dans un coin le suit aussitôt, une autre ne bouge pas.
+        let corner = (was_stuck != look.stick_to_edge)
+            .then(|| self.frame.corner_of_bubble(&window, look.shape, was_stuck))
+            .flatten();
+        let next = match corner {
+            Some(corner) => self
+                .frame
+                .move_to_corner(corner, &self.spot)?
+                .map(|(place, _)| place),
+            None => self.frame.reshape(&window, &look)?,
+        };
+        if let Some(next) = next {
             self.spot
                 .set(Some(next), look.shape.width_for(next.diameter));
             self.saver.touch();

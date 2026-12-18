@@ -193,10 +193,13 @@ pub async fn apply_setting(
         .appearance_state()
         .apply(setting, &value)
         .map_err(|_| REFUSED_VALUE_MESSAGE.to_string())?;
-    // La forme et l'ombre de la bulle ne sont pas relues par le calque : la bulle ouverte est prévenue.
+    // La forme, l'ombre et « Coller au bord » ne sont pas relues par le calque : la bulle ouverte est prévenue.
     if matches!(
         setting,
-        Setting::CameraShape | Setting::CameraPortraitRatio | Setting::CameraShadow
+        Setting::CameraShape
+            | Setting::CameraPortraitRatio
+            | Setting::CameraShadow
+            | Setting::CameraStickToEdge
     ) {
         apply_bubble_look(&camera);
     }

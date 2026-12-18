@@ -50,6 +50,10 @@ pub struct CameraAppearance {
     /// est ramené à la borne ; une valeur qui n'est pas un nombre donne 44 %.
     #[serde(deserialize_with = "corner_percent_or_default")]
     pub corner_percent: u16,
+    /// « Coller au bord » : un raccourci de coin pose la bulle contre les bords, sans marge. Une valeur du
+    /// fichier qui n'est pas vrai/faux (ou absente) donne « décoché ».
+    #[serde(deserialize_with = "bool_or_false")]
+    pub stick_to_edge: bool,
 }
 
 impl Default for CameraAppearance {
@@ -131,6 +135,7 @@ impl CameraAppearance {
             border_width: DEFAULT_BORDER_WIDTH,
             border_color: BorderColor::Graphite,
             corner_percent: DEFAULT_CORNER_PERCENT,
+            stick_to_edge: false,
         }
     }
 
@@ -228,6 +233,21 @@ mod tests {
         assert_eq!(read(r#"{"corner_percent":150}"#), 100);
         assert_eq!(read(r#"{"corner_percent":70}"#), 70);
         assert_eq!(read(r#"{"corner_percent":"rond"}"#), 44);
+    }
+
+    // US-038 – « Wouzz relancé » : un fichier sans le champ, ou avec une valeur qui n'est pas vrai/faux, donne décoché
+    #[test]
+    fn stick_to_edge_reads_as_unchecked_unless_the_file_says_true() {
+        let read = |text: &str| -> bool {
+            serde_json::from_str::<CameraAppearance>(text)
+                .unwrap()
+                .stick_to_edge
+        };
+        assert!(!read(r#"{"shape":"rectangle"}"#));
+        assert!(!read(r#"{"stick_to_edge":"oui"}"#));
+        assert!(!read(r#"{"stick_to_edge":1}"#));
+        assert!(read(r#"{"stick_to_edge":true}"#));
+        assert!(!CameraAppearance::tutorial().stick_to_edge);
     }
 
     #[test]

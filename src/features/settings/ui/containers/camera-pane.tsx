@@ -126,6 +126,7 @@ export function CameraPane({
         shape={camera.shape}
         portraitRatio={camera.portrait_ratio}
         shadow={camera.shadow}
+        stickToEdge={camera.stick_to_edge}
         borderWidth={camera.border_width}
         borderColor={camera.border_color}
         cornerPercent={camera.corner_percent}

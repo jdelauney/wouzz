@@ -3,7 +3,7 @@
 use serde::Serialize;
 use tauri::{AppHandle, Manager};
 
-use crate::features::camera::domain::bubble_placement::shadow_margin;
+use crate::features::camera::domain::bubble_placement::{keep_margin, shadow_margin};
 use crate::features::camera::domain::bubble_shape::BubbleShape;
 use crate::features::camera::infrastructure::bubble_region::Outline;
 use crate::features::settings::SettingsService;
@@ -26,6 +26,9 @@ pub struct BubbleLook {
     pub camera_name: Option<String>,
     /// La webcam couvre tout l'écran : la page dessine un rectangle plein, sans bordure ni ombre.
     pub is_fullscreen: bool,
+    /// « Coller au bord » : décide du placement et du maintien dans l'écran, la page n'en a pas besoin.
+    #[serde(skip)]
+    pub stick_to_edge: bool,
 }
 
 impl BubbleLook {
@@ -36,6 +39,11 @@ impl BubbleLook {
             margin: self.shadow_margin,
             corner_percent: self.corner_percent,
         }
+    }
+
+    /// La marge libre que le maintien dans l'écran garde autour de la bulle : nulle quand elle est collée au bord.
+    pub(super) fn keep_margin(&self) -> i32 {
+        keep_margin(self.shadow_margin, self.stick_to_edge)
     }
 }
 
@@ -56,5 +64,6 @@ pub fn current_look(app: &AppHandle) -> BubbleLook {
         corner_percent: camera.corner_percent,
         camera_name: settings.and_then(|settings| settings.camera_device()),
         is_fullscreen: false,
+        stick_to_edge: camera.stick_to_edge,
     }
 }

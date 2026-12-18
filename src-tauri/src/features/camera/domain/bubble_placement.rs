@@ -30,6 +30,12 @@ pub fn shadow_margin(has_shadow: bool) -> i32 {
     if has_shadow { SHADOW_MARGIN } else { 0 }
 }
 
+/// La marge libre que le maintien dans l'écran garde autour de la bulle : celle de l'ombre, ou rien quand
+/// la bulle est collée au bord (l'ombre sort alors de l'écran, côté bord).
+pub fn keep_margin(shadow_margin: i32, stick_to_edge: bool) -> i32 {
+    if stick_to_edge { 0 } else { shadow_margin }
+}
+
 /// Distance entre la bulle et les bords de la zone de travail.
 pub const EDGE_MARGIN: i32 = 24;
 

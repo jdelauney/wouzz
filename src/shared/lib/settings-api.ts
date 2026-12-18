@@ -103,6 +103,8 @@ export type CameraAppearance = {
   border_color: string;
   /** Arrondi des coins du carré, du rectangle et du portrait, de 0 à 100 %. */
   corner_percent: number;
+  /** « Coller au bord » : un raccourci de coin pose la bulle contre les bords, sans marge. */
+  stick_to_edge: boolean;
 };
 
 /** Tous les réglages d'apparence ; une rubrique de plus s'ajoute ici avec sa sous-structure. */
@@ -148,7 +150,8 @@ export type SettingId =
   | "camera_shadow"
   | "camera_border_width"
   | "camera_border_color"
-  | "camera_corner";
+  | "camera_corner"
+  | "camera_stick_to_edge";
 
 /** Les rubriques que « Rétablir » sait ramener (`Section` côté Rust). */
 export type SectionId =

@@ -7,6 +7,7 @@ use crate::features::camera::bubble_tracking::BubbleSpot;
 use crate::features::camera::domain::bubble_corner::BubbleCorner;
 use crate::features::camera::domain::bubble_fullscreen::BubbleFullscreen;
 use crate::features::camera::domain::bubble_placement::BubblePlace;
+use crate::features::camera::domain::bubble_shape::BubbleShape;
 use crate::features::camera::domain::bubble_zoom::WindowRect;
 use crate::features::camera::infrastructure::bubble_frame::{
     BubbleFrame, move_window, screen_area_of, work_area_of,
@@ -41,12 +42,33 @@ impl BubbleFrame {
             .ok_or("aucun écran trouvé pour la bulle caméra")?;
         // Depuis le plein écran, la bulle retrouve la taille qu'elle avait avant.
         let diameter = self.fullscreen_state().diameter_back(place.diameter);
-        let next = corner.place(shape, diameter, work_area_of(&monitor), margin);
+        // Taille ramenée à la zone de travail si elle ne tient pas (800 px sur un petit écran).
+        let area = work_area_of(&monitor);
+        let next = corner.place(shape, diameter, area, margin, look.stick_to_edge);
         self.shape_and_place(&window, next, look.outline())?;
         // Le plein écran n'est quitté qu'une fois la place posée : un minuteur ne garde jamais le plein écran.
         let was_fullscreen = self.fullscreen_state().leave().is_some();
         spot.set(Some(next), shape.width_for(next.diameter));
         Ok(Some((next, was_fullscreen)))
+    }
+
+    /// Le coin de la zone de travail où la bulle ouverte est posée (à 2 px près), selon les réglages d'avant
+    /// (`was_stuck` et la marge d'ombre de sa fenêtre) ; `None` si elle est ailleurs, ou sans bulle ouverte.
+    pub(super) fn corner_of_bubble(
+        &self,
+        window: &WebviewWindow,
+        shape: BubbleShape,
+        was_stuck: bool,
+    ) -> Option<BubbleCorner> {
+        let place = self.read_place(window)?;
+        let monitor = self.monitor_of_window(window)?;
+        BubbleCorner::recognise(
+            place,
+            shape,
+            work_area_of(&monitor),
+            self.margin(),
+            was_stuck,
+        )
     }
 
     /// Met la bulle ouverte sur tout l'écran qui la porte (barre des tâches comprise), sans marge d'ombre ni

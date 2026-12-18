@@ -23,6 +23,9 @@ vi.mock("@/shared/lib/settings-api", () => ({
     Promise.resolve({ cameras: [], chosen: null }),
   ),
   chooseCamera: vi.fn(),
+  fetchBubbleSize: vi.fn(() => Promise.resolve(200)),
+  listenBubbleSize: vi.fn(() => Promise.resolve(() => {})),
+  setBubbleSize: vi.fn(),
   fetchVideoFolder: vi.fn(() => Promise.resolve(null)),
   pickVideoFolder: vi.fn(),
   fetchPresets: vi.fn(() =>
@@ -85,6 +88,7 @@ const TUTORIAL_APPEARANCE: api.Appearance = {
     border_width: 3,
     border_color: "graphite",
     corner_percent: 44,
+    stick_to_edge: false,
   },
 };
 
@@ -459,6 +463,17 @@ describe("Settings", () => {
       fireEvent.click(screen.getByRole("switch", { name: "Ombre" }));
 
       expect(api.applySetting).toHaveBeenCalledWith("camera_shadow", 1);
+      expect(api.commitAppearance).toHaveBeenCalledTimes(1);
+    });
+
+    it("« Coller au bord » est décochée au départ, appliquée puis gardée", async () => {
+      await openCamera();
+
+      const stick = screen.getByRole("switch", { name: "Coller au bord" });
+      expect(stick.getAttribute("aria-checked")).toBe("false");
+      fireEvent.click(stick);
+
+      expect(api.applySetting).toHaveBeenCalledWith("camera_stick_to_edge", 1);
       expect(api.commitAppearance).toHaveBeenCalledTimes(1);
     });
 

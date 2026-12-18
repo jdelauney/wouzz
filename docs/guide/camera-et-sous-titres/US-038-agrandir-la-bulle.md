@@ -53,28 +53,28 @@ Statut : ✅ terminée · US-038
 
 ### T96 – Coller la bulle au bord
 
-Statut : ⬜ à faire · US-038
+Statut : ✅ terminée · US-038
 
 > la case « Coller au bord » fait placer la bulle par les raccourcis de coin contre les bords, sans marge (au-dessus de la barre des tâches, ombre coupée côté bord) ; la cocher ou la décocher recolle ou décolle aussitôt une bulle posée dans un coin ; « Tutoriel » la décoche.
 
 - ⚠️ Action de votre part : Objectif : la case « Coller au bord » fait placer la bulle par les raccourcis de coin contre les bords, sans marge (au-dessus de la barre des tâches, ombre coupée côté bord) ; la cocher ou la décocher recolle ou décolle aussitôt une bulle posée dans un coin ; « Tutoriel » la décoche.
 - ⚠️ Action de votre part : Tests : « Raccourci de coin avec Coller au bord coché », « Collée en bas, la bulle reste au-dessus de la barre des tâches », « Cocher l'option recolle aussitôt une bulle posée dans un coin », « Cocher l'option ne déplace pas une bulle posée ailleurs », « Bulle ombrée collée au bord », « Rétablir décoche l'option sans changer la taille » (@manuel) ; tests Rust du coin sans marge, de la reconnaissance d'une bulle de coin et de la lecture d'un fichier sans le champ
-- [ ] 🔵 Réaliser
+- [x] 🔵 Réaliser
   ```
   /pulse:implement US-038 T96
   ```
-- [ ] 🔵 Relire, puis tester vous-même
+- [x] 🔵 Relire, puis tester vous-même
   ```
   /pulse:review T96
   ```
-- [ ] 🔵 Enregistrer la version
+- [x] 🔵 Enregistrer la version
   ```
   /pulse:commit
   ```
 - ⚪ Ou les trois d'un coup, avec des points d'arrêt : `/pulse:spirc US-038 T96`
 
 🧪 Ce que vous vérifierez : US-038 critère 3 – option cochée, Ctrl + Alt + pavé 9 : la bulle touche les bords du haut et de droite ; pavé 3 : au-dessus de la barre des tâches ; cocher l'option sur une bulle en coin : elle se recolle ; sur une bulle au milieu : rien ; « Rétablir » décoche, taille inchangée
-📄 Fichiers concernés : à modifier : `src-tauri/src/features/camera/domain/bubble_corner.rs`, `src-tauri/src/features/camera/infrastructure/bubble_shortcuts.rs`, `src-tauri/src/features/settings/domain/camera_appearance.rs`, `src-tauri/src/features/settings/domain/setting.rs`, `src/shared/lib/settings-api.ts`, `src/features/settings/ui/sections/camera-section.tsx`, `src/features/settings/ui/containers/camera-pane.tsx`
+📄 Fichiers concernés : à modifier : `src-tauri/src/features/camera/domain/bubble_corner.rs`, `src-tauri/src/features/camera/infrastructure/bubble_shortcuts.rs`, `src-tauri/src/features/settings/domain/camera_appearance.rs`, `src-tauri/src/features/settings/domain/setting.rs`, `src/shared/lib/settings-api.ts`, `src/features/settings/ui/sections/camera-section.tsx`, `src/features/settings/ui/containers/camera-pane.tsx` ; écarts : `bubble_placement.rs` (`keep_margin`), `bubble_frame.rs`, `bubble_window.rs` et `bubble_look.rs` (marge 0 et recollage), `appearance_commands.rs` (prévenir la bulle), `use-appearance.ts` (réglage), `settings.test.tsx` (mock de T95 réparé)
 
 ## Fin de US-038
 

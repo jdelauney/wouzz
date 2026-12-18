@@ -101,6 +101,10 @@ const SETTING_WRITERS: Record<SettingId, SettingWriter> = {
     ...a,
     camera: { ...a.camera, shadow: Number(v) === 1 },
   }),
+  camera_stick_to_edge: (a, v) => ({
+    ...a,
+    camera: { ...a.camera, stick_to_edge: Number(v) === 1 },
+  }),
   camera_border_width: (a, v) => ({
     ...a,
     camera: { ...a.camera, border_width: Number(v) },

@@ -1,7 +1,7 @@
 // La rubrique « Bulle caméra » : la caméra utilisée parmi celles qui sont branchées (« Caméra par défaut de
 // Windows » en tête), la forme de la bulle (rond, carré, rectangle ou portrait, avec sa proportion), son ombre,
-// sa taille (de 120 à 800 px, jauge « Taille » : elle n'est pas dans « Rétablir »), son contour (épaisseur de 0 à 12 px, couleur), l'arrondi des coins (de 0 à 100 %, grisé pour le rond), et
-// « Rétablir » qui ramène la bulle ronde, sans ombre, au liseré graphite de 3 px, arrondi à 44 %, et la
+// « Coller au bord » (un raccourci de coin pose la bulle sans marge), sa taille (de 120 à 800 px, jauge « Taille » : elle n'est pas dans « Rétablir »), son contour (épaisseur de 0 à 12 px, couleur), l'arrondi des coins (de 0 à 100 %, grisé pour le rond), et
+// « Rétablir » qui ramène la bulle ronde, sans ombre, « Coller au bord » décoché, au liseré graphite de 3 px, arrondi à 44 %, et la
 // caméra par défaut. La caméra est désignée par son nom : le cœur la garde, la bulle la retrouve
 // parmi celles que sa page voit. Une caméra choisie puis débranchée garde son nom, marqué « absente », et
 // la bulle prendra la caméra par défaut.
@@ -63,6 +63,8 @@ type CameraSectionProps = {
   shape: BubbleShape;
   portraitRatio: PortraitRatio;
   shadow: boolean;
+  /** Un raccourci de coin pose la bulle contre les bords, sans marge. */
+  stickToEdge: boolean;
   /** Épaisseur du contour en px ; 0 : aucun. */
   borderWidth: number;
   borderColor: string;
@@ -118,10 +120,12 @@ function CameraSelect({ cameras, chosen, onChooseCamera }: CameraSelectProps) {
   );
 }
 
-function ShadowSwitch({
+function SwitchField({
+  label,
   isChecked,
   onToggle,
 }: {
+  label: string;
   isChecked: boolean;
   onToggle: (isOn: boolean) => void;
 }) {
@@ -129,7 +133,7 @@ function ShadowSwitch({
   return (
     <div className="grid grid-cols-[8rem_minmax(0,1fr)] items-center gap-4">
       <span id={labelId} className="text-sm text-(--texte)">
-        Ombre
+        {label}
       </span>
       <Switch
         aria-labelledby={labelId}
@@ -174,7 +178,7 @@ function CameraField({
 
 type LookFieldsProps = Pick<
   CameraSectionProps,
-  "shape" | "portraitRatio" | "shadow" | "onChange" | "onCommit"
+  "shape" | "portraitRatio" | "shadow" | "stickToEdge" | "onChange" | "onCommit"
 >;
 
 /** La forme, la proportion du portrait (seulement avec « Portrait ») et l'ombre : chaque choix s'enregistre aussitôt. */
@@ -182,6 +186,7 @@ function LookFields({
   shape,
   portraitRatio,
   shadow,
+  stickToEdge,
   onChange,
   onCommit,
 }: LookFieldsProps) {
@@ -207,10 +212,19 @@ function LookFields({
           }}
         />
       ) : null}
-      <ShadowSwitch
+      <SwitchField
+        label="Ombre"
         isChecked={shadow}
         onToggle={(isOn) => {
           onChange("camera_shadow", isOn ? 1 : 0);
+          onCommit();
+        }}
+      />
+      <SwitchField
+        label="Coller au bord"
+        isChecked={stickToEdge}
+        onToggle={(isOn) => {
+          onChange("camera_stick_to_edge", isOn ? 1 : 0);
           onCommit();
         }}
       />
@@ -241,6 +255,7 @@ export function CameraSection({
   shape,
   portraitRatio,
   shadow,
+  stickToEdge,
   borderWidth,
   borderColor,
   borderPalette,
@@ -264,6 +279,7 @@ export function CameraSection({
         shape={shape}
         portraitRatio={portraitRatio}
         shadow={shadow}
+        stickToEdge={stickToEdge}
         onChange={onChange}
         onCommit={onCommit}
       />

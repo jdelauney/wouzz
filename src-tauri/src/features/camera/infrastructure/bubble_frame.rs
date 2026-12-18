@@ -11,7 +11,7 @@ use tauri::{AppHandle, Manager, Monitor, PhysicalPosition, PhysicalSize, Webview
 use crate::features::camera::bubble_tracking::BubbleSpot;
 use crate::features::camera::domain::bubble_fullscreen::BubbleFullscreen;
 use crate::features::camera::domain::bubble_placement::{
-    BubblePlace, WorkArea, fit_inside, reshaped,
+    BubblePlace, WorkArea, fit_inside, keep_margin, reshaped,
 };
 use crate::features::camera::domain::bubble_shape::BubbleShape;
 use crate::features::camera::domain::bubble_zoom::WindowRect;
@@ -134,7 +134,7 @@ impl BubbleFrame {
         };
         let shape = look.shape;
         let wide = reshaped(place, self.bubble_width(rect.width), shape);
-        let next = self.fitted(wide, shape, look.shadow_margin);
+        let next = self.fitted(wide, shape, look.keep_margin());
         self.shape_and_place(window, next, look.outline())?;
         Ok(Some(next))
     }
@@ -249,12 +249,15 @@ impl BubbleFrame {
         let Some(place) = self.read_place(&window) else {
             return;
         };
+        let look = current_look(&self.app);
         let outline = Outline {
             margin: self.margin(),
-            ..current_look(&self.app).outline()
+            ..look.outline()
         };
         let shape = outline.shape;
-        let inside = self.fitted(place, shape, outline.margin);
+        // Collée au bord, la bulle n'est pas repoussée par la marge de son ombre : celle-ci sort de l'écran.
+        let keep = keep_margin(outline.margin, look.stick_to_edge);
+        let inside = self.fitted(place, shape, keep);
         if inside == place {
             return;
         }

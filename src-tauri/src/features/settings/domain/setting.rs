@@ -49,6 +49,7 @@ pub enum Setting {
     CameraBorderWidth,
     CameraBorderColor,
     CameraCorner,
+    CameraStickToEdge,
 }
 
 /// La valeur reçue de la page : un nombre (curseur) ou le nom d'une pastille.
@@ -105,6 +106,7 @@ impl Setting {
             Self::CameraCorner => {
                 appearance.camera.corner_percent = number_in(value, &CORNER_PERCENT_RANGE)?;
             }
+            Self::CameraStickToEdge => appearance.camera.stick_to_edge = switch_from(value)?,
             _ => self.apply_effect(appearance, value)?,
         }
         Ok(())
@@ -145,7 +147,8 @@ impl Setting {
             | Self::CameraShadow
             | Self::CameraBorderWidth
             | Self::CameraBorderColor
-            | Self::CameraCorner => {}
+            | Self::CameraCorner
+            | Self::CameraStickToEdge => {}
         }
         Ok(())
     }
@@ -252,6 +255,24 @@ mod tests {
             Setting::RingColor.apply(&mut appearance, &SettingValue::Choice("kaki".into()));
         assert_eq!([by_text, by_number, unknown], [Err(SettingRefused); 3]);
         assert_eq!(appearance, Appearance::tutorial());
+    }
+
+    // US-038 – « Coller au bord » : seulement 0 ou 1, tout le reste est refusé et ne change rien
+    #[test]
+    fn stick_to_edge_accepts_only_zero_or_one() {
+        let mut appearance = Appearance::tutorial();
+        let refused = [
+            SettingValue::Number(2),
+            SettingValue::Number(-1),
+            SettingValue::Choice("oui".into()),
+        ]
+        .map(|value| Setting::CameraStickToEdge.apply(&mut appearance, &value));
+        assert_eq!(refused, [Err(SettingRefused); 3]);
+        assert!(!appearance.camera.stick_to_edge);
+        Setting::CameraStickToEdge
+            .apply(&mut appearance, &SettingValue::Number(1))
+            .unwrap();
+        assert!(appearance.camera.stick_to_edge);
     }
 
     #[test]
