@@ -16,7 +16,7 @@
 | Enregistrer une vidéo | `aidd_docs/tasks/enregistrer-une-video/` | Obtenir une vidéo du tutoriel, effets et son compris | US-004, US-005, US-006, US-014, US-015, US-036, US-024 |
 | Démarrer sans configuration | `aidd_docs/tasks/demarrer-sans-configuration/` | Être prêt à enregistrer en un clic dès l'installation | US-007 |
 | Montrer en direct | `aidd_docs/tasks/montrer-en-direct/` | Attirer l'attention sur un détail pendant le tutoriel | US-009, US-010, US-030, US-035, US-019, US-020, US-025 |
-| Caméra et sous-titres | `aidd_docs/tasks/camera-et-sous-titres/` | Rendre le tutoriel plus humain et plus accessible | US-011, US-012, US-013, US-031, US-032, US-033, US-034, US-026 |
+| Caméra et sous-titres | `aidd_docs/tasks/camera-et-sous-titres/` | Rendre le tutoriel plus humain et plus accessible | US-011, US-012, US-013, US-031, US-032, US-033, US-034, US-037, US-038, US-026 |
 | Piloter depuis l'icône | `aidd_docs/tasks/piloter-depuis-l-icone/` | Tout piloter d'un clic, sans ouvrir de fenêtre | US-027, US-028, US-029 |
 | Régler et mémoriser | `aidd_docs/tasks/regler-et-memoriser/` | Adapter l'outil à ses habitudes, une fois pour toutes | US-016, US-017, US-018 |
 
@@ -28,7 +28,7 @@ US-007 → US-001 → US-002 → US-003 → US-004 → US-005 → US-006. La der
 
 > L'ordre dans lequel les US se spécifient et se réalisent : d'abord ce dont les autres dépendent, puis par priorité (Indispensable, Essentiel, Optionnel), puis dans l'ordre du parcours.
 
-US-001 → US-002 → US-003 → US-004 → US-005 → US-007 → US-006 → US-008 → US-009 → US-010 → US-014 → US-015 → US-011 → US-012 → US-013 → US-027 → US-028 → US-029 → US-016 → US-017 → US-018 → US-030 → US-031 → US-032 → US-033 → US-034 → US-035 → US-036 → US-019 → US-020 → US-021 → US-022 → US-023 → US-024 → US-025 → US-026
+US-001 → US-002 → US-003 → US-004 → US-005 → US-007 → US-006 → US-008 → US-009 → US-010 → US-014 → US-015 → US-011 → US-012 → US-013 → US-027 → US-028 → US-029 → US-016 → US-017 → US-018 → US-030 → US-031 → US-032 → US-033 → US-034 → US-035 → US-036 → US-037 → US-038 → US-019 → US-020 → US-021 → US-022 → US-023 → US-024 → US-025 → US-026
 
 ---
 
@@ -95,6 +95,8 @@ US-001 → US-002 → US-003 → US-004 → US-005 → US-007 → US-006 → US-
 | US-032 | Placer la bulle caméra d'un raccourci | créateur | Essentiel | S | US-011, US-018 | [US-032-placer-la-bulle-d-un-raccourci.md](../aidd_docs/tasks/camera-et-sous-titres/US-032-placer-la-bulle-d-un-raccourci.md) |
 | US-033 | Corriger les sous-titres avant de les incruster | créateur | Essentiel | M | US-013 | [US-033-corriger-les-sous-titres.md](../aidd_docs/tasks/camera-et-sous-titres/US-033-corriger-les-sous-titres.md) |
 | US-034 | Choisir le style des sous-titres | créateur | Essentiel | M | US-013, US-016 | [US-034-choisir-le-style-des-sous-titres.md](../aidd_docs/tasks/camera-et-sous-titres/US-034-choisir-le-style-des-sous-titres.md) |
+| US-037 | Régler le cadre de la bulle caméra | créateur | Essentiel | S | US-031 | [US-037-regler-le-cadre-de-la-bulle.md](../aidd_docs/tasks/camera-et-sous-titres/US-037-regler-le-cadre-de-la-bulle.md) |
+| US-038 | Agrandir la bulle caméra | créateur | Essentiel | S | US-011, US-016 | [US-038-agrandir-la-bulle.md](../aidd_docs/tasks/camera-et-sous-titres/US-038-agrandir-la-bulle.md) |
 | US-026 | Afficher les sous-titres en direct | créateur | Optionnel | M | US-012 | — (détaillée lors de sa spec) |
 
 ## Groupe – Piloter depuis l'icône (`piloter-depuis-l-icone`)
