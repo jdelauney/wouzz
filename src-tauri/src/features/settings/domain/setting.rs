@@ -10,6 +10,8 @@ use crate::features::camera::domain::bubble_shape::{BubbleShape, PortraitRatio};
 use crate::features::overlay::domain::annotation_shape::AnnotationShape;
 
 use super::appearance::{Appearance, RING_OPACITY_RANGE, RING_SIZE_RANGE, RING_THICKNESS_RANGE};
+use super::border_color::BorderColor;
+use super::camera_appearance::BORDER_WIDTH_RANGE;
 use super::effects_appearance::{
     CLICK_DURATION_RANGE, CLICK_SIZE_RANGE, KEYS_DURATION_RANGE, KEYS_TEXT_SIZE_RANGE, KeysPosition,
 };
@@ -44,6 +46,8 @@ pub enum Setting {
     CameraShape,
     CameraPortraitRatio,
     CameraShadow,
+    CameraBorderWidth,
+    CameraBorderColor,
 }
 
 /// La valeur reçue de la page : un nombre (curseur) ou le nom d'une pastille.
@@ -93,6 +97,10 @@ impl Setting {
             Self::CameraShape => appearance.camera.shape = shape_from(value)?,
             Self::CameraPortraitRatio => appearance.camera.portrait_ratio = ratio_from(value)?,
             Self::CameraShadow => appearance.camera.shadow = switch_from(value)?,
+            Self::CameraBorderWidth => {
+                appearance.camera.border_width = number_in(value, &BORDER_WIDTH_RANGE)?;
+            }
+            Self::CameraBorderColor => appearance.camera.border_color = border_color_from(value)?,
             _ => self.apply_effect(appearance, value)?,
         }
         Ok(())
@@ -130,7 +138,9 @@ impl Setting {
             | Self::AnnotationsClearAfter
             | Self::CameraShape
             | Self::CameraPortraitRatio
-            | Self::CameraShadow => {}
+            | Self::CameraShadow
+            | Self::CameraBorderWidth
+            | Self::CameraBorderColor => {}
         }
         Ok(())
     }
@@ -139,6 +149,14 @@ impl Setting {
 fn color_from(value: &SettingValue) -> Result<PaletteColor, SettingRefused> {
     match value {
         SettingValue::Choice(id) => PaletteColor::from_id(id).ok_or(SettingRefused),
+        SettingValue::Number(_) => Err(SettingRefused),
+    }
+}
+
+/// La couleur du contour : Graphite ou une pastille de la palette, rien d'autre.
+fn border_color_from(value: &SettingValue) -> Result<BorderColor, SettingRefused> {
+    match value {
+        SettingValue::Choice(id) => BorderColor::from_id(id).ok_or(SettingRefused),
         SettingValue::Number(_) => Err(SettingRefused),
     }
 }
@@ -329,6 +347,38 @@ mod tests {
             appearance.camera.portrait_ratio,
             PortraitRatio::ThreeFourths
         );
+    }
+
+    #[test]
+    fn bubble_border_is_bounded_taken_from_a_closed_list_and_reset() {
+        let mut appearance = Appearance::tutorial();
+        Setting::CameraBorderWidth
+            .apply(&mut appearance, &number(-1))
+            .unwrap();
+        assert_eq!(appearance.camera.border_width, 0);
+        Setting::CameraBorderWidth
+            .apply(&mut appearance, &number(13))
+            .unwrap();
+        assert_eq!(appearance.camera.border_width, 12);
+        let white = SettingValue::Choice("blanc".into());
+        Setting::CameraBorderColor
+            .apply(&mut appearance, &white)
+            .unwrap();
+        let graphite = SettingValue::Choice("graphite".into());
+        let refused = [
+            Setting::CameraBorderColor.apply(&mut appearance, &SettingValue::Choice("kaki".into())),
+            Setting::CameraBorderColor.apply(&mut appearance, &number(2)),
+            Setting::CameraBorderWidth.apply(&mut appearance, &SettingValue::Choice("6".into())),
+            Setting::RingColor.apply(&mut appearance, &graphite),
+        ];
+        assert_eq!(refused, [Err(SettingRefused); 4]);
+        assert_eq!(
+            appearance.camera.border_color,
+            BorderColor::Palette(PaletteColor::Blanc)
+        );
+        appearance.reset(Section::Camera);
+        assert_eq!(appearance, Appearance::tutorial());
+        assert_eq!(appearance.camera.border_width, 3);
     }
 
     fn number(value: i64) -> SettingValue {

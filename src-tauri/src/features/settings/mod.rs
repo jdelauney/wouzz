@@ -20,6 +20,7 @@ use infrastructure::settings_store::FileSettingsStore;
 pub mod domain {
     pub mod appearance;
     pub mod appearance_state;
+    pub mod border_color;
     pub mod camera_appearance;
     pub mod caption_style;
     pub mod effects_appearance;

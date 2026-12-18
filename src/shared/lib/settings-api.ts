@@ -92,11 +92,15 @@ export type BubbleShape = "round" | "rounded_square" | "rectangle" | "portrait";
 /** La proportion (largeur : hauteur) du portrait, comme `PortraitRatio` côté Rust. */
 export type PortraitRatio = "4_5" | "3_4" | "9_16";
 
-/** Les réglages de la rubrique « Bulle caméra » (la forme, la proportion du portrait et l'ombre ; la caméra est gardée à part, par son nom). */
+/** Les réglages de la rubrique « Bulle caméra » (la forme, la proportion du portrait, l'ombre et le contour ; la caméra est gardée à part, par son nom). */
 export type CameraAppearance = {
   shape: BubbleShape;
   portrait_ratio: PortraitRatio;
   shadow: boolean;
+  /** Épaisseur du contour en px, de 0 (« Aucun ») à 12. */
+  border_width: number;
+  /** `graphite` ou l'`id` d'une pastille de la palette. */
+  border_color: string;
 };
 
 /** Tous les réglages d'apparence ; une rubrique de plus s'ajoute ici avec sa sous-structure. */
@@ -113,6 +117,8 @@ export type Appearance = {
 export type AppearanceView = {
   appearance: Appearance;
   palette: PaletteEntry[];
+  /** Les pastilles du contour de la bulle : Graphite, puis la palette, choisies par le cœur. */
+  border_palette: PaletteEntry[];
 };
 
 /** Les réglages que le cœur accepte : une liste fermée, comme côté Rust (`Setting`). */
@@ -137,7 +143,9 @@ export type SettingId =
   | "annotations_clear_after"
   | "camera_shape"
   | "camera_portrait_ratio"
-  | "camera_shadow";
+  | "camera_shadow"
+  | "camera_border_width"
+  | "camera_border_color";
 
 /** Les rubriques que « Rétablir » sait ramener (`Section` côté Rust). */
 export type SectionId =

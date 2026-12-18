@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   type BubbleLook,
   bubbleFrame,
+  bubbleVideoRadius,
   type CameraProblem,
   cameraProblemFrom,
   fetchBubbleLook,
@@ -28,13 +29,16 @@ const WEBCAM_CONSTRAINTS: MediaStreamConstraints = {
 const DEFAULT_LOOK: BubbleLook = {
   shape: "round",
   shadowMargin: 0,
+  borderWidth: 3,
+  borderColor: "#111114",
   cameraName: null,
   isFullscreen: false,
 };
 
-// Le cadre de la bulle, une fois sa forme reçue : bordure et fond de la couleur du graphite.
+// Le cadre de la bulle, une fois sa forme reçue : fond graphite ; l'épaisseur et la couleur de la
+// bordure viennent des Réglages (`bubbleFrame`).
 const FRAME_CLASSES =
-  "absolute overflow-hidden border-[3px] border-(--graphite-900) bg-(--graphite-900)";
+  "absolute overflow-hidden border-solid bg-(--graphite-900)";
 
 /** Prévient le cœur : il ferme la bulle, décoche la case et montre le message (fenêtre protégée). */
 function reportProblem(problem: CameraProblem) {
@@ -224,6 +228,8 @@ export function CameraBubbleWindow() {
   const pixelRatio = useDevicePixelRatio();
   useWebcam(video, look?.cameraName ?? null, look !== null);
   const frame = look ? bubbleFrame(look, pixelRatio) : undefined;
+  const videoRadius =
+    look && frame ? bubbleVideoRadius(look, frame) : undefined;
   return (
     // `data-tauri-drag-region` : glisser la bulle la déplace (sur le disque comme sur la vidéo,
     // qui reçoit l'attribut aussi : Tauri ne regarde que l'élément cliqué). La bulle est posée dans la
@@ -237,14 +243,14 @@ export function CameraBubbleWindow() {
       className={look ? FRAME_CLASSES : "hidden"}
     >
       {/* Miroir (scaleX(-1)) : le créateur se voit comme dans une glace, vidéo comprise. La vidéo porte
-          aussi le rayon du cadre : WebView2 ne découpe pas une vidéo par le `overflow-hidden` du parent. */}
+          aussi le rayon intérieur du cadre : WebView2 ne découpe pas une vidéo par le `overflow-hidden` du parent. */}
       <video
         data-tauri-drag-region={look?.isFullscreen ? undefined : true}
         ref={video}
         autoPlay
         muted
         playsInline
-        style={{ borderRadius: frame?.borderRadius }}
+        style={{ borderRadius: videoRadius }}
         className="h-full w-full -scale-x-100 object-cover"
       />
     </div>

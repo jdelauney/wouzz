@@ -190,6 +190,11 @@ impl CameraBubble {
         self.window.apply_look()
     }
 
+    /// Le contour a changé dans les Réglages : la page de la bulle se redessine, sans bouger la fenêtre.
+    pub fn refresh_look(&self) -> Result<(), String> {
+        self.window.refresh_look()
+    }
+
     /// Ce que la page de la bulle montre maintenant : la forme, l'ombre, la caméra et le plein écran réel.
     pub fn look(&self) -> BubbleLook {
         self.window.look()

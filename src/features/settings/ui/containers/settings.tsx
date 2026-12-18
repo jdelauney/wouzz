@@ -174,6 +174,7 @@ const PANES: Record<CategoryId, PaneRender> = {
     view && (
       <CameraPane
         camera={view.appearance.camera}
+        borderPalette={view.border_palette}
         onChange={api.change}
         onCommit={api.commit}
         onReset={() => api.reset("camera")}

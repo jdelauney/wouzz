@@ -16,6 +16,7 @@ use crate::features::settings::SettingsService;
 use crate::features::settings::domain::appearance::{
     Appearance, PaletteEntry, Section, Setting, SettingValue, palette_entries,
 };
+use crate::features::settings::domain::border_color::BorderColor;
 use crate::features::settings::domain::caption_style::CaptionStyle;
 use crate::features::settings::domain::palette::PaletteColor;
 use crate::features::settings::preset_service::PresetService;
@@ -28,11 +29,13 @@ const CAPTION_STYLE_REFUSED_MESSAGE: &str =
 const SAVE_FAILED_MESSAGE: &str =
     "Le réglage est appliqué, mais Wouzz n'a pas pu le garder : il sera perdu à la fermeture.";
 
-/// Ce que la page reçoit : les valeurs courantes et la palette fixe des pastilles.
+/// Ce que la page reçoit : les valeurs courantes, la palette fixe des pastilles et celle du contour de
+/// la bulle (la même, avec Graphite en plus, choisi par le cœur).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct AppearanceView {
     pub appearance: Appearance,
     pub palette: Vec<PaletteEntry>,
+    pub border_palette: Vec<PaletteEntry>,
 }
 
 /// Ce que la barre reçoit : l'identifiant de la couleur courante des annotations et la palette fixe
@@ -78,6 +81,7 @@ pub async fn appearance_view(
     Ok(AppearanceView {
         appearance: settings.appearance_state().current(),
         palette: palette_entries(),
+        border_palette: BorderColor::entries(),
     })
 }
 
@@ -196,6 +200,13 @@ pub async fn apply_setting(
     ) {
         apply_bubble_look(&camera);
     }
+    // Le contour est pris à l'intérieur de la bulle : sa fenêtre ne change pas, la page seule se redessine.
+    if matches!(
+        setting,
+        Setting::CameraBorderWidth | Setting::CameraBorderColor
+    ) {
+        refresh_bubble_look(&camera);
+    }
     Ok(appearance)
 }
 
@@ -279,6 +290,14 @@ pub(crate) fn apply_bubble_look(camera: &CameraBubble) {
     }
 }
 
+/// Le contour de la bulle a changé : la page se redessine, sans toucher à la fenêtre (le curseur envoie
+/// une valeur à chaque cran).
+fn refresh_bubble_look(camera: &CameraBubble) {
+    if let Err(reason) = camera.refresh_look() {
+        eprintln!("réglages : bulle caméra : {reason}");
+    }
+}
+
 fn save(settings: &SettingsService) -> Result<(), String> {
     settings.save_appearance().map_err(save_failed)
 }
@@ -335,10 +354,12 @@ mod tests {
         let view = AppearanceView {
             appearance: Appearance::tutorial(),
             palette: palette_entries(),
+            border_palette: BorderColor::entries(),
         };
         let json = serde_json::to_string(&view).unwrap();
         assert!(json.starts_with(
-            r##"{"appearance":{"ring":{"color":"violet","size":56,"thickness":4,"opacity":100},"clicks":{"left_color":"violet","right_color":"ambre","size":76,"duration_ms":600},"keys":{"position":"bottom_center","text_size":26,"duration_ms":2000},"spotlight":{"radius":160,"darkness":60},"zoom":{"start_tenths":20},"annotations":{"color":"rouge","thickness":4,"shape":"free","clear_after_secs":0},"camera":{"shape":"round","portrait_ratio":"3_4","shadow":false}},"palette":[{"id":"violet","label":"Violet","hex":"#b85df1"}"##
+            r##"{"appearance":{"ring":{"color":"violet","size":56,"thickness":4,"opacity":100},"clicks":{"left_color":"violet","right_color":"ambre","size":76,"duration_ms":600},"keys":{"position":"bottom_center","text_size":26,"duration_ms":2000},"spotlight":{"radius":160,"darkness":60},"zoom":{"start_tenths":20},"annotations":{"color":"rouge","thickness":4,"shape":"free","clear_after_secs":0},"camera":{"shape":"round","portrait_ratio":"3_4","shadow":false,"border_width":3,"border_color":"graphite"}},"palette":[{"id":"violet","label":"Violet","hex":"#b85df1"}"##
         ));
+        assert!(json.contains(r##""border_palette":[{"id":"graphite","label":"Graphite","hex":"#111114"},{"id":"violet""##));
     }
 }

@@ -26,6 +26,8 @@ function look(overrides: Partial<BubbleLook>): BubbleLook {
   return {
     shape: "round",
     shadowMargin: 0,
+    borderWidth: 3,
+    borderColor: "#111114",
     cameraName: null,
     isFullscreen: false,
     ...overrides,
@@ -80,10 +82,33 @@ describe("forme de la vidéo de la bulle", () => {
     ["carré arrondi", "rounded_square"],
     ["rectangle", "rectangle"],
     ["portrait", "portrait"],
-  ] as const)("%s : la vidéo a le rayon du cadre", async (_label, shape) => {
-    const { video, frame } = await renderBubble(look({ shape }));
+  ] as const)(
+    "%s sans contour : la vidéo a le rayon du cadre",
+    async (_label, shape) => {
+      const { video, frame } = await renderBubble(
+        look({ shape, borderWidth: 0 }),
+      );
 
-    expect(video.style.borderRadius).toBe(frame?.style.borderRadius);
+      expect(video.style.borderRadius).toBe(frame?.style.borderRadius);
+    },
+  );
+
+  it("avec un contour de 12 px : la vidéo a le rayon intérieur du cadre", async () => {
+    const { video, frame } = await renderBubble(
+      look({ shape: "portrait", borderWidth: 12 }),
+    );
+
+    expect(frame?.style.borderWidth).toBe("12px");
+    expect(video.style.borderRadius).toContain("- 12px");
+  });
+
+  it("le contour prend l'épaisseur et la couleur des Réglages", async () => {
+    const { frame } = await renderBubble(
+      look({ borderWidth: 6, borderColor: "#f5f5f8" }),
+    );
+
+    expect(frame?.style.borderWidth).toBe("6px");
+    expect(frame?.style.borderColor).toBe("rgb(245, 245, 248)");
   });
 
   it("plein écran : la vidéo n'a aucun arrondi, comme le cadre", async () => {

@@ -1,6 +1,7 @@
 // La rubrique « Bulle caméra » : la caméra utilisée parmi celles qui sont branchées (« Caméra par défaut de
-// Windows » en tête), la forme de la bulle (rond, carré, rectangle ou portrait, avec sa proportion), son ombre, et « Rétablir » qui ramène la bulle
-// ronde, sans ombre, et la caméra par défaut. La caméra est désignée par son nom : le cœur la garde, la bulle la retrouve
+// Windows » en tête), la forme de la bulle (rond, carré, rectangle ou portrait, avec sa proportion), son ombre,
+// son contour (épaisseur de 0 à 12 px, couleur), et « Rétablir » qui ramène la bulle ronde, sans ombre, au
+// liseré graphite de 3 px, et la caméra par défaut. La caméra est désignée par son nom : le cœur la garde, la bulle la retrouve
 // parmi celles que sa page voit. Une caméra choisie puis débranchée garde son nom, marqué « absente », et
 // la bulle prendra la caméra par défaut.
 // Présentation seule : les valeurs et les callbacks viennent du container.
@@ -10,8 +11,11 @@ import {
   type Choice,
   ChoiceRadios,
 } from "@/features/settings/ui/composites/choice-radios";
+import { ColorSwatches } from "@/features/settings/ui/composites/color-swatches";
+import { ValueSlider } from "@/features/settings/ui/composites/value-slider";
 import type {
   BubbleShape,
+  PaletteEntry,
   PortraitRatio,
   SettingId,
   SettingValue,
@@ -45,6 +49,9 @@ const PORTRAIT_RATIOS: readonly Choice[] = [
   { id: "9_16", label: "9:16" },
 ];
 
+// Bornes du contour : celles du cœur (`BORDER_WIDTH_RANGE`), qui les revérifie.
+const BORDER_RANGE = { min: 0, max: 12 };
+
 type CameraSectionProps = {
   /** Les caméras branchées ; vide tant qu'elles ne sont pas lues ou si aucune n'est branchée. */
   cameras: string[];
@@ -55,6 +62,11 @@ type CameraSectionProps = {
   shape: BubbleShape;
   portraitRatio: PortraitRatio;
   shadow: boolean;
+  /** Épaisseur du contour en px ; 0 : aucun. */
+  borderWidth: number;
+  borderColor: string;
+  /** Les pastilles du contour, Graphite comprise, telles que le cœur les envoie. */
+  borderPalette: readonly PaletteEntry[];
   onChooseCamera: (name: string | null) => void;
   onChange: (setting: SettingId, value: SettingValue) => void;
   onCommit: () => void;
@@ -200,6 +212,43 @@ function LookFields({
   );
 }
 
+type BorderFieldsProps = Pick<
+  CameraSectionProps,
+  "borderWidth" | "borderColor" | "borderPalette" | "onChange" | "onCommit"
+>;
+
+/** Le contour : son épaisseur (« Aucun » à 0) et sa couleur ; chaque geste s'applique aussitôt, puis s'enregistre. */
+function BorderFields({
+  borderWidth,
+  borderColor,
+  borderPalette,
+  onChange,
+  onCommit,
+}: BorderFieldsProps) {
+  return (
+    <>
+      <ValueSlider
+        label="Contour"
+        value={borderWidth}
+        {...BORDER_RANGE}
+        unit="px"
+        format={(value) => (value === 0 ? "Aucun" : `${value} px`)}
+        onChange={(value) => onChange("camera_border_width", value)}
+        onCommit={onCommit}
+      />
+      <ColorSwatches
+        label="Couleur du contour"
+        palette={borderPalette}
+        selectedId={borderColor}
+        onSelect={(id) => {
+          onChange("camera_border_color", id);
+          onCommit();
+        }}
+      />
+    </>
+  );
+}
+
 /** « Rétablir » : ramène la bulle à sa forme et à sa caméra d'origine. */
 function ResetButton({ onReset }: Pick<CameraSectionProps, "onReset">) {
   return (
@@ -223,6 +272,9 @@ export function CameraSection({
   shape,
   portraitRatio,
   shadow,
+  borderWidth,
+  borderColor,
+  borderPalette,
   onChooseCamera,
   onChange,
   onCommit,
@@ -240,6 +292,13 @@ export function CameraSection({
         shape={shape}
         portraitRatio={portraitRatio}
         shadow={shadow}
+        onChange={onChange}
+        onCommit={onCommit}
+      />
+      <BorderFields
+        borderWidth={borderWidth}
+        borderColor={borderColor}
+        borderPalette={borderPalette}
         onChange={onChange}
         onCommit={onCommit}
       />

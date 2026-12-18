@@ -57,6 +57,10 @@ const PALETTE = [
   { id: "bleu", label: "Bleu", hex: "#3b82f6" },
   { id: "vert", label: "Vert", hex: "#3eab5e" },
 ];
+const BORDER_PALETTE = [
+  { id: "graphite", label: "Graphite", hex: "#111114" },
+  ...PALETTE,
+];
 const TUTORIAL_APPEARANCE: api.Appearance = {
   ring: { color: "violet", size: 56, thickness: 4, opacity: 100 },
   clicks: {
@@ -74,7 +78,13 @@ const TUTORIAL_APPEARANCE: api.Appearance = {
     shape: "free",
     clear_after_secs: 0,
   },
-  camera: { shape: "round", portrait_ratio: "3_4", shadow: false },
+  camera: {
+    shape: "round",
+    portrait_ratio: "3_4",
+    shadow: false,
+    border_width: 3,
+    border_color: "graphite",
+  },
 };
 
 // Radix mesure la poignée du curseur avec ResizeObserver, absent de jsdom.
@@ -93,6 +103,7 @@ async function showSettings(
   vi.mocked(api.fetchAppearance).mockResolvedValue({
     appearance,
     palette: PALETTE,
+    border_palette: BORDER_PALETTE,
   });
   vi.mocked(api.applySetting).mockResolvedValue(appearance);
   vi.mocked(api.commitAppearance).mockResolvedValue();
@@ -448,6 +459,35 @@ describe("Settings", () => {
 
       expect(api.applySetting).toHaveBeenCalledWith("camera_shadow", 1);
       expect(api.commitAppearance).toHaveBeenCalledTimes(1);
+    });
+
+    it("le contour : « Aucun » à 0, valeur lue à droite, pastille Graphite en plus de la palette", async () => {
+      await openCamera();
+
+      expect(screen.getByRole("slider", { name: "Contour" })).toBeDefined();
+      expect(screen.getByText("3 px")).toBeDefined();
+      expect(screen.getByRole("radio", { name: "Graphite" })).toBeDefined();
+      fireEvent.click(screen.getByRole("radio", { name: "Violet" }));
+
+      expect(api.applySetting).toHaveBeenCalledWith(
+        "camera_border_color",
+        "violet",
+      );
+      expect(api.commitAppearance).toHaveBeenCalledTimes(1);
+    });
+
+    it("le contour à 0 s'écrit « Aucun »", async () => {
+      await showSettings(false, {
+        ...TUTORIAL_APPEARANCE,
+        camera: { ...TUTORIAL_APPEARANCE.camera, border_width: 0 },
+      });
+      vi.mocked(api.fetchCameraChoices).mockResolvedValue({
+        cameras: [],
+        chosen: null,
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Bulle caméra" }));
+
+      expect((await screen.findAllByText("Aucun")).length).toBeGreaterThan(0);
     });
 
     it("une caméra choisie puis débranchée est marquée absente", async () => {

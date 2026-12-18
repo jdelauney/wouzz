@@ -84,11 +84,15 @@ export function openCameraSettings(): Promise<void> {
 /** La forme de la bulle : quatre valeurs, comme `BubbleShape` côté Rust (le portrait est déjà proportionné par le cœur). */
 export type BubbleShape = "round" | "rounded_square" | "rectangle" | "portrait";
 
-/** Ce que la bulle doit montrer, décidé par les Réglages : sa forme, son ombre et le nom de la caméra voulue (`null` : la caméra par défaut). */
+/** Ce que la bulle doit montrer, décidé par les Réglages : sa forme, son ombre, son contour et le nom de la caméra voulue (`null` : la caméra par défaut). */
 export type BubbleLook = {
   shape: BubbleShape;
   /** Marge d'ombre autour de la bulle, en pixels physiques (0 : sans ombre). */
   shadowMargin: number;
+  /** Épaisseur du contour en pixels CSS, pris à l'intérieur de la bulle (0 : aucun contour). */
+  borderWidth: number;
+  /** Couleur du contour, `#rrggbb`, choisie par le cœur. */
+  borderColor: string;
   cameraName: string | null;
   /** La webcam couvre tout l'écran (US-032) : un rectangle plein, sans bordure ni ombre, qu'on ne glisse pas. */
   isFullscreen: boolean;
@@ -161,7 +165,8 @@ export function findCameraByName(
  * en pixels physiques, donc divisée par l'échelle de l'écran) ; la bulle est le cadre intérieur. Ses
  * coins sont ronds pour un disque ; pour les autres formes, un rayon de 22 % du plus petit côté de la
  * bulle (comme la découpe du cœur : sa hauteur, sauf pour le portrait, plus haut que large), le même sur les quatre coins. L'ombre est proportionnelle à la marge :
- * elle y tient toujours, à toute échelle.
+ * elle y tient toujours, à toute échelle. Le contour est une bordure du cadre : prise à l'intérieur,
+ * elle ne change ni la taille ni la place de la bulle (l'image rétrécit dedans).
  */
 export function bubbleFrame(
   look: BubbleLook,
@@ -174,6 +179,8 @@ export function bubbleFrame(
   const margin = look.shadowMargin / pixelRatio;
   return {
     "--marge-ombre": `${margin}px`,
+    borderWidth: `${look.borderWidth}px`,
+    borderColor: look.borderColor,
     inset: "var(--marge-ombre)",
     borderRadius:
       look.shape === "round"
@@ -184,4 +191,19 @@ export function bubbleFrame(
         ? "0 calc(var(--marge-ombre) * 0.15) calc(var(--marge-ombre) * 0.5) rgb(0 0 0 / 0.5)"
         : "none",
   } as CSSProperties;
+}
+
+/**
+ * Le rayon de la vidéo : celui du cadre moins l'épaisseur du contour (le rayon du bord intérieur). Sans
+ * lui, l'image dépasserait dans les coins : WebView2 ne découpe pas la vidéo par le `overflow-hidden`
+ * du cadre. Le disque, le plein écran et l'absence de contour gardent le rayon du cadre.
+ */
+export function bubbleVideoRadius(
+  look: BubbleLook,
+  frame: CSSProperties,
+): CSSProperties["borderRadius"] {
+  if (look.isFullscreen || look.shape === "round" || look.borderWidth === 0) {
+    return frame.borderRadius;
+  }
+  return `calc(${frame.borderRadius} - ${look.borderWidth}px)`;
 }

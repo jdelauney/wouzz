@@ -3,6 +3,7 @@ import {
   type BubbleLook,
   type BubbleShape,
   bubbleFrame,
+  bubbleVideoRadius,
   CAMERA_MESSAGES,
   cameraProblemFrom,
   findCameraByName,
@@ -134,6 +135,8 @@ describe("bubbleFrame", () => {
   const look = (shape: BubbleShape, shadowMargin: number): BubbleLook => ({
     shape,
     shadowMargin,
+    borderWidth: 3,
+    borderColor: "#111114",
     cameraName: null,
     isFullscreen: false,
   });
@@ -160,6 +163,34 @@ describe("bubbleFrame", () => {
     >;
     expect(frame["--marge-ombre"]).toBe("16px");
     expect(frame.boxShadow).toContain("var(--marge-ombre)");
+  });
+
+  it("le contour est une bordure du cadre : épaisseur et couleur des Réglages", () => {
+    const frame = bubbleFrame(
+      { ...look("portrait", 0), borderWidth: 6, borderColor: "#f5f5f8" },
+      1,
+    );
+    expect(frame.borderWidth).toBe("6px");
+    expect(frame.borderColor).toBe("#f5f5f8");
+  });
+
+  it("sans contour : bordure de 0 px, l'ombre reste", () => {
+    const frame = bubbleFrame({ ...look("round", 32), borderWidth: 0 }, 1);
+    expect(frame.borderWidth).toBe("0px");
+    expect(frame.boxShadow).toContain("var(--marge-ombre)");
+  });
+
+  it("la vidéo prend le rayon du cadre moins le contour, sauf disque ou sans contour", () => {
+    const square = look("rounded_square", 0);
+    const frame = bubbleFrame({ ...square, borderWidth: 12 }, 1);
+    expect(bubbleVideoRadius({ ...square, borderWidth: 12 }, frame)).toBe(
+      `calc(${frame.borderRadius} - 12px)`,
+    );
+    expect(bubbleVideoRadius({ ...square, borderWidth: 0 }, frame)).toBe(
+      frame.borderRadius,
+    );
+    const disk = look("round", 0);
+    expect(bubbleVideoRadius(disk, bubbleFrame(disk, 1))).toBe("9999px");
   });
 
   it("plein écran : un rectangle plein, sans coins arrondis ni ombre", () => {

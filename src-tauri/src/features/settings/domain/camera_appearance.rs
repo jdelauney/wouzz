@@ -1,20 +1,27 @@
-// Les réglages des rubriques « Bulle caméra » et « Enregistrement » : la forme, la proportion du portrait et l'ombre de la bulle (une
-// valeur bornée, comme les autres rubriques) et les limites du nom de la caméra et du chemin du
+// Les réglages des rubriques « Bulle caméra » et « Enregistrement » : la forme, la proportion du portrait, l'ombre et le contour de la bulle
+// (une valeur bornée, comme les autres rubriques) et les limites du nom de la caméra et du chemin du
 // dossier des vidéos. Ces deux derniers sont des textes : ils vivent dans `Settings` (comme le micro),
 // pas dans `Appearance`, qui reste copiable et lue 60 fois par seconde par le calque.
 // Pur calcul, sans Windows ni disque.
 
+use std::ops::RangeInclusive;
+
 use serde::{Deserialize, Deserializer, Serialize};
 
+use super::border_color::BorderColor;
 use crate::features::camera::domain::bubble_shape::{BubbleShape, PortraitRatio};
 
 /// Longueur la plus longue d'un nom de caméra, en caractères.
 pub const CAMERA_NAME_MAX_CHARS: usize = 256;
 /// Longueur la plus longue du chemin du dossier des vidéos, en caractères (`MAX_PATH`).
 pub const VIDEO_FOLDER_MAX_CHARS: usize = 260;
+/// Épaisseur du contour de la bulle, en pixels : de 0 (« Aucun ») à 12.
+pub const BORDER_WIDTH_RANGE: RangeInclusive<u16> = 0..=12;
+/// Épaisseur du contour avant les Réglages : le liseré d'origine.
+const DEFAULT_BORDER_WIDTH: u16 = 3;
 
-/// Rubrique « Bulle caméra » (la forme et l'ombre ; la caméra, un nom, est gardée à part).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+/// Rubrique « Bulle caméra » (la forme, l'ombre et le contour ; la caméra, un nom, est gardée à part).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct CameraAppearance {
     /// La forme de la bulle. Une valeur inconnue du fichier donne la bulle ronde, sans refuser le reste
@@ -28,6 +35,21 @@ pub struct CameraAppearance {
     /// L'ombre portée autour de la bulle. Une valeur du fichier qui n'est pas vrai/faux donne « sans ombre ».
     #[serde(deserialize_with = "bool_or_false")]
     pub shadow: bool,
+    /// L'épaisseur du contour, en pixels, pris à l'intérieur de la bulle. Un fichier hors bornes est
+    /// ramené à la borne ; une valeur qui n'est pas un nombre donne 3 px.
+    #[serde(deserialize_with = "border_width_or_default")]
+    pub border_width: u16,
+    /// La couleur du contour. Un nom inconnu du fichier donne Graphite.
+    #[serde(deserialize_with = "border_color_or_graphite")]
+    pub border_color: BorderColor,
+}
+
+impl Default for CameraAppearance {
+    /// Un champ absent du fichier prend la valeur du « Tutoriel » : un fichier écrit avant le contour
+    /// garde le liseré de 3 px graphite.
+    fn default() -> Self {
+        Self::tutorial()
+    }
 }
 
 /// Lit l'ombre sans confiance : tout ce qui n'est pas un vrai/faux (fichier modifié à la main) donne
@@ -35,6 +57,31 @@ pub struct CameraAppearance {
 fn bool_or_false<'de, D: Deserializer<'de>>(deserializer: D) -> Result<bool, D::Error> {
     let value = serde_json::Value::deserialize(deserializer)?;
     Ok(value.as_bool().unwrap_or(false))
+}
+
+/// Lit l'épaisseur sans confiance : un nombre hors bornes est ramené à la borne, tout autre genre de
+/// valeur donne 3 px, jamais une erreur qui ferait perdre le fichier.
+fn border_width_or_default<'de, D: Deserializer<'de>>(deserializer: D) -> Result<u16, D::Error> {
+    let value = serde_json::Value::deserialize(deserializer)?;
+    let Some(number) = value.as_i64() else {
+        return Ok(DEFAULT_BORDER_WIDTH);
+    };
+    let bounded = number.clamp(
+        i64::from(*BORDER_WIDTH_RANGE.start()),
+        i64::from(*BORDER_WIDTH_RANGE.end()),
+    );
+    Ok(u16::try_from(bounded).unwrap_or(DEFAULT_BORDER_WIDTH))
+}
+
+/// Lit la couleur du contour sans confiance : un nom inconnu ou d'un autre genre donne Graphite.
+fn border_color_or_graphite<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<BorderColor, D::Error> {
+    let value = serde_json::Value::deserialize(deserializer)?;
+    Ok(value
+        .as_str()
+        .and_then(BorderColor::from_id)
+        .unwrap_or_default())
 }
 
 /// Lit la forme sans confiance : un nom inconnu (fichier modifié à la main, ou écrit par une version
@@ -51,12 +98,14 @@ fn ratio_or_default<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Portra
 }
 
 impl CameraAppearance {
-    /// La bulle du préréglage « Tutoriel » : ronde et sans ombre, comme avant les Réglages.
+    /// La bulle du préréglage « Tutoriel » : ronde, sans ombre, liseré graphite de 3 px, comme avant les Réglages.
     pub const fn tutorial() -> Self {
         Self {
             shape: BubbleShape::Round,
             portrait_ratio: PortraitRatio::ThreeFourths,
             shadow: false,
+            border_width: DEFAULT_BORDER_WIDTH,
+            border_color: BorderColor::Graphite,
         }
     }
 
@@ -84,6 +133,7 @@ pub fn is_valid_folder_text(path: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::features::settings::domain::palette::PaletteColor;
 
     #[test]
     fn camera_names_are_bounded() {
@@ -106,6 +156,38 @@ mod tests {
         let wide: CameraAppearance =
             serde_json::from_str(r#"{"shape":"portrait","portrait_ratio":"9_16"}"#).unwrap();
         assert_eq!(wide.bubble_shape().width_for(400), 225);
+    }
+
+    #[test]
+    fn an_old_camera_section_without_border_reads_as_three_pixels_graphite() {
+        let old: CameraAppearance =
+            serde_json::from_str(r#"{"shape":"rectangle","shadow":true}"#).unwrap();
+        assert_eq!(
+            (old.border_width, old.border_color),
+            (3, BorderColor::Graphite)
+        );
+        let empty: CameraAppearance = serde_json::from_str("{}").unwrap();
+        assert_eq!(empty, CameraAppearance::tutorial());
+    }
+
+    #[test]
+    fn a_border_from_the_file_is_bounded_and_an_unknown_color_is_graphite() {
+        let wide: CameraAppearance =
+            serde_json::from_str(r#"{"border_width":99,"border_color":"blanc"}"#).unwrap();
+        assert_eq!(wide.border_width, 12);
+        assert_eq!(wide.border_color, BorderColor::Palette(PaletteColor::Blanc));
+        let negative: CameraAppearance =
+            serde_json::from_str(r#"{"border_width":-4,"border_color":"kaki"}"#).unwrap();
+        assert_eq!(
+            (negative.border_width, negative.border_color),
+            (0, BorderColor::Graphite)
+        );
+        let odd: CameraAppearance =
+            serde_json::from_str(r#"{"border_width":"large","border_color":7}"#).unwrap();
+        assert_eq!(
+            (odd.border_width, odd.border_color),
+            (3, BorderColor::Graphite)
+        );
     }
 
     #[test]

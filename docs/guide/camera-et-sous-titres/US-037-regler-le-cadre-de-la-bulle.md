@@ -5,52 +5,51 @@
 
 ### T91 – Choisir le format portrait de la bulle
 
-Statut : ⬜ à faire · US-037
+Statut : ✅ terminée · US-037
 
 > dans la rubrique « Bulle caméra », le créateur choisit « Portrait » et sa proportion (4:5, 3:4, 9:16) ; la bulle devient verticale aussitôt, image recadrée, à l'écran et dans la vidéo.
 
 - ⚠️ Action de votre part : Tests : « Chaque proportion du portrait recadre l'image sans la déformer » (@manuel) ; tests Rust de la largeur du portrait, de la proportion bornée et de la lecture d'un fichier ancien
-- [ ] 🔵 Réaliser
+- [x] 🔵 Réaliser
   ```
   /pulse:implement US-037 T91
   ```
-- [ ] 🔵 Relire, puis tester vous-même
+- [x] 🔵 Relire, puis tester vous-même
   ```
   /pulse:review T91
   ```
-- [ ] 🔵 Enregistrer la version
+- [x] 🔵 Enregistrer la version
   ```
   /pulse:commit
   ```
 - ⚪ Ou les trois d'un coup, avec des points d'arrêt : `/pulse:spirc US-037 T91`
 
 🧪 Ce que vous vérifierez : US-037 critère 1 – choisir Portrait 3:4, puis 4:5 et 9:16 : la bulle prend chaque proportion sans déformer le visage ; « Proportion » n'apparaît qu'en portrait · critère 4 – relancer Wouzz : le portrait reste
-📄 Fichiers concernés : à modifier : `src-tauri/src/features/camera/domain/bubble_shape.rs`, `src-tauri/src/features/settings/domain/camera_appearance.rs`, `src-tauri/src/features/settings/domain/setting.rs`, `src-tauri/src/features/camera/infrastructure/bubble_look.rs`, `src-tauri/src/features/camera/infrastructure/bubble_region.rs`, `src/shared/lib/settings-api.ts`, `src/shared/lib/camera-api.ts`, `src/features/settings/ui/sections/camera-section.tsx`, `src/features/settings/ui/containers/camera-pane.tsx`
+📄 Fichiers concernés : à modifier : `src-tauri/src/features/camera/domain/bubble_shape.rs`, `src-tauri/src/features/settings/domain/camera_appearance.rs`, `src-tauri/src/features/settings/domain/setting.rs`, `src-tauri/src/features/camera/infrastructure/bubble_look.rs`, `src-tauri/src/features/camera/infrastructure/bubble_region.rs`, `src/shared/lib/settings-api.ts`, `src/shared/lib/camera-api.ts`, `src/features/settings/ui/sections/camera-section.tsx`, `src/features/settings/ui/containers/camera-pane.tsx`, `src-tauri/src/features/settings/infrastructure/appearance_commands.rs` (écart : rafraîchit la bulle quand la proportion change), `src/features/settings/ui/containers/use-appearance.ts` (écart : écrit le nouveau réglage)
 
 ### T92 – Régler le contour de la bulle
 
-Statut : ⬜ à faire · US-037
+Statut : ✅ terminée · US-037
 
 > le créateur règle l'épaisseur du contour (0 à 12 px, « Aucun » à 0) et sa couleur (pastilles, plus Graphite) ; le liseré change aussitôt, pris à l'intérieur de la bulle, l'ombre reste sans contour.
 
-- ⚠️ Avant : terminer et enregistrer T91 – Choisir le format portrait de la bulle.
 - ⚠️ Action de votre part : Tests : « Contour réglé à 0 sur une bulle ombrée », « Contour au maximum » (@manuel) ; tests Rust de l'épaisseur bornée et de la couleur refusée hors liste
-- [ ] 🔵 Réaliser
+- [x] 🔵 Réaliser
   ```
   /pulse:implement US-037 T92
   ```
-- [ ] 🔵 Relire, puis tester vous-même
+- [x] 🔵 Relire, puis tester vous-même
   ```
   /pulse:review T92
   ```
-- [ ] 🔵 Enregistrer la version
+- [x] 🔵 Enregistrer la version
   ```
   /pulse:commit
   ```
 - ⚪ Ou les trois d'un coup, avec des points d'arrêt : `/pulse:spirc US-037 T92`
 
 🧪 Ce que vous vérifierez : US-037 critère 1 – contour blanc de 6 px sur la bulle portrait, à l'écran et dans une vidéo · critère 2 – contour à 0 sur une bulle carrée ombrée : plus de liseré, ombre visible ; contour à 12 px : la bulle garde sa hauteur
-📄 Fichiers concernés : à modifier : `src-tauri/src/features/settings/domain/camera_appearance.rs`, `src-tauri/src/features/settings/domain/setting.rs`, `src-tauri/src/features/camera/infrastructure/bubble_look.rs`, `src/shared/lib/settings-api.ts`, `src/shared/lib/camera-api.ts`, `src/features/settings/ui/sections/camera-section.tsx`, `src/features/settings/ui/containers/camera-pane.tsx`, `src/features/camera/ui/containers/camera-bubble.tsx`
+📄 Fichiers concernés : à modifier : `src-tauri/src/features/settings/domain/camera_appearance.rs`, `src-tauri/src/features/settings/domain/setting.rs`, `src-tauri/src/features/camera/infrastructure/bubble_look.rs`, `src/shared/lib/settings-api.ts`, `src/shared/lib/camera-api.ts`, `src/features/settings/ui/sections/camera-section.tsx`, `src/features/settings/ui/containers/camera-pane.tsx`, `src/features/camera/ui/containers/camera-bubble.tsx` ; écarts : à créer `src-tauri/src/features/settings/domain/border_color.rs` (couleur du contour, graphite + palette) et `src-tauri/src/features/settings/mod.rs` ; `src-tauri/src/features/settings/infrastructure/appearance_commands.rs` (pastilles du contour, rafraîchissement) ; `src-tauri/src/features/camera/infrastructure/bubble_window.rs` et `src-tauri/src/features/camera/mod.rs` (rafraîchissement léger sans redimensionner la fenêtre) ; `src/features/settings/ui/containers/settings.tsx` et `src/features/settings/ui/containers/use-appearance.ts` (transmission)
 
 ### T93 – Régler l'arrondi des coins
 
@@ -58,7 +57,6 @@ Statut : ⬜ à faire · US-037
 
 > le créateur règle l'arrondi de 0 % (coins droits) à 100 % (côtés courts en demi-cercle) pour le carré, le rectangle et le portrait ; grisé en rond ; « Rétablir » ramène le cadre « Tutoriel ».
 
-- ⚠️ Avant : terminer et enregistrer T92 – Régler le contour de la bulle.
 - ⚠️ Action de votre part : Tests : « Arrondi réglé sur une bulle ronde », « Les bornes de l'arrondi sur un rectangle », « Rétablir revient au cadre du préréglage Tutoriel », « Wouzz relancé avec un médaillon portrait » (@manuel) ; tests Rust du diamètre des angles selon l'arrondi (0, 44, 100 %) et de l'arrondi borné
 - [ ] 🔵 Réaliser
   ```

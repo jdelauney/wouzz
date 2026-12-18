@@ -234,6 +234,12 @@ impl BubbleWindow {
         self.emit_look()
     }
 
+    /// Le contour a changé : la page est prévenue, la fenêtre ne bouge pas (le contour est pris à
+    /// l'intérieur de la bulle). Sans bulle ouverte, l'événement n'a pas de destinataire.
+    pub fn refresh_look(&self) -> Result<(), String> {
+        self.emit_look()
+    }
+
     /// Envoie à la page ce qu'elle doit montrer : les Réglages, et si la webcam est en plein écran.
     fn emit_look(&self) -> Result<(), String> {
         self.app

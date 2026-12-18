@@ -101,6 +101,14 @@ const SETTING_WRITERS: Record<SettingId, SettingWriter> = {
     ...a,
     camera: { ...a.camera, shadow: Number(v) === 1 },
   }),
+  camera_border_width: (a, v) => ({
+    ...a,
+    camera: { ...a.camera, border_width: Number(v) },
+  }),
+  camera_border_color: (a, v) => ({
+    ...a,
+    camera: { ...a.camera, border_color: String(v) },
+  }),
   camera_portrait_ratio: (a, v) => ({
     ...a,
     camera: { ...a.camera, portrait_ratio: String(v) as PortraitRatio },

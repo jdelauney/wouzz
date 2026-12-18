@@ -8,6 +8,7 @@ import {
   type CameraAppearance,
   chooseCamera,
   fetchCameraChoices,
+  type PaletteEntry,
   type SettingId,
   type SettingValue,
 } from "@/shared/lib/settings-api";
@@ -17,6 +18,8 @@ const CHOOSE_FAILED = "Cette caméra n'a pas pu être choisie.";
 
 type CameraPaneProps = {
   camera: CameraAppearance;
+  /** Les pastilles du contour : Graphite, puis la palette des Réglages. */
+  borderPalette: readonly PaletteEntry[];
   onChange: (setting: SettingId, value: SettingValue) => void;
   onCommit: () => void;
   /** Rétablit la rubrique ; la promesse se tient quand le cœur a répondu. */
@@ -64,6 +67,7 @@ function useCameraChoices() {
 
 export function CameraPane({
   camera,
+  borderPalette,
   onChange,
   onCommit,
   onReset,
@@ -78,6 +82,9 @@ export function CameraPane({
         shape={camera.shape}
         portraitRatio={camera.portrait_ratio}
         shadow={camera.shadow}
+        borderWidth={camera.border_width}
+        borderColor={camera.border_color}
+        borderPalette={borderPalette}
         onChooseCamera={choices.choose}
         onChange={onChange}
         onCommit={onCommit}
