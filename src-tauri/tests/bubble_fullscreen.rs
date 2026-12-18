@@ -52,7 +52,7 @@ fn a_corner_brings_the_bubble_back_to_its_size_from_before() {
     assert_eq!(diameter, 260);
     assert_eq!(state.leave(), Some(BUBBLE));
     assert!(!state.is_active());
-    let back = BubbleCorner::BottomRight.place(BubbleShape::Round, diameter, SCREEN, 21);
+    let back = BubbleCorner::BottomRight.place(BubbleShape::Round, diameter, SCREEN, 21, false);
     assert_eq!((back.x, back.y, back.diameter), (4196, 1156, 260));
     // Hors plein écran, la taille est celle qu'a la bulle.
     assert_eq!(state.diameter_back(300), 300);

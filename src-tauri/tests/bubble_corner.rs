@@ -38,16 +38,17 @@ fn bubble_of(shape: BubbleShape, diameter: u32, place: BubblePlace) -> (i64, i64
 // T67 – coin dans la zone de travail : le coin 4 reste au-dessus de la barre des tâches
 #[test]
 fn the_bottom_right_corner_stays_above_the_taskbar() {
-    let place = BubbleCorner::BottomRight.place(BubbleShape::Round, 200, WITH_TASKBAR, 0);
+    let place = BubbleCorner::BottomRight.place(BubbleShape::Round, 200, WITH_TASKBAR, 0, false);
     assert_eq!((place.x, place.y, place.diameter), (1696, 816, 200));
     let (_, _, right, bottom) = bubble_of(BubbleShape::Round, 200, place);
     assert!(bottom <= 1040 && right <= 1920);
 
-    let top_left = BubbleCorner::TopLeft.place(BubbleShape::Round, 200, WITH_TASKBAR, 0);
+    let top_left = BubbleCorner::TopLeft.place(BubbleShape::Round, 200, WITH_TASKBAR, 0, false);
     assert_eq!((top_left.x, top_left.y), (24, 24));
-    let top_right = BubbleCorner::TopRight.place(BubbleShape::Round, 200, WITH_TASKBAR, 0);
+    let top_right = BubbleCorner::TopRight.place(BubbleShape::Round, 200, WITH_TASKBAR, 0, false);
     assert_eq!((top_right.x, top_right.y), (1696, 24));
-    let bottom_left = BubbleCorner::BottomLeft.place(BubbleShape::Round, 200, WITH_TASKBAR, 0);
+    let bottom_left =
+        BubbleCorner::BottomLeft.place(BubbleShape::Round, 200, WITH_TASKBAR, 0, false);
     assert_eq!((bottom_left.x, bottom_left.y), (24, 816));
 }
 
@@ -60,9 +61,9 @@ fn a_corner_follows_the_work_area_of_the_screen_that_holds_the_bubble() {
         width: 1920,
         height: 1000,
     };
-    let place = BubbleCorner::BottomRight.place(BubbleShape::RoundedSquare, 200, second, 0);
+    let place = BubbleCorner::BottomRight.place(BubbleShape::RoundedSquare, 200, second, 0, false);
     assert_eq!((place.x, place.y), (-224, 876));
-    let place = BubbleCorner::TopLeft.place(BubbleShape::RoundedSquare, 200, second, 0);
+    let place = BubbleCorner::TopLeft.place(BubbleShape::RoundedSquare, 200, second, 0, false);
     assert_eq!((place.x, place.y), (-1896, 124));
 }
 
@@ -82,7 +83,7 @@ fn every_corner_keeps_the_shadow_inside_the_work_area() {
             BubbleCorner::BottomLeft,
             BubbleCorner::BottomRight,
         ] {
-            let place = corner.place(shape, 300, LAPTOP, margin);
+            let place = corner.place(shape, 300, LAPTOP, margin, false);
             let (left, top, right, bottom) = bubble_of(shape, 300, place);
             let margin = i64::from(margin);
             assert!(left >= margin && top >= margin, "{corner:?} {shape:?}");
@@ -93,7 +94,7 @@ fn every_corner_keeps_the_shadow_inside_the_work_area() {
         }
     }
     // Une ombre plus grande que la petite marge du bord l'emporte.
-    let wide = BubbleCorner::TopLeft.place(BubbleShape::Round, 200, LAPTOP, 40);
+    let wide = BubbleCorner::TopLeft.place(BubbleShape::Round, 200, LAPTOP, 40, false);
     assert_eq!((wide.x, wide.y), (40, 40));
 }
 

@@ -40,9 +40,9 @@ fn saved_bubble_place_is_found_again_after_a_relaunch() {
     assert!(!relaunched.is_onboarding_needed());
 }
 
-// Taille modifiée à la main (999) : Wouzz démarre, taille ramenée à 400
+// Taille modifiée à la main (999) : Wouzz démarre, taille ramenée à 800
 #[test]
-fn a_hand_edited_size_is_brought_back_to_400() {
+fn a_hand_edited_size_is_brought_back_to_800() {
     let folder = TempFolder::new();
     folder.write_raw(
         br#"{"version": 1, "onboarding_done": true, "active_preset": "Tutoriel",
@@ -57,7 +57,7 @@ fn a_hand_edited_size_is_brought_back_to_400() {
         Some(BubblePlace {
             x: 10,
             y: 20,
-            diameter: 400
+            diameter: 800
         })
     );
 }

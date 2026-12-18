@@ -5,7 +5,7 @@ mod common;
 
 use common::TempFolder;
 use wouzz_lib::features::camera::domain::bubble_placement::{
-    BubblePlace, MAX_DIAMETER, WorkArea, keep_inside, reshaped, shadow_margin,
+    BubblePlace, WorkArea, keep_inside, reshaped, shadow_margin,
 };
 use wouzz_lib::features::camera::domain::bubble_shape::BubbleShape;
 use wouzz_lib::features::settings::domain::appearance::{Setting, SettingValue};
@@ -20,13 +20,13 @@ const LAPTOP: WorkArea = WorkArea {
 // T65 – Rectangle de 400 px de haut sur un écran de 1366 px de large : 711 px de large, entier à l'écran
 #[test]
 fn a_400_px_rectangle_is_711_px_wide_and_fits_a_1366_px_screen() {
-    let width = BubbleShape::Rectangle.width_for(MAX_DIAMETER);
+    let width = BubbleShape::Rectangle.width_for(400);
     assert_eq!(width, 711);
 
     let dragged_right = BubblePlace {
         x: 1300,
         y: 100,
-        diameter: MAX_DIAMETER,
+        diameter: 400,
     };
     let kept = keep_inside(dragged_right, BubbleShape::Rectangle, LAPTOP, 0);
     assert_eq!(i64::from(kept.x) + i64::from(width), 1366);

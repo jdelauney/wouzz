@@ -372,7 +372,7 @@ mod tests {
         };
         let json = serde_json::to_string(&view).unwrap();
         assert!(json.starts_with(
-            r##"{"appearance":{"ring":{"color":"violet","size":56,"thickness":4,"opacity":100},"clicks":{"left_color":"violet","right_color":"ambre","size":76,"duration_ms":600},"keys":{"position":"bottom_center","text_size":26,"duration_ms":2000},"spotlight":{"radius":160,"darkness":60},"zoom":{"start_tenths":20},"annotations":{"color":"rouge","thickness":4,"shape":"free","clear_after_secs":0},"camera":{"shape":"round","portrait_ratio":"3_4","shadow":false,"border_width":3,"border_color":"graphite","corner_percent":44}},"palette":[{"id":"violet","label":"Violet","hex":"#b85df1"}"##
+            r##"{"appearance":{"ring":{"color":"violet","size":56,"thickness":4,"opacity":100},"clicks":{"left_color":"violet","right_color":"ambre","size":76,"duration_ms":600},"keys":{"position":"bottom_center","text_size":26,"duration_ms":2000},"spotlight":{"radius":160,"darkness":60},"zoom":{"start_tenths":20},"annotations":{"color":"rouge","thickness":4,"shape":"free","clear_after_secs":0},"camera":{"shape":"round","portrait_ratio":"3_4","shadow":false,"border_width":3,"border_color":"graphite","corner_percent":44,"stick_to_edge":false}},"palette":[{"id":"violet","label":"Violet","hex":"#b85df1"}"##
         ));
         assert!(json.contains(r##""border_palette":[{"id":"graphite","label":"Graphite","hex":"#111114"},{"id":"violet""##));
     }
