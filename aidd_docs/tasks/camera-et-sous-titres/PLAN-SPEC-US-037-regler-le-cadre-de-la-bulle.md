@@ -167,3 +167,4 @@ Classes et patrons de conception : `BubbleShape` (valeur, porte la largeur et l'
 | 2026-12-18 | T93 | feat(T93): permet de régler l'arrondi des coins de la bulle | mode autonome · test reporté · rythme rapide, relecture de l'US à la fin · écart : refresh_corners (bubble_window.rs, camera/mod.rs), value-slider.tsx grisable, transmission · limite : pendant un zoom en direct, la découpe suit au prochain placement |
 | 2026-12-18 | — | fix(US-037): allège les fichiers de la bulle et grise le curseur inactif | relecture de l'US : 1 Moyenne et 3 Basses corrigées, 1 Basse écartée (découpe pendant un zoom en direct) ; relecture de contrôle ✅ · `revues/PLAN-SPEC-US-037-regler-le-cadre-de-la-bulle/US-2026-12-18.md` |
 | 2026-12-18 | — | — | audit de sécurité de fin : 🟢 Bon, 0 bloquant(s), 0 corrigé(s) · `aidd_docs/securite/2026-12-18-US-037.md` |
+| 2026-12-18 | — | — | test groupé concluant · `SMOKE-TEST-US-037-regler-le-cadre-de-la-bulle.md` |
