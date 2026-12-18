@@ -12,15 +12,14 @@ use tauri::WebviewWindow;
 use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::WindowsAndMessaging::{SWP_NOACTIVATE, SWP_NOZORDER, SetWindowPos};
 
-use crate::features::camera::domain::bubble_shape::BubbleShape;
 use crate::features::camera::domain::bubble_zoom::{WindowRect, compensated_window};
-use crate::features::camera::infrastructure::bubble_region::{clear_shape, make_shape};
+use crate::features::camera::infrastructure::bubble_region::{Outline, clear_shape, make_shape};
 use crate::features::zoom::domain::visible_area::ZoomView;
 
 /// La découpe de la fenêtre : selon la forme (avec la marge d'ombre), ou aucune (plein écran).
 #[derive(Clone, Copy)]
 pub(super) enum Cut {
-    Shape { shape: BubbleShape, margin: i32 },
+    Shape(Outline),
     Clear,
 }
 
@@ -28,7 +27,7 @@ impl Cut {
     /// La marge d'ombre autour de la bulle dans la fenêtre (0 sans découpe).
     fn margin(self) -> i32 {
         match self {
-            Self::Shape { margin, .. } => margin,
+            Self::Shape(outline) => outline.margin,
             Self::Clear => 0,
         }
     }
@@ -182,7 +181,7 @@ fn put_window(window: &WebviewWindow, rect: WindowRect, cut: Cut) -> Result<(), 
     }
     .map_err(|error| format!("pose de la bulle caméra pendant le zoom : {error}"))?;
     match cut {
-        Cut::Shape { shape, margin } => make_shape(window, (width, height), margin, shape),
+        Cut::Shape(outline) => make_shape(window, (width, height), outline),
         Cut::Clear => clear_shape(window),
     }
 }

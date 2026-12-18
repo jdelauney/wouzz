@@ -12,8 +12,10 @@ import {
   type Choice,
   ChoiceRadios,
 } from "@/features/settings/ui/composites/choice-radios";
-import { ColorSwatches } from "@/features/settings/ui/composites/color-swatches";
-import { ValueSlider } from "@/features/settings/ui/composites/value-slider";
+import {
+  BorderFields,
+  CornerField,
+} from "@/features/settings/ui/sections/camera-frame-fields";
 import type {
   BubbleShape,
   PaletteEntry,
@@ -49,11 +51,6 @@ const PORTRAIT_RATIOS: readonly Choice[] = [
   { id: "3_4", label: "3:4" },
   { id: "9_16", label: "9:16" },
 ];
-
-// Bornes du contour : celles du cœur (`BORDER_WIDTH_RANGE`), qui les revérifie.
-const BORDER_RANGE = { min: 0, max: 12 };
-// Bornes de l'arrondi : celles du cœur (`CORNER_PERCENT_RANGE`).
-const CORNER_RANGE = { min: 0, max: 100 };
 
 type CameraSectionProps = {
   /** Les caméras branchées ; vide tant qu'elles ne sont pas lues ou si aucune n'est branchée. */
@@ -210,68 +207,6 @@ function LookFields({
         isChecked={shadow}
         onToggle={(isOn) => {
           onChange("camera_shadow", isOn ? 1 : 0);
-          onCommit();
-        }}
-      />
-    </>
-  );
-}
-
-type CornerFieldProps = Pick<
-  CameraSectionProps,
-  "shape" | "cornerPercent" | "onChange" | "onCommit"
->;
-
-/** L'arrondi des coins ; grisé quand la bulle est ronde (le disque n'a pas de coins). */
-function CornerField({
-  shape,
-  cornerPercent,
-  onChange,
-  onCommit,
-}: CornerFieldProps) {
-  return (
-    <ValueSlider
-      label="Arrondi"
-      value={cornerPercent}
-      {...CORNER_RANGE}
-      unit="%"
-      isDisabled={shape === "round"}
-      onChange={(value) => onChange("camera_corner", value)}
-      onCommit={onCommit}
-    />
-  );
-}
-
-type BorderFieldsProps = Pick<
-  CameraSectionProps,
-  "borderWidth" | "borderColor" | "borderPalette" | "onChange" | "onCommit"
->;
-
-/** Le contour : son épaisseur (« Aucun » à 0) et sa couleur ; chaque geste s'applique aussitôt, puis s'enregistre. */
-function BorderFields({
-  borderWidth,
-  borderColor,
-  borderPalette,
-  onChange,
-  onCommit,
-}: BorderFieldsProps) {
-  return (
-    <>
-      <ValueSlider
-        label="Contour"
-        value={borderWidth}
-        {...BORDER_RANGE}
-        unit="px"
-        format={(value) => (value === 0 ? "Aucun" : `${value} px`)}
-        onChange={(value) => onChange("camera_border_width", value)}
-        onCommit={onCommit}
-      />
-      <ColorSwatches
-        label="Couleur du contour"
-        palette={borderPalette}
-        selectedId={borderColor}
-        onSelect={(id) => {
-          onChange("camera_border_color", id);
           onCommit();
         }}
       />

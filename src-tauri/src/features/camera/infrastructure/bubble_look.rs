@@ -5,6 +5,7 @@ use tauri::{AppHandle, Manager};
 
 use crate::features::camera::domain::bubble_placement::shadow_margin;
 use crate::features::camera::domain::bubble_shape::BubbleShape;
+use crate::features::camera::infrastructure::bubble_region::Outline;
 use crate::features::settings::SettingsService;
 use crate::features::settings::domain::camera_appearance::CameraAppearance;
 
@@ -25,6 +26,17 @@ pub struct BubbleLook {
     pub camera_name: Option<String>,
     /// La webcam couvre tout l'écran : la page dessine un rectangle plein, sans bordure ni ombre.
     pub is_fullscreen: bool,
+}
+
+impl BubbleLook {
+    /// Ce qui décide de la découpe de la fenêtre : la forme, la marge d'ombre et l'arrondi.
+    pub(super) fn outline(&self) -> Outline {
+        Outline {
+            shape: self.shape,
+            margin: self.shadow_margin,
+            corner_percent: self.corner_percent,
+        }
+    }
 }
 
 /// La forme, l'ombre, le contour et la caméra courants des Réglages (la bulle du « Tutoriel », caméra

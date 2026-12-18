@@ -67,32 +67,34 @@ fn bool_or_false<'de, D: Deserializer<'de>>(deserializer: D) -> Result<bool, D::
     Ok(value.as_bool().unwrap_or(false))
 }
 
-/// Lit l'épaisseur sans confiance : un nombre hors bornes est ramené à la borne, tout autre genre de
-/// valeur donne 3 px, jamais une erreur qui ferait perdre le fichier.
-fn border_width_or_default<'de, D: Deserializer<'de>>(deserializer: D) -> Result<u16, D::Error> {
-    let value = serde_json::Value::deserialize(deserializer)?;
+/// Lit une valeur bornée sans confiance : un nombre hors bornes est ramené à la borne, tout autre genre
+/// de valeur donne `default`, jamais une erreur qui ferait perdre le fichier.
+fn bounded_or(value: &serde_json::Value, range: &RangeInclusive<u16>, default: u16) -> u16 {
     let Some(number) = value.as_i64() else {
-        return Ok(DEFAULT_BORDER_WIDTH);
+        return default;
     };
-    let bounded = number.clamp(
-        i64::from(*BORDER_WIDTH_RANGE.start()),
-        i64::from(*BORDER_WIDTH_RANGE.end()),
-    );
-    Ok(u16::try_from(bounded).unwrap_or(DEFAULT_BORDER_WIDTH))
+    let bounded = number.clamp(i64::from(*range.start()), i64::from(*range.end()));
+    u16::try_from(bounded).unwrap_or(default)
 }
 
-/// Lit l'arrondi sans confiance : un nombre hors bornes est ramené à la borne, tout autre genre de
-/// valeur donne 44 %, jamais une erreur qui ferait perdre le fichier.
+/// Lit l'épaisseur sans confiance : hors bornes, la borne ; pas un nombre, 3 px.
+fn border_width_or_default<'de, D: Deserializer<'de>>(deserializer: D) -> Result<u16, D::Error> {
+    let value = serde_json::Value::deserialize(deserializer)?;
+    Ok(bounded_or(
+        &value,
+        &BORDER_WIDTH_RANGE,
+        DEFAULT_BORDER_WIDTH,
+    ))
+}
+
+/// Lit l'arrondi sans confiance : hors bornes, la borne ; pas un nombre, 44 %.
 fn corner_percent_or_default<'de, D: Deserializer<'de>>(deserializer: D) -> Result<u16, D::Error> {
     let value = serde_json::Value::deserialize(deserializer)?;
-    let Some(number) = value.as_i64() else {
-        return Ok(DEFAULT_CORNER_PERCENT);
-    };
-    let bounded = number.clamp(
-        i64::from(*CORNER_PERCENT_RANGE.start()),
-        i64::from(*CORNER_PERCENT_RANGE.end()),
-    );
-    Ok(u16::try_from(bounded).unwrap_or(DEFAULT_CORNER_PERCENT))
+    Ok(bounded_or(
+        &value,
+        &CORNER_PERCENT_RANGE,
+        DEFAULT_CORNER_PERCENT,
+    ))
 }
 
 /// Lit la couleur du contour sans confiance : un nom inconnu ou d'un autre genre donne Graphite.

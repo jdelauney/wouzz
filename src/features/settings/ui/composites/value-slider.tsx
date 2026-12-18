@@ -33,9 +33,11 @@ export function ValueSlider({
   onCommit,
 }: ValueSliderProps) {
   const valueText = format ? format(value) : `${value} ${unit}`;
+  // Grisé : le libellé et la valeur prennent la couleur du texte désactivé, comme les interrupteurs du panneau.
+  const textColor = isDisabled ? "text-(--desactive-texte)" : "text-(--texte)";
   return (
     <div className="grid grid-cols-[8rem_minmax(0,1fr)_4.5rem] items-center gap-4">
-      <span className="text-sm text-(--texte)" aria-hidden="true">
+      <span className={`text-sm ${textColor}`} aria-hidden="true">
         {label}
       </span>
       <Slider
@@ -49,7 +51,9 @@ export function ValueSlider({
         onValueChange={([next]) => onChange(next)}
         onValueCommit={onCommit}
       />
-      <output className="text-right font-mono text-sm text-(--texte) tabular-nums">
+      <output
+        className={`text-right font-mono text-sm tabular-nums ${textColor}`}
+      >
         {valueText}
       </output>
     </div>

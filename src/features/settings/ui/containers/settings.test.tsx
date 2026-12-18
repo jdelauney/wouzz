@@ -483,8 +483,15 @@ describe("Settings", () => {
       const slider = screen.getByRole("slider", { name: "Arrondi" });
       expect(screen.getByText("44 %")).toBeDefined();
       expect(slider.hasAttribute("data-disabled")).toBe(true);
+      // Grisé : la valeur lue à droite prend la couleur du texte désactivé.
+      expect(screen.getByText("44 %").className).toContain(
+        "text-(--desactive-texte)",
+      );
 
       fireEvent.click(screen.getByRole("radio", { name: "Rectangle" }));
+      expect(screen.getByText("44 %").className).not.toContain(
+        "text-(--desactive-texte)",
+      );
       expect(
         screen
           .getByRole("slider", { name: "Arrondi" })

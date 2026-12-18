@@ -10,11 +10,13 @@ use tauri::{AppHandle, Manager, Monitor, PhysicalPosition, PhysicalSize, Webview
 
 use crate::features::camera::bubble_tracking::BubbleSpot;
 use crate::features::camera::domain::bubble_fullscreen::BubbleFullscreen;
-use crate::features::camera::domain::bubble_placement::{BubblePlace, WorkArea, keep_inside};
+use crate::features::camera::domain::bubble_placement::{
+    BubblePlace, WorkArea, keep_inside, reshaped,
+};
 use crate::features::camera::domain::bubble_shape::BubbleShape;
 use crate::features::camera::domain::bubble_zoom::WindowRect;
-use crate::features::camera::infrastructure::bubble_look::current_look;
-use crate::features::camera::infrastructure::bubble_region::make_shape;
+use crate::features::camera::infrastructure::bubble_look::{BubbleLook, current_look};
+use crate::features::camera::infrastructure::bubble_region::{Outline, make_shape};
 use crate::features::camera::infrastructure::bubble_window::CAMERA_BUBBLE_LABEL;
 use crate::features::camera::infrastructure::bubble_zoom::{Cut, ZoomCompensation, current_rect};
 use crate::features::zoom::domain::visible_area::ZoomView;
@@ -103,9 +105,9 @@ impl BubbleFrame {
         &self,
         window: &WebviewWindow,
         place: BubblePlace,
-        shape: BubbleShape,
-        margin: i32,
+        outline: Outline,
     ) -> Result<(), String> {
+        let Outline { shape, margin, .. } = outline;
         let rect = WindowRect {
             x: place.x - margin,
             y: place.y - margin,
@@ -113,13 +115,39 @@ impl BubbleFrame {
             height: place.diameter + 2 * margin as u32,
         };
         let size = (rect.width as i32, rect.height as i32);
-        self.zoom
-            .place(window, rect, Cut::Shape { shape, margin }, || {
-                move_window(window, rect, "placement de la bulle caméra")?;
-                make_shape(window, size, margin, shape)
-            })?;
+        self.zoom.place(window, rect, Cut::Shape(outline), || {
+            move_window(window, rect, "placement de la bulle caméra")?;
+            make_shape(window, size, outline)
+        })?;
         self.margin.store(margin, Ordering::SeqCst);
         Ok(())
+    }
+
+    /// La forme a changé : la bulle garde son centre, reste dans l'écran, sa découpe suit. Rend sa place.
+    pub(super) fn reshape(
+        &self,
+        window: &WebviewWindow,
+        look: &BubbleLook,
+    ) -> Result<Option<BubblePlace>, String> {
+        let (Some(place), Some(rect)) = (self.read_place(window), self.window_rect(window)) else {
+            return Ok(None);
+        };
+        let shape = look.shape;
+        let wide = reshaped(place, self.bubble_width(rect.width), shape);
+        let next = self.fitted(wide, shape, look.shadow_margin);
+        self.shape_and_place(window, next, look.outline())?;
+        Ok(Some(next))
+    }
+
+    /// L'arrondi des coins a changé : la découpe est refaite à la même taille et à la même place, par
+    /// `shape_and_place` (verrou du zoom tenu : un `SetWindowRgn` isolé pendant que le zoom pose la fenêtre
+    /// peut tout figer, et le curseur envoie une valeur à chaque cran). Rien en plein écran (pas de découpe).
+    pub(super) fn recut(&self, window: &WebviewWindow, outline: Outline) -> Result<(), String> {
+        if self.is_fullscreen() {
+            return Ok(());
+        }
+        self.read_place(window)
+            .map_or(Ok(()), |place| self.shape_and_place(window, place, outline))
     }
 
     /// Où est la bulle maintenant (la fenêtre n'a pas de bordure : dehors = dedans, marge d'ombre en moins).
@@ -190,8 +218,11 @@ impl BubbleFrame {
         let Some(window) = self.app.get_webview_window(CAMERA_BUBBLE_LABEL) else {
             return;
         };
-        let shape = current_look(&self.app).shape;
-        let margin = self.margin();
+        let outline = Outline {
+            margin: self.margin(),
+            ..current_look(&self.app).outline()
+        };
+        let (shape, margin) = (outline.shape, outline.margin);
         let size = PhysicalSize::new(
             shape.width_for(diameter) + 2 * margin as u32,
             diameter + 2 * margin as u32,
@@ -199,14 +230,7 @@ impl BubbleFrame {
         let result = window
             .set_size(size)
             .map_err(|error| format!("taille de la bulle caméra : {error}"))
-            .and_then(|()| {
-                make_shape(
-                    &window,
-                    (size.width as i32, size.height as i32),
-                    margin,
-                    shape,
-                )
-            });
+            .and_then(|()| make_shape(&window, (size.width as i32, size.height as i32), outline));
         if let Err(reason) = result {
             eprintln!("bulle caméra : {reason}");
         }
@@ -224,13 +248,16 @@ impl BubbleFrame {
         let Some(place) = self.read_place(&window) else {
             return;
         };
-        let shape = current_look(&self.app).shape;
-        let margin = self.margin();
-        let inside = self.fitted(place, shape, margin);
+        let outline = Outline {
+            margin: self.margin(),
+            ..current_look(&self.app).outline()
+        };
+        let shape = outline.shape;
+        let inside = self.fitted(place, shape, outline.margin);
         if inside == place {
             return;
         }
-        match self.shape_and_place(&window, inside, shape, margin) {
+        match self.shape_and_place(&window, inside, outline) {
             Ok(()) => spot.set(Some(inside), shape.width_for(inside.diameter)),
             Err(reason) => eprintln!("bulle caméra : {reason}"),
         }

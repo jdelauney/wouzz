@@ -42,7 +42,7 @@ impl BubbleFrame {
         // Depuis le plein écran, la bulle retrouve la taille qu'elle avait avant.
         let diameter = self.fullscreen_state().diameter_back(place.diameter);
         let next = corner.place(shape, diameter, work_area_of(&monitor), margin);
-        self.shape_and_place(&window, next, shape, margin)?;
+        self.shape_and_place(&window, next, look.outline())?;
         // Le plein écran n'est quitté qu'une fois la place posée : un minuteur ne garde jamais le plein écran.
         let was_fullscreen = self.fullscreen_state().leave().is_some();
         spot.set(Some(next), shape.width_for(next.diameter));

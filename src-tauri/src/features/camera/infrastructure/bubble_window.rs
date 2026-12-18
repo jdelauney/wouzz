@@ -17,8 +17,7 @@ use std::time::Duration;
 use crate::features::camera::bubble_tracking::BubbleSpot;
 use crate::features::camera::domain::bubble_corner::BubbleCorner;
 use crate::features::camera::domain::bubble_placement::{
-    BubblePlace, DEFAULT_DIAMETER, WorkArea, initial_place, reshaped, resized_around_center,
-    wheel_diameter,
+    BubblePlace, DEFAULT_DIAMETER, WorkArea, initial_place, resized_around_center, wheel_diameter,
 };
 use crate::features::camera::domain::bubble_shape::BubbleShape;
 use crate::features::camera::infrastructure::bubble_builder::build_hidden;
@@ -90,13 +89,13 @@ impl BubbleWindow {
     /// WebView2 y bloque).
     pub fn open(&self) -> Result<(), String> {
         self.frame.forget_window();
-        let look = current_look(&self.app);
-        let (shape, margin) = (look.shape, look.shadow_margin);
+        let outline = current_look(&self.app).outline();
+        let (shape, margin) = (outline.shape, outline.margin);
         let place = self
             .frame
             .fitted(self.starting_place(shape)?, shape, margin);
         let window = build_hidden(&self.app)?;
-        if let Err(reason) = self.frame.shape_and_place(&window, place, shape, margin) {
+        if let Err(reason) = self.frame.shape_and_place(&window, place, outline) {
             let _ = window.destroy();
             return Err(reason);
         }
@@ -156,8 +155,8 @@ impl BubbleWindow {
             .frame
             .read_place(&window)
             .ok_or("place de la bulle caméra illisible")?;
-        let look = current_look(&self.app);
-        let (shape, margin) = (look.shape, look.shadow_margin);
+        let outline = current_look(&self.app).outline();
+        let (shape, margin) = (outline.shape, outline.margin);
         let wanted = wheel_diameter(current.diameter, grow);
         if wanted == current.diameter {
             return Ok(());
@@ -165,7 +164,7 @@ impl BubbleWindow {
         let next = self
             .frame
             .fitted(resized_around_center(current, shape, wanted), shape, margin);
-        self.frame.shape_and_place(&window, next, shape, margin)?;
+        self.frame.shape_and_place(&window, next, outline)?;
         self.diameter.store(next.diameter, Ordering::SeqCst);
         self.spot.set(Some(next), shape.width_for(next.diameter));
         self.saver.touch();
@@ -204,9 +203,8 @@ impl BubbleWindow {
     }
 
     /// La forme ou la caméra a changé dans les Réglages : la fenêtre prend aussitôt sa nouvelle taille et
-    /// sa découpe, autour du même centre et ramenée dans l'écran, et la page est prévenue (elle redessine
-    /// ses coins et rouvre la caméra voulue). Sans bulle ouverte, ne fait rien : la bulle lira les
-    /// Réglages à son ouverture. À appeler hors du fil principal.
+    /// sa découpe, autour du même centre et ramenée dans l'écran, et la page est prévenue. Sans bulle
+    /// ouverte, ne fait rien (les Réglages sont lus à l'ouverture). Hors du fil principal.
     pub fn apply_look(&self) -> Result<(), String> {
         let Some(window) = self.app.get_webview_window(CAMERA_BUBBLE_LABEL) else {
             return Ok(());
@@ -216,17 +214,7 @@ impl BubbleWindow {
         if self.frame.is_fullscreen() {
             return self.emit_look();
         }
-        if let (Some(place), Some(rect)) = (
-            self.frame.read_place(&window),
-            self.frame.window_rect(&window),
-        ) {
-            let next = self.frame.fitted(
-                reshaped(place, self.frame.bubble_width(rect.width), look.shape),
-                look.shape,
-                look.shadow_margin,
-            );
-            self.frame
-                .shape_and_place(&window, next, look.shape, look.shadow_margin)?;
+        if let Some(next) = self.frame.reshape(&window, &look)? {
             self.spot
                 .set(Some(next), look.shape.width_for(next.diameter));
             self.saver.touch();
@@ -240,23 +228,14 @@ impl BubbleWindow {
         self.emit_look()
     }
 
-    /// L'arrondi des coins a changé : la découpe de la fenêtre est refaite à la même taille et à la même
-    /// place, puis la page est prévenue. La découpe passe par le même chemin que la forme (`shape_and_place`,
-    /// qui tient le verrou du zoom) plutôt que par un `SetWindowRgn` isolé : un appel Win32 sur la fenêtre
-    /// pendant que le zoom la pose peut tout figer, et le curseur envoie une valeur à chaque cran. La
-    /// fenêtre n'est ni redimensionnée ni ramenée dans l'écran (la place lue est celle qui est posée).
-    /// En plein écran il n'y a pas de découpe : seule la page est prévenue. Sans bulle ouverte, ne fait rien.
+    /// L'arrondi des coins a changé : la découpe est refaite (voir `BubbleFrame::recut`), puis la page est
+    /// prévenue. Sans bulle ouverte, ne fait rien.
     pub fn refresh_corners(&self) -> Result<(), String> {
         let Some(window) = self.app.get_webview_window(CAMERA_BUBBLE_LABEL) else {
             return Ok(());
         };
-        if !self.frame.is_fullscreen() {
-            let look = current_look(&self.app);
-            if let Some(place) = self.frame.read_place(&window) {
-                self.frame
-                    .shape_and_place(&window, place, look.shape, look.shadow_margin)?;
-            }
-        }
+        self.frame
+            .recut(&window, current_look(&self.app).outline())?;
         self.emit_look()
     }
 
