@@ -5,6 +5,7 @@ La pile et ses règles générales sont dans la section « Stack technique » de
 ## Conventions propres au projet
 
 - Disque SATA lent : jamais deux cargo en même temps ; `-j 3` et `-- --test-threads=3` pour test et clippy, `CARGO_BUILD_JOBS=3` pour `tauri dev`, pas de `tauri dev` pendant un `cargo test`.
+- Toute découpe de la bulle caméra passe par `shape_and_place`, sous le verrou du zoom ; la couche Win32 reçoit forme, marge et arrondi en paramètre (`Outline`), sans relire les Réglages.
 
 ## Sécurité propre au projet
 
@@ -25,7 +26,7 @@ La pile et ses règles générales sont dans la section « Stack technique » de
 - Media Foundation ne voit pas les caméras DirectShow (NVIDIA Broadcast) : la liste les ajoute par DirectShow.
 - `SetWindowPos` depuis un autre fil pendant que le verrou du zoom est tenu peut tout figer.
 - Une commande Tauri synchrone tourne sur le fil principal : toute commande qui attend est `async`.
-- Un Vite resté ouvert bloque `tauri dev` (« Found another Vite dev process ») : l'arrêter avant.
+- Un Vite resté ouvert, même d'un autre projet sur le port 1420, bloque `tauri dev` (« Found another Vite dev process ») et l'essai par le verifier : l'arrêter avant.
 - L'installeur pose `wouzz.exe` dans `%LOCALAPPDATA%\Wouzz`, à côté de `models` (ne jamais effacer ce dossier).
 - La version release n'écrit aucun journal : diagnostiquer en mode dev.
 - Whisper ne date ses segments que sur une grille de 1 à 2 s : le début des répliques vient du DTW (`DtwModelPreset::Small`), à changer si le modèle change.
