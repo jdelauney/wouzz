@@ -132,10 +132,10 @@ Classes et patrons de conception : `BubblePlace` (valeur, existante) · fonction
 
 > US terminée quand : le créateur règle sa bulle jusqu'à 800 px à la jauge ou à la molette, elle reste entière à l'écran, et « Coller au bord » la place contre les bords des coins, à l'écran et dans la vidéo.
 
-- [ ] **T94 – Agrandir la bulle jusqu'à 800 px, entière à l'écran** · US-038
+- [x] **T94 – Agrandir la bulle jusqu'à 800 px, entière à l'écran** · US-038
   - Objectif : à la molette, la bulle grandit jusqu'à 800 px ; près d'un bord ou sur un petit écran, elle reste entière (décalée, ou ramenée à la plus grande taille qui tient).
   - Dépend de : — (US-037 terminée)
-  - Fichiers : à modifier : `src-tauri/src/features/camera/domain/bubble_placement.rs`, `src-tauri/src/features/camera/infrastructure/bubble_frame.rs`, `src-tauri/src/features/camera/infrastructure/bubble_window.rs`, `src-tauri/src/features/camera/infrastructure/bubble_commands.rs` (commentaire de borne)
+  - Fichiers : à modifier : `src-tauri/src/features/camera/domain/bubble_placement.rs`, `src-tauri/src/features/camera/infrastructure/bubble_frame.rs`, `src-tauri/src/features/camera/infrastructure/bubble_window.rs`, `src-tauri/src/features/camera/infrastructure/bubble_commands.rs` (commentaire de borne) ; écart : `src/shared/lib/camera-api.ts` (commentaire de borne)
   - Vérification : US-038 critère 1 – molette jusqu'à 800 px, la vidéo montre la même taille · critère 2 – bulle près du bord droit agrandie au maximum : entière ; rectangle sur un écran 1280 px : taille ramenée
   - Tests : « La taille reste entre 120 et 800 px », « Bulle près du bord droit agrandie au maximum », « Rectangle trop large pour l'écran » (@manuel) ; tests Rust de la borne 800, de la taille ramenée à une zone et du décalage vers l'intérieur
   - Attention : la taille ramenée se calcule sur l'écran de la bulle (`fitted`), marge d'ombre comprise, avec la largeur de la forme (`width_for`) ; le zoom en direct et le plein écran restent inchangés (`shape_and_place` sous le verrou du zoom).
@@ -156,6 +156,10 @@ Classes et patrons de conception : `BubblePlace` (valeur, existante) · fonction
   - Tests : « Raccourci de coin avec Coller au bord coché », « Collée en bas, la bulle reste au-dessus de la barre des tâches », « Cocher l'option recolle aussitôt une bulle posée dans un coin », « Cocher l'option ne déplace pas une bulle posée ailleurs », « Bulle ombrée collée au bord », « Rétablir décoche l'option sans changer la taille » (@manuel) ; tests Rust du coin sans marge, de la reconnaissance d'une bulle de coin et de la lecture d'un fichier sans le champ
   - Attention : une bulle collée ne doit pas être repoussée de la marge d'ombre par un ajustement suivant (`fitted`, `bring_back_inside`, changement de forme) : la marge de `keep_inside` vaut 0 quand l'option est cochée. Reconnaître une bulle de coin à 1 ou 2 px près (arrondis d'échelle d'écran).
 
+## Choix faits par Pulse
+
+- T96 · le placement dans un coin (raccourci, retour du plein écran) passe aussi par la taille ramenée à l'écran (`fit_inside`), en plus de la marge choisie · Autre possibilité : le traiter dans T94 · Raison : `bubble_corner.rs` est déjà modifié par T96 ; en T94, seul ce chemin ne ramenait pas une bulle de 800 px trop grande pour son écran
+
 ## Points d'attention
 
 | Risque | Tâche | Ce qu'on prévoit |
@@ -172,3 +176,4 @@ Classes et patrons de conception : `BubblePlace` (valeur, existante) · fonction
 | Date | Tâche | Commit | Remarque (écart, limite connue, idée pour plus tard) |
 |---|---|---|---|
 | 2026-12-18 | — | — | plan validé |
+| 2026-12-18 | T94 | feat(T94): agrandit la bulle caméra jusqu'à 800 px, entière à l'écran | mode autonome · test reporté · rythme rapide, relecture de l'US à la fin · écart : camera-api.ts (commentaire) · coin trop grand traité en T96 |

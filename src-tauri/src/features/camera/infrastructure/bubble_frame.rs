@@ -11,7 +11,7 @@ use tauri::{AppHandle, Manager, Monitor, PhysicalPosition, PhysicalSize, Webview
 use crate::features::camera::bubble_tracking::BubbleSpot;
 use crate::features::camera::domain::bubble_fullscreen::BubbleFullscreen;
 use crate::features::camera::domain::bubble_placement::{
-    BubblePlace, WorkArea, keep_inside, reshaped,
+    BubblePlace, WorkArea, fit_inside, reshaped,
 };
 use crate::features::camera::domain::bubble_shape::BubbleShape;
 use crate::features::camera::domain::bubble_zoom::WindowRect;
@@ -171,7 +171,8 @@ impl BubbleFrame {
         window_width.saturating_sub(2 * self.margin() as u32)
     }
 
-    /// La place ramenée dans l'écran qui porte son centre, avec `margin` pixels libres autour (l'ombre).
+    /// La place ramenée dans l'écran qui porte son centre, avec `margin` pixels libres autour (l'ombre) :
+    /// décalée vers l'intérieur, et réduite à la plus grande taille qui tient si l'écran est trop petit.
     /// Un centre hors de tout écran (bulle lâchée loin) ramène la bulle sur l'écran principal.
     pub(super) fn fitted(
         &self,
@@ -180,7 +181,7 @@ impl BubbleFrame {
         margin: i32,
     ) -> BubblePlace {
         self.monitor_of(place, shape).map_or(place, |monitor| {
-            keep_inside(place, shape, screen_area_of(&monitor), margin)
+            fit_inside(place, shape, screen_area_of(&monitor), margin)
         })
     }
 

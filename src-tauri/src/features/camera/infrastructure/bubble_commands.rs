@@ -1,5 +1,5 @@
 // Les commandes que la page de la bulle appelle : la molette (la page n'envoie que le sens, c'est le
-// cœur qui borne la taille, 120 à 400 px) et le rapport d'une webcam qui ne s'allume pas (la page
+// cœur qui borne la taille, 120 à 800 px) et le rapport d'une webcam qui ne s'allume pas (la page
 // n'envoie qu'un mot d'une liste fermée, jamais un message ni un code d'erreur).
 
 use serde::Deserialize;

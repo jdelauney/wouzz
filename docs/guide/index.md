@@ -15,7 +15,7 @@ Prochaine commande à copier : toutes les US Indispensables sont terminées : la
 
 C'est la même que `/pulse:status`, sauf une fois le site en ligne ou quand des versions enregistrées ne sont pas encore envoyées : tapez alors `/pulse:status` pour l'étape à jour.
 
-Tâche à reprendre : **T94 – Agrandir la bulle jusqu'à 800 px, entière à l'écran** (⬜ à faire), US `US-038`, dans [camera-et-sous-titres/US-038-agrandir-la-bulle.md](camera-et-sous-titres/US-038-agrandir-la-bulle.md).
+Tâche à reprendre : **T95 – Régler la taille par une jauge** (⬜ à faire), US `US-038`, dans [camera-et-sous-titres/US-038-agrandir-la-bulle.md](camera-et-sous-titres/US-038-agrandir-la-bulle.md).
 
 ## Avant de construire
 
@@ -61,7 +61,7 @@ Tâche à reprendre : **T94 – Agrandir la bulle jusqu'à 800 px, entière à l
 | montrer-en-direct | US-035 – Changer la couleur des annotations depuis la barre d'enregistrement | Essentiel | 2 | 2/2 | [montrer-en-direct/US-035-changer-la-couleur-depuis-la-barre.md](montrer-en-direct/US-035-changer-la-couleur-depuis-la-barre.md) |
 | enregistrer-une-video | US-036 – Lire son texte au prompteur | Essentiel | 7 | 7/7 | [enregistrer-une-video/US-036-lire-son-texte-au-prompteur.md](enregistrer-une-video/US-036-lire-son-texte-au-prompteur.md) |
 | camera-et-sous-titres | US-037 – Régler le cadre de la bulle caméra | Essentiel | 3 | 3/3 | [camera-et-sous-titres/US-037-regler-le-cadre-de-la-bulle.md](camera-et-sous-titres/US-037-regler-le-cadre-de-la-bulle.md) |
-| camera-et-sous-titres | US-038 – Agrandir la bulle caméra | Essentiel | 3 | 0/3 | [camera-et-sous-titres/US-038-agrandir-la-bulle.md](camera-et-sous-titres/US-038-agrandir-la-bulle.md) |
+| camera-et-sous-titres | US-038 – Agrandir la bulle caméra | Essentiel | 3 | 1/3 | [camera-et-sous-titres/US-038-agrandir-la-bulle.md](camera-et-sous-titres/US-038-agrandir-la-bulle.md) |
 
 ## Conventions
 

@@ -13,7 +13,7 @@ pub const DEFAULT_DIAMETER: u32 = 200;
 
 /// Plus petit et plus grand diamètre que le créateur peut donner à la bulle.
 pub const MIN_DIAMETER: u32 = 120;
-pub const MAX_DIAMETER: u32 = 400;
+pub const MAX_DIAMETER: u32 = 800;
 
 /// Ce que change un cran de molette.
 const WHEEL_STEP: u32 = 20;
@@ -53,7 +53,7 @@ pub struct BubblePlace {
 }
 
 impl BubblePlace {
-    /// Même place, diamètre ramené entre 120 et 400 px (un fichier modifié à la main peut dire 999).
+    /// Même place, diamètre ramené entre 120 et 800 px (un fichier modifié à la main peut dire 999).
     pub fn clamped(self) -> Self {
         Self {
             diameter: clamp_diameter(self.diameter),
@@ -74,7 +74,7 @@ pub fn clamp_diameter(diameter: u32) -> u32 {
     diameter.clamp(MIN_DIAMETER, MAX_DIAMETER)
 }
 
-/// Un cran de molette de plus (`grow`) ou de moins : la taille s'arrête à 120 ou 400 px, même si la
+/// Un cran de molette de plus (`grow`) ou de moins : la taille s'arrête à 120 ou 800 px, même si la
 /// molette tourne vite.
 pub fn wheel_diameter(current: u32, grow: bool) -> u32 {
     let current = clamp_diameter(current);
@@ -112,6 +112,40 @@ fn recentered(
         y: (i64::from(before.y) - shift_y) as i32,
         diameter: after.diameter,
     }
+}
+
+/// La plus grande taille (hauteur) de bulle de cette forme qui tient entière dans `screen`, `margin` pixels
+/// libres de chaque côté (l'ombre) : largeur de la forme (`width_for`) et hauteur. Bornée à 120-800 px :
+/// un écran minuscule rend 120, la bulle y dépasse alors, `keep_inside` la cale en haut à gauche.
+pub fn largest_diameter_fitting(shape: BubbleShape, screen: WorkArea, margin: i32) -> u32 {
+    let free_width = i64::from(screen.width) - 2 * i64::from(margin);
+    let free_height = i64::from(screen.height) - 2 * i64::from(margin);
+    let mut diameter = i64::from(MAX_DIAMETER).min(free_height);
+    while diameter > i64::from(MIN_DIAMETER)
+        && i64::from(shape.width_for(diameter as u32)) > free_width
+    {
+        diameter -= 1;
+    }
+    clamp_diameter(u32::try_from(diameter).unwrap_or(0))
+}
+
+/// La bulle ramenée à la plus grande taille qui tient dans `screen` (jamais agrandie), autour de son
+/// centre, puis décalée vers l'intérieur : elle reste entière à l'écran, ombre comprise.
+pub fn fit_inside(
+    place: BubblePlace,
+    shape: BubbleShape,
+    screen: WorkArea,
+    margin: i32,
+) -> BubblePlace {
+    let diameter = place
+        .diameter
+        .min(largest_diameter_fitting(shape, screen, margin));
+    let sized = if diameter == place.diameter {
+        place
+    } else {
+        resized_around_center(place, shape, diameter)
+    };
+    keep_inside(sized, shape, screen, margin)
 }
 
 /// La bulle ramenée dans `screen`, au moins `margin` pixels des bords (la marge sert à l'ombre). Plus
@@ -220,14 +254,14 @@ mod tests {
         }
     }
 
-    // US-011 – « La taille de la bulle reste entre 120 et 400 px »
+    // US-038 – « La taille reste entre 120 et 800 px »
     #[test]
-    fn wheel_keeps_the_diameter_between_120_and_400_px() {
+    fn wheel_keeps_the_diameter_between_120_and_800_px() {
         let mut diameter = DEFAULT_DIAMETER;
         for _ in 0..50 {
             diameter = wheel_diameter(diameter, true);
         }
-        assert_eq!(diameter, 400);
+        assert_eq!(diameter, 800);
         for _ in 0..50 {
             diameter = wheel_diameter(diameter, false);
         }
@@ -260,9 +294,91 @@ mod tests {
             BubblePlace {
                 x: 50,
                 y: 60,
-                diameter: 400
+                diameter: 800
             }
         );
+    }
+
+    #[test]
+    fn saved_place_from_before_800_px_opens_at_its_size() {
+        let saved = BubblePlace {
+            x: 50,
+            y: 60,
+            diameter: 400,
+        };
+        let place = initial_place(Some(saved), BubbleShape::Round, &[screen()], screen());
+        assert_eq!(place.diameter, 400);
+    }
+
+    // US-038 – « Rectangle trop large pour l'écran » : 16:9 de 800 px sur 1280 px de large
+    #[test]
+    fn a_wide_rectangle_is_brought_down_to_the_screen_width() {
+        let small = WorkArea {
+            left: 0,
+            top: 0,
+            width: 1280,
+            height: 1000,
+        };
+        // 1280 / (16/9) = 720 ; avec 21 px d'ombre de chaque côté : (1280 - 42) × 9 / 16 = 696
+        assert_eq!(
+            largest_diameter_fitting(BubbleShape::Rectangle, small, 0),
+            720
+        );
+        assert_eq!(
+            largest_diameter_fitting(BubbleShape::Rectangle, small, 21),
+            696
+        );
+        assert_eq!(largest_diameter_fitting(BubbleShape::Round, small, 0), 800);
+    }
+
+    #[test]
+    fn a_round_bubble_is_limited_by_the_screen_height_with_the_shadow() {
+        let small = WorkArea {
+            left: 0,
+            top: 0,
+            width: 1920,
+            height: 700,
+        };
+        assert_eq!(largest_diameter_fitting(BubbleShape::Round, small, 0), 700);
+        assert_eq!(largest_diameter_fitting(BubbleShape::Round, small, 21), 658);
+    }
+
+    // US-038 – « Bulle près du bord droit agrandie au maximum »
+    #[test]
+    fn a_big_bubble_near_the_right_edge_is_shifted_inside() {
+        let place = BubblePlace {
+            x: 1800,
+            y: 100,
+            diameter: 800,
+        };
+        let fitted = fit_inside(place, BubbleShape::Round, screen(), 21);
+        assert_eq!(fitted.diameter, 800);
+        assert_eq!(fitted.x, 1920 - 800 - 21);
+        assert_eq!(fitted.y, 100);
+    }
+
+    #[test]
+    fn a_bubble_too_big_for_the_screen_is_reduced_around_its_center_then_kept_inside() {
+        let small = WorkArea {
+            left: 0,
+            top: 0,
+            width: 1280,
+            height: 1000,
+        };
+        let place = BubblePlace {
+            x: 100,
+            y: 100,
+            diameter: 800,
+        };
+        let fitted = fit_inside(place, BubbleShape::Rectangle, small, 0);
+        assert_eq!(fitted.diameter, 720);
+        assert!(fitted.x >= 0 && fitted.x + 1280 <= 1280);
+        // Une bulle déjà plus petite que l'écran n'est jamais agrandie.
+        let little = BubblePlace {
+            diameter: 300,
+            ..place
+        };
+        assert_eq!(fit_inside(little, BubbleShape::Rectangle, small, 0), little);
     }
 
     // US-011 – « place hors écran ramenée » : écran débranché depuis le dernier lancement

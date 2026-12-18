@@ -142,7 +142,7 @@ impl BubbleWindow {
     }
 
     /// Un cran de molette : la bulle grandit ou rétrécit autour de son centre, entre 120 et
-    /// 400 px. Sans bulle ouverte, ne fait rien.
+    /// 800 px (ramenée à la plus grande taille qui tient dans l'écran). Sans bulle ouverte, ne fait rien.
     pub fn resize(&self, grow: bool) -> Result<(), String> {
         let Some(window) = self.app.get_webview_window(CAMERA_BUBBLE_LABEL) else {
             return Ok(());
