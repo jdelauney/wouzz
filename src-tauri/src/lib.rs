@@ -18,7 +18,8 @@ mod startup;
 use features::camera::CameraBubble;
 use features::camera::bubble_tracking::BubbleTracking;
 use features::camera::infrastructure::bubble_commands::{
-    bubble_look, report_camera_choice_missing, report_camera_problem, resize_camera_bubble,
+    bubble_look, camera_bubble_size, report_camera_choice_missing, report_camera_problem,
+    resize_camera_bubble, set_camera_bubble_size,
 };
 use features::camera::infrastructure::bubble_window::BubbleWindow;
 use features::camera::infrastructure::camera_warning_window::{
@@ -406,6 +407,8 @@ pub fn run() {
             mic::stop_mic_check,
             mic::open_mic_settings,
             resize_camera_bubble,
+            camera_bubble_size,
+            set_camera_bubble_size,
             report_camera_problem,
             camera_warning_problem,
             close_camera_warning,

@@ -242,6 +242,26 @@ export function chooseCamera(name: string | null): Promise<string | null> {
   return inOrder(() => invoke<string | null>("choose_camera", { name }));
 }
 
+// Nom de l'événement envoyé par le cœur après chaque changement de taille de la bulle (molette ou jauge).
+const BUBBLE_SIZE_EVENT = "bubble-size";
+
+/** La taille de la bulle en px : celle de la bulle ouverte, sinon la taille gardée. */
+export function fetchBubbleSize(): Promise<number> {
+  return invoke<number>("camera_bubble_size");
+}
+
+/** Règle la taille de la bulle ; le cœur la borne (120 à 800 px) et rend la taille réelle. */
+export function setBubbleSize(diameter: number): Promise<number> {
+  return inOrder(() => invoke<number>("set_camera_bubble_size", { diameter }));
+}
+
+/** Écoute les changements de taille de la bulle (molette comprise) ; renvoie la fonction qui arrête l'écoute. */
+export function listenBubbleSize(
+  onChange: (diameter: number) => void,
+): Promise<() => void> {
+  return listen<number>(BUBBLE_SIZE_EVENT, (event) => onChange(event.payload));
+}
+
 /** Le dossier des vidéos choisi, ou `null` pour `Vidéos\Wouzz`. */
 export function fetchVideoFolder(): Promise<string | null> {
   return invoke<string | null>("video_folder_view");

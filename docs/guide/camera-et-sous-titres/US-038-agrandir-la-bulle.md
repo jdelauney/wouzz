@@ -29,27 +29,27 @@ Statut : ✅ terminée · US-038
 
 ### T95 – Régler la taille par une jauge
 
-Statut : ⬜ à faire · US-038
+Statut : ✅ terminée · US-038
 
 > dans la rubrique « Bulle caméra », une jauge « Taille » (120 à 800 px, pas de 10 px, valeur à droite) redimensionne la bulle autour de son centre ; un cran de molette fait bouger la jauge.
 
 - ⚠️ Action de votre part : Tests : « Jauge réglée sur 600 px pendant un enregistrement », « La molette fait bouger la jauge », « Wouzz relancé avec une bulle de 600 px collée au bord » (taille) (@manuel)
-- [ ] 🔵 Réaliser
+- [x] 🔵 Réaliser
   ```
   /pulse:implement US-038 T95
   ```
-- [ ] 🔵 Relire, puis tester vous-même
+- [x] 🔵 Relire, puis tester vous-même
   ```
   /pulse:review T95
   ```
-- [ ] 🔵 Enregistrer la version
+- [x] 🔵 Enregistrer la version
   ```
   /pulse:commit
   ```
 - ⚪ Ou les trois d'un coup, avec des points d'arrêt : `/pulse:spirc US-038 T95`
 
 🧪 Ce que vous vérifierez : US-038 critère 1 – jauge sur 600 px pendant un enregistrement : la bulle mesure 600 px à l'écran et dans la vidéo ; deux crans de molette : la jauge suit
-📄 Fichiers concernés : à modifier : `src-tauri/src/features/camera/infrastructure/bubble_commands.rs`, `src-tauri/src/features/camera/infrastructure/bubble_window.rs`, `src/shared/lib/camera-api.ts`, `src/features/settings/ui/sections/camera-section.tsx`, `src/features/settings/ui/containers/camera-pane.tsx`
+📄 Fichiers concernés : à modifier : `src-tauri/src/features/camera/infrastructure/bubble_commands.rs`, `src-tauri/src/features/camera/infrastructure/bubble_window.rs`, `src/features/settings/ui/sections/camera-section.tsx`, `src/features/settings/ui/containers/camera-pane.tsx` ; écarts : `src/shared/lib/settings-api.ts` à la place de `camera-api.ts` (porte des Réglages, écritures dans l'ordre), `src/features/settings/ui/sections/camera-frame-fields.tsx` (champ « Taille »), `src-tauri/src/features/camera/mod.rs` et `src-tauri/src/lib.rs` (commandes), `src-tauri/src/features/camera/domain/bubble_placement.rs` (test de la borne)
 
 ### T96 – Coller la bulle au bord
 
@@ -57,7 +57,6 @@ Statut : ⬜ à faire · US-038
 
 > la case « Coller au bord » fait placer la bulle par les raccourcis de coin contre les bords, sans marge (au-dessus de la barre des tâches, ombre coupée côté bord) ; la cocher ou la décocher recolle ou décolle aussitôt une bulle posée dans un coin ; « Tutoriel » la décoche.
 
-- ⚠️ Avant : terminer et enregistrer T95 – Régler la taille par une jauge.
 - ⚠️ Action de votre part : Objectif : la case « Coller au bord » fait placer la bulle par les raccourcis de coin contre les bords, sans marge (au-dessus de la barre des tâches, ombre coupée côté bord) ; la cocher ou la décocher recolle ou décolle aussitôt une bulle posée dans un coin ; « Tutoriel » la décoche.
 - ⚠️ Action de votre part : Tests : « Raccourci de coin avec Coller au bord coché », « Collée en bas, la bulle reste au-dessus de la barre des tâches », « Cocher l'option recolle aussitôt une bulle posée dans un coin », « Cocher l'option ne déplace pas une bulle posée ailleurs », « Bulle ombrée collée au bord », « Rétablir décoche l'option sans changer la taille » (@manuel) ; tests Rust du coin sans marge, de la reconnaissance d'une bulle de coin et de la lecture d'un fichier sans le champ
 - [ ] 🔵 Réaliser

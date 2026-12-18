@@ -2,15 +2,18 @@
 // la rubrique seulement) et la caméra choisie. La forme passe par les réglages d'apparence ; la caméra
 // est un nom, que le cœur garde aussitôt (la bulle ouverte la rouvre).
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { CameraSection } from "@/features/settings/ui/sections/camera-section";
 import {
   type CameraAppearance,
   chooseCamera,
+  fetchBubbleSize,
   fetchCameraChoices,
+  listenBubbleSize,
   type PaletteEntry,
   type SettingId,
   type SettingValue,
+  setBubbleSize,
 } from "@/shared/lib/settings-api";
 
 const READ_FAILED = "Les caméras n'ont pas pu être lues.";
@@ -65,6 +68,46 @@ function useCameraChoices() {
   return { cameras, chosen, isLoaded, problem, choose, read };
 }
 
+const DEFAULT_SIZE = 200;
+
+/** La taille de la bulle : lue à l'ouverture, suivie quand la molette ou l'écran la change ; la jauge rend la taille réelle du cœur. */
+function useBubbleSize() {
+  const [size, setSize] = useState(DEFAULT_SIZE);
+  // Gestes de la jauge en vol : pendant ce temps, les événements du cœur (en retard sur le curseur) sont ignorés,
+  // sinon le curseur sauterait en arrière ; la dernière réponse donne la taille réelle.
+  const pending = useRef(0);
+  useEffect(() => {
+    let isActive = true;
+    fetchBubbleSize()
+      .then((value) => isActive && setSize(value))
+      .catch((error: unknown) =>
+        console.error("réglages : taille de la bulle illisible", error),
+      );
+    const stopping = listenBubbleSize((value) => {
+      if (pending.current === 0) setSize(value);
+    });
+    return () => {
+      isActive = false;
+      stopping.then((stop) => stop());
+    };
+  }, []);
+  const change = useCallback((next: number) => {
+    setSize(next);
+    pending.current += 1;
+    setBubbleSize(next)
+      .then((real) => {
+        if (pending.current === 1) setSize(real);
+      })
+      .catch((error: unknown) =>
+        console.error("réglages : taille de la bulle refusée", error),
+      )
+      .finally(() => {
+        pending.current -= 1;
+      });
+  }, []);
+  return { size, change };
+}
+
 export function CameraPane({
   camera,
   borderPalette,
@@ -73,6 +116,7 @@ export function CameraPane({
   onReset,
 }: CameraPaneProps) {
   const choices = useCameraChoices();
+  const bubbleSize = useBubbleSize();
   return (
     <>
       <CameraSection
@@ -86,6 +130,8 @@ export function CameraPane({
         borderColor={camera.border_color}
         cornerPercent={camera.corner_percent}
         borderPalette={borderPalette}
+        size={bubbleSize.size}
+        onSizeChange={bubbleSize.change}
         onChooseCamera={choices.choose}
         onChange={onChange}
         onCommit={onCommit}

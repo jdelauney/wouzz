@@ -16,6 +16,30 @@ const BORDER_RANGE = { min: 0, max: 12 };
 // Bornes de l'arrondi : celles du cœur (`CORNER_PERCENT_RANGE`).
 const CORNER_RANGE = { min: 0, max: 100 };
 
+// Bornes de la taille : celles du cœur (`MIN_DIAMETER`, `MAX_DIAMETER`), qui les revérifie.
+const SIZE_RANGE = { min: 120, max: 800 };
+
+type SizeFieldProps = {
+  /** Taille réelle de la bulle en px (celle que le cœur a rendue). */
+  size: number;
+  onChange: (size: number) => void;
+};
+
+/** La taille de la bulle : chaque cran s'applique aussitôt (la place est gardée par le cœur, pas de « garder » ici). */
+export function SizeField({ size, onChange }: SizeFieldProps) {
+  return (
+    <ValueSlider
+      label="Taille"
+      value={size}
+      {...SIZE_RANGE}
+      step={10}
+      unit="px"
+      onChange={onChange}
+      onCommit={() => undefined}
+    />
+  );
+}
+
 type CornerFieldProps = {
   shape: BubbleShape;
   cornerPercent: number;

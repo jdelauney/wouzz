@@ -1,6 +1,6 @@
 // La rubrique « Bulle caméra » : la caméra utilisée parmi celles qui sont branchées (« Caméra par défaut de
 // Windows » en tête), la forme de la bulle (rond, carré, rectangle ou portrait, avec sa proportion), son ombre,
-// son contour (épaisseur de 0 à 12 px, couleur), l'arrondi des coins (de 0 à 100 %, grisé pour le rond), et
+// sa taille (de 120 à 800 px, jauge « Taille » : elle n'est pas dans « Rétablir »), son contour (épaisseur de 0 à 12 px, couleur), l'arrondi des coins (de 0 à 100 %, grisé pour le rond), et
 // « Rétablir » qui ramène la bulle ronde, sans ombre, au liseré graphite de 3 px, arrondi à 44 %, et la
 // caméra par défaut. La caméra est désignée par son nom : le cœur la garde, la bulle la retrouve
 // parmi celles que sa page voit. Une caméra choisie puis débranchée garde son nom, marqué « absente », et
@@ -15,6 +15,7 @@ import {
 import {
   BorderFields,
   CornerField,
+  SizeField,
 } from "@/features/settings/ui/sections/camera-frame-fields";
 import type {
   BubbleShape,
@@ -69,7 +70,10 @@ type CameraSectionProps = {
   borderPalette: readonly PaletteEntry[];
   /** Arrondi des coins en % : 0 coins droits, 100 côtés courts en demi-cercle. */
   cornerPercent: number;
+  /** Taille de la bulle en px (de 120 à 800), réglée par la jauge « Taille ». */
+  size: number;
   onChooseCamera: (name: string | null) => void;
+  onSizeChange: (size: number) => void;
   onChange: (setting: SettingId, value: SettingValue) => void;
   onCommit: () => void;
   onReset: () => void;
@@ -241,7 +245,9 @@ export function CameraSection({
   borderColor,
   borderPalette,
   cornerPercent,
+  size,
   onChooseCamera,
+  onSizeChange,
   onChange,
   onCommit,
   onReset,
@@ -261,6 +267,7 @@ export function CameraSection({
         onChange={onChange}
         onCommit={onCommit}
       />
+      <SizeField size={size} onChange={onSizeChange} />
       <CornerField
         shape={shape}
         cornerPercent={cornerPercent}

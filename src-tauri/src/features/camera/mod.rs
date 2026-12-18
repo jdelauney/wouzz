@@ -250,6 +250,16 @@ impl CameraBubble {
     pub fn resize(&self, grow: bool) -> Result<(), String> {
         self.window.resize(grow)
     }
+
+    /// La taille de la bulle pour la jauge des Réglages (ouverte ou gardée).
+    pub fn size(&self) -> u32 {
+        self.window.size()
+    }
+
+    /// La jauge des Réglages : la taille réelle obtenue (voir `BubbleWindow::set_size`).
+    pub fn set_size(&self, diameter: u32) -> Result<u32, String> {
+        self.window.set_size(diameter)
+    }
 }
 
 #[cfg(test)]

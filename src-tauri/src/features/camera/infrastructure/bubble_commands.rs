@@ -13,6 +13,7 @@ use crate::features::camera::infrastructure::camera_warning_window::CameraWarnin
 use crate::features::recording::infrastructure::toast_notifier::ToastNotifier;
 use crate::features::recording::{Notice, Notifier};
 use crate::features::settings::SettingsService;
+use crate::features::settings::infrastructure::settings_window::SETTINGS_LABEL;
 
 /// Le sens d'un cran de molette : une liste fermée, jamais une taille donnée par la page.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
@@ -38,6 +39,36 @@ pub fn resize_camera_bubble(
         .resize(direction == WheelDirection::Grow)
         .inspect_err(|reason| eprintln!("bulle caméra : {reason}"))
         .map_err(|_| "la bulle n'a pas pu être redimensionnée".to_string())
+}
+
+/// La taille de la bulle pour la jauge des Réglages, à l'ouverture de la rubrique. Réservée aux Réglages.
+#[tauri::command(async)]
+pub fn camera_bubble_size(
+    window: tauri::WebviewWindow,
+    camera: State<CameraBubble>,
+) -> Result<u32, String> {
+    if window.label() != SETTINGS_LABEL {
+        return Err("commande réservée aux Réglages".to_string());
+    }
+    Ok(camera.size())
+}
+
+/// La jauge « Taille » : la page n'envoie qu'un nombre, le cœur le borne (120 à 800 px) et rend la taille
+/// réelle. Réservée aux Réglages ; permise pendant un enregistrement (comme la molette). `async` : poser la
+/// fenêtre peut attendre le zoom en direct.
+#[tauri::command(async)]
+pub fn set_camera_bubble_size(
+    window: tauri::WebviewWindow,
+    camera: State<CameraBubble>,
+    diameter: u32,
+) -> Result<u32, String> {
+    if window.label() != SETTINGS_LABEL {
+        return Err("commande réservée aux Réglages".to_string());
+    }
+    camera
+        .set_size(diameter)
+        .inspect_err(|reason| eprintln!("bulle caméra : {reason}"))
+        .map_err(|_| "la taille de la bulle n'a pas pu être réglée".to_string())
 }
 
 /// La webcam n'a pas pu s'allumer (ou s'est débranchée) : la bulle se ferme, l'interrupteur « Bulle

@@ -140,10 +140,10 @@ Classes et patrons de conception : `BubblePlace` (valeur, existante) · fonction
   - Tests : « La taille reste entre 120 et 800 px », « Bulle près du bord droit agrandie au maximum », « Rectangle trop large pour l'écran » (@manuel) ; tests Rust de la borne 800, de la taille ramenée à une zone et du décalage vers l'intérieur
   - Attention : la taille ramenée se calcule sur l'écran de la bulle (`fitted`), marge d'ombre comprise, avec la largeur de la forme (`width_for`) ; le zoom en direct et le plein écran restent inchangés (`shape_and_place` sous le verrou du zoom).
 
-- [ ] **T95 – Régler la taille par une jauge** · US-038
+- [x] **T95 – Régler la taille par une jauge** · US-038
   - Objectif : dans la rubrique « Bulle caméra », une jauge « Taille » (120 à 800 px, pas de 10 px, valeur à droite) redimensionne la bulle autour de son centre ; un cran de molette fait bouger la jauge.
   - Dépend de : T94
-  - Fichiers : à modifier : `src-tauri/src/features/camera/infrastructure/bubble_commands.rs`, `src-tauri/src/features/camera/infrastructure/bubble_window.rs`, `src/shared/lib/camera-api.ts`, `src/features/settings/ui/sections/camera-section.tsx`, `src/features/settings/ui/containers/camera-pane.tsx`
+  - Fichiers : à modifier : `src-tauri/src/features/camera/infrastructure/bubble_commands.rs`, `src-tauri/src/features/camera/infrastructure/bubble_window.rs`, `src/features/settings/ui/sections/camera-section.tsx`, `src/features/settings/ui/containers/camera-pane.tsx` ; écarts : `src/shared/lib/settings-api.ts` à la place de `camera-api.ts` (porte des Réglages, écritures dans l'ordre), `src/features/settings/ui/sections/camera-frame-fields.tsx` (champ « Taille »), `src-tauri/src/features/camera/mod.rs` et `src-tauri/src/lib.rs` (commandes), `src-tauri/src/features/camera/domain/bubble_placement.rs` (test de la borne)
   - Vérification : US-038 critère 1 – jauge sur 600 px pendant un enregistrement : la bulle mesure 600 px à l'écran et dans la vidéo ; deux crans de molette : la jauge suit
   - Tests : « Jauge réglée sur 600 px pendant un enregistrement », « La molette fait bouger la jauge », « Wouzz relancé avec une bulle de 600 px collée au bord » (taille) (@manuel)
   - Attention : commandes `async` (elles posent la fenêtre, voir mémoire) et réservées à la fenêtre des Réglages ; la fenêtre des Réglages doit avoir `core:event:allow-listen` pour l'événement de taille ; bulle fermée : la jauge lit et écrit la taille gardée.
@@ -177,3 +177,4 @@ Classes et patrons de conception : `BubblePlace` (valeur, existante) · fonction
 |---|---|---|---|
 | 2026-12-18 | — | — | plan validé |
 | 2026-12-18 | T94 | feat(T94): agrandit la bulle caméra jusqu'à 800 px, entière à l'écran | mode autonome · test reporté · rythme rapide, relecture de l'US à la fin · écart : camera-api.ts (commentaire) · coin trop grand traité en T96 |
+| 2026-12-18 | T95 | feat(T95): permet de régler la taille de la bulle par une jauge | mode autonome · test reporté · rythme rapide, relecture de l'US à la fin · écart : settings-api.ts au lieu de camera-api.ts, camera-frame-fields.tsx, camera/mod.rs, lib.rs, bubble_placement.rs (test) |

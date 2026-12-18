@@ -269,6 +269,14 @@ mod tests {
         assert_eq!(wheel_diameter(200, true), 220);
     }
 
+    // US-038 – la jauge envoie un nombre, le cœur le borne
+    #[test]
+    fn a_size_sent_by_the_page_is_bounded_to_120_800_px() {
+        assert_eq!(clamp_diameter(999), 800);
+        assert_eq!(clamp_diameter(50), 120);
+        assert_eq!(clamp_diameter(600), 600);
+    }
+
     #[test]
     fn resizing_keeps_the_center() {
         let place = BubblePlace {
