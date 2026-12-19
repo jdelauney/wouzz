@@ -32,6 +32,8 @@ La pile et ses règles générales sont dans la section « Stack technique » de
 - Whisper ne date ses segments que sur une grille de 1 à 2 s : le début des répliques vient du DTW (`DtwModelPreset::Small`), à changer si le modèle change.
 - Tests : jsdom 31 écrit `0px` et non `0`, et Testing Library ne nettoie pas seule : ajouter `afterEach(cleanup)` dans les tests qui affichent un composant.
 - Un texte parasite à l'écran (`error && (`) a passé tous les tests : regarder chaque nouvel écran dans un navigateur, avec un faux cœur Tauri, avant de rendre la main.
+- Une tâche qui change une fonction publique du cœur lance aussi les tests d'intégration (`src-tauri/tests/`) : `cargo test --lib` seul a laissé passer 5 tests cassés en US-038.
+- D'autres projets compilent sur le même disque (nexora…) : vérifier les `cargo.exe` en cours avant une suite complète, sinon délai dépassé et verrou bloqué.
 
 ## Décisions techniques
 

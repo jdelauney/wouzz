@@ -32,4 +32,5 @@
 - 2026-12-13 : code ouvert, licence MIT, dépôt GitHub public à l'historique réécrit (adresse `noreply`) ; l'ancien dépôt, `wouzz-archive`, reste privé.
 - 2026-12-06 : Windows 11 seulement, app et sous-titres en français.
 - 2026-12-09 : téléchargement du modèle de transcription autorisé une fois (exception au 100 % local).
-- 2026-12-09 : effets coupés au lancement ; raccourcis de Wouzz masqués dans l'affichage des touches ; Réglages hauts de 600 px, avec défilement.
+- 2026-12-09 : effets coupés au lancement ; raccourcis de Wouzz masqués dans l'affichage des touches.
+- 2026-12-19 : fenêtre des Réglages assez haute pour voir tout le menu de gauche sans défilement (remplace « hauts de 600 px, avec défilement » du 2026-12-09). Pourquoi : demande du créateur au test de US-038.
