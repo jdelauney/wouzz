@@ -183,3 +183,4 @@ Classes et patrons de conception : `BubblePlace` (valeur, existante) · fonction
 | 2026-12-19 | US-038 | fix(US-038): garde la jauge juste et la bulle de coin au-dessus de la barre des tâches | relecture de l'US : 2 Moyenne et 3 Basse corrigés · revues/PLAN-SPEC-US-038-agrandir-la-bulle/US-2026-12-19.md |
 | 2026-12-19 | US-038 | fix(US-038): enregistre la taille en attente à la fermeture et teste le retour de la jauge | relecture de contrôle validée : 3 Basse corrigés, 1 écarté |
 | 2026-12-19 | — | — | audit de sécurité de fin : 🟢 Bon, 0 bloquant(s), 0 corrigé(s) · aidd_docs/securite/2026-12-19-US-038.md |
+| 2026-12-19 | — | — | test groupé concluant · remarques hors critères : barre de titre de la bulle parfois visible au déplacement ; Réglages trop bas pour tout le menu de gauche |
