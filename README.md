@@ -2,7 +2,7 @@
 
 Wouzz enregistre vos tutoriels sous Windows 11 et guide l'œil du spectateur : curseur entouré, clics et touches visibles, zoom, annotations, caméra et sous-titres. Un seul outil, prêt en un clic, à la place d'OBS et de ses plugins.
 
-![Version 0.1.3](https://img.shields.io/badge/version-0.1.3-b85df1)
+![Version 0.2.0](https://img.shields.io/badge/version-0.2.0-b85df1)
 ![Windows 11](https://img.shields.io/badge/Windows-11-0078d4)
 ![Rust et Tauri 2](https://img.shields.io/badge/Rust-Tauri%202-e8a127)
 ![100 % local](https://img.shields.io/badge/donn%C3%A9es-100%20%25%20local-3eab5e)
@@ -93,7 +93,7 @@ Wouzz enregistre vos tutoriels sous Windows 11 et guide l'œil du spectateur : c
 | Windows 11 (64 bits) | Oui |
 | Windows 10, macOS, Linux | Non |
 
-1. Téléchargez `Wouzz_0.1.3_x64-setup.exe` depuis la [page des versions](https://github.com/jdelauney/wouzz/releases).
+1. Téléchargez `Wouzz_0.2.0_x64-setup.exe` depuis la [page des versions](https://github.com/jdelauney/wouzz/releases).
 2. Lancez l'installeur. Windows SmartScreen affiche un avertissement, car le certificat est auto-signé (`CN=IA-PULSE`) : cliquez sur « Informations complémentaires », puis sur « Exécuter quand même ».
 3. Au premier lancement, choisissez le préréglage « Tutoriel », vérifiez votre micro, puis cliquez sur « Terminer ». L'icône de Wouzz apparaît près de l'horloge.
 
