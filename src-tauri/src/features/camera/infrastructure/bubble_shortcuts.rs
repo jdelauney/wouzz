@@ -12,7 +12,7 @@ use crate::features::camera::domain::bubble_zoom::WindowRect;
 use crate::features::camera::infrastructure::bubble_frame::{
     BubbleFrame, move_window, screen_area_of, work_area_of,
 };
-use crate::features::camera::infrastructure::bubble_look::current_look;
+use crate::features::camera::infrastructure::bubble_look::{BubbleLook, current_look};
 use crate::features::camera::infrastructure::bubble_region::clear_shape;
 use crate::features::camera::infrastructure::bubble_window::CAMERA_BUBBLE_LABEL;
 use crate::features::camera::infrastructure::bubble_zoom::Cut;
@@ -69,6 +69,26 @@ impl BubbleFrame {
             self.margin(),
             was_stuck,
         )
+    }
+
+    /// La place de la bulle ouverte dans ce coin de la zone de travail à cette taille (ramenée si elle ne tient
+    /// pas) : celle que garde une bulle de coin qui grandit ou rétrécit, collée ou non. `None` sans écran.
+    pub(super) fn corner_place(
+        &self,
+        window: &WebviewWindow,
+        corner: BubbleCorner,
+        diameter: u32,
+        look: &BubbleLook,
+    ) -> Option<BubblePlace> {
+        let monitor = self.monitor_of_window(window)?;
+        let area = work_area_of(&monitor);
+        Some(corner.place(
+            look.shape,
+            diameter,
+            area,
+            look.shadow_margin,
+            look.stick_to_edge,
+        ))
     }
 
     /// Met la bulle ouverte sur tout l'écran qui la porte (barre des tâches comprise), sans marge d'ombre ni

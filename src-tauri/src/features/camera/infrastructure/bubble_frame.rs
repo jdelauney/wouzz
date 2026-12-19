@@ -238,17 +238,14 @@ impl BubbleFrame {
     }
 
     /// Après un glisser : la bulle et son ombre sont ramenées dans l'écran si elles en sortent. À appeler sur
-    /// un fil à part (jamais dans la procédure de la fenêtre). Sans bulle ouverte, ne fait rien.
-    pub(super) fn bring_back_inside(&self, spot: &BubbleSpot) {
+    /// un fil à part (jamais dans la procédure de la fenêtre). Sans bulle ouverte, ne fait rien. Rend la nouvelle
+    /// place si la bulle a bougé (sa taille a pu rétrécir).
+    pub(super) fn bring_back_inside(&self, spot: &BubbleSpot) -> Option<BubblePlace> {
         if self.is_fullscreen() {
-            return;
+            return None;
         }
-        let Some(window) = self.app.get_webview_window(CAMERA_BUBBLE_LABEL) else {
-            return;
-        };
-        let Some(place) = self.read_place(&window) else {
-            return;
-        };
+        let window = self.app.get_webview_window(CAMERA_BUBBLE_LABEL)?;
+        let place = self.read_place(&window)?;
         let look = current_look(&self.app);
         let outline = Outline {
             margin: self.margin(),
@@ -259,12 +256,14 @@ impl BubbleFrame {
         let keep = keep_margin(outline.margin, look.stick_to_edge);
         let inside = self.fitted(place, shape, keep);
         if inside == place {
-            return;
+            return None;
         }
-        match self.shape_and_place(&window, inside, outline) {
-            Ok(()) => spot.set(Some(inside), shape.width_for(inside.diameter)),
-            Err(reason) => eprintln!("bulle caméra : {reason}"),
+        if let Err(reason) = self.shape_and_place(&window, inside, outline) {
+            eprintln!("bulle caméra : {reason}");
+            return None;
         }
+        spot.set(Some(inside), shape.width_for(inside.diameter));
+        Some(inside)
     }
 }
 

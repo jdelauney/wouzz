@@ -10,16 +10,13 @@
 // redimensionne à la molette (commande `resize_camera_bubble`) ; la place est gardée dans
 // `settings.json` une seule fois, quand plus rien ne bouge depuis un court instant.
 
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use crate::features::camera::bubble_tracking::BubbleSpot;
 use crate::features::camera::domain::bubble_corner::BubbleCorner;
-use crate::features::camera::domain::bubble_placement::{
-    BubblePlace, DEFAULT_DIAMETER, WorkArea, clamp_diameter, initial_place, resized_around_center,
-    wheel_diameter,
-};
+use crate::features::camera::domain::bubble_placement::{BubblePlace, WorkArea, initial_place};
 use crate::features::camera::domain::bubble_shape::BubbleShape;
 use crate::features::camera::infrastructure::bubble_builder::build_hidden;
 use crate::features::camera::infrastructure::bubble_frame::{
@@ -27,17 +24,15 @@ use crate::features::camera::infrastructure::bubble_frame::{
 };
 use crate::features::camera::infrastructure::bubble_look::{BubbleLook, current_look};
 use crate::features::camera::infrastructure::bubble_save::save_if_moved;
+use crate::features::camera::infrastructure::bubble_size::{ClosedSizeKeeper, SizeNotice};
 use crate::features::camera::infrastructure::debouncer::Debouncer;
 use crate::features::settings::SettingsService;
-use crate::features::settings::infrastructure::settings_window::SETTINGS_LABEL;
 use crate::features::zoom::domain::visible_area::ZoomView;
 use tauri::{AppHandle, Emitter, Manager, Monitor, WebviewWindow, WindowEvent};
 
 pub const CAMERA_BUBBLE_LABEL: &str = "camera-bubble";
 /// Événement reçu par la page de la bulle quand la forme ou la caméra change (charge : `BubbleLook`).
 pub const EVENT_BUBBLE_LOOK: &str = "bubble-look";
-/// Événement reçu par les Réglages après chaque changement de taille de la bulle (charge : la taille réelle, en px).
-pub const EVENT_BUBBLE_SIZE: &str = "bubble-size";
 
 /// Silence qui marque la fin d'un glisser ou d'une série de crans de molette.
 const SAVE_DELAY: Duration = Duration::from_millis(600);
@@ -48,19 +43,22 @@ const KEEP_INSIDE_DELAY: Duration = Duration::from_millis(80);
 /// Adaptateur Tauri de la bulle : ouvre, redimensionne et ferme sa fenêtre, et garde sa place.
 #[derive(Clone)]
 pub struct BubbleWindow {
-    app: AppHandle,
+    pub(super) app: AppHandle,
     /// Le cadre de la bulle ouverte : sa place, sa taille et la marge de son ombre.
-    frame: BubbleFrame,
+    pub(super) frame: BubbleFrame,
     /// La dernière place connue des réglages (ou posée à l'ouverture) : une écriture n'a lieu que
     /// si la bulle en est partie.
     last_saved: Arc<Mutex<Option<BubblePlace>>>,
-    saver: Debouncer,
+    pub(super) saver: Debouncer,
     /// Ramène la bulle et son ombre dans l'écran quand le glisser marque une pause.
     keeper: Debouncer,
-    /// Le diamètre voulu par le créateur (pixels physiques), rendu après un changement d'échelle d'écran.
-    diameter: Arc<AtomicU32>,
+    /// Le diamètre voulu par le créateur (pixels physiques), rendu après un changement d'échelle d'écran ;
+    /// tout changement de taille réelle y passe, et la jauge des Réglages en est prévenue.
+    pub(super) size_notice: SizeNotice,
+    /// La taille voulue bulle fermée, en attente d'être écrite dans `settings.json`.
+    pub(super) closed_size: ClosedSizeKeeper,
     /// Où est la bulle maintenant : lu par la capture pour noter sa place dans la vidéo.
-    spot: BubbleSpot,
+    pub(super) spot: BubbleSpot,
     /// « Coller au bord » tel que la bulle l'a connu en dernier : un changement dans les Réglages se reconnaît
     /// en le comparant à ce qu'ils disent maintenant.
     stuck: Arc<AtomicBool>,
@@ -69,9 +67,15 @@ pub struct BubbleWindow {
 impl BubbleWindow {
     pub fn new(app: AppHandle, spot: BubbleSpot) -> Self {
         let frame = BubbleFrame::new(app.clone());
+        let size_notice = SizeNotice::new(app.clone());
         let keeper = {
-            let (frame, spot) = (frame.clone(), spot.clone());
-            Debouncer::new(KEEP_INSIDE_DELAY, move || frame.bring_back_inside(&spot))
+            let (frame, spot, size_notice) = (frame.clone(), spot.clone(), size_notice.clone());
+            Debouncer::new(KEEP_INSIDE_DELAY, move || {
+                // Ramenée dans l'écran, la bulle peut avoir rétréci : la jauge le suit.
+                if let Some(place) = frame.bring_back_inside(&spot) {
+                    size_notice.note(place.diameter);
+                }
+            })
         };
         let last_saved = Arc::new(Mutex::new(None));
         let saver = {
@@ -81,12 +85,13 @@ impl BubbleWindow {
             })
         };
         Self {
+            closed_size: ClosedSizeKeeper::new(app.clone(), SAVE_DELAY),
             app,
             frame,
             last_saved,
             saver,
             keeper,
-            diameter: Arc::new(AtomicU32::new(DEFAULT_DIAMETER)),
+            size_notice,
             spot,
             stuck: Arc::new(AtomicBool::new(false)),
         }
@@ -97,12 +102,13 @@ impl BubbleWindow {
     /// WebView2 y bloque).
     pub fn open(&self) -> Result<(), String> {
         self.frame.forget_window();
+        // Une taille choisie bulle fermée et pas encore écrite : elle doit être dans les réglages avant la lecture.
+        self.closed_size.flush();
         let look = current_look(&self.app);
         let (outline, shape) = (look.outline(), look.shape);
         self.stuck.store(look.stick_to_edge, Ordering::SeqCst);
-        let place = self
-            .frame
-            .fitted(self.starting_place(shape)?, shape, look.keep_margin());
+        let wanted = self.starting_place(shape)?;
+        let place = self.frame.fitted(wanted, shape, look.keep_margin());
         let window = build_hidden(&self.app)?;
         if let Err(reason) = self.frame.shape_and_place(&window, place, outline) {
             let _ = window.destroy();
@@ -112,7 +118,11 @@ impl BubbleWindow {
             .last_saved
             .lock()
             .unwrap_or_else(PoisonError::into_inner) = Some(place);
-        self.diameter.store(place.diameter, Ordering::SeqCst);
+        self.size_notice.store(place.diameter);
+        // Ouverte plus petite que la taille gardée (écran plus petit) : la jauge montre la taille réelle.
+        if place.diameter != wanted.diameter {
+            self.size_notice.emit(place.diameter);
+        }
         self.spot.set(Some(place), shape.width_for(place.diameter));
         self.listen(&window);
         // Montrée tout de suite : la page reste transparente jusqu'à la forme reçue, puis l'image arrive.
@@ -127,7 +137,7 @@ impl BubbleWindow {
         let saver = self.saver.clone();
         let keeper = self.keeper.clone();
         let frame = self.frame.clone();
-        let diameter = Arc::clone(&self.diameter);
+        let size_notice = self.size_notice.clone();
         let spot = self.spot.clone();
         window.on_window_event(move |event| match event {
             WindowEvent::Moved(position) => {
@@ -142,7 +152,7 @@ impl BubbleWindow {
             }
             // Windows garde la taille logique, donc la physique change : fil à part, une fois par changement.
             WindowEvent::ScaleFactorChanged { .. } => {
-                let wanted = diameter.load(Ordering::SeqCst);
+                let wanted = size_notice.current();
                 let frame = frame.clone();
                 std::thread::spawn(move || frame.restore_diameter(wanted));
             }
@@ -150,113 +160,13 @@ impl BubbleWindow {
         });
     }
 
-    /// Un cran de molette : la bulle grandit ou rétrécit autour de son centre, entre 120 et
-    /// 800 px (ramenée à la plus grande taille qui tient dans l'écran). Sans bulle ouverte, ne fait rien.
-    pub fn resize(&self, grow: bool) -> Result<(), String> {
-        let Some(window) = self.app.get_webview_window(CAMERA_BUBBLE_LABEL) else {
-            return Ok(());
-        };
-        // Plein écran : la molette n'y fait rien.
-        if self.frame.is_fullscreen() {
-            return Ok(());
-        }
-        let current = self
-            .frame
-            .read_place(&window)
-            .ok_or("place de la bulle caméra illisible")?;
-        self.resize_open(&window, current, wheel_diameter(current.diameter, grow))
-            .map(|_| ())
-    }
-
-    /// La taille de la bulle, en px : celle de la bulle ouverte, sinon la taille gardée (200 px si jamais
-    /// gardée). Lue par la jauge des Réglages.
-    pub fn size(&self) -> u32 {
-        if self.app.get_webview_window(CAMERA_BUBBLE_LABEL).is_some() {
-            return self.diameter.load(Ordering::SeqCst);
-        }
-        self.app
-            .try_state::<SettingsService>()
-            .and_then(|settings| settings.camera_bubble())
-            .map_or(DEFAULT_DIAMETER, |place| clamp_diameter(place.diameter))
-    }
-
-    /// La jauge des Réglages : la bulle prend cette taille (bornée à 120-800 px, puis ramenée à l'écran)
-    /// autour de son centre, et la taille réelle est rendue. Bulle fermée, la taille gardée change et la
-    /// bulle s'ouvrira à cette taille. Plein écran : rien ne change. Hors du fil principal.
-    pub fn set_size(&self, diameter: u32) -> Result<u32, String> {
-        let wanted = clamp_diameter(diameter);
-        let Some(window) = self.app.get_webview_window(CAMERA_BUBBLE_LABEL) else {
-            return self.keep_size(wanted);
-        };
-        if self.frame.is_fullscreen() {
-            return Ok(self.diameter.load(Ordering::SeqCst));
-        }
-        let current = self
-            .frame
-            .read_place(&window)
-            .ok_or("place de la bulle caméra illisible")?;
-        self.resize_open(&window, current, wanted)
-    }
-
-    /// Redimensionne la bulle ouverte autour de son centre, ramenée dans l'écran ; garde la place, prévient
-    /// les Réglages et rend la taille réelle.
-    fn resize_open(
-        &self,
-        window: &WebviewWindow,
-        current: BubblePlace,
-        wanted: u32,
-    ) -> Result<u32, String> {
-        if wanted == current.diameter {
-            return Ok(current.diameter);
-        }
-        let look = current_look(&self.app);
-        let (outline, shape) = (look.outline(), look.shape);
-        let next = self.frame.fitted(
-            resized_around_center(current, shape, wanted),
-            shape,
-            look.keep_margin(),
-        );
-        self.frame.shape_and_place(window, next, outline)?;
-        self.diameter.store(next.diameter, Ordering::SeqCst);
-        self.spot.set(Some(next), shape.width_for(next.diameter));
-        self.saver.touch();
-        self.emit_size(next.diameter);
-        Ok(next.diameter)
-    }
-
-    /// Bulle fermée : la taille voulue est gardée avec la place d'ouverture (celle gardée, sinon celle par défaut).
-    fn keep_size(&self, wanted: u32) -> Result<u32, String> {
-        let shape = current_look(&self.app).outline().shape;
-        let place = BubblePlace {
-            diameter: wanted,
-            ..self.starting_place(shape)?
-        };
-        let settings = self
-            .app
-            .try_state::<SettingsService>()
-            .ok_or("réglages indisponibles")?;
-        settings
-            .save_camera_bubble(place)
-            .map_err(|error| format!("taille de la bulle caméra non gardée : {error}"))?;
-        Ok(wanted)
-    }
-
-    /// Prévient la fenêtre des Réglages de la taille réelle (sans elle ouverte, l'événement n'a pas de destinataire).
-    fn emit_size(&self, diameter: u32) {
-        if let Err(error) = self
-            .app
-            .emit_to(SETTINGS_LABEL, EVENT_BUBBLE_SIZE, diameter)
-        {
-            eprintln!("taille de la bulle caméra : {error}");
-        }
-    }
-
     /// Un raccourci de coin : la bulle va dans ce coin de la zone de travail de son écran, ombre comprise, et
     /// sa place est gardée comme après un glisser. Sans bulle ouverte, ne fait rien. Hors du fil principal.
     /// Depuis le plein écran, la bulle retrouve la taille d'avant et la page est prévenue.
     pub fn place_in_corner(&self, corner: BubbleCorner) -> Result<(), String> {
-        if let Some((_, was_fullscreen)) = self.frame.move_to_corner(corner, &self.spot)? {
+        if let Some((place, was_fullscreen)) = self.frame.move_to_corner(corner, &self.spot)? {
             self.saver.touch();
+            self.size_notice.note(place.diameter);
             if was_fullscreen {
                 self.emit_look()?;
             }
@@ -310,6 +220,7 @@ impl BubbleWindow {
             self.spot
                 .set(Some(next), look.shape.width_for(next.diameter));
             self.saver.touch();
+            self.size_notice.note(next.diameter);
         }
         self.emit_look()
     }
@@ -358,7 +269,7 @@ impl BubbleWindow {
     }
 
     /// La place gardée si son centre tombe sur un écran branché, sinon la place par défaut.
-    fn starting_place(&self, shape: BubbleShape) -> Result<BubblePlace, String> {
+    pub(super) fn starting_place(&self, shape: BubbleShape) -> Result<BubblePlace, String> {
         let default_area = work_area_of(&self.monitor_under_cursor()?);
         let screens: Vec<WorkArea> = self
             .app

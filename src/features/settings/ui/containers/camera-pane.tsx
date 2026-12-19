@@ -98,9 +98,17 @@ function useBubbleSize() {
       .then((real) => {
         if (pending.current === 1) setSize(real);
       })
-      .catch((error: unknown) =>
-        console.error("réglages : taille de la bulle refusée", error),
-      )
+      .catch((error: unknown) => {
+        console.error("réglages : taille de la bulle refusée", error);
+        // La jauge ne reste pas sur la valeur refusée : elle revient à la taille réelle.
+        if (pending.current === 1) {
+          fetchBubbleSize()
+            .then(setSize)
+            .catch((reason: unknown) =>
+              console.error("réglages : taille de la bulle illisible", reason),
+            );
+        }
+      })
       .finally(() => {
         pending.current -= 1;
       });

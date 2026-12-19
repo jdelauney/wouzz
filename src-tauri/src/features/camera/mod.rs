@@ -41,6 +41,7 @@ pub mod infrastructure {
     pub mod bubble_region;
     mod bubble_save;
     mod bubble_shortcuts;
+    mod bubble_size;
     pub mod bubble_window;
     mod bubble_zoom;
     pub mod camera_list;

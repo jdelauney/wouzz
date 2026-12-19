@@ -174,6 +174,22 @@ mod tests {
         );
     }
 
+    // US-038 – une bulle de coin agrandie reste dans son coin de la zone de travail (barre des tâches épargnée)
+    #[test]
+    fn a_cornered_bubble_stays_in_its_corner_when_resized() {
+        for is_stuck in [false, true] {
+            let before =
+                BubbleCorner::BottomRight.place(BubbleShape::Round, 200, area(), 0, is_stuck);
+            let corner = BubbleCorner::recognise(before, BubbleShape::Round, area(), 0, is_stuck)
+                .expect("la bulle est dans un coin");
+            let after = corner.place(BubbleShape::Round, 800, area(), 0, is_stuck);
+            let gap = if is_stuck { 0 } else { 24 };
+            assert_eq!(after.diameter, 800);
+            assert_eq!(after.y + 800, 50 + 1040 - gap);
+            assert_eq!(after.x + 800, 100 + 1920 - gap);
+        }
+    }
+
     #[test]
     fn a_bubble_elsewhere_is_not_a_corner_bubble() {
         let recognise = |place, is_stuck| {
