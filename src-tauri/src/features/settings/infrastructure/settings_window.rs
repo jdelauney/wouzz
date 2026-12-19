@@ -29,7 +29,9 @@ pub const EVENT_SETTINGS_STATE: &str = "settings-state";
 
 /// Largeur d'origine (760) agrandie de 30 % : les contrôles et la liste de tailles respirent.
 const SETTINGS_WIDTH: f64 = 988.0;
-const SETTINGS_HEIGHT: f64 = 600.0;
+/// Hauteur qui montre tout le menu sans défilement : 670 = titre 44 + menu 588 + pied 36 + bordure 2,
+/// plus 10 de marge d'échelle d'écran. Une rubrique de plus demande 48 de plus.
+const SETTINGS_HEIGHT: f64 = 680.0;
 /// Marge gardée sous la zone de travail de l'écran (points logiques), pour ne jamais coller au bord.
 const SCREEN_MARGIN: f64 = 32.0;
 
@@ -199,7 +201,7 @@ mod tests {
 
     #[test]
     fn tall_screen_keeps_the_target_height() {
-        assert_eq!(fitted_height(1000.0), 600.0);
+        assert_eq!(fitted_height(1000.0), 680.0);
     }
 
     #[test]
