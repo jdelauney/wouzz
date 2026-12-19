@@ -52,8 +52,8 @@ pub struct BubbleWindow {
     pub(super) saver: Debouncer,
     /// Ramène la bulle et son ombre dans l'écran quand le glisser marque une pause.
     keeper: Debouncer,
-    /// Le diamètre voulu par le créateur (pixels physiques), rendu après un changement d'échelle d'écran ;
-    /// tout changement de taille réelle y passe, et la jauge des Réglages en est prévenue.
+    /// La taille réelle de la bulle ouverte (pixels physiques), ramenée à l'écran si besoin ; après un changement
+    /// d'échelle d'écran, c'est elle que l'on rétablit. Tout changement de taille y passe, et la jauge des Réglages en est prévenue.
     pub(super) size_notice: SizeNotice,
     /// La taille voulue bulle fermée, en attente d'être écrite dans `settings.json`.
     pub(super) closed_size: ClosedSizeKeeper,
@@ -261,6 +261,8 @@ impl BubbleWindow {
     /// webcam, le voyant s'éteint. Le plein écran est oublié une fois la fenêtre détruite.
     pub fn close(&self) {
         save_if_moved(&self.app, &self.frame, &self.last_saved);
+        // Une taille de jauge pas encore écrite : le minuteur de `closed_size` meurt avec le processus.
+        self.closed_size.flush();
         self.spot.set(None, 0);
         if let Some(window) = self.app.get_webview_window(CAMERA_BUBBLE_LABEL) {
             let _ = window.destroy();

@@ -555,6 +555,28 @@ describe("Settings", () => {
       expect(api.resetSection).toHaveBeenCalledWith("camera");
       expect(api.fetchCameraChoices).toHaveBeenCalledTimes(2);
     });
+
+    it("une taille refusée par le cœur revient à la taille réelle lue", async () => {
+      vi.mocked(api.fetchBubbleSize)
+        .mockResolvedValueOnce(200)
+        .mockResolvedValueOnce(300);
+      vi.mocked(api.setBubbleSize).mockRejectedValueOnce("taille refusée");
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      await openCamera();
+      const size = await screen.findByRole("slider", { name: "Taille" });
+      expect(size.getAttribute("aria-valuetext")).toBe("200 px");
+
+      fireEvent.keyDown(size, { key: "End" });
+
+      expect(api.setBubbleSize).toHaveBeenCalledWith(800);
+      await vi.waitFor(() =>
+        expect(
+          screen
+            .getByRole("slider", { name: "Taille" })
+            .getAttribute("aria-valuetext"),
+        ).toBe("300 px"),
+      );
+    });
   });
 
   describe("rubrique Enregistrement", () => {
