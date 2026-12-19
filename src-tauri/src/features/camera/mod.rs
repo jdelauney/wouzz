@@ -35,6 +35,7 @@ pub mod domain {
 
 pub mod infrastructure {
     mod bubble_builder;
+    mod bubble_caption;
     pub mod bubble_commands;
     pub mod bubble_frame;
     pub mod bubble_look;

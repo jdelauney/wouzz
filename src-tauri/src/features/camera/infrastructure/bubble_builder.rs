@@ -9,6 +9,7 @@
 use tauri::{AppHandle, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 use crate::features::camera::domain::bubble_placement::DEFAULT_DIAMETER;
+use crate::features::camera::infrastructure::bubble_caption::hide_caption;
 use crate::features::camera::infrastructure::bubble_window::CAMERA_BUBBLE_LABEL;
 use crate::features::camera::infrastructure::camera_permission::accept_camera_only;
 
@@ -66,6 +67,7 @@ pub(super) fn build_hidden(app: &AppHandle) -> Result<WebviewWindow, String> {
         let _ = window.destroy();
         return Err(reason);
     }
+    hide_caption(app, &window);
     Ok(window)
 }
 
