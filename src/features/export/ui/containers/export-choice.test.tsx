@@ -17,6 +17,9 @@ vi.mock("@/shared/lib/export-api", () => ({
   startExportToolDownload: vi.fn(() => Promise.resolve()),
   openExportToolSources: vi.fn(() => Promise.resolve()),
   saveExportProfile: vi.fn(),
+  updateExportProfile: vi.fn(),
+  renameExportProfile: vi.fn(),
+  deleteExportProfile: vi.fn(),
 }));
 vi.mock("@/shared/lib/recording-api", () => ({
   notifyWindowReady: vi.fn(() => Promise.resolve()),
@@ -160,6 +163,56 @@ describe("ExportChoiceWindow", () => {
       profile: "archive",
       source: "original",
       settings: { definition: "720p", quality: 6, sound: "high" },
+    });
+  });
+
+  it("renommer le profil choisi : Échap annule sans fermer, puis la sélection suit le nouveau nom", async () => {
+    const personal = (label: string) => ({
+      id: `personal:${label}`,
+      label,
+      usage: "Personnel",
+      effect: "Effet",
+      isPersonal: true,
+      settings: PROFILES[0].settings,
+    });
+    vi.mocked(api.fetchExportChoice).mockResolvedValue({
+      profiles: [...PROFILES, personal("Formation")],
+      selected: "personal:Formation",
+      hasSubtitled: false,
+      tool: null,
+    });
+    vi.mocked(api.renameExportProfile).mockResolvedValue({
+      profiles: [...PROFILES, personal("Intranet")],
+      selected: "personal:Intranet",
+    });
+    render(<ExportChoiceWindow />);
+    await screen.findByRole("dialog");
+    // Un profil fourni ne propose ni renommage ni suppression.
+    expect(
+      screen.queryByRole("button", { name: /le profil (YouTube|Archive)/ }),
+    ).toBeNull();
+    const rename = () =>
+      screen.getByRole("button", { name: "Renommer le profil Formation" });
+
+    fireEvent.click(rename());
+    fireEvent.keyDown(document.activeElement as Element, { key: "Escape" });
+    expect(api.answerExportChoice).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(rename());
+
+    fireEvent.click(rename());
+    const field = screen.getByRole("textbox", {
+      name: "Nouveau nom du profil Formation",
+    });
+    fireEvent.change(field, { target: { value: "Intranet" } });
+    fireEvent.keyDown(field, { key: "Enter" });
+
+    const renamed = await screen.findByRole("radio", { name: "Intranet" });
+    expect((renamed as HTMLInputElement).checked).toBe(true);
+    expect(document.activeElement).toBe(renamed);
+    fireEvent.click(screen.getByRole("button", { name: "Exporter" }));
+    expect(api.answerExportChoice).toHaveBeenCalledExactlyOnceWith({
+      profile: "personal:Intranet",
+      source: "original",
     });
   });
 

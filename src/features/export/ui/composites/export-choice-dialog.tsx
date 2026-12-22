@@ -2,7 +2,8 @@ import type { FormEvent, ReactNode } from "react";
 import type { ExportProfile, ExportSource } from "@/shared/lib/export-api";
 import { Button } from "@/shared/ui/button";
 import "@/features/recording/ui/recording.css";
-import { ProfileList } from "./profile-list";
+import { type FocusRequest, ProfileList } from "./profile-list";
+import type { RowEditing } from "./profile-row";
 
 const SOURCES: { id: ExportSource; label: string }[] = [
   { id: "original", label: "Vidéo d'origine" },
@@ -27,8 +28,10 @@ interface ExportChoiceDialogProps {
   error: string | null;
   onExport: () => void;
   onCancel: () => void;
-  focusRequest: number;
-  /** Annonce d'un profil enregistré, sinon vide. */
+  /** Renommer et supprimer les profils personnels. */
+  editing: RowEditing;
+  focusRequest: FocusRequest;
+  /** Annonce du dernier changement des profils, sinon vide. */
   notice: string;
   isPersonalizing: boolean;
   onTogglePersonalize: () => void;
@@ -65,6 +68,7 @@ export function ExportChoiceDialog(props: ExportChoiceDialogProps) {
           profiles={props.profiles}
           selectedId={props.selectedId}
           onSelect={props.onSelectProfile}
+          editing={props.editing}
           focusRequest={props.focusRequest}
           isShrunk={props.isPersonalizing}
         />

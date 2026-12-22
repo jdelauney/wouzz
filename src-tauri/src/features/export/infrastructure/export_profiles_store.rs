@@ -13,6 +13,7 @@ use serde_json::Value;
 use crate::features::export::domain::export_profile_book::{
     ExportProfileBook, PersonalProfile, ProfileError,
 };
+use crate::features::export::domain::profile_settings::ProfileSettings;
 use crate::features::settings::infrastructure::settings_store::write_replacing;
 
 const PROFILES_FILE: &str = "export-profiles.json";
@@ -98,11 +99,42 @@ impl ExportProfilesStore {
         &self,
         profile: PersonalProfile,
     ) -> Result<(ExportProfileBook, String), ProfileSaveError> {
+        self.change(|book| book.add(profile))
+    }
+
+    pub fn update(
+        &self,
+        id: &str,
+        settings: ProfileSettings,
+    ) -> Result<ExportProfileBook, ProfileSaveError> {
+        let (book, ()) = self.change(|book| book.update(id, settings))?;
+        Ok(book)
+    }
+
+    /// Rend la liste à jour et le nouvel identifiant.
+    pub fn rename(
+        &self,
+        id: &str,
+        name: &str,
+    ) -> Result<(ExportProfileBook, String), ProfileSaveError> {
+        self.change(|book| book.rename(id, name))
+    }
+
+    pub fn delete(&self, id: &str) -> Result<ExportProfileBook, ProfileSaveError> {
+        let (book, ()) = self.change(|book| book.delete(id))?;
+        Ok(book)
+    }
+
+    /// Relit, modifie puis réécrit, un appel à la fois. Refusé, rien n'est écrit.
+    fn change<T>(
+        &self,
+        apply: impl FnOnce(&mut ExportProfileBook) -> Result<T, ProfileError>,
+    ) -> Result<(ExportProfileBook, T), ProfileSaveError> {
         let _writing = self.writing.lock().unwrap_or_else(PoisonError::into_inner);
         let mut book = self.load().map_err(ProfileSaveError::Disk)?;
-        let id = book.add(profile).map_err(ProfileSaveError::Refused)?;
+        let changed = apply(&mut book).map_err(ProfileSaveError::Refused)?;
         self.write(&book).map_err(ProfileSaveError::Disk)?;
-        Ok((book, id))
+        Ok((book, changed))
     }
 
     fn write(&self, book: &ExportProfileBook) -> io::Result<()> {

@@ -27,6 +27,8 @@ pub enum ProfileError {
     NameTaken,
     TooMany,
     InvalidSettings,
+    /// Un profil fourni, ou un profil qui n'existe plus.
+    NotEditable,
 }
 
 impl ProfileError {
@@ -38,8 +40,13 @@ impl ProfileError {
                 "Caractère interdit : le nom entre dans celui de la vidéo, sans \\ / : * ? \" < > | ni retour à la ligne."
             }
             Self::NameTaken => "Ce nom est déjà pris. Choisissez-en un autre.",
-            Self::TooMany => "20 profils personnels au plus sont possibles.",
+            Self::TooMany => {
+                "20 profils personnels au plus sont possibles. Supprimez-en un d'abord."
+            }
             Self::InvalidSettings => "Ces réglages ne peuvent pas être enregistrés.",
+            Self::NotEditable => {
+                "Ce profil ne peut pas être modifié. Fermez la fenêtre, puis réessayez."
+            }
         }
     }
 }
@@ -149,31 +156,79 @@ impl ExportProfileBook {
         if !profile.settings.is_within_bounds() || ExportProfile::by_id(&profile.base).is_none() {
             return Err(ProfileError::InvalidSettings);
         }
-        if self.is_taken(&name) {
+        if self.is_taken(&name, None) {
             return Err(ProfileError::NameTaken);
         }
         if self.personals.len() >= MAX_PERSONAL_PROFILES {
             return Err(ProfileError::TooMany);
         }
-        let id = format!("{PERSONAL_PREFIX}{name}");
+        let id = personal_id(&name);
         self.personals.push(PersonalProfile { name, ..profile });
         Ok(id)
     }
 
-    /// Sans tenir compte des majuscules, noms des profils fournis compris.
-    fn is_taken(&self, name: &str) -> bool {
+    /// « Mettre à jour » : le profil garde son nom, sa place et son profil de départ.
+    pub fn update(&mut self, id: &str, settings: ProfileSettings) -> Result<(), ProfileError> {
+        let position = self.position(id)?;
+        if !settings.is_within_bounds() {
+            return Err(ProfileError::InvalidSettings);
+        }
+        self.personals[position].settings = settings;
+        Ok(())
+    }
+
+    /// Renomme à la même place et rend le nouvel identifiant.
+    pub fn rename(&mut self, id: &str, new_name: &str) -> Result<String, ProfileError> {
+        let position = self.position(id)?;
+        let name = parse_name(new_name)?;
+        if self.is_taken(name, Some(position)) {
+            return Err(ProfileError::NameTaken);
+        }
+        self.personals[position].name = name.to_string();
+        Ok(personal_id(name))
+    }
+
+    pub fn delete(&mut self, id: &str) -> Result<(), ProfileError> {
+        let position = self.position(id)?;
+        self.personals.remove(position);
+        Ok(())
+    }
+
+    /// La place d'un profil personnel. Un profil fourni n'en a pas : rien ne le modifie.
+    fn position(&self, id: &str) -> Result<usize, ProfileError> {
+        id.strip_prefix(PERSONAL_PREFIX)
+            .and_then(|name| {
+                self.personals
+                    .iter()
+                    .position(|profile| profile.name == name)
+            })
+            .ok_or(ProfileError::NotEditable)
+    }
+
+    /// Sans tenir compte des majuscules, noms des profils fournis compris. `renamed` : la place du
+    /// profil renommé, pour qu'il puisse changer les majuscules de son propre nom.
+    fn is_taken(&self, name: &str, renamed: Option<usize>) -> bool {
         let key = name.to_lowercase();
         let provided = ExportProfile::ALL.iter().map(|profile| profile.label);
+        let others = self.personals.iter().enumerate();
         provided
             .chain([RESERVED_NAME])
-            .chain(self.personals.iter().map(|profile| profile.name.as_str()))
+            .chain(
+                others
+                    .filter(|(position, _)| Some(*position) != renamed)
+                    .map(|(_, profile)| profile.name.as_str()),
+            )
             .any(|taken| taken.to_lowercase() == key)
     }
 }
 
+fn personal_id(name: &str) -> String {
+    format!("{PERSONAL_PREFIX}{name}")
+}
+
 fn listed(profile: &PersonalProfile) -> Option<ListedProfile> {
     Some(ListedProfile {
-        id: format!("{PERSONAL_PREFIX}{}", profile.name),
+        id: personal_id(&profile.name),
         label: profile.name.clone(),
         base: ExportProfile::by_id(&profile.base)?,
         settings: profile.settings,

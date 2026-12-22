@@ -44,7 +44,7 @@ export interface ExportProfile {
   settings: ProfileSettings;
 }
 
-/** La liste après un enregistrement, et l'identifiant du profil créé. */
+/** La liste après un changement, et l'identifiant du profil à sélectionner à la place du changé. */
 export interface SavedProfiles {
   profiles: ExportProfile[];
   selected: string;
@@ -94,6 +94,27 @@ export function saveExportProfile(request: {
   settings: ProfileSettings;
 }): Promise<SavedProfiles> {
   return invoke<SavedProfiles>("save_export_profile", { request });
+}
+
+/** « Mettre à jour » : le profil personnel prend ces réglages. */
+export function updateExportProfile(request: {
+  profile: string;
+  settings: ProfileSettings;
+}): Promise<SavedProfiles> {
+  return invoke<SavedProfiles>("update_export_profile", { request });
+}
+
+/** Renomme un profil personnel ; `selected` est son nouvel identifiant. */
+export function renameExportProfile(request: {
+  profile: string;
+  name: string;
+}): Promise<SavedProfiles> {
+  return invoke<SavedProfiles>("rename_export_profile", { request });
+}
+
+/** Supprime un profil personnel ; `selected` est « YouTube ». */
+export function deleteExportProfile(profile: string): Promise<SavedProfiles> {
+  return invoke<SavedProfiles>("delete_export_profile", { profile });
 }
 
 /**

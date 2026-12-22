@@ -19,8 +19,10 @@ import {
 import { notifyWindowReady } from "@/shared/lib/recording-api";
 import { ExportChoiceDialog } from "../composites/export-choice-dialog";
 import { ExportToolDialog } from "../composites/export-tool-dialog";
+import type { RowEditing } from "../composites/profile-row";
 import { ProfileSettings } from "../composites/profile-settings";
 import { useProfileEditor } from "./use-profile-editor";
+import { useProfileRows, useProfiles } from "./use-profiles";
 
 const SEARCH_NOTICE_DELAY = 300;
 const UNKNOWN_FAILURE =
@@ -131,25 +133,33 @@ function useLasting(isActive: boolean, delay: number) {
   return isLasting;
 }
 
-// La liste proposée : celle lue à l'ouverture, puis celle rendue par chaque enregistrement.
-function useProfiles(onSelect: (id: string) => void) {
-  const [saved, setSaved] = useState<SavedProfiles | null>(null);
-  // Chaque enregistrement redonne le clavier au profil créé.
-  const [focusRequest, setFocusRequest] = useState(0);
-
-  const keep = (next: SavedProfiles) => {
-    setSaved(next);
-    onSelect(next.selected);
-    setFocusRequest((count) => count + 1);
-  };
-  const created = saved?.profiles.find((one) => one.id === saved.selected);
-
+/** Le profil enregistré ou mis à jour devient le profil choisi, et reçoit le clavier. */
+function keptSelection(
+  saved: SavedProfiles,
+  done: "enregistré" | "mis à jour",
+) {
+  const label = saved.profiles.find((one) => one.id === saved.selected)?.label;
   return {
-    saved: saved?.profiles,
-    keep,
-    focusRequest,
-    notice: created ? `Profil « ${created.label} » enregistré.` : "",
+    select: () => saved.selected,
+    notice: `Profil « ${label} » ${done}.`,
   };
+}
+
+// Échap annule d'abord le renommage ou la confirmation en cours ; sinon il vaut « Annuler », qui reste
+// possible après « Exporter » : pendant la recherche de l'outil, puis son étape.
+function useEscape(rows: RowEditing, onClose: () => void) {
+  const isEditing = rows.edit !== null;
+  const { cancel } = rows;
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      if (isEditing) cancel();
+      else onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isEditing, cancel, onClose]);
 }
 
 export function ExportChoiceWindow() {
@@ -159,11 +169,14 @@ export function ExportChoiceWindow() {
     useCallback((loaded) => setProfile(loaded.selected), []),
   );
   const list = useProfiles(setProfile);
-  const profiles = list.saved ?? state?.profiles ?? [];
+  const profiles = list.changed ?? state?.profiles ?? [];
+  const selected = profiles.find((one) => one.id === profile);
   const editor = useProfileEditor(
-    profiles.find((one) => one.id === profile),
-    list.keep,
+    selected,
+    (saved) => list.keep(saved.profiles, keptSelection(saved, "enregistré")),
+    (saved) => list.keep(saved.profiles, keptSelection(saved, "mis à jour")),
   );
+  const rows = useProfileRows(list.keep, () => editor.setDraft(null));
   const { isAnswering, error, answer } = useChoiceAnswer();
   const tool = useToolState(state?.tool ?? null);
   const toolActions = useToolActions();
@@ -171,14 +184,10 @@ export function ExportChoiceWindow() {
   const [isSent, setIsSent] = useState(false);
   const isSearchShown = useLasting(isSent && isAnswering, SEARCH_NOTICE_DELAY);
 
-  // « Annuler » reste possible après « Exporter » : pendant la recherche de l'outil, puis son étape.
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") answer(null);
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [answer]);
+  useEscape(
+    rows,
+    useCallback(() => answer(null), [answer]),
+  );
 
   if (state === null) return null;
 
@@ -206,6 +215,7 @@ export function ExportChoiceWindow() {
           setProfile(id);
           editor.setDraft(null);
         }}
+        editing={rows}
         focusRequest={list.focusRequest}
         notice={list.notice}
         isPersonalizing={editor.isOpen}
@@ -221,6 +231,16 @@ export function ExportChoiceWindow() {
               nameError={editor.nameError}
               isSaving={editor.isSaving}
               onSave={editor.save}
+              update={
+                selected && editor.canUpdate
+                  ? {
+                      profileName: selected.label,
+                      error: editor.updateError,
+                      isBusy: editor.isUpdating,
+                      onUpdate: editor.update,
+                    }
+                  : undefined
+              }
             />
           )
         }
@@ -231,6 +251,7 @@ export function ExportChoiceWindow() {
         isSearchShown={isSearchShown}
         error={error}
         onExport={() => {
+          rows.cancel();
           setIsSent(true);
           answer({
             profile,

@@ -29,7 +29,7 @@ Statut : ✅ terminée · US-040
 
 ### T102 – Mettre à jour, renommer et supprimer un profil personnel
 
-Statut : 🔄 en cours · US-040
+Statut : ✅ terminée · US-040
 
 > un profil personnel se met à jour, se renomme dans la liste et se supprime après confirmation ; un profil fourni ne propose rien de tout cela.
 
@@ -38,28 +38,27 @@ Statut : 🔄 en cours · US-040
   ```
   /pulse:implement US-040 T102
   ```
-- [ ] 🔵 Relire, puis tester vous-même
+- [x] 🔵 Relire, puis tester vous-même
   ```
   /pulse:review T102
   ```
-- [ ] 🔵 Enregistrer la version
+- [x] 🔵 Enregistrer la version
   ```
   /pulse:commit
   ```
 - ⚪ Ou les trois d'un coup, avec des points d'arrêt : `/pulse:spirc US-040 T102`
 
 🧪 Ce que vous vérifierez : US-040 critère 3 – « YouTube » ne se renomme ni ne se supprime ; « Intranet » supprimé après confirmation, ses vidéos restent
-📄 Fichiers concernés : à créer : `src/features/export/ui/composites/profile-row.tsx` · à modifier : `src-tauri/src/features/export/domain/export_profile_book.rs`, `src-tauri/src/features/export/infrastructure/export_commands.rs`, `src-tauri/src/lib.rs`, `src/features/export/ui/composites/profile-list.tsx`, `src/features/export/ui/containers/export-choice.tsx`, `src/shared/lib/export-api.ts`, `src-tauri/tests/export_profiles.rs`
+📄 Fichiers concernés : à créer : `src/features/export/ui/composites/profile-row.tsx`, `src/features/export/ui/containers/use-profiles.ts` · à modifier : `src-tauri/src/features/export/domain/export_profile_book.rs`, `src-tauri/src/features/export/infrastructure/export_commands.rs`, `src-tauri/src/lib.rs`, `src/features/export/ui/composites/profile-list.tsx`, `src/features/export/ui/containers/export-choice.tsx`, `src/shared/lib/export-api.ts`, `src-tauri/tests/export_profiles.rs`
 
 ### T103 – Exporter sous une limite de poids
 
-Statut : ⬜ à faire · US-040
+Statut : 🔄 en cours · US-040
 
 > « Taille maximale » exporte sous la limite saisie en Mo, préremplie la fois suivante ; un profil personnel peut porter une limite.
 
-- ⚠️ Avant : terminer et enregistrer T102 – Mettre à jour, renommer et supprimer un profil personnel.
 - ⚠️ Action de votre part : Tests : « Limite de 25 Mo : le fichier pèse 25 Mo au plus », « Limite trop basse : refusée avant l'export » (intégration) ; « Limite mal saisie : un message, l'export ne part pas », « Dernière limite de 25 Mo : elle est préremplie » (@manuel)
-- [ ] 🔵 Réaliser
+- [x] 🔵 Réaliser
   ```
   /pulse:implement US-040 T103
   ```

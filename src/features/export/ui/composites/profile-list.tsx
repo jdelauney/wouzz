@@ -1,72 +1,63 @@
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useRef } from "react";
 import type { ExportProfile } from "@/shared/lib/export-api";
+import { ProfileRow, type RowEditing } from "./profile-row";
+
+/** Où remettre le clavier après une action sur les profils. */
+export interface FocusRequest {
+  /** Change à chaque demande. */
+  count: number;
+  /** Le profil visé ; sans lui, le profil choisi. */
+  profileId?: string;
+}
 
 interface ProfileListProps {
   profiles: ExportProfile[];
   selectedId: string;
   onSelect: (id: string) => void;
-  /** Change quand le clavier doit revenir au profil choisi (profil enregistré). */
-  focusRequest: number;
+  editing: RowEditing;
+  focusRequest: FocusRequest;
   /** Les réglages sont ouverts : la liste rétrécit et garde le profil choisi en vue. */
   isShrunk: boolean;
 }
 
-// Une ligne par profil : son nom, son usage et ce qu'il change. Des boutons d'option natifs : les
-// flèches changent de profil et Entrée envoie le formulaire. Le choix se voit au bouton coché, au
-// contour et au fond, pas seulement à la couleur. Une longue liste défile.
+// Les profils, une ligne chacun. Des boutons d'option natifs : les flèches changent de profil et Entrée
+// envoie le formulaire. Le choix se voit au bouton coché, au contour et au fond, pas seulement à la
+// couleur. Une longue liste défile.
 export function ProfileList({
   profiles,
   selectedId,
   onSelect,
+  editing,
   focusRequest,
   isShrunk,
 }: ProfileListProps) {
-  const checkedRef = useRef<HTMLInputElement>(null);
-  // Un nom de profil peut contenir des espaces : il ne sert pas d'identifiant dans la page.
-  const baseId = useId();
+  const listRef = useRef<HTMLFieldSetElement>(null);
   // La fenêtre s'ouvre pour ce choix : le clavier part du profil présélectionné.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: chaque nouvelle demande redonne le focus
-  useEffect(() => checkedRef.current?.focus(), [focusRequest]);
   useEffect(() => {
-    if (isShrunk) checkedRef.current?.scrollIntoView?.({ block: "nearest" });
+    const radios = listRef.current?.querySelectorAll<HTMLInputElement>(
+      'input[name="profile"]',
+    );
+    const { profileId } = focusRequest;
+    Array.from(radios ?? [])
+      .find((radio) => (profileId ? radio.value === profileId : radio.checked))
+      ?.focus();
+  }, [focusRequest]);
+  useEffect(() => {
+    if (!isShrunk) return;
+    const checked = listRef.current?.querySelector("input:checked");
+    checked?.scrollIntoView?.({ block: "nearest" });
   }, [isShrunk]);
   return (
-    <fieldset className="flex flex-col gap-1 p-0.5">
+    <fieldset ref={listRef} className="flex flex-col gap-1 p-0.5">
       <legend className="sr-only">Profil</legend>
-      {profiles.map((profile, index) => (
-        <label
+      {profiles.map((profile) => (
+        <ProfileRow
           key={profile.id}
-          className="flex shrink-0 cursor-pointer items-start gap-3 rounded-(--rayon-controle) border border-transparent px-3 py-1.5 hover:bg-(--surface-relevee) has-checked:border-(--contour) has-checked:bg-(--accent-doux) has-focus-visible:outline-2 has-focus-visible:outline-(--focus)"
-        >
-          <input
-            type="radio"
-            name="profile"
-            value={profile.id}
-            checked={profile.id === selectedId}
-            ref={profile.id === selectedId ? checkedRef : undefined}
-            onChange={() => onSelect(profile.id)}
-            aria-labelledby={`${baseId}-${index}`}
-            aria-describedby={`${baseId}-${index}-detail`}
-            className="mt-1 size-4 shrink-0 accent-(--accent) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus)"
-          />
-          <span className="min-w-0">
-            <span
-              id={`${baseId}-${index}`}
-              className="block text-base leading-tight font-semibold wrap-anywhere"
-            >
-              {profile.label}
-            </span>
-            <span
-              id={`${baseId}-${index}-detail`}
-              className="block text-sm leading-snug"
-            >
-              {profile.usage}
-              <span className="block text-(--texte-secondaire)">
-                {profile.effect}
-              </span>
-            </span>
-          </span>
-        </label>
+          profile={profile}
+          isSelected={profile.id === selectedId}
+          onSelect={onSelect}
+          editing={editing}
+        />
       ))}
     </fieldset>
   );

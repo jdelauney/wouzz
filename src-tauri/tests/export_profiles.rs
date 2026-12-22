@@ -1,5 +1,5 @@
 // US-040 (@integration) : les profils d'export du créateur, enregistrés dans `export-profiles.json`
-// d'un dossier temporaire. Un « relancement » est un nouveau lecteur du même dossier.
+// d'un dossier temporaire, et le dernier profil utilisé dans `settings.json`. Un « relancement » est un nouveau lecteur du même dossier.
 
 mod common;
 
@@ -9,6 +9,9 @@ use common::TempFolder;
 use wouzz_lib::features::export::domain::export_profile::ExportProfile;
 use wouzz_lib::features::export::domain::export_profile_book::{PersonalProfile, ProfileError};
 use wouzz_lib::features::export::domain::profile_settings::{Definition, ProfileSettings};
+use wouzz_lib::features::export::infrastructure::export_profile_commands::{
+    delete_profile, rename_profile,
+};
 use wouzz_lib::features::export::infrastructure::export_profiles_store::{
     ExportProfilesStore, ProfileSaveError,
 };
@@ -176,4 +179,137 @@ fn an_invalid_entry_is_ignored_alone_and_the_file_is_kept_aside() {
     assert_eq!(names(&store), ["Bon", "Aussi bon"]);
     let aside = folder.0.join(format!("{FILE}.abime"));
     assert_eq!(fs::read_to_string(aside).expect("copie"), text);
+}
+
+// US-040-3 – « YouTube » : ni suppression ni modification
+#[test]
+fn us_040_3_youtube_ni_suppression_ni_modification() {
+    let folder = TempFolder::new();
+    let store = ExportProfilesStore::new(folder.0.clone());
+    store
+        .add(profile("Intranet", Definition::Hd))
+        .expect("enregistré");
+    let saved = fs::read(folder.0.join(FILE)).expect("fichier");
+
+    // Fournis, déguisés en profils personnels, ou inconnus.
+    for id in [
+        "youtube",
+        "archive",
+        "personal:YouTube",
+        "personal:intranet",
+    ] {
+        let refusals = [
+            store.update(id, settings(Definition::FullHd)).map(drop),
+            store.rename(id, "Autre").map(drop),
+            store.delete(id).map(drop),
+        ];
+        for refusal in refusals {
+            assert!(
+                matches!(
+                    refusal,
+                    Err(ProfileSaveError::Refused(ProfileError::NotEditable))
+                ),
+                "{id}: {refusal:?}"
+            );
+        }
+    }
+
+    assert_eq!(fs::read(folder.0.join(FILE)).expect("fichier"), saved);
+    let youtube = store.load().expect("lecture").find("youtube");
+    assert_eq!(youtube.expect("fourni").label, "YouTube");
+}
+
+// US-040-3 – Dernier profil utilisé supprimé : « YouTube » est présélectionné
+#[test]
+fn us_040_3_dernier_profil_utilise_supprime_youtube_est_preselectionne() {
+    let folder = TempFolder::new();
+    let store = ExportProfilesStore::new(folder.0.clone());
+    let settings = folder.service();
+    let (_, id) = store
+        .add(profile("Intranet", Definition::Hd))
+        .expect("enregistré");
+    settings.save_last_export_profile(&id).expect("gardé");
+
+    delete_profile(&store, &settings, &id).expect("supprimé");
+
+    // Un profil recréé sous le même nom ne reprend pas la présélection.
+    store
+        .add(profile("Intranet", Definition::Hd))
+        .expect("recréé");
+    let book = store.load().expect("lecture");
+    let last = folder.service().last_export_profile();
+    assert_eq!(book.preselected(last.as_deref()).id, "youtube");
+}
+
+#[test]
+fn renaming_the_last_used_profile_keeps_it_preselected() {
+    let folder = TempFolder::new();
+    let store = ExportProfilesStore::new(folder.0.clone());
+    let settings = folder.service();
+    store
+        .add(profile("Formation interne", Definition::Hd))
+        .expect("enregistré");
+    store
+        .add(profile("Autre", Definition::Original))
+        .expect("enregistré");
+    let id = "personal:Formation interne";
+    settings.save_last_export_profile(id).expect("gardé");
+
+    let (_, renamed) = rename_profile(&store, &settings, id, " Intranet ").expect("renommé");
+    // Seules les majuscules changent : le nom n'est pas « déjà pris » par lui-même.
+    let (book, renamed) =
+        rename_profile(&store, &settings, &renamed, "INTRANET").expect("majuscules");
+
+    assert_eq!(names(&store), ["INTRANET", "Autre"]);
+    let last = folder.service().last_export_profile();
+    assert_eq!(last.as_deref(), Some(renamed.as_str()));
+    let found = book.preselected(last.as_deref());
+    assert_eq!(found.settings, self::settings(Definition::Hd));
+}
+
+#[test]
+fn a_taken_or_invalid_new_name_changes_nothing() {
+    let folder = TempFolder::new();
+    let store = ExportProfilesStore::new(folder.0.clone());
+    store
+        .add(profile("Intranet", Definition::Hd))
+        .expect("enregistré");
+    store
+        .add(profile("Autre", Definition::Original))
+        .expect("enregistré");
+    let saved = fs::read(folder.0.join(FILE)).expect("fichier");
+
+    for (name, reason) in [
+        ("autre", ProfileError::NameTaken),
+        ("YouTube", ProfileError::NameTaken),
+        ("", ProfileError::EmptyName),
+        ("a/b", ProfileError::ForbiddenCharacter),
+    ] {
+        let refusal = store.rename("personal:Intranet", name);
+        assert!(
+            matches!(refusal, Err(ProfileSaveError::Refused(found)) if found == reason),
+            "{name:?}: {refusal:?}"
+        );
+    }
+
+    assert_eq!(fs::read(folder.0.join(FILE)).expect("fichier"), saved);
+}
+
+#[test]
+fn unwritable_settings_lose_no_profile_on_rename() {
+    let folder = TempFolder::new();
+    let store = ExportProfilesStore::new(folder.0.clone());
+    let settings = folder.service();
+    let (_, id) = store
+        .add(profile("Intranet", Definition::Hd))
+        .expect("enregistré");
+    settings.save_last_export_profile(&id).expect("gardé");
+    // Un dossier à la place du fichier : les réglages ne peuvent plus être écrits.
+    let file = folder.0.join("settings.json");
+    fs::remove_file(&file).expect("retiré");
+    fs::create_dir_all(file.join("occupé")).expect("dossier");
+
+    rename_profile(&store, &settings, &id, "Formation").expect("renommé");
+
+    assert_eq!(names(&store), ["Formation"]);
 }

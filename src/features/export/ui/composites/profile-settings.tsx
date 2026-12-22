@@ -28,6 +28,16 @@ interface ProfileSettingsProps {
   nameError: string | null;
   isSaving: boolean;
   onSave: () => void;
+  /** « Mettre à jour » : absent sans profil personnel modifié. */
+  update?: ProfileUpdate;
+}
+
+interface ProfileUpdate {
+  profileName: string;
+  /** Le refus du cœur, sinon `null`. */
+  error: string | null;
+  isBusy: boolean;
+  onUpdate: () => void;
 }
 
 export function ProfileSettings(props: ProfileSettingsProps) {
@@ -53,7 +63,30 @@ export function ProfileSettings(props: ProfileSettingsProps) {
         selected={settings.sound}
         onSelect={(sound) => onChange({ ...settings, sound })}
       />
+      {props.update && <UpdateRow {...props.update} />}
       <NameField {...props} />
+    </div>
+  );
+}
+
+function UpdateRow({ profileName, error, isBusy, onUpdate }: ProfileUpdate) {
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <Button
+        type="button"
+        variant="outline"
+        disabled={isBusy}
+        onClick={onUpdate}
+        aria-label={`Mettre à jour le profil ${profileName}`}
+        className="h-(--cible) cursor-pointer px-4 text-sm"
+      >
+        Mettre à jour
+      </Button>
+      {error !== null && (
+        <p role="alert" className="text-sm font-medium text-(--erreur)">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

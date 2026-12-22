@@ -137,15 +137,15 @@ Classes et patrons de conception : `ExportProfileBook` (carnet, porte les règle
   - Tests : « Nom refusé : un message, rien d'écrasé », « 20 profils personnels : le 21e est refusé » (intégration) ; "« YouTube » réduit à 720p et enregistré : « Formation interne » est proposé", « Wouzz relancé : le profil est toujours là », « Export avec un profil personnel : la vidéo porte son nom », « Réglages non enregistrés : ils servent une seule fois » (@manuel)
   - Attention : 20 profils **personnels**, contre 19 pour les préréglages. Regarder l'écran dans un navigateur avec un faux cœur Tauri avant de rendre la main.
 
-- [~] **T102 – Mettre à jour, renommer et supprimer un profil personnel** · US-040
+- [x] **T102 – Mettre à jour, renommer et supprimer un profil personnel** · US-040
   - Objectif : un profil personnel se met à jour, se renomme dans la liste et se supprime après confirmation ; un profil fourni ne propose rien de tout cela.
   - Dépend de : T101
-  - Fichiers : à créer : `src/features/export/ui/composites/profile-row.tsx` · à modifier : `src-tauri/src/features/export/domain/export_profile_book.rs`, `src-tauri/src/features/export/infrastructure/export_commands.rs`, `src-tauri/src/lib.rs`, `src/features/export/ui/composites/profile-list.tsx`, `src/features/export/ui/containers/export-choice.tsx`, `src/shared/lib/export-api.ts`, `src-tauri/tests/export_profiles.rs`
+  - Fichiers : à créer : `src/features/export/ui/composites/profile-row.tsx`, `src/features/export/ui/containers/use-profiles.ts` · à modifier : `src-tauri/src/features/export/domain/export_profile_book.rs`, `src-tauri/src/features/export/infrastructure/export_commands.rs`, `src-tauri/src/lib.rs`, `src/features/export/ui/composites/profile-list.tsx`, `src/features/export/ui/containers/export-choice.tsx`, `src/shared/lib/export-api.ts`, `src-tauri/tests/export_profiles.rs`
   - Vérification : US-040 critère 3 – « YouTube » ne se renomme ni ne se supprime ; « Intranet » supprimé après confirmation, ses vidéos restent
   - Tests : "« YouTube » : ni suppression ni modification", "Dernier profil utilisé supprimé : « YouTube » est présélectionné" (US-040-3, intégration) ; "« Mettre à jour » : le profil garde les nouveaux réglages", "« Formation interne » renommé « Intranet » : la liste suit", « Suppression confirmée : le profil disparaît, les vidéos restent » (@manuel)
   - Attention : renommer le dernier profil utilisé garde sa présélection.
 
-- [ ] **T103 – Exporter sous une limite de poids** · US-040
+- [~] **T103 – Exporter sous une limite de poids** · US-040
   - Objectif : « Taille maximale » exporte sous la limite saisie en Mo, préremplie la fois suivante ; un profil personnel peut porter une limite.
   - Dépend de : T102
   - Fichiers : à créer : `src-tauri/src/features/export/domain/weight_limit.rs`, `src-tauri/tests/export_weight_limit.rs` · à modifier : `src-tauri/src/features/export/domain/export_profile.rs`, `src-tauri/src/features/export/domain/ffmpeg_arguments.rs`, `src-tauri/src/features/export/infrastructure/export_video.rs`, `src-tauri/src/features/export/infrastructure/export_commands.rs`, `src-tauri/src/features/settings/domain/settings.rs`, `src/features/export/ui/composites/profile-settings.tsx`, `src/features/export/ui/composites/profile-list.tsx`, `src/features/export/ui/containers/export-choice.tsx`, `src/shared/lib/export-api.ts`
@@ -165,6 +165,8 @@ Classes et patrons de conception : `ExportProfileBook` (carnet, porte les règle
 - T101 · « Réseaux sociaux » personnalisé passe au cran de qualité juste au-dessus du sien · Autre possibilité : une jauge à 15 crans · Raison : huit crans restent lisibles, et l'écart va vers plus de netteté
 - T101 · Un profil peut s'appeler « sous-titres » · Autre possibilité : refuser ce nom · Raison : Wouzz retrouve la version sous-titrée par son emplacement, pas par son nom ; aucun fichier n'est écrasé
 - T101 · La fenêtre d'export passe de 580 à 800 px de haut (860 avec le choix de la vidéo), bornée à l'écran · Autre possibilité : garder la hauteur, avec défilement · Raison : les réglages se voient sous la liste
+- T102 · « Mettre à jour » n'apparaît que si les réglages d'un profil personnel ont changé · Autre possibilité : le montrer toujours · Raison : même règle que pour les préréglages
+- T102 · Supprimer le dernier profil utilisé redonne « YouTube », même si un profil du même nom est recréé ensuite · Autre possibilité : reprendre le profil recréé · Raison : ce n'est plus le même profil
 
 ## Points d'attention
 
@@ -182,3 +184,4 @@ Classes et patrons de conception : `ExportProfileBook` (carnet, porte les règle
 |---|---|---|---|
 | 2026-12-22 | — | — | plan validé |
 | 2026-12-22 | T101 | feat(T101): permet de personnaliser un profil d'export et de l'enregistrer | mode autonome · test reporté · rythme rapide · relecture de l'US à la fin · aucun test n'exporte réellement avec un profil personnel ; hauteur de la fenêtre à voir sur un petit écran |
+| 2026-12-22 | T102 | feat(T102): permet de mettre à jour, renommer et supprimer un profil d'export | mode autonome · test reporté · rythme rapide · relecture de l'US à la fin · suppression pendant un export vérifiée à la lecture du code seulement |
