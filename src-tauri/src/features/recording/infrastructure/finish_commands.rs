@@ -4,7 +4,7 @@
 // Les commandes de la version sous-titrée sont dans `subtitled_commands.rs` ; elles sont réexportées
 // ici pour que `lib.rs` garde le même chemin.
 
-use tauri::{LogicalSize, State};
+use tauri::{LogicalSize, Manager, State};
 
 use super::finish_window::{FINISH_WIDTH, FinishWindows, video_id_of};
 pub use super::subtitled_commands::{
@@ -12,6 +12,7 @@ pub use super::subtitled_commands::{
 };
 use crate::features::captions::infrastructure::caption_origin_store::follow_video_rename;
 use crate::features::captions::jobs::CaptionStatus;
+use crate::features::export::infrastructure::export_commands::holds_closing;
 use crate::features::recording::finish::VideoView;
 
 /// Hauteur logique minimale de la fenêtre : en dessous, la carte serait illisible.
@@ -117,10 +118,11 @@ pub async fn open_videos_folder(
         .map_err(|error| error.message())
 }
 
-/// « Fermer », la croix ou Échap : la fenêtre se ferme, la vidéo reste dans son dossier.
+/// « Fermer », la croix ou Échap : la fenêtre se ferme, la vidéo reste dans son dossier. Pendant un
+/// export, elle reste ouverte et demande d'abord confirmation.
 #[tauri::command]
 pub fn close_finish(window: tauri::Window) {
-    if video_id(&window).is_some() {
+    if video_id(&window).is_some() && !holds_closing(window.app_handle(), window.label()) {
         let _ = window.destroy();
     }
 }

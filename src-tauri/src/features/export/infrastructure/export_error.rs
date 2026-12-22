@@ -8,8 +8,10 @@ pub enum ExportError {
     SubtitledNotFound,
     /// `ffmpeg` n'a pas pu encoder la vidéo.
     Failed,
-    /// Le fichier fini n'a pas pu prendre son nom.
+    /// Le dossier refuse l'écriture, ou le fichier fini n'a pas pu prendre son nom.
     CannotWrite,
+    /// La place a manqué pendant l'export.
+    DiskFull,
     Cancelled,
 }
 
@@ -27,9 +29,117 @@ impl ExportError {
                 "L'export n'a pas abouti. La vidéo est intacte. Vérifiez la place sur le disque, puis réessayez."
             }
             Self::CannotWrite => {
-                "La vidéo exportée n'a pas pu être écrite. La vidéo d'origine est intacte."
+                "La vidéo exportée n'a pas pu être écrite. La vidéo d'origine est intacte. Vérifiez que le dossier de la vidéo accepte l'écriture (droits, antivirus), puis réessayez."
+            }
+            Self::DiskFull => {
+                "Le disque est plein : l'export s'est arrêté. Libérez de la place, puis relancez l'export. La vidéo d'origine est intacte."
             }
             Self::Cancelled => "Export annulé. La vidéo est intacte.",
+        }
+    }
+}
+
+/// Le code de sortie de `ffmpeg` est celui de l'erreur système, en négatif : -28 = « plus de place »
+/// (`ENOSPC`), -13 = « accès refusé » (`EACCES`).
+const EXIT_NO_SPACE: i32 = -28;
+const EXIT_ACCESS_DENIED: i32 = -13;
+/// Sous cet espace libre, un export en échec a manqué de place : une écriture de `ffmpeg` en demande
+/// au plus quelques mégaoctets.
+const FULL_DISK_BYTES: u64 = 16 * 1024 * 1024;
+
+/// Ce qu'on constate après un échec de `ffmpeg`, avant d'effacer son fichier de travail.
+#[derive(Clone, Copy, Debug)]
+pub struct FailureSigns {
+    pub exit_code: Option<i32>,
+    /// L'espace libre du disque de la vidéo ; `None` s'il n'a pas pu être lu.
+    pub free_bytes: Option<u64>,
+    pub has_source: bool,
+    /// Wouzz peut créer un fichier dans le dossier de la vidéo.
+    pub can_write: bool,
+}
+
+impl FailureSigns {
+    /// La situation reconnue sur un signe sûr ; sinon `Failed`, sans rien deviner.
+    pub fn diagnosis(self) -> ExportError {
+        if !self.has_source {
+            return ExportError::VideoNotFound;
+        }
+        let is_full = self.exit_code == Some(EXIT_NO_SPACE)
+            || self.free_bytes.is_some_and(|free| free < FULL_DISK_BYTES);
+        if is_full {
+            return ExportError::DiskFull;
+        }
+        if !self.can_write || self.exit_code == Some(EXIT_ACCESS_DENIED) {
+            return ExportError::CannotWrite;
+        }
+        ExportError::Failed
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const ORDINARY: FailureSigns = FailureSigns {
+        exit_code: Some(1),
+        free_bytes: Some(50 * 1024 * 1024 * 1024),
+        has_source: true,
+        can_write: true,
+    };
+
+    #[test]
+    fn a_full_disk_is_recognized_by_its_exit_code_or_its_free_space() {
+        for signs in [
+            FailureSigns {
+                exit_code: Some(-28),
+                ..ORDINARY
+            },
+            FailureSigns {
+                free_bytes: Some(FULL_DISK_BYTES - 1),
+                ..ORDINARY
+            },
+        ] {
+            assert_eq!(signs.diagnosis(), ExportError::DiskFull, "{signs:?}");
+        }
+    }
+
+    #[test]
+    fn without_a_sure_sign_the_failure_stays_general() {
+        for signs in [
+            ORDINARY,
+            FailureSigns {
+                free_bytes: None,
+                exit_code: None,
+                ..ORDINARY
+            },
+            FailureSigns {
+                free_bytes: Some(FULL_DISK_BYTES),
+                ..ORDINARY
+            },
+        ] {
+            assert_eq!(signs.diagnosis(), ExportError::Failed, "{signs:?}");
+        }
+    }
+
+    #[test]
+    fn a_missing_video_and_a_refused_writing_have_their_own_message() {
+        let missing = FailureSigns {
+            has_source: false,
+            free_bytes: Some(0),
+            ..ORDINARY
+        };
+        assert_eq!(missing.diagnosis(), ExportError::VideoNotFound);
+        for signs in [
+            FailureSigns {
+                can_write: false,
+                ..ORDINARY
+            },
+            FailureSigns {
+                exit_code: Some(-13),
+                ..ORDINARY
+            },
+        ] {
+            assert_eq!(signs.diagnosis(), ExportError::CannotWrite, "{signs:?}");
         }
     }
 }

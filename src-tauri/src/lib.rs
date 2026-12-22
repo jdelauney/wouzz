@@ -43,7 +43,7 @@ use features::captions::infrastructure::subtitled_files::clean_leftover_parts;
 use features::captions::{CaptionOption, CaptionService};
 use features::export::export_jobs::ExportJobs;
 use features::export::infrastructure::export_commands::{
-    cancel_export, export_finished_video, open_exported_video,
+    cancel_export, cancel_export_and_close, export_finished_video, open_exported_video,
 };
 use features::export::infrastructure::export_tool_window::{
     open_export_tool_sources, start_export_tool_download,
@@ -401,6 +401,7 @@ pub fn run() {
             export_finished_video,
             cancel_export,
             open_exported_video,
+            cancel_export_and_close,
             export_choice_state,
             answer_export_choice,
             start_export_tool_download,

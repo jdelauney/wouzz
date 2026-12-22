@@ -2,7 +2,8 @@
 // exportée ». Elles ne reçoivent aucun chemin de la page : le cœur retrouve la vidéo par le nom de la
 // fenêtre (`finish-<n>`), et toute autre fenêtre est refusée.
 
-use std::path::PathBuf;
+use std::fs;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -21,6 +22,8 @@ use crate::features::settings::SettingsService;
 
 /// L'avancement de l'export, annoncé à la fenêtre qui l'a lancé.
 const EVENT_EXPORT_PROGRESS: &str = "export-progress";
+/// La fenêtre de fin doit demander s'il faut annuler l'export avant de se fermer.
+const EVENT_CLOSE_REQUESTED: &str = "export-close-requested";
 const NOT_A_FINISH_WINDOW: &str = "Cette fenêtre ne permet pas d'exporter une vidéo.";
 const ALREADY_EXPORTING: &str =
     "Un export est déjà en cours ou en préparation : attendez sa fin, ou annulez-le.";
@@ -39,7 +42,17 @@ pub enum ExportOutcome {
     Cancelled,
     Exported {
         file_name: String,
+        /// `None` si un des deux fichiers n'a pas pu être mesuré.
+        weight: Option<ExportWeight>,
     },
+}
+
+/// Les poids à comparer : celui de l'export et celui de la vidéo réellement exportée.
+#[derive(Clone, Copy, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExportWeight {
+    exported_bytes: u64,
+    source_bytes: u64,
 }
 
 #[derive(Clone, Serialize)]
@@ -96,11 +109,11 @@ impl ExportRequest {
             return Ok((ExportOutcome::Dismissed, None));
         };
         match self.export(choice, dialog) {
-            Ok(Some(path)) => {
+            Ok(Some((path, weight))) => {
                 let file_name = path
                     .file_name()
                     .map_or_else(String::new, |name| name.to_string_lossy().into_owned());
-                Ok((ExportOutcome::Exported { file_name }, Some(path)))
+                Ok((ExportOutcome::Exported { file_name, weight }, Some(path)))
             }
             Ok(None) => Ok((ExportOutcome::Dismissed, None)),
             Err(ExportError::Cancelled) => Ok((ExportOutcome::Cancelled, None)),
@@ -129,30 +142,42 @@ impl ExportRequest {
         &self,
         choice: ExportChoice,
         dialog: ChoiceDialog,
-    ) -> Result<Option<PathBuf>, ExportError> {
+    ) -> Result<Option<(PathBuf, Option<ExportWeight>)>, ExportError> {
         if self.cancel.load(Ordering::Relaxed) {
             return Err(ExportError::Cancelled);
         }
         // Une vidéo disparue se dit avant de proposer un téléchargement.
         self.source_of(choice)?;
         self.remember(choice.profile);
-        let found = FfmpegLocator::for_app()
-            .find()
-            .or_else(|| dialog.install_tool(&FfmpegInstaller::for_app()));
+        let installed = FfmpegLocator::for_app().find();
+        // Le créateur a pu renoncer pendant la recherche : rien ne part, même avec un outil trouvé.
+        if self.cancel.load(Ordering::Relaxed) {
+            return Err(ExportError::Cancelled);
+        }
+        let found = installed.or_else(|| dialog.install_tool(&FfmpegInstaller::for_app()));
         drop(dialog);
         let Some(ffmpeg) = found else {
             return Ok(None);
         };
         // Relue après le choix et le téléchargement : renommée entre-temps, la vidéo est suivie.
         let source = self.source_of(choice)?;
+        let source_bytes = file_size(&source);
+        self.window.state::<ExportJobs>().start_encoding(self.id);
         announce(&self.window, choice.profile, 0);
-        export_video(
+        let exported = export_video(
             &ffmpeg,
             &source,
             &choice.profile,
             self.control(choice.profile),
-        )
-        .map(Some)
+        )?;
+        let weight =
+            source_bytes
+                .zip(file_size(&exported))
+                .map(|(source_bytes, exported_bytes)| ExportWeight {
+                    exported_bytes,
+                    source_bytes,
+                });
+        Ok(Some((exported, weight)))
     }
 
     fn source_of(&self, choice: ExportChoice) -> Result<PathBuf, ExportError> {
@@ -184,6 +209,10 @@ impl ExportRequest {
     }
 }
 
+fn file_size(path: &Path) -> Option<u64> {
+    fs::metadata(path).ok().map(|data| data.len())
+}
+
 fn announce(window: &tauri::Window, profile: ExportProfile, percent: u8) {
     let progress = ExportProgress {
         profile: profile.label,
@@ -198,6 +227,30 @@ pub fn cancel_export(window: tauri::Window, exports: State<'_, ExportJobs>) {
     if let Some(id) = video_id_of(window.label()) {
         exports.cancel(id);
     }
+}
+
+/// « Annuler l'export et fermer », après la question : la fenêtre se ferme, ce qui arrête l'export et
+/// efface son fichier de travail. Fini entre-temps, le fichier exporté reste.
+#[tauri::command]
+pub fn cancel_export_and_close(window: tauri::Window, exports: State<'_, ExportJobs>) {
+    if let Some(id) = video_id_of(window.label()) {
+        exports.cancel(id);
+        if window.destroy().is_err() {
+            eprintln!("export : fenêtre de fin non fermée");
+        }
+    }
+}
+
+/// Pendant l'encodage, fermer la fenêtre de fin attend l'accord du créateur : sa page est invitée à
+/// poser la question et l'export continue. Rend `true` si la fermeture doit être retenue.
+pub fn holds_closing(app: &tauri::AppHandle, label: &str) -> bool {
+    let is_encoding = video_id_of(label)
+        .zip(app.try_state::<ExportJobs>())
+        .is_some_and(|(id, exports)| exports.is_encoding(id));
+    if is_encoding && app.emit_to(label, EVENT_CLOSE_REQUESTED, ()).is_err() {
+        eprintln!("export : question de fermeture non envoyée");
+    }
+    is_encoding
 }
 
 /// « Ouvrir la vidéo exportée », dans le lecteur par défaut.
@@ -217,13 +270,17 @@ pub async fn open_exported_video(
     })
 }
 
-/// Une fenêtre de fin fermée annule son export (et referme son choix du profil) : son numéro vient de
-/// son nom, la vidéo pouvant déjà être oubliée.
+/// Les événements des fenêtres de fin qui touchent à l'export. Alt + F4 pendant un encodage est retenu ;
+/// « Quitter Wouzz » et l'arrêt de Windows ne passent pas par là. Une fenêtre détruite annule son export
+/// (et referme son choix du profil) : son numéro vient de son nom, la vidéo pouvant déjà être oubliée.
 pub fn on_window_event(app: &tauri::AppHandle, label: &str, event: &WindowEvent) {
-    if !matches!(event, WindowEvent::Destroyed) {
-        return;
-    }
-    if let (Some(id), Some(exports)) = (video_id_of(label), app.try_state::<ExportJobs>()) {
-        exports.forget(id);
+    match event {
+        WindowEvent::CloseRequested { api, .. } if holds_closing(app, label) => api.prevent_close(),
+        WindowEvent::Destroyed => {
+            if let (Some(id), Some(exports)) = (video_id_of(label), app.try_state::<ExportJobs>()) {
+                exports.forget(id);
+            }
+        }
+        _ => {}
     }
 }

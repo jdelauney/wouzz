@@ -4,20 +4,25 @@ import { useFinishWindowFit } from "./use-finish-window-fit";
 import { useFinishedVideo } from "./use-finished-video";
 
 // La fenêtre de fin d'enregistrement : le nom et la durée de la vidéo, « Renommer », « Ouvrir » et
-// « Afficher dans le dossier ». Échap la ferme, comme « Fermer ». Fenêtre de contrôle : le cœur la protège de la
-// capture avant de la montrer, elle n'apparaît jamais dans une vidéo.
+// « Afficher dans le dossier ». Échap la ferme, comme « Fermer » ; quand la question « annuler l'export ? »
+// est à l'écran, il vaut « ne pas fermer ». Fenêtre de contrôle : le cœur la protège de la capture avant
+// de la montrer, elle n'apparaît jamais dans une vidéo.
 export function Finish() {
   const controller = useFinishedVideo();
   const { video, close } = controller;
+  const { isAskingToClose, keepExporting } = controller.videoExport;
   const cardRef = useFinishWindowFit(video !== null);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") close();
+      // Une touche maintenue ne doit pas ouvrir puis refermer la question.
+      if (event.key !== "Escape" || event.repeat) return;
+      if (isAskingToClose) keepExporting();
+      else close();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [close]);
+  }, [close, isAskingToClose, keepExporting]);
 
   if (video === null) return null;
 

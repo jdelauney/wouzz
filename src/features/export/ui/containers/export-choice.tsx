@@ -121,15 +121,14 @@ export function ExportChoiceWindow() {
   const tool = useToolState(state?.tool ?? null);
   const toolActions = useToolActions();
 
-  // Pendant l'étape de l'outil, « Annuler » reste possible après la réponse « Exporter ».
-  const canCancel = tool !== null || !isAnswering;
+  // « Annuler » reste possible après « Exporter » : pendant la recherche de l'outil, puis son étape.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && canCancel) answer(null);
+      if (event.key === "Escape") answer(null);
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [answer, canCancel]);
+  }, [answer]);
 
   if (state === null) return null;
 

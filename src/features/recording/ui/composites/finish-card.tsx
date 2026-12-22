@@ -1,10 +1,11 @@
 import type { CaptionStatus, FinishedVideo } from "@/shared/lib/finish-api";
 import "../recording.css";
+import { ExportCloseDialog } from "./export-close-dialog";
+import { ExportNotice } from "./export-notice";
 import { CloseAction, FinishActions } from "./finish-actions";
 import {
   ActionError,
   CaptionsNotice,
-  ExportNotice,
   FinishStatus,
   SubtitledNotice,
 } from "./finish-status";
@@ -82,45 +83,58 @@ export function FinishCard({
     <section
       aria-labelledby="finish-title"
       aria-busy={isFinalizing}
-      className="@container w-full rounded-(--rayon-carte) border border-(--contour) bg-(--surface) text-base text-(--texte) [animation:bar-enter_var(--duree-moyenne)_var(--courbe-entree)]"
+      className="@container relative w-full rounded-(--rayon-carte) border border-(--contour) bg-(--surface) text-base text-(--texte) [animation:bar-enter_var(--duree-moyenne)_var(--courbe-entree)]"
     >
-      <FinishTitleBar onClose={onClose} />
-      <div className="px-5 pt-5 pb-4">
-        <RenameField
-          key={video.name}
-          name={video.name}
-          fileName={video.fileName}
-          isDisabled={isFinalizing || isMissing}
-          isRenaming={isRenaming}
-          feedback={isMissing ? null : nameFeedback}
-          inputRef={nameRef}
-          onRename={onRename}
-        />
-        <FinishStatus video={video} />
-        <CaptionsNotice status={captions} onCancel={onCancelCaptions} />
-        <FinishActions
-          mainActionRef={mainActionRef}
-          isFinalizing={isFinalizing}
-          isMissing={isMissing}
-          isBusy={isBusy}
-          onOpen={onOpen}
-          onReveal={onReveal}
-          onOpenFolder={onOpenFolder}
-          subtitled={subtitled}
-          onCreateSubtitled={onCreateSubtitled}
-          onOpenSubtitled={onOpenSubtitled}
-          hasCaptions={hasCaptions}
-          onCorrectCaptions={onCorrectCaptions}
-          videoExport={videoExport}
-        />
-        {/* Pendant la transcription, sa propre barre dit l'avancement : une seule à la fois. */}
-        {captions?.kind !== "transcribing" && (
-          <SubtitledNotice version={subtitled} onCancel={onCancelSubtitled} />
-        )}
-        <ExportNotice state={videoExport.state} onCancel={videoExport.cancel} />
-        {message !== null && !isMissing && <ActionError message={message} />}
-        <CloseAction onClose={onClose} />
+      {/* Pendant la question, le reste de la carte n'est ni cliquable ni atteignable au clavier. */}
+      <div inert={videoExport.isAskingToClose}>
+        <FinishTitleBar onClose={onClose} />
+        <div className="px-5 pt-5 pb-4">
+          <RenameField
+            key={video.name}
+            name={video.name}
+            fileName={video.fileName}
+            isDisabled={isFinalizing || isMissing}
+            isRenaming={isRenaming}
+            feedback={isMissing ? null : nameFeedback}
+            inputRef={nameRef}
+            onRename={onRename}
+          />
+          <FinishStatus video={video} />
+          <CaptionsNotice status={captions} onCancel={onCancelCaptions} />
+          <FinishActions
+            mainActionRef={mainActionRef}
+            isFinalizing={isFinalizing}
+            isMissing={isMissing}
+            isBusy={isBusy}
+            onOpen={onOpen}
+            onReveal={onReveal}
+            onOpenFolder={onOpenFolder}
+            subtitled={subtitled}
+            onCreateSubtitled={onCreateSubtitled}
+            onOpenSubtitled={onOpenSubtitled}
+            hasCaptions={hasCaptions}
+            onCorrectCaptions={onCorrectCaptions}
+            videoExport={videoExport}
+          />
+          {/* Pendant la transcription, sa propre barre dit l'avancement : une seule à la fois. */}
+          {captions?.kind !== "transcribing" && (
+            <SubtitledNotice version={subtitled} onCancel={onCancelSubtitled} />
+          )}
+          <ExportNotice
+            state={videoExport.state}
+            onCancel={videoExport.cancel}
+          />
+          {message !== null && !isMissing && <ActionError message={message} />}
+          <CloseAction onClose={onClose} />
+        </div>
       </div>
+      {videoExport.isAskingToClose && (
+        <ExportCloseDialog
+          fallbackFocusRef={mainActionRef}
+          onKeepExporting={videoExport.keepExporting}
+          onCancelAndClose={videoExport.cancelAndClose}
+        />
+      )}
     </section>
   );
 }

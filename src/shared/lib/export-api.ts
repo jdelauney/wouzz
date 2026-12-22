@@ -7,12 +7,19 @@ import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 
 const EXPORT_PROGRESS_EVENT = "export-progress";
 const EXPORT_TOOL_STATE_EVENT = "export-tool-state";
+const EXPORT_CLOSE_REQUESTED_EVENT = "export-close-requested";
 
 /** Ce que « Exporter… » a donné : choix refermé, export annulé, ou fichier créé. */
 export type ExportOutcome =
   | { kind: "dismissed" }
   | { kind: "cancelled" }
-  | { kind: "exported"; fileName: string };
+  | { kind: "exported"; fileName: string; weight: ExportWeight | null };
+
+/** Le poids de l'export et celui de la vidéo exportée, en octets. */
+export interface ExportWeight {
+  exportedBytes: number;
+  sourceBytes: number;
+}
 
 /** L'avancement d'un export (0 à 99) et le nom de son profil. */
 export interface ExportProgress {
@@ -118,4 +125,21 @@ export function startExportToolDownload(): Promise<void> {
 /** La page du code source de l'outil, ouverte dans le navigateur par le cœur (adresse fixe). */
 export function openExportToolSources(): Promise<void> {
   return invoke<void>("open_export_tool_sources");
+}
+
+/**
+ * Le créateur veut fermer la fenêtre de fin pendant un export (« Fermer », la croix, Échap ou
+ * Alt + F4) : le cœur la garde ouverte et attend la réponse à la question.
+ */
+export async function listenExportCloseRequested(
+  onRequest: () => void,
+): Promise<() => void> {
+  return getCurrentWebviewWindow().listen(EXPORT_CLOSE_REQUESTED_EVENT, () =>
+    onRequest(),
+  );
+}
+
+/** « Annuler l'export et fermer » : le cœur arrête l'export, sans laisser de fichier, et ferme. */
+export function closeFinishCancellingExport(): Promise<void> {
+  return invoke<void>("cancel_export_and_close");
 }

@@ -99,9 +99,29 @@ pub(super) struct Session {
     question: ChoiceQuestion,
     /// `None` tant que la fenêtre propose les profils.
     pub(super) tool: Option<ToolState>,
-    /// Le drapeau d'arrêt de l'export : « Annuler » pendant le téléchargement le lève.
+    /// Le drapeau d'arrêt de l'export : « Annuler » après le choix ou pendant le téléchargement le lève.
     cancel: Arc<AtomicBool>,
+    /// « Exporter » est parti : la recherche de l'outil a commencé.
+    is_answered: bool,
     pub(super) reply: Sender<Reply>,
+}
+
+impl Session {
+    fn choose(&mut self, choice: ExportChoice) {
+        self.is_answered = true;
+        let _ = self.reply.send(Reply::Chosen(choice));
+    }
+
+    /// Le créateur renonce. Passé le choix, plus personne n'attend forcément de réponse (recherche ou
+    /// téléchargement de l'outil) : le drapeau d'arrêt se lève aussi. Rend `true` dans ce cas.
+    fn abandon(&self) -> bool {
+        let is_under_way = self.is_answered || self.tool.is_some();
+        if is_under_way {
+            self.cancel.store(true, Ordering::Relaxed);
+        }
+        let _ = self.reply.send(Reply::Abandoned);
+        is_under_way
+    }
 }
 
 /// La fenêtre ouverte pour un export, vue du fil qui attend : elle se ferme quand il la lâche.
@@ -172,6 +192,7 @@ impl ExportChoiceWindow {
             question,
             tool: None,
             cancel: Arc::clone(&cancel),
+            is_answered: false,
             reply: sender,
         });
         let dialog = ChoiceDialog {
@@ -237,32 +258,40 @@ impl ExportChoiceWindow {
             .map_err(|error| format!("focus du choix du profil : {error}"))
     }
 
-    /// Le créateur renonce. Pendant l'étape de l'outil, le drapeau d'arrêt se lève aussi : c'est lui
-    /// que le téléchargement surveille.
-    fn abandon(&self) {
-        if let Some(session) = self.session().as_ref() {
-            if session.tool.is_some() {
-                session.cancel.store(true, Ordering::Relaxed);
-            }
-            let _ = session.reply.send(Reply::Abandoned);
+    /// Sans session (fermeture par le cœur, à la fin du choix), rien n'est annulé. Rend `true` si
+    /// l'export était déjà parti.
+    fn abandon(&self) -> bool {
+        self.session().as_ref().is_some_and(Session::abandon)
+    }
+
+    /// « Annuler » depuis la page : la fenêtre se ferme tout de suite si le fil de travail est occupé
+    /// à chercher ou à télécharger l'outil.
+    fn abandon_from_page(&self) {
+        if self.abandon()
+            && let Some(window) = self.controls.app.get_webview_window(EXPORT_CHOICE_LABEL)
+        {
+            let _ = window.destroy();
         }
     }
 
     /// La réponse de la page : contrôlée, refusée si un mot n'est pas dans la liste.
     fn receive(&self, request: Option<ChoiceRequest>) -> Result<(), String> {
         let Some(request) = request else {
-            self.abandon();
+            self.abandon_from_page();
             return Ok(());
         };
-        let session = self.session();
-        // Sans fenêtre, ou déjà passée à l'outil d'export, un choix est ignoré.
-        let Some(session) = session.as_ref().filter(|session| session.tool.is_none()) else {
+        let mut session = self.session();
+        // Sans fenêtre, ou déjà répondue, un choix est ignoré.
+        let Some(session) = session
+            .as_mut()
+            .filter(|session| !session.is_answered && session.tool.is_none())
+        else {
             return Ok(());
         };
         let has_subtitled = session.question.has_subtitled;
         let choice = ExportChoice::parse(&request.profile, &request.source, has_subtitled)
             .ok_or(CHOICE_REFUSED)?;
-        let _ = session.reply.send(Reply::Chosen(choice));
+        session.choose(choice);
         Ok(())
     }
 }
@@ -293,4 +322,47 @@ pub fn answer_export_choice(
         return Err(CHOICE_REFUSED.into());
     }
     choices.receive(choice)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn session() -> (Session, Receiver<Reply>, Arc<AtomicBool>) {
+        let (reply, replies) = mpsc::channel();
+        let cancel = Arc::new(AtomicBool::new(false));
+        let session = Session {
+            question: ChoiceQuestion {
+                selected: ExportProfile::YOUTUBE,
+                has_subtitled: false,
+            },
+            tool: None,
+            cancel: Arc::clone(&cancel),
+            is_answered: false,
+            reply,
+        };
+        (session, replies, cancel)
+    }
+
+    #[test]
+    fn giving_up_before_the_choice_cancels_nothing() {
+        let (session, replies, cancel) = session();
+
+        assert!(!session.abandon());
+
+        assert!(!cancel.load(Ordering::Relaxed));
+        assert!(matches!(replies.try_recv(), Ok(Reply::Abandoned)));
+    }
+
+    // Pendant la recherche de ffmpeg : personne ne lit la réponse, le drapeau doit arrêter l'export.
+    #[test]
+    fn giving_up_after_the_choice_stops_the_export() {
+        let (mut session, _replies, cancel) = session();
+        session.choose(ExportChoice::parse("youtube", "original", false).expect("choix"));
+        assert!(!cancel.load(Ordering::Relaxed));
+
+        assert!(session.abandon());
+
+        assert!(cancel.load(Ordering::Relaxed));
+    }
 }

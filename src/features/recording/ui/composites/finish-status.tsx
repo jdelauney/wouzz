@@ -1,8 +1,7 @@
 import type { CaptionStatus, FinishedVideo } from "@/shared/lib/finish-api";
-import { FinishButton } from "../elements/finish-button";
 import { FinishGlyph } from "../elements/finish-glyph";
+import { ProgressNotice, ResultNotice } from "./finish-notices";
 import type { SubtitledVersion } from "./subtitled-version";
-import type { VideoExport } from "./video-export";
 
 const DETAIL_VALUE = "font-mono text-sm font-medium text-(--texte)";
 
@@ -81,21 +80,21 @@ export function CaptionsNotice({ status, onCancel }: CaptionsNoticeProps) {
         <TranscribingNotice percent={status.percent} onCancel={onCancel} />
       );
     case "created":
-      return <CaptionsResult text="Sous-titres créés" hasCheck />;
+      return <ResultNotice text="Sous-titres créés" hasCheck />;
     case "cancelled":
-      return <CaptionsResult text="Transcription annulée" />;
+      return <ResultNotice text="Transcription annulée" />;
     case "no-speech":
-      return <CaptionsResult text="Aucune parole détectée" />;
+      return <ResultNotice text="Aucune parole détectée" />;
     case "failed":
       return (
-        <CaptionsResult
+        <ResultNotice
           text="Les sous-titres n'ont pas pu être créés. La vidéo est intacte."
           isProblem
         />
       );
     case "write-failed":
       return (
-        <CaptionsResult
+        <ResultNotice
           text="Le fichier de sous-titres n'a pas pu être écrit (disque plein ?). La vidéo est intacte."
           isProblem
         />
@@ -133,16 +132,16 @@ export function SubtitledNotice({ version, onCancel }: SubtitledNoticeProps) {
       return <CreatingNotice percent={version.percent} onCancel={onCancel} />;
     case "created":
       return version.openError === null ? (
-        <CaptionsResult text="Version sous-titrée créée" hasCheck />
+        <ResultNotice text="Version sous-titrée créée" hasCheck />
       ) : (
-        <CaptionsResult text={version.openError} isProblem />
+        <ResultNotice text={version.openError} isProblem />
       );
     case "cancelled":
       return (
-        <CaptionsResult text="Création de la version sous-titrée annulée. La vidéo est intacte." />
+        <ResultNotice text="Création de la version sous-titrée annulée. La vidéo est intacte." />
       );
     case "failed":
-      return <CaptionsResult text={version.message} isProblem />;
+      return <ResultNotice text={version.message} isProblem />;
     default:
       return null;
   }
@@ -160,99 +159,6 @@ function CreatingNotice({ percent, onCancel }: CreatingNoticeProps) {
       percent={percent}
       onCancel={onCancel}
     />
-  );
-}
-
-interface ExportNoticeProps {
-  state: VideoExport;
-  onCancel: () => void;
-}
-
-// L'export : « Export YouTube… 45 % » avec « Annuler », puis le résultat ; la vidéo reste intacte.
-export function ExportNotice({ state, onCancel }: ExportNoticeProps) {
-  switch (state.kind) {
-    case "exporting":
-      return (
-        <ProgressNotice
-          label={`Export ${state.profile}`}
-          percent={state.percent}
-          onCancel={onCancel}
-        />
-      );
-    case "exported":
-      return state.openError === null ? (
-        <CaptionsResult
-          text={`Vidéo exportée : « ${state.fileName} »`}
-          hasCheck
-        />
-      ) : (
-        <CaptionsResult text={state.openError} isProblem />
-      );
-    case "cancelled":
-      return <CaptionsResult text="Export annulé. La vidéo est intacte." />;
-    case "failed":
-      return <CaptionsResult text={state.message} isProblem />;
-    default:
-      return null;
-  }
-}
-
-interface ProgressNoticeProps {
-  /** Le travail en cours, sans points de suspension (« Transcription »). */
-  label: string;
-  percent: number;
-  onCancel: () => void;
-}
-
-// Un travail long : une barre de progression (sans annonce à chaque pourcent) et « Annuler ».
-function ProgressNotice({ label, percent, onCancel }: ProgressNoticeProps) {
-  return (
-    <div className="mt-4 flex items-center gap-3 rounded-(--rayon-controle) bg-(--surface-relevee) py-2 pr-2 pl-4">
-      <span
-        aria-hidden="true"
-        className="size-5 shrink-0 rounded-full border-2 border-(--filet) border-t-(--accent) [animation:finish-spin_800ms_linear_infinite]"
-      />
-      <p
-        role="progressbar"
-        aria-label={label}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={percent}
-        className="flex-1 text-base text-(--texte)"
-      >
-        {label}… {percent} %
-      </p>
-      <FinishButton variant="secondary" onClick={onCancel}>
-        Annuler
-      </FinishButton>
-    </div>
-  );
-}
-
-interface CaptionsResultProps {
-  text: string;
-  /** Une coche devant le texte : le `.srt` est là. */
-  hasCheck?: boolean;
-  /** Un échec : annoncé comme une alerte, avec le pictogramme d'avertissement. */
-  isProblem?: boolean;
-}
-
-function CaptionsResult({
-  text,
-  hasCheck = false,
-  isProblem = false,
-}: CaptionsResultProps) {
-  return (
-    <p
-      role={isProblem ? "alert" : "status"}
-      className="mt-4 flex items-start gap-2 text-sm text-(--texte-secondaire)"
-    >
-      {hasCheck && <FinishGlyph name="check" className="size-4" />}
-      {isProblem && (
-        <FinishGlyph name="alert" className="mt-0.5 size-4 text-(--erreur)" />
-      )}
-      <span className="min-w-0 wrap-anywhere">{text}</span>
-    </p>
   );
 }
 

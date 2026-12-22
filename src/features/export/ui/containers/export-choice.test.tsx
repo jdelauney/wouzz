@@ -4,6 +4,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as api from "@/shared/lib/export-api";
@@ -47,7 +48,8 @@ describe("ExportChoiceWindow", () => {
 
     const archive = screen.getByRole("radio", { name: "Archive" });
     expect((archive as HTMLInputElement).checked).toBe(true);
-    expect(document.activeElement).toBe(archive);
+    // Le focus se pose juste après l'affichage : on l'attend.
+    await waitFor(() => expect(document.activeElement).toBe(archive));
     expect(
       screen.queryByRole("radio", { name: "Version sous-titrée" }),
     ).toBeNull();

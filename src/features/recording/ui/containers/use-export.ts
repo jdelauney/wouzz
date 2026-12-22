@@ -1,8 +1,10 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   cancelExport,
+  closeFinishCancellingExport,
   type ExportOutcome,
   exportFinishedVideo,
+  listenExportCloseRequested,
   listenExportProgress,
   openExportedVideo,
 } from "@/shared/lib/export-api";
@@ -22,7 +24,8 @@ function messageOf(error: unknown): string {
 function stateAfter(outcome: ExportOutcome, before: VideoExport): VideoExport {
   if (outcome.kind === "dismissed") return before;
   if (outcome.kind === "cancelled") return { kind: "cancelled" };
-  return { kind: "exported", fileName: outcome.fileName, openError: null };
+  const { fileName, weight } = outcome;
+  return { kind: "exported", fileName, weight, openError: null };
 }
 
 // Demande le choix puis suit l'export. L'écoute se pose avant le départ : un avancement annoncé tout
@@ -49,14 +52,60 @@ async function runExport(
   }
 }
 
+// La question « annuler l'export ? », posée quand le cœur retient une fermeture. Elle n'a de sens que
+// pendant l'encodage : un export fini, annulé ou en échec la fait tomber.
+function useCloseQuestion(isExporting: boolean) {
+  const [isAsked, setIsAsked] = useState(false);
+
+  useEffect(() => {
+    let isCancelled = false;
+    let stopListening: (() => void) | undefined;
+    listenExportCloseRequested(() => setIsAsked(true))
+      .then((stop) => {
+        if (isCancelled) return stop();
+        stopListening = stop;
+      })
+      .catch((error) => {
+        console.error(
+          "fenêtre de fin : question de fermeture illisible",
+          error,
+        );
+      });
+    return () => {
+      isCancelled = true;
+      stopListening?.();
+    };
+  }, []);
+
+  const forget = useCallback(() => setIsAsked(false), []);
+  const cancelAndClose = useCallback(() => {
+    closeFinishCancellingExport().catch((error) => {
+      console.error("fenêtre de fin : fermeture impossible", error);
+    });
+  }, []);
+
+  return {
+    isAskingToClose: isAsked && isExporting,
+    forget,
+    cancelAndClose,
+  };
+}
+
 export function useExport(): VideoExportController {
   const [state, setState] = useState<VideoExport>({ kind: "idle" });
   const [isWaiting, setIsWaiting] = useState(false);
+  const { isAskingToClose, forget, cancelAndClose } = useCloseQuestion(
+    state.kind === "exporting",
+  );
 
   const start = useCallback(() => {
+    forget();
     setIsWaiting(true);
-    runExport(setState).finally(() => setIsWaiting(false));
-  }, []);
+    runExport(setState).finally(() => {
+      setIsWaiting(false);
+      forget();
+    });
+  }, [forget]);
 
   const cancel = useCallback(() => {
     cancelExport().catch((error) => {
@@ -73,5 +122,14 @@ export function useExport(): VideoExportController {
   }, []);
 
   const isChoosing = isWaiting && state.kind !== "exporting";
-  return { state, isChoosing, start, cancel, open };
+  return {
+    state,
+    isChoosing,
+    start,
+    cancel,
+    open,
+    isAskingToClose,
+    keepExporting: forget,
+    cancelAndClose,
+  };
 }

@@ -14,6 +14,8 @@ struct Running {
     cancel: Arc<AtomicBool>,
     /// La fenêtre est fermée : le résultat ne sera plus gardé.
     is_closed: bool,
+    /// Le choix et l'outil sont passés : la vidéo s'encode, fermer la fenêtre ferait perdre ce travail.
+    is_encoding: bool,
 }
 
 #[derive(Default)]
@@ -40,12 +42,30 @@ impl ExportJobs {
             window,
             cancel: Arc::clone(&cancel),
             is_closed: false,
+            is_encoding: false,
         });
         Some(cancel)
     }
 
     pub fn is_running(&self, window: u32) -> bool {
         matches!(&self.jobs().running, Some(running) if running.window == window)
+    }
+
+    /// L'encodage de cette fenêtre commence.
+    pub fn start_encoding(&self, window: u32) {
+        if let Some(running) = self.jobs().running.as_mut()
+            && running.window == window
+        {
+            running.is_encoding = true;
+        }
+    }
+
+    /// Une vidéo s'encode pour cette fenêtre et personne n'a demandé l'arrêt : la fermer demande
+    /// d'abord confirmation. Le choix du profil et le téléchargement de l'outil n'en demandent pas.
+    pub fn is_encoding(&self, window: u32) -> bool {
+        matches!(&self.jobs().running, Some(running) if running.window == window
+            && running.is_encoding
+            && !running.cancel.load(Ordering::Relaxed))
     }
 
     /// « Annuler » : le drapeau d'arrêt se lève, si l'export en cours est celui de cette fenêtre.
@@ -111,6 +131,24 @@ mod tests {
         // Un choix refermé sans exporter garde le fichier déjà créé.
         exports.finish(2, None);
         assert!(exports.exported_path(1).is_some());
+    }
+
+    #[test]
+    fn closing_asks_first_only_while_the_video_is_encoding() {
+        let exports = ExportJobs::default();
+        assert!(exports.begin(1).is_some());
+        assert!(!exports.is_encoding(1), "choix du profil ou téléchargement");
+
+        exports.start_encoding(2);
+        assert!(!exports.is_encoding(1), "une autre fenêtre");
+        exports.start_encoding(1);
+        assert!(exports.is_encoding(1));
+        assert!(!exports.is_encoding(2));
+
+        exports.cancel(1);
+        assert!(!exports.is_encoding(1), "arrêt déjà demandé");
+        exports.finish(1, None);
+        assert!(!exports.is_encoding(1));
     }
 
     #[test]

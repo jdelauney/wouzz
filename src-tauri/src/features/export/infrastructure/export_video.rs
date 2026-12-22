@@ -14,6 +14,7 @@ use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
 pub use super::export_error::ExportError;
+use super::export_error::FailureSigns;
 use super::ffmpeg_process::{FfmpegProcess, drain_lines};
 use crate::features::captions::infrastructure::file_flags::set_hidden;
 use crate::features::export::domain::export_choice::ExportSource;
@@ -22,7 +23,9 @@ use crate::features::export::domain::export_profile::ExportProfile;
 use crate::features::export::domain::ffmpeg_arguments::{
     export_arguments, parse_duration_us, parse_out_time_us, percent_of,
 };
+use crate::features::recording::DiskSpace;
 use crate::features::recording::finish::MoveRefused;
+use crate::features::recording::infrastructure::disk_space::VolumeDiskSpace;
 use crate::features::recording::infrastructure::system_context::videos_folder;
 use crate::features::recording::infrastructure::video_folder::wouzz_folder;
 use crate::features::recording::infrastructure::video_move::move_without_replacing;
@@ -93,8 +96,9 @@ pub fn export_video(
 ) -> Result<PathBuf, ExportError> {
     let (target, part) = target_and_part(video, profile).ok_or(ExportError::VideoNotFound)?;
     let work_file = WorkFile(part);
+    let cancel = Arc::clone(&control.cancel);
     encode(ffmpeg, video, profile, &work_file.0, control)?;
-    publish(&work_file.0, &target)?;
+    publish(&work_file.0, &target, &cancel)?;
     Ok(target)
 }
 
@@ -147,8 +151,35 @@ fn encode(
         Ok(status) if status.success() => Ok(()),
         other => {
             log_failure(&format!("ffmpeg s'est arrêté : {other:?}"));
-            Err(ExportError::Failed)
+            let exit_code = other.ok().and_then(|status| status.code());
+            Err(failure_signs(exit_code, video).diagnosis())
         }
+    }
+}
+
+/// Relevés tant que le fichier de travail est là : l'effacer libère de la place.
+fn failure_signs(exit_code: Option<i32>, video: &Path) -> FailureSigns {
+    let folder = video.parent();
+    FailureSigns {
+        exit_code,
+        free_bytes: folder.and_then(|folder| VolumeDiskSpace.free_bytes(folder)),
+        has_source: video.is_file(),
+        can_write: folder.is_none_or(can_create_file),
+    }
+}
+
+/// Essaie de créer un fichier dans le dossier, puis l'efface.
+fn can_create_file(folder: &Path) -> bool {
+    let probe = folder.join(format!(".wouzz-ecriture-{}.tmp", std::process::id()));
+    match fs::File::create_new(&probe) {
+        Ok(file) => {
+            drop(file);
+            if fs::remove_file(&probe).is_err() {
+                log_failure("fichier d'essai d'écriture non effacé");
+            }
+            true
+        }
+        Err(error) => error.kind() == io::ErrorKind::AlreadyExists,
     }
 }
 
@@ -226,9 +257,13 @@ fn supervise(
 }
 
 /// Le fichier de travail prend son nom, sans écraser personne.
-fn publish(part: &Path, target: &Path) -> Result<(), ExportError> {
+fn publish(part: &Path, target: &Path, cancel: &AtomicBool) -> Result<(), ExportError> {
     set_hidden(part, false);
     for attempt in 1..=RENAME_ATTEMPTS {
+        // Annulé pendant l'attente (fenêtre fermée avec accord) : aucun fichier ne doit rester.
+        if cancel.load(Ordering::Relaxed) {
+            return Err(ExportError::Cancelled);
+        }
         match move_without_replacing(part, target) {
             Ok(()) => return Ok(()),
             Err(MoveRefused::InUse) if attempt < RENAME_ATTEMPTS => thread::sleep(RENAME_WAIT),

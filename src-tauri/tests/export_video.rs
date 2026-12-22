@@ -405,3 +405,24 @@ fn us_039_3_wouzz_quitte_ffmpeg_s_arrete_et_le_reste_est_nettoye() {
 
     assert_eq!(file_names(&folder.0), ["Tuto (YouTube).mp4"]);
 }
+
+// US-039-3 – Vidéo supprimée avant l'export : un message le dit
+#[test]
+fn us_039_3_video_supprimee_avant_l_export_un_message_le_dit() {
+    let folder = TempFolder::new();
+    let video = folder.0.join(NAME);
+    make_video(&video, "320x240", 1, true);
+    fs::remove_file(&video).expect("supprimée depuis l'Explorateur");
+
+    let result = export(&video);
+
+    assert_eq!(result, Err(ExportError::VideoNotFound));
+    assert_eq!(
+        source_file(ExportSource::Original, video.clone(), None),
+        Err(ExportError::VideoNotFound)
+    );
+    assert!(file_names(&folder.0).is_empty(), "aucun fichier créé");
+    let message = ExportError::VideoNotFound.message();
+    assert!(message.contains("introuvable"), "{message}");
+    assert!(!message.contains('\\'), "aucun chemin : {message}");
+}

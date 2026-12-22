@@ -77,27 +77,27 @@ Statut : ✅ terminée · US-039
 
 ### T100 – Comparer les poids, confirmer la fermeture et expliquer les échecs
 
-Statut : ⬜ à faire · US-039
+Statut : ✅ terminée · US-039
 
 > à la fin, « 95 Mo au lieu de 310 Mo » ; fermer pendant un export demande confirmation ; disque plein ou vidéo supprimée : un message clair.
 
 - ⚠️ Action de votre part : Tests : « Vidéo supprimée avant l'export : un message le dit » (intégration) ; « Export terminé : le poids est comparé », « Échap pendant l'export : une confirmation est demandée », « Disque plein pendant l'export : un message clair » (@manuel)
-- [ ] 🔵 Réaliser
+- [x] 🔵 Réaliser
   ```
   /pulse:implement US-039 T100
   ```
-- [ ] 🔵 Relire, puis tester vous-même
+- [x] 🔵 Relire, puis tester vous-même
   ```
   /pulse:review T100
   ```
-- [ ] 🔵 Enregistrer la version
+- [x] 🔵 Enregistrer la version
   ```
   /pulse:commit
   ```
 - ⚪ Ou les trois d'un coup, avec des points d'arrêt : `/pulse:spirc US-039 T100`
 
 🧪 Ce que vous vérifierez : US-039 critère 3 – Échap et Alt + F4 pendant un export : une question, l'export continue ; vidéo supprimée : message · critère 1 – poids comparés à la fin
-📄 Fichiers concernés : à modifier : `src-tauri/src/features/export/infrastructure/export_video.rs`, `src-tauri/src/features/export/infrastructure/export_commands.rs`, `src-tauri/src/features/recording/infrastructure/finish_window.rs`, `src/features/recording/ui/containers/use-export.ts`, `src/features/recording/ui/containers/finish.tsx`, `src/features/recording/ui/composites/finish-status.tsx`, `src/shared/lib/export-api.ts`, `src-tauri/tests/export_video.rs`
+📄 Fichiers concernés : à créer : `src/features/recording/ui/composites/export-close-dialog.tsx`, `src/features/recording/ui/composites/export-notice.tsx`, `src/features/recording/ui/composites/finish-notices.tsx`, `src/features/recording/ui/composites/format-weight.ts`, `src/features/recording/ui/composites/format-weight.test.ts`, `src/features/recording/ui/containers/finish-export.test.tsx` · à modifier : `src-tauri/src/features/export/infrastructure/export_video.rs`, `src-tauri/src/features/export/infrastructure/export_commands.rs`, `src-tauri/src/features/export/infrastructure/export_error.rs`, `src-tauri/src/features/export/infrastructure/export_window.rs`, `src-tauri/src/features/export/export_jobs.rs`, `src-tauri/src/features/recording/infrastructure/finish_commands.rs`, `src-tauri/src/lib.rs`, `src/features/export/ui/composites/export-choice-dialog.tsx`, `src/features/export/ui/containers/export-choice.tsx`, `src/features/export/ui/containers/export-choice.test.tsx`, `src/features/recording/ui/composites/finish-card.tsx`, `src/features/recording/ui/composites/video-export.ts`, `src/features/recording/ui/containers/use-export.ts`, `src/features/recording/ui/containers/finish.tsx`, `src/features/recording/ui/composites/finish-status.tsx`, `src/shared/lib/export-api.ts`, `src-tauri/tests/export_video.rs`
 
 ## Fin de US-039
 

@@ -19,7 +19,7 @@ interface ExportChoiceDialogProps {
   /** La vidéo et sa version sous-titrée existent : on choisit laquelle exporter. */
   hasSubtitled: boolean;
   onSelectSource: (source: ExportSource) => void;
-  /** Réponse en cours d'envoi : les boutons attendent pour qu'elle ne parte qu'une fois. */
+  /** Réponse envoyée : « Exporter » attend pour ne pas partir deux fois ; « Annuler » reste possible. */
   isAnswering: boolean;
   /** Le refus du cœur, sinon `null`. */
   error: string | null;
@@ -65,7 +65,6 @@ export function ExportChoiceDialog(props: ExportChoiceDialogProps) {
         <Button
           type="button"
           variant="ghost"
-          disabled={isAnswering}
           onClick={props.onCancel}
           className={BUTTON_CLASSES}
         >
