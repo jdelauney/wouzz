@@ -161,14 +161,14 @@ Classes et patrons de conception : `ExportProfileBook` (carnet, porte les règle
 
 ## Choix faits par Pulse
 
-- T101 · Des réglages ajustés mais non enregistrés donnent une vidéo au nom du profil choisi (« (Léger) ») · Autre possibilité : ajouter « personnalisé » au nom · Raison : la spec n'en dit rien, et le nom reste court
-- T101 · « Réseaux sociaux » personnalisé passe au cran de qualité juste au-dessus du sien · Autre possibilité : une jauge à 15 crans · Raison : huit crans restent lisibles, et l'écart va vers plus de netteté
-- T101 · Un profil peut s'appeler « sous-titres » · Autre possibilité : refuser ce nom · Raison : Wouzz retrouve la version sous-titrée par son emplacement, pas par son nom ; aucun fichier n'est écrasé
-- T101 · La fenêtre d'export passe de 580 à 800 px de haut (860 avec le choix de la vidéo), bornée à l'écran · Autre possibilité : garder la hauteur, avec défilement · Raison : les réglages se voient sous la liste
-- T102 · « Mettre à jour » n'apparaît que si les réglages d'un profil personnel ont changé · Autre possibilité : le montrer toujours · Raison : même règle que pour les préréglages
-- T102 · Supprimer le dernier profil utilisé redonne « YouTube », même si un profil du même nom est recréé ensuite · Autre possibilité : reprendre le profil recréé · Raison : ce n'est plus le même profil
-- T103 · Une limite de poids s'enregistre dans un profil personnel en partant de « Taille maximale », pas en personnalisant un autre profil · Autre possibilité : proposer « qualité » ou « limite » pour chaque profil · Raison : un réglage de moins à comprendre dans la fenêtre
-- T103 · Une vidéo déjà légère n'est pas alourdie jusqu'à la limite · Autre possibilité : employer toute la place permise · Raison : le poids en plus n'améliorerait pas l'image
+- T101 · Des réglages ajustés mais non enregistrés donnent une vidéo au nom du profil choisi (« (Léger) ») · Autre possibilité : ajouter « personnalisé » au nom · Raison : la spec n'en dit rien, et le nom reste court · ✅ gardé par la personne (2026-12-22)
+- T101 · « Réseaux sociaux » personnalisé passe au cran de qualité juste au-dessus du sien · Autre possibilité : une jauge à 15 crans · Raison : huit crans restent lisibles, et l'écart va vers plus de netteté · ✅ gardé par la personne (2026-12-22)
+- T101 · Un profil peut s'appeler « sous-titres » · Autre possibilité : refuser ce nom · Raison : Wouzz retrouve la version sous-titrée par son emplacement, pas par son nom ; aucun fichier n'est écrasé · ✅ gardé par la personne (2026-12-22)
+- T101 · La fenêtre d'export passe de 580 à 800 px de haut (860 avec le choix de la vidéo), bornée à l'écran · Autre possibilité : garder la hauteur, avec défilement · Raison : les réglages se voient sous la liste · ✅ gardé par la personne (2026-12-22)
+- T102 · « Mettre à jour » n'apparaît que si les réglages d'un profil personnel ont changé · Autre possibilité : le montrer toujours · Raison : même règle que pour les préréglages · ✅ gardé par la personne (2026-12-22)
+- T102 · Supprimer le dernier profil utilisé redonne « YouTube », même si un profil du même nom est recréé ensuite · Autre possibilité : reprendre le profil recréé · Raison : ce n'est plus le même profil · ✅ gardé par la personne (2026-12-22)
+- T103 · Une limite de poids s'enregistre dans un profil personnel en partant de « Taille maximale », pas en personnalisant un autre profil · Autre possibilité : proposer « qualité » ou « limite » pour chaque profil · Raison : un réglage de moins à comprendre dans la fenêtre · ✅ gardé par la personne (2026-12-22)
+- T103 · Une vidéo déjà légère n'est pas alourdie jusqu'à la limite · Autre possibilité : employer toute la place permise · Raison : le poids en plus n'améliorerait pas l'image · ✅ gardé par la personne (2026-12-22)
 
 ## Points d'attention
 
@@ -189,3 +189,4 @@ Classes et patrons de conception : `ExportProfileBook` (carnet, porte les règle
 | 2026-12-22 | T102 | feat(T102): permet de mettre à jour, renommer et supprimer un profil d'export | mode autonome · test reporté · rythme rapide · relecture de l'US à la fin · suppression pendant un export vérifiée à la lecture du code seulement |
 | 2026-12-22 | T103 | feat(T103): exporte sous une limite de poids choisie | mode autonome · test reporté · rythme rapide · relecture de l'US à la fin · à corriger avec la relecture : limite trop basse refusée dans la fenêtre de fin, sans garder la saisie · limites : planchers de débit jamais mesurés sur un vrai enregistrement ; avancement figé à 99 % pendant un nouvel essai |
 | 2026-12-22 | US-040 | fix(US-040): garde la saisie quand la limite est refusée | corrections de la relecture et de l'audit · mode autonome · test reporté · limite : nouveau choix après refus jamais essayé dans l'app réelle |
+| 2026-12-22 | US-040 | docs: résultat du test groupé de US-039 et US-040 | test groupé concluant |

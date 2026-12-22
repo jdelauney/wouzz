@@ -197,9 +197,9 @@ Classes et patrons de conception : `ExportProfile` (valeur) · `ExportName` (val
 
 ## Choix faits par Pulse
 
-- T100 · Les poids comptent 1 Mo = 1 000 000 octets, comme la limite de US-040 · Autre possibilité : l'unité de l'Explorateur de Windows (1 048 576 octets) · Raison : un export limité à 25 Mo ne doit pas s'afficher « 24 Mo »
-- T100 · Fermer la fenêtre de fin pendant le choix du profil ou le téléchargement de l'outil annule sans question · Autre possibilité : demander aussi confirmation · Raison : la spec ne demande une confirmation que pendant l'export
-- T100 · Textes de la confirmation (« Annuler l'export ? », « Continuer l'export », « Annuler l'export et fermer »), du disque plein et de l'écriture impossible · Autre possibilité : d'autres mots · Raison : la spec n'en donne pas
+- T100 · Les poids comptent 1 Mo = 1 000 000 octets, comme la limite de US-040 · Autre possibilité : l'unité de l'Explorateur de Windows (1 048 576 octets) · Raison : un export limité à 25 Mo ne doit pas s'afficher « 24 Mo » · ✅ gardé par la personne (2026-12-22)
+- T100 · Fermer la fenêtre de fin pendant le choix du profil ou le téléchargement de l'outil annule sans question · Autre possibilité : demander aussi confirmation · Raison : la spec ne demande une confirmation que pendant l'export · ✅ gardé par la personne (2026-12-22)
+- T100 · Textes de la confirmation (« Annuler l'export ? », « Continuer l'export », « Annuler l'export et fermer »), du disque plein et de l'écriture impossible · Autre possibilité : d'autres mots · Raison : la spec n'en donne pas · ✅ gardé par la personne (2026-12-22)
 
 ## Points d'attention
 
@@ -222,3 +222,4 @@ Classes et patrons de conception : `ExportProfile` (valeur) · `ExportName` (val
 | 2026-12-22 | T99 | feat(T99): télécharge l'outil d'export s'il manque sur le PC | mode autonome · test reporté · rythme rapide · relecture de l'US à la fin · écart : téléchargement de US-012 réutilisé sans le modifier, archive et étape « outil » dans leurs propres fichiers, barre d'avancement partagée · archive réelle contrôlée : taille, empreinte, chemins et encodeurs conformes · parcours complet et téléchargement par Wouzz pas encore essayés dans l'app · limite : « Annuler » peut attendre 30 s si le serveur ne répond plus |
 | 2026-12-22 | T100 | feat(T100): compare les poids et confirme la fermeture pendant un export | mode autonome · test reporté · rythme rapide · relecture de l'US à la fin · écart : `finish_window.rs` intact, la fermeture est retenue par `export_commands.rs` · corrige un défaut de T99 (« Annuler » sans effet pendant la recherche de ffmpeg) et un test instable de T98 · limites : disque plein reconnu par le code -28 ou moins de 16 Mio libres, jamais provoqué en vrai ; Alt + F4 à essayer dans l'app · hors tâche : le test des raccourcis « Échap pendant la capture » (US-018) échoue parfois |
 | 2026-12-22 | US-039 | fix(US-039): refuse un outil trop ancien et un export incomplet | corrections de la relecture de l'US · mode autonome · test reporté · limites : durée de la relecture du fichier non mesurée sur une longue vidéo ; une vidéo source elle-même coupée est refusée |
+| 2026-12-22 | US-039 | docs: résultat du test groupé de US-039 et US-040 | test groupé concluant |
