@@ -18,7 +18,7 @@
 | Montrer en direct | `aidd_docs/tasks/montrer-en-direct/` | Attirer l'attention sur un détail pendant le tutoriel | US-009, US-010, US-030, US-035, US-019, US-020, US-025 |
 | Caméra et sous-titres | `aidd_docs/tasks/camera-et-sous-titres/` | Rendre le tutoriel plus humain et plus accessible | US-011, US-012, US-013, US-031, US-032, US-033, US-034, US-037, US-038, US-026 |
 | Piloter depuis l'icône | `aidd_docs/tasks/piloter-depuis-l-icone/` | Tout piloter d'un clic, sans ouvrir de fenêtre | US-027, US-028, US-029 |
-| Régler et mémoriser | `aidd_docs/tasks/regler-et-memoriser/` | Adapter l'outil à ses habitudes, une fois pour toutes | US-016, US-017, US-018 |
+| Régler et mémoriser | `aidd_docs/tasks/regler-et-memoriser/` | Adapter l'outil à ses habitudes, une fois pour toutes | US-016, US-017, US-018, US-041 |
 
 ## Parcours utilisateur
 
@@ -28,7 +28,7 @@ US-007 → US-001 → US-002 → US-003 → US-004 → US-005 → US-006. La der
 
 > L'ordre dans lequel les US se spécifient et se réalisent : d'abord ce dont les autres dépendent, puis par priorité (Indispensable, Essentiel, Optionnel), puis dans l'ordre du parcours.
 
-US-001 → US-002 → US-003 → US-004 → US-005 → US-007 → US-006 → US-008 → US-009 → US-010 → US-014 → US-015 → US-011 → US-012 → US-013 → US-027 → US-028 → US-029 → US-016 → US-017 → US-018 → US-030 → US-031 → US-032 → US-033 → US-034 → US-035 → US-036 → US-037 → US-038 → US-039 → US-040 → US-019 → US-020 → US-021 → US-022 → US-023 → US-024 → US-025 → US-026
+US-001 → US-002 → US-003 → US-004 → US-005 → US-007 → US-006 → US-008 → US-009 → US-010 → US-014 → US-015 → US-011 → US-012 → US-013 → US-027 → US-028 → US-029 → US-016 → US-017 → US-018 → US-030 → US-031 → US-032 → US-033 → US-034 → US-035 → US-036 → US-037 → US-038 → US-039 → US-040 → US-041 → US-019 → US-020 → US-021 → US-022 → US-023 → US-024 → US-025 → US-026
 
 ---
 
@@ -120,3 +120,4 @@ US-001 → US-002 → US-003 → US-004 → US-005 → US-007 → US-006 → US-
 | US-016 | Régler chaque effet | créateur | Essentiel | M | US-007 | [US-016-regler-chaque-effet.md](../aidd_docs/tasks/regler-et-memoriser/US-016-regler-chaque-effet.md) |
 | US-017 | Créer ses préréglages | créateur | Essentiel | S | US-016, US-027 | [US-017-creer-ses-prereglages.md](../aidd_docs/tasks/regler-et-memoriser/US-017-creer-ses-prereglages.md) |
 | US-018 | Personnaliser les raccourcis | créateur | Essentiel | S | US-016 | [US-018-personnaliser-les-raccourcis.md](../aidd_docs/tasks/regler-et-memoriser/US-018-personnaliser-les-raccourcis.md) |
+| US-041 | Savoir qu'une nouvelle version existe | créateur | Essentiel | M | US-016, US-027 | [US-041-savoir-qu-une-nouvelle-version-existe.md](../aidd_docs/tasks/regler-et-memoriser/US-041-savoir-qu-une-nouvelle-version-existe.md) |
