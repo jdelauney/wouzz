@@ -43,6 +43,8 @@ pub struct ChoiceQuestion {
     pub book: ExportProfileBook,
     pub selected: String,
     pub has_subtitled: bool,
+    /// La dernière limite de « Taille maximale », pour préremplir son champ.
+    pub last_limit: Option<u32>,
 }
 
 #[derive(Serialize)]
@@ -51,6 +53,8 @@ pub struct ChoiceState {
     profiles: Vec<ProfileView>,
     selected: String,
     has_subtitled: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    last_limit: Option<u32>,
     /// L'étape de l'outil d'export, quand la fenêtre en est là.
     tool: Option<ToolState>,
 }
@@ -61,6 +65,7 @@ impl ChoiceQuestion {
             profiles: profile_views(&self.book),
             selected: self.selected.clone(),
             has_subtitled: self.has_subtitled,
+            last_limit: self.last_limit,
             tool: None,
         }
     }
@@ -342,6 +347,7 @@ mod tests {
                 book: ExportProfileBook::default(),
                 selected: "youtube".to_string(),
                 has_subtitled: false,
+                last_limit: None,
             },
             tool: None,
             cancel: Arc::clone(&cancel),

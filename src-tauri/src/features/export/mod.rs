@@ -10,9 +10,11 @@ pub mod domain {
     pub mod export_profile_book;
     pub mod ffmpeg_arguments;
     pub mod profile_settings;
+    pub mod weight_limit;
 }
 
 pub mod infrastructure {
+    mod encode_run;
     pub mod export_commands;
     pub mod export_error;
     pub mod export_profile_commands;
@@ -24,5 +26,7 @@ pub mod infrastructure {
     pub mod ffmpeg_download;
     pub mod ffmpeg_locator;
     pub mod ffmpeg_process;
+    mod limited_export;
     mod output_check;
+    pub mod pass_logs;
 }

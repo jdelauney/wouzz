@@ -4,6 +4,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::export_profile::{COPY_SOUND, ExportProfile, FrameLimit, HD_720, HD_1080};
+use super::weight_limit::WeightLimit;
 
 /// La jauge de l'image va de 0 (« plus léger », `crf 30`) à 7 (« plus net », `crf 16`).
 pub const MAX_QUALITY: u8 = 7;
@@ -67,11 +68,17 @@ pub struct ProfileSettings {
     pub definition: Definition,
     pub quality: u8,
     pub sound: SoundQuality,
+    /// La limite de poids en Mo, qui remplace la qualité de l'image. Absente d'un fichier d'avant.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_megabytes: Option<u32>,
 }
 
 impl ProfileSettings {
     pub fn is_within_bounds(&self) -> bool {
-        self.quality <= MAX_QUALITY
+        let is_valid_limit = self
+            .max_megabytes
+            .is_none_or(|megabytes| WeightLimit::new(megabytes).is_some());
+        self.quality <= MAX_QUALITY && is_valid_limit
     }
 
     /// Le cran de la jauge pour un `crf` ; entre deux crans, le plus net.
@@ -87,6 +94,7 @@ impl ProfileSettings {
             crf: LIGHTEST_CRF - CRF_STEP * self.quality.min(MAX_QUALITY),
             encoder_arguments: base.encoder_arguments,
             audio_arguments: self.sound.arguments(),
+            limit: self.max_megabytes.and_then(WeightLimit::new),
         }
     }
 
@@ -103,7 +111,11 @@ impl ProfileSettings {
             SoundQuality::High => "élevé",
         };
         let (step, steps) = (self.quality + 1, MAX_QUALITY + 1);
-        format!("{definition}, image {step} sur {steps}, son {sound}.")
+        let image = self.max_megabytes.map_or_else(
+            || format!("image {step} sur {steps}"),
+            |megabytes| format!("{megabytes} Mo au plus"),
+        );
+        format!("{definition}, {image}, son {sound}.")
     }
 }
 
@@ -116,6 +128,18 @@ pub struct ExportRecipe {
     pub crf: u8,
     pub encoder_arguments: &'static [&'static str],
     pub audio_arguments: &'static [&'static str],
+    /// La limite de poids : elle remplace `crf` par un débit, en deux passes.
+    pub limit: Option<WeightLimit>,
+}
+
+impl ExportRecipe {
+    /// Le débit demandé pour le son ; `None` quand celui de la source est recopié.
+    pub fn sound_bits_per_second(&self) -> Option<u64> {
+        let mut arguments = self.audio_arguments.iter();
+        arguments.find(|argument| **argument == "-b:a")?;
+        let kilobits = arguments.next()?.strip_suffix('k')?.parse::<u64>().ok()?;
+        Some(kilobits * 1000)
+    }
 }
 
 #[cfg(test)]
@@ -146,6 +170,21 @@ mod tests {
             .iter()
             .map(|profile| profile.default_settings().quality)
             .collect();
-        assert_eq!(gauges, [6, 1, 7, 3, 5]);
+        assert_eq!(gauges, [6, 1, 7, 3, 5, 6]);
+    }
+
+    #[test]
+    fn only_an_encoded_sound_has_a_known_rate() {
+        let rate = |sound| {
+            ProfileSettings {
+                sound,
+                ..ExportProfile::LIGHT.default_settings()
+            }
+            .recipe(ExportProfile::LIGHT, "x")
+            .sound_bits_per_second()
+        };
+        assert_eq!(rate(SoundQuality::Light), Some(64_000));
+        assert_eq!(rate(SoundQuality::Normal), None);
+        assert_eq!(rate(SoundQuality::High), Some(384_000));
     }
 }

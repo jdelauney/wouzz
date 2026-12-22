@@ -5,6 +5,7 @@
 use serde::Deserialize;
 use serde_json::Value;
 
+use super::export_profile::ExportProfile;
 use super::export_profile_book::ExportProfileBook;
 use super::profile_settings::{ExportRecipe, ProfileSettings};
 
@@ -55,8 +56,13 @@ impl ExportChoice {
             Some(value) => Some(parse_settings(value)?),
             None => None,
         };
+        let recipe = profile.recipe(adjusted);
+        // « Taille maximale » sans limite n'aurait rien à respecter.
+        if profile.base == ExportProfile::MAX_SIZE && recipe.limit.is_none() {
+            return None;
+        }
         Some(Self {
-            recipe: profile.recipe(adjusted),
+            recipe,
             profile_id: profile.id,
             source,
         })
@@ -93,6 +99,22 @@ mod tests {
             json!("-y"),
         ] {
             assert_eq!(parse("light", "original", Some(settings)), None);
+        }
+    }
+
+    #[test]
+    fn the_maximum_size_profile_needs_a_limit_of_one_megabyte_at_least() {
+        let settings = |limit: Value| json!({"definition": "original", "quality": 6, "sound": "normal", "max_megabytes": limit});
+        let choice = parse("max-size", "original", Some(settings(json!(25)))).expect("choix");
+        assert_eq!(
+            choice.recipe.limit.map(|limit| limit.max_bytes()),
+            Some(25_000_000)
+        );
+
+        assert_eq!(parse("max-size", "original", None), None);
+        for limit in [json!(null), json!(0), json!(-5), json!(1.5), json!("25")] {
+            let parsed = parse("max-size", "original", Some(settings(limit.clone())));
+            assert_eq!(parsed, None, "{limit}");
         }
     }
 

@@ -133,6 +133,39 @@ fn a_saved_profile_is_read_again_after_a_relaunch() {
 }
 
 #[test]
+fn a_file_saved_without_limit_is_still_read_and_a_limit_is_kept() {
+    let folder = TempFolder::new();
+    fs::create_dir_all(&folder.0).expect("dossier");
+    let old = r#"{"version":1,"profiles":[{"name":"Intranet","base":"youtube","definition":"720p","quality":3,"sound":"normal"}]}"#;
+    fs::write(folder.0.join(FILE), old).expect("ancien fichier");
+    let store = ExportProfilesStore::new(folder.0.clone());
+    let read = store.load().expect("lecture");
+    assert_eq!(read.personals()[0].settings.max_megabytes, None);
+
+    let limited = |max_megabytes| PersonalProfile {
+        name: "Messagerie".to_string(),
+        base: "max-size".to_string(),
+        settings: ProfileSettings {
+            max_megabytes,
+            ..ExportProfile::MAX_SIZE.default_settings()
+        },
+    };
+    for refused in [None, Some(0)] {
+        assert!(matches!(
+            store.add(limited(refused)),
+            Err(ProfileSaveError::Refused(ProfileError::InvalidSettings))
+        ));
+    }
+    store.add(limited(Some(25))).expect("enregistré");
+
+    let book = store.load().expect("relu");
+    let found = book.find("personal:Messagerie").expect("profil");
+    let limit = found.recipe(None).limit.expect("limite");
+    assert_eq!(limit.max_bytes(), 25_000_000);
+    assert_eq!(names(&store), ["Intranet", "Messagerie"]);
+}
+
+#[test]
 fn a_damaged_file_is_set_aside_and_the_provided_profiles_remain() {
     for damaged in [
         b"{pas du json".to_vec(),

@@ -12,6 +12,12 @@ pub enum ExportError {
     CannotWrite,
     /// La place a manqué pendant l'export.
     DiskFull,
+    /// La limite de poids ne laisse pas assez de débit pour cette durée : rien n'est encodé.
+    LimitTooLow,
+    /// Encore trop lourd après le dernier essai.
+    OverLimit,
+    /// Sans durée, aucune limite de poids ne peut être garantie.
+    UnknownDuration,
     Cancelled,
 }
 
@@ -33,6 +39,15 @@ impl ExportError {
             }
             Self::DiskFull => {
                 "Le disque est plein : l'export s'est arrêté. Libérez de la place, puis relancez l'export. La vidéo d'origine est intacte."
+            }
+            Self::LimitTooLow => {
+                "La limite est trop basse pour cette vidéo : aucun fichier n'a été créé. Choisissez une limite plus haute."
+            }
+            Self::OverLimit => {
+                "La vidéo dépassait encore la limite après trois essais : aucun fichier n'a été créé. Choisissez une limite plus haute."
+            }
+            Self::UnknownDuration => {
+                "La durée de cette vidéo est illisible : Wouzz ne peut pas garantir la limite de poids. Aucun fichier n'a été créé. Choisissez un autre profil."
             }
             Self::Cancelled => "Export annulé. La vidéo est intacte.",
         }

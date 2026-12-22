@@ -1,32 +1,29 @@
 // Exporte une vidéo : `ffmpeg` la lit et écrit un fichier de travail caché `.<nom>.export.part`, renommé à la
 // fin sans rien écraser. Annulé ou en échec, l'export efface son fichier de travail : aucun fichier à
-// moitié écrit, et l'original n'est jamais ouvert en écriture.
+// moitié écrit, et l'original n'est jamais ouvert en écriture. Un profil à limite de poids passe par
+// `limited_export.rs`.
 //
 // Le travail est long : l'appelant le lance sur un fil à part.
 
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
-use std::process::ExitStatus;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
-use std::thread::{self, JoinHandle};
-use std::time::{Duration, Instant};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::thread;
+use std::time::Duration;
 
+use super::encode_run::{Run, run_ffmpeg};
 pub use super::export_error::ExportError;
-use super::export_error::FailureSigns;
-use super::ffmpeg_process::{FfmpegProcess, drain_lines};
-use super::output_check::is_whole;
+use super::limited_export::LimitedExport;
+use super::output_check::check_output;
+use super::pass_logs::{clean_leftover_passes, passes_root};
 use crate::features::captions::infrastructure::file_flags::set_hidden;
 use crate::features::export::domain::export_choice::ExportSource;
 use crate::features::export::domain::export_name::ExportName;
-use crate::features::export::domain::ffmpeg_arguments::{
-    export_arguments, parse_duration_us, parse_out_time_us, percent_of,
-};
+use crate::features::export::domain::ffmpeg_arguments::export_arguments;
 use crate::features::export::domain::profile_settings::ExportRecipe;
-use crate::features::recording::DiskSpace;
 use crate::features::recording::finish::MoveRefused;
-use crate::features::recording::infrastructure::disk_space::VolumeDiskSpace;
 use crate::features::recording::infrastructure::system_context::videos_folder;
 use crate::features::recording::infrastructure::video_folder::wouzz_folder;
 use crate::features::recording::infrastructure::video_move::move_without_replacing;
@@ -37,9 +34,6 @@ const RENAME_WAIT: Duration = Duration::from_millis(500);
 /// Un `ffmpeg` qu'on vient d'arrêter relâche son fichier avec un léger retard.
 const REMOVE_ATTEMPTS: u32 = 50;
 const REMOVE_WAIT: Duration = Duration::from_millis(100);
-/// Temps laissé à `ffmpeg` pour obéir à `q` avant d'être arrêté d'office.
-const QUIT_GRACE: Duration = Duration::from_secs(5);
-const TICK: Duration = Duration::from_millis(50);
 
 /// Le fichier à lire selon le choix, contrôlé au moment de partir : la version sous-titrée a pu être
 /// supprimée pendant que la fenêtre de choix était ouverte.
@@ -59,6 +53,8 @@ pub fn source_file(
 pub struct ExportControl {
     pub cancel: Arc<AtomicBool>,
     pub progress: Box<dyn FnMut(u8) + Send>,
+    /// Où créer le dossier des journaux de passe d'un export limité en poids.
+    pub passes_root: PathBuf,
 }
 
 impl ExportControl {
@@ -67,6 +63,7 @@ impl ExportControl {
         Self {
             cancel: Arc::new(AtomicBool::new(false)),
             progress: Box::new(|_| {}),
+            passes_root: passes_root(),
         }
     }
 }
@@ -120,151 +117,41 @@ fn target_and_part(video: &Path, label: &str) -> Option<(PathBuf, PathBuf)> {
     ))
 }
 
+/// Écrit le fichier de travail, sous la limite de poids du profil s'il en a une.
 fn encode(
     ffmpeg: &Path,
     video: &Path,
     recipe: &ExportRecipe,
     part: &Path,
-    control: ExportControl,
+    mut control: ExportControl,
 ) -> Result<(), ExportError> {
     let cancel = Arc::clone(&control.cancel);
-    if cancel.load(Ordering::Relaxed) {
-        return Err(ExportError::Cancelled);
-    }
-    let arguments = export_arguments(recipe, video, part);
-    let mut process = FfmpegProcess::spawn(ffmpeg, &arguments).map_err(|error| {
-        log_failure(&format!("lancement de ffmpeg : {error}"));
-        ExportError::Failed
-    })?;
-    let clock = Arc::new(Clock::default());
-    let readers = clock.follow(&mut process);
-    let status = supervise(&mut process, &clock, part, control);
-    // Avant d'attendre les lecteurs : plus aucun programme ne doit tenir les sorties.
-    drop(process);
-    for reader in readers {
-        let _ = reader.join();
-    }
-    // Arrêté par `q`, `ffmpeg` finit avec le code 0 : c'est Wouzz qui sait qu'il a été annulé.
-    if cancel.load(Ordering::Relaxed) {
-        return Err(ExportError::Cancelled);
-    }
-    // Le code 0 ne suffit pas : le fichier est relu avant d'être publié.
-    let has_succeeded = status.as_ref().is_ok_and(ExitStatus::success);
-    if has_succeeded
-        && is_whole(
-            ffmpeg,
-            part,
-            clock.duration.load(Ordering::Relaxed),
-            &cancel,
-        )
-    {
-        return Ok(());
-    }
-    if cancel.load(Ordering::Relaxed) {
-        return Err(ExportError::Cancelled);
-    }
-    log_failure(&format!("export refusé, ffmpeg : {status:?}"));
-    let exit_code = status.ok().and_then(|status| status.code());
-    Err(failure_signs(exit_code.filter(|code| *code != 0), video).diagnosis())
-}
-
-/// Relevés tant que le fichier de travail est là : l'effacer libère de la place.
-fn failure_signs(exit_code: Option<i32>, video: &Path) -> FailureSigns {
-    let folder = video.parent();
-    FailureSigns {
-        exit_code,
-        free_bytes: folder.and_then(|folder| VolumeDiskSpace.free_bytes(folder)),
-        has_source: video.is_file(),
-        can_write: folder.is_none_or(can_create_file),
-    }
-}
-
-/// Essaie de créer un fichier dans le dossier, puis l'efface.
-fn can_create_file(folder: &Path) -> bool {
-    let probe = folder.join(format!(".wouzz-ecriture-{}.tmp", std::process::id()));
-    match fs::File::create_new(&probe) {
-        Ok(file) => {
-            drop(file);
-            if fs::remove_file(&probe).is_err() {
-                log_failure("fichier d'essai d'écriture non effacé");
-            }
-            true
-        }
-        Err(error) => error.kind() == io::ErrorKind::AlreadyExists,
-    }
-}
-
-/// La durée de la vidéo et l'instant déjà écrit, en microsecondes, tels que `ffmpeg` les annonce.
-#[derive(Default)]
-struct Clock {
-    duration: AtomicI64,
-    written: AtomicI64,
-}
-
-impl Clock {
-    /// Vide les deux sorties de `ffmpeg` en continu, en retenant la durée et l'avancement.
-    fn follow(self: &Arc<Self>, process: &mut FfmpegProcess) -> [JoinHandle<()>; 2] {
-        let (output, errors) = process.take_output();
-        let (progress, header) = (Arc::clone(self), Arc::clone(self));
-        [
-            drain_lines(output, move |line| {
-                if let Some(time) = parse_out_time_us(line) {
-                    progress.written.store(time, Ordering::Relaxed);
-                }
-            }),
-            drain_lines(errors, move |line| {
-                if let Some(duration) = parse_duration_us(line) {
-                    header.duration.store(duration, Ordering::Relaxed);
-                }
-            }),
-        ]
-    }
-
-    fn percent(&self) -> u8 {
-        percent_of(
-            self.written.load(Ordering::Relaxed),
-            self.duration.load(Ordering::Relaxed),
-        )
-    }
-}
-
-/// Attend la fin de `ffmpeg` : annonce l'avancement, cache le fichier de travail dès qu'il existe, et
-/// arrête le programme quand l'annulation est demandée.
-fn supervise(
-    process: &mut FfmpegProcess,
-    clock: &Clock,
-    part: &Path,
-    mut control: ExportControl,
-) -> io::Result<ExitStatus> {
-    let mut is_hidden = false;
-    let mut quit_asked: Option<Instant> = None;
+    // Un nouvel essai repart de zéro : l'avancement annoncé ne recule pas pour autant.
     let mut announced = 0;
-    loop {
-        if let Some(status) = process.try_finished()? {
-            return Ok(status);
-        }
-        if control.cancel.load(Ordering::Relaxed) {
-            match quit_asked {
-                None => {
-                    process.request_quit();
-                    quit_asked = Some(Instant::now());
-                }
-                Some(asked) if asked.elapsed() > QUIT_GRACE => process.kill(),
-                Some(_) => {}
-            }
-        }
-        let percent = clock.percent();
+    let mut progress = |percent: u8| {
         if percent > announced {
             announced = percent;
             (control.progress)(percent);
         }
-        // `ffmpeg` ne sait pas écraser un fichier déjà caché : on le cache une fois qu'il l'a créé.
-        if !is_hidden && part.exists() {
-            set_hidden(part, true);
-            is_hidden = true;
-        }
-        thread::sleep(TICK);
+    };
+    if let Some(limit) = recipe.limit {
+        let limited = LimitedExport {
+            ffmpeg,
+            video,
+            part,
+            recipe,
+            passes_root: &control.passes_root,
+            cancel: &cancel,
+        };
+        return limited.encode(limit, &mut progress);
     }
+    let run = Run {
+        arguments: export_arguments(recipe, video, part),
+        folder: None,
+        work_file: Some(part),
+    };
+    let finished = run_ffmpeg(ffmpeg, &run, &cancel, &mut progress)?;
+    check_output(ffmpeg, video, part, finished, &cancel)
 }
 
 /// Le fichier de travail prend son nom, sans écraser personne.
@@ -305,6 +192,7 @@ pub fn clean_leftover_exports_in_background(chosen_folder: Option<PathBuf>) {
     let spawned = thread::Builder::new()
         .name("nettoyage-exports".to_string())
         .spawn(move || {
+            clean_leftover_passes(&passes_root());
             let usual = videos_folder().map(|root| wouzz_folder(&root));
             for folder in usual.iter().chain(chosen_folder.iter()) {
                 clean_leftover_exports(folder);

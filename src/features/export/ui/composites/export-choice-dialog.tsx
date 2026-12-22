@@ -4,6 +4,7 @@ import { Button } from "@/shared/ui/button";
 import "@/features/recording/ui/recording.css";
 import { type FocusRequest, ProfileList } from "./profile-list";
 import type { RowEditing } from "./profile-row";
+import type { WeightLimitField } from "./weight-limit-input";
 
 const SOURCES: { id: ExportSource; label: string }[] = [
   { id: "original", label: "Vidéo d'origine" },
@@ -30,6 +31,8 @@ interface ExportChoiceDialogProps {
   onCancel: () => void;
   /** Renommer et supprimer les profils personnels. */
   editing: RowEditing;
+  /** Le champ en Mo de « Taille maximale ». */
+  maximumField: WeightLimitField;
   focusRequest: FocusRequest;
   /** Annonce du dernier changement des profils, sinon vide. */
   notice: string;
@@ -71,6 +74,7 @@ export function ExportChoiceDialog(props: ExportChoiceDialogProps) {
           editing={props.editing}
           focusRequest={props.focusRequest}
           isShrunk={props.isPersonalizing}
+          maximumField={props.maximumField}
         />
       </div>
       <Button

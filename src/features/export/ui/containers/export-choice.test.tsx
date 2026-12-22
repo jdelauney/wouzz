@@ -10,7 +10,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as api from "@/shared/lib/export-api";
 import { ExportChoiceWindow } from "./export-choice";
 
-vi.mock("@/shared/lib/export-api", () => ({
+vi.mock(import("@/shared/lib/export-api"), async (importOriginal) => ({
+  // Les constantes restent ; les appels au cœur sont remplacés.
+  ...(await importOriginal()),
   fetchExportChoice: vi.fn(),
   answerExportChoice: vi.fn(() => Promise.resolve()),
   listenExportToolState: vi.fn(() => Promise.resolve(() => {})),
@@ -213,6 +215,49 @@ describe("ExportChoiceWindow", () => {
     expect(api.answerExportChoice).toHaveBeenCalledExactlyOnceWith({
       profile: "personal:Intranet",
       source: "original",
+    });
+  });
+
+  it("« Taille maximale » : limite préremplie ; mal saisie, un message et l'export ne part pas", async () => {
+    vi.mocked(api.fetchExportChoice).mockResolvedValue({
+      profiles: [
+        ...PROFILES,
+        { ...PROFILES[1], id: "max-size", label: "Taille maximale" },
+      ],
+      selected: "archive",
+      lastLimit: 25,
+      hasSubtitled: false,
+      tool: null,
+    });
+    render(<ExportChoiceWindow />);
+    await screen.findByRole("dialog");
+    const field = screen.getByRole("textbox", {
+      name: "Limite de poids de « Taille maximale », en Mo",
+    }) as HTMLInputElement;
+    expect(field.value).toBe("25");
+    const submit = () =>
+      fireEvent.click(screen.getByRole("button", { name: "Exporter" }));
+
+    for (const limit of ["", "0", "-5", "abc", "1.5"]) {
+      fireEvent.change(field, { target: { value: limit } });
+      // Effacer puis retaper : la saisie reste, le profil devient celui choisi.
+      fireEvent.click(field);
+      submit();
+      expect(screen.getByRole("alert").textContent).toBe(
+        "Saisissez un nombre entier de Mo, 1 au moins.",
+      );
+      expect(field.value).toBe(limit);
+    }
+    expect(document.activeElement).toBe(field);
+    expect(api.answerExportChoice).not.toHaveBeenCalled();
+
+    fireEvent.change(field, { target: { value: "40" } });
+    expect(screen.queryByRole("alert")).toBeNull();
+    submit();
+    expect(api.answerExportChoice).toHaveBeenCalledExactlyOnceWith({
+      profile: "max-size",
+      source: "original",
+      settings: { ...PROFILES[1].settings, max_megabytes: 40 },
     });
   });
 

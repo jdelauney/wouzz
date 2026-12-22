@@ -13,8 +13,6 @@ pub const MAX_PERSONAL_PROFILES: usize = 20;
 pub const MAX_PROFILE_NAME_CHARS: usize = 40;
 /// Le nom entre dans celui de la vidéo exportée : Windows refuse ces caractères.
 const FORBIDDEN_CHARS: [char; 9] = ['\\', '/', ':', '*', '?', '"', '<', '>', '|'];
-/// Profil fourni par la spec, pas encore proposé : son nom est déjà réservé.
-const RESERVED_NAME: &str = "Taille maximale";
 /// Sépare les identifiants personnels de ceux des profils fournis.
 const PERSONAL_PREFIX: &str = "personal:";
 
@@ -153,7 +151,8 @@ impl ExportProfileBook {
     /// Ajoute un profil et rend son identifiant. Rien n'est écrasé : un nom déjà pris est refusé.
     pub fn add(&mut self, profile: PersonalProfile) -> Result<String, ProfileError> {
         let name = parse_name(&profile.name)?.to_string();
-        if !profile.settings.is_within_bounds() || ExportProfile::by_id(&profile.base).is_none() {
+        let base = ExportProfile::by_id(&profile.base);
+        if !base.is_some_and(|base| fits(base, profile.settings)) {
             return Err(ProfileError::InvalidSettings);
         }
         if self.is_taken(&name, None) {
@@ -170,7 +169,8 @@ impl ExportProfileBook {
     /// « Mettre à jour » : le profil garde son nom, sa place et son profil de départ.
     pub fn update(&mut self, id: &str, settings: ProfileSettings) -> Result<(), ProfileError> {
         let position = self.position(id)?;
-        if !settings.is_within_bounds() {
+        let base = ExportProfile::by_id(&self.personals[position].base);
+        if !base.is_some_and(|base| fits(base, settings)) {
             return Err(ProfileError::InvalidSettings);
         }
         self.personals[position].settings = settings;
@@ -212,7 +212,6 @@ impl ExportProfileBook {
         let provided = ExportProfile::ALL.iter().map(|profile| profile.label);
         let others = self.personals.iter().enumerate();
         provided
-            .chain([RESERVED_NAME])
             .chain(
                 others
                     .filter(|(position, _)| Some(*position) != renamed)
@@ -220,6 +219,12 @@ impl ExportProfileBook {
             )
             .any(|taken| taken.to_lowercase() == key)
     }
+}
+
+/// Des réglages valides pour ce profil de départ : « Taille maximale » ne va pas sans limite.
+fn fits(base: ExportProfile, settings: ProfileSettings) -> bool {
+    let has_needed_limit = base != ExportProfile::MAX_SIZE || settings.max_megabytes.is_some();
+    settings.is_within_bounds() && has_needed_limit
 }
 
 fn personal_id(name: &str) -> String {

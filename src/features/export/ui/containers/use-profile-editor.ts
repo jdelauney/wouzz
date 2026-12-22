@@ -9,6 +9,7 @@ import {
   saveExportProfile,
   updateExportProfile,
 } from "@/shared/lib/export-api";
+import type { WeightLimitState } from "./use-weight-limit";
 
 const SAVE_FAILURE =
   "Le profil n'a pas pu être enregistré. Réessayez, ou exportez sans enregistrer.";
@@ -19,35 +20,44 @@ function isSame(a: ProfileSettings, b: ProfileSettings) {
   return (
     a.definition === b.definition &&
     a.quality === b.quality &&
-    a.sound === b.sound
+    a.sound === b.sound &&
+    a.max_megabytes === b.max_megabytes
   );
 }
 
 // Les réglages en cours, et ce qu'il faut en envoyer.
-function useDraft(profile: ExportProfile | undefined) {
+function useDraft(profile: ExportProfile | undefined, limit: WeightLimitState) {
   const [isOpen, setIsOpen] = useState(false);
   // `null` : rien d'ajusté, on montre les valeurs du profil choisi.
   const [draft, setDraft] = useState<ProfileSettings | null>(null);
-  const settings = draft ?? profile?.settings;
+  const base = draft ?? profile?.settings;
+  const settings = base && limit.apply(base);
   const isChanged = Boolean(
-    draft && profile && !isSame(draft, profile.settings),
+    settings && profile && !isSame(settings, profile.settings),
   );
+  // « Taille maximale » n'a pas de limite à elle : la saisie part toujours.
+  const isSent = limit.isMaximum || (isOpen && isChanged);
+  const reset = () => {
+    setDraft(null);
+    limit.reset();
+  };
 
   return {
     isOpen,
     isChanged,
     settings,
     setDraft,
+    reset,
     /** Les réglages à exporter à la place de ceux du profil ; rien s'ils sont inchangés. */
-    adjusted: isOpen && isChanged ? (draft ?? undefined) : undefined,
-    toggle: useCallback(() => {
+    adjusted: isSent ? settings : undefined,
+    toggle: () => {
       setIsOpen((current) => !current);
-      setDraft(null);
-    }, []),
-    close: useCallback(() => {
+      reset();
+    },
+    close: () => {
       setIsOpen(false);
-      setDraft(null);
-    }, []),
+      reset();
+    },
   };
 }
 
@@ -76,12 +86,17 @@ function useRequest(fallback: string) {
   return { isBusy, error, clear, send };
 }
 
+interface EditorContext {
+  limit: WeightLimitState;
+  onUpdated: (saved: SavedProfiles) => void;
+}
+
 export function useProfileEditor(
   profile: ExportProfile | undefined,
   onSaved: (saved: SavedProfiles) => void,
-  onUpdated: (saved: SavedProfiles) => void,
+  { limit, onUpdated }: EditorContext,
 ) {
-  const draft = useDraft(profile);
+  const draft = useDraft(profile, limit);
   const [name, setName] = useState("");
   const saving = useRequest(SAVE_FAILURE);
   const updating = useRequest(UPDATE_FAILURE);
@@ -99,7 +114,7 @@ export function useProfileEditor(
   };
 
   const save = () => {
-    if (!profile || !settings) return;
+    if (!profile || !settings || !limit.check()) return;
     saving.send(
       () => saveExportProfile({ profile: profile.id, name, settings }),
       (saved) => {
@@ -111,7 +126,7 @@ export function useProfileEditor(
   };
 
   const update = () => {
-    if (!profile || !settings) return;
+    if (!profile || !settings || !limit.check()) return;
     updating.send(
       () => updateExportProfile({ profile: profile.id, settings }),
       (saved) => {

@@ -11,8 +11,16 @@ import {
   useRef,
   useState,
 } from "react";
-import type { ExportProfile } from "@/shared/lib/export-api";
+import {
+  type ExportProfile,
+  MAX_SIZE_PROFILE_ID,
+} from "@/shared/lib/export-api";
 import { Button } from "@/shared/ui/button";
+import {
+  WeightLimitError,
+  type WeightLimitField,
+  WeightLimitInput,
+} from "./weight-limit-input";
 
 export type RowMode = "renaming" | "confirming";
 
@@ -38,6 +46,8 @@ interface ProfileRowProps {
   isSelected: boolean;
   onSelect: (id: string) => void;
   editing: RowEditing;
+  /** Le champ en Mo de « Taille maximale ». */
+  maximumField: WeightLimitField;
 }
 
 const BUTTON_CLASSES = "h-(--cible) shrink-0 cursor-pointer px-3 text-sm";
@@ -57,6 +67,9 @@ export function ProfileRow(props: ProfileRowProps) {
         <DeleteRow profile={profile} edit={edit} editing={editing} />
       )}
       {edit === null && <ChoiceRow {...props} openers={openers} />}
+      {profile.id === MAX_SIZE_PROFILE_ID && (
+        <WeightLimitError field={props.maximumField} />
+      )}
       {edit?.problem && (
         <p role="alert" className="px-3 pt-1 text-sm text-(--erreur)">
           {edit.problem}
@@ -119,6 +132,7 @@ function ChoiceRow(props: ProfileRowProps & { openers: Openers }) {
           </span>
         </span>
       </label>
+      {profile.id === MAX_SIZE_PROFILE_ID && <MaximumLimit {...props} />}
       {profile.isPersonal && (
         <span className="flex shrink-0 gap-1 self-center pr-1">
           <Button
@@ -146,6 +160,30 @@ function ChoiceRow(props: ProfileRowProps & { openers: Openers }) {
         </span>
       )}
     </div>
+  );
+}
+
+// Hors du libellé du bouton d'option. Taper ou cliquer choisit « Taille maximale » ; un simple passage
+// au clavier ne change pas le profil.
+function MaximumLimit(props: ProfileRowProps) {
+  const { profile, maximumField } = props;
+  const select = () => {
+    if (!props.isSelected) props.onSelect(profile.id);
+  };
+  return (
+    <span className="self-center pr-3">
+      <WeightLimitInput
+        field={{
+          ...maximumField,
+          onChange: (text) => {
+            select();
+            maximumField.onChange(text);
+          },
+        }}
+        label={`Limite de poids de « ${profile.label} », en Mo`}
+        onClick={select}
+      />
+    </span>
   );
 }
 

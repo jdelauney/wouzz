@@ -15,7 +15,9 @@ use super::export_video::{ExportControl, ExportError, export_video, source_file}
 use super::export_window::{ChoiceDialog, ChoiceQuestion, ExportChoiceWindow};
 use super::ffmpeg_download::FfmpegInstaller;
 use super::ffmpeg_locator::FfmpegLocator;
+use super::pass_logs::passes_root;
 use crate::features::export::domain::export_choice::ExportChoice;
+use crate::features::export::domain::export_profile::ExportProfile;
 use crate::features::export::domain::profile_settings::ExportRecipe;
 use crate::features::export::export_jobs::ExportJobs;
 use crate::features::recording::infrastructure::finish_window::{FinishWindows, video_id_of};
@@ -137,6 +139,7 @@ impl ExportRequest {
             selected: book.preselected(last_used.as_deref()).id,
             book,
             has_subtitled: self.finish.subtitled_video(self.id).is_some(),
+            last_limit: self.window.state::<SettingsService>().last_export_limit(),
         };
         self.window
             .state::<ExportChoiceWindow>()
@@ -190,6 +193,7 @@ impl ExportRequest {
         announce(&self.window, &choice.recipe.label, 0);
         let control = self.control(&choice.recipe);
         let exported = export_video(ffmpeg, &source, &choice.recipe, control)?;
+        self.remember_limit(choice);
         let weight =
             source_bytes
                 .zip(file_size(&exported))
@@ -220,12 +224,27 @@ impl ExportRequest {
         }
     }
 
+    /// La limite de « Taille maximale » qui a donné un fichier préremplit le prochain export.
+    fn remember_limit(&self, choice: &ExportChoice) {
+        let Some(limit) = choice.recipe.limit else {
+            return;
+        };
+        if choice.profile_id != ExportProfile::MAX_SIZE.id {
+            return;
+        }
+        let settings = self.window.state::<SettingsService>();
+        if let Err(error) = settings.save_last_export_limit(limit.megabytes()) {
+            eprintln!("export : dernière limite non gardée : {error}");
+        }
+    }
+
     fn control(&self, recipe: &ExportRecipe) -> ExportControl {
         let window = self.window.clone();
         let label = recipe.label.clone();
         ExportControl {
             cancel: Arc::clone(&self.cancel),
             progress: Box::new(move |percent| announce(&window, &label, percent)),
+            passes_root: passes_root(),
         }
     }
 }

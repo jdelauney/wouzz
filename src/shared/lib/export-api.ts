@@ -33,7 +33,12 @@ export interface ProfileSettings {
   /** De 0 (« plus léger ») à 7 (« plus net »). */
   quality: number;
   sound: "light" | "normal" | "high";
+  /** La limite de poids en Mo, qui remplace la qualité de l'image. */
+  max_megabytes?: number;
 }
+
+/** Le profil fourni « Taille maximale », dont la limite se saisit à chaque export. */
+export const MAX_SIZE_PROFILE_ID = "max-size";
 
 export interface ExportProfile {
   id: string;
@@ -59,6 +64,8 @@ export interface ExportChoiceState {
   /** L'identifiant du profil présélectionné (le dernier utilisé). */
   selected: string;
   hasSubtitled: boolean;
+  /** La dernière limite de « Taille maximale », en Mo ; absente avant le premier export limité. */
+  lastLimit?: number;
   /** L'étape de l'outil d'export, sinon `null` : la fenêtre propose les profils. */
   tool: ExportToolState | null;
 }

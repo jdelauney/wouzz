@@ -30,8 +30,21 @@ pub struct FfmpegProcess {
 impl FfmpegProcess {
     /// Lance `program` (chemin absolu) avec ces arguments, passés un à un.
     pub fn spawn(program: &Path, arguments: &[OsString]) -> io::Result<Self> {
+        Self::spawn_in(program, arguments, None)
+    }
+
+    /// De même, en travaillant dans `folder`.
+    pub fn spawn_in(
+        program: &Path,
+        arguments: &[OsString],
+        folder: Option<&Path>,
+    ) -> io::Result<Self> {
         let job = kill_on_close_job()?;
-        let mut child = Command::new(program)
+        let mut command = Command::new(program);
+        if let Some(folder) = folder {
+            command.current_dir(folder);
+        }
+        let mut child = command
             .args(arguments)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())

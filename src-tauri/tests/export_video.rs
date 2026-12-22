@@ -197,7 +197,12 @@ fn us_039_1_chaque_profil_donne_son_fichier() {
             assert_eq!(sound_fingerprint(&exported), sound, "{}", profile.id);
         }
     }
-    assert_eq!(file_names(&folder.0).len(), 6, "aucun fichier de travail");
+    let expected = ExportProfile::ALL.len() + 1;
+    assert_eq!(
+        file_names(&folder.0).len(),
+        expected,
+        "aucun fichier de travail"
+    );
 }
 
 // US-039 – Version sous-titrée supprimée après l'ouverture du choix : un message, aucun export
@@ -290,7 +295,11 @@ fn us_039_3_export_annule_a_30_pour_cent_aucun_fichier_a_moitie_ecrit() {
         &ffmpeg(),
         &video,
         &ExportProfile::YOUTUBE.recipe(),
-        ExportControl { cancel, progress },
+        ExportControl {
+            cancel,
+            progress,
+            ..ExportControl::none()
+        },
     );
 
     assert_eq!(result, Err(ExportError::Cancelled));

@@ -15,25 +15,84 @@ const MICROSECONDS_PER_SECOND: f64 = 1_000_000.0;
 const SMALLEST_TOLERANCE_US: i64 = 100_000;
 const LARGEST_TOLERANCE_US: i64 = 500_000;
 
+/// Le début du nom des journaux de passe, relatif au dossier où travaille `ffmpeg`.
+const PASS_LOG_PREFIX: &str = "passe";
+/// La première passe ne garde aucun fichier : sa sortie est le périphérique nul de Windows.
+const NO_OUTPUT: &str = "NUL";
+
 /// Les arguments d'un export de `source` vers `work_file`, un par un : aucun interpréteur de commandes
 /// ne les relit. `-n` : un fichier existant n'est jamais écrasé. Le format est dit (`-f mp4`), la
 /// sortie finissant par `.part`.
 pub fn export_arguments(recipe: &ExportRecipe, source: &Path, work_file: &Path) -> Vec<OsString> {
+    let mut arguments = input_arguments("-n", source);
+    // La première image, et le son s'il y en a un (`?` : une vidéo sans son s'exporte aussi).
+    arguments.extend(owned(&["-map", "0:v:0", "-map", "0:a:0?"]));
+    arguments.extend(image_arguments(recipe));
+    arguments.extend(["-crf".into(), recipe.crf.to_string().into()]);
+    arguments.extend(output_arguments(recipe, work_file));
+    arguments
+}
+
+/// L'une des deux passes d'un export limité en poids.
+#[derive(Clone, Copy, Debug)]
+pub enum Pass<'a> {
+    /// Mesure l'image : sans son, sans fichier gardé.
+    First,
+    Second {
+        work_file: &'a Path,
+    },
+}
+
+/// Les arguments d'une passe : ceux de l'export, où le débit visé remplace `-crf`. Les deux passes
+/// sortent en MP4, pour compter les mêmes images.
+pub fn pass_arguments(
+    recipe: &ExportRecipe,
+    video_bps: u64,
+    source: &Path,
+    pass: Pass,
+) -> Vec<OsString> {
+    let (overwrite, number) = match pass {
+        // Le périphérique nul « existe » toujours.
+        Pass::First => ("-y", "1"),
+        Pass::Second { .. } => ("-n", "2"),
+    };
+    let mut arguments = input_arguments(overwrite, source);
+    arguments.extend(owned(&["-map", "0:v:0"]));
+    if let Pass::Second { .. } = pass {
+        arguments.extend(owned(&["-map", "0:a:0?"]));
+    }
+    arguments.extend(image_arguments(recipe));
+    arguments.extend(["-b:v".into(), video_bps.to_string().into()]);
+    arguments.extend(owned(&["-pass", number, "-passlogfile", PASS_LOG_PREFIX]));
+    match pass {
+        Pass::First => arguments.extend(owned(&["-an", "-f", "mp4", NO_OUTPUT])),
+        Pass::Second { work_file } => arguments.extend(output_arguments(recipe, work_file)),
+    }
+    arguments
+}
+
+fn input_arguments(overwrite: &str, source: &Path) -> Vec<OsString> {
     let mut arguments = owned(&[
         "-hide_banner",
         "-nostats",
         "-progress",
         "pipe:1",
-        "-n",
+        overwrite,
         "-i",
     ]);
     arguments.push(source.into());
-    // La première image, et le son s'il y en a un (`?` : une vidéo sans son s'exporte aussi).
-    arguments.extend(owned(&["-map", "0:v:0", "-map", "0:a:0?", "-vf"]));
+    arguments
+}
+
+fn image_arguments(recipe: &ExportRecipe) -> Vec<OsString> {
+    let mut arguments: Vec<OsString> = vec!["-vf".into()];
     arguments.push(scale_filter(recipe.frame_limit).into());
     arguments.extend(owned(recipe.encoder_arguments));
-    arguments.extend(["-crf".into(), recipe.crf.to_string().into()]);
-    arguments.extend(owned(recipe.audio_arguments));
+    arguments
+}
+
+fn output_arguments(recipe: &ExportRecipe, work_file: &Path) -> Vec<OsString> {
+    let mut arguments = owned(recipe.audio_arguments);
     arguments.extend(owned(&["-movflags", "+faststart", "-f", "mp4"]));
     arguments.push(work_file.into());
     arguments
@@ -71,6 +130,8 @@ pub struct PacketEnd {
     /// Microsecondes par unité de temps, par numéro de piste.
     units: HashMap<u32, f64>,
     end_us: Option<i64>,
+    /// Octets des paquets, par numéro de piste.
+    bytes: HashMap<u32, u64>,
 }
 
 impl PacketEnd {
@@ -84,6 +145,11 @@ impl PacketEnd {
     /// La fin du dernier paquet, en microsecondes ; `None` si aucun paquet n'a été lu.
     pub fn end_us(&self) -> Option<i64> {
         self.end_us
+    }
+
+    /// Ce que pèsent les paquets d'une piste ; 0 si elle n'existe pas.
+    pub fn stream_bytes(&self, stream: u32) -> u64 {
+        self.bytes.get(&stream).copied().unwrap_or(0)
     }
 
     fn read_unit(&mut self, time_base: &str) {
@@ -105,6 +171,9 @@ impl PacketEnd {
         let (Some(stream), Some(pts), Some(duration)) = (stream, pts, duration) else {
             return;
         };
+        if let Some(size) = fields.next().and_then(|field| field.parse::<u64>().ok()) {
+            *self.bytes.entry(stream).or_default() += size;
+        }
         if let Some(unit) = self.units.get(&stream) {
             let end = (pts.saturating_add(duration) as f64 * unit) as i64;
             self.end_us = self.end_us.max(Some(end));
@@ -185,6 +254,14 @@ mod tests {
             end.read(line);
         }
         assert_eq!(end.end_us(), Some(1_733_333));
+        assert_eq!(
+            (
+                end.stream_bytes(0),
+                end.stream_bytes(1),
+                end.stream_bytes(2)
+            ),
+            (6542, 180, 0)
+        );
     }
 
     #[test]

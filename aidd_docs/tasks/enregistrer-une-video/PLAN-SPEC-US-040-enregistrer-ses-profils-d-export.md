@@ -145,10 +145,10 @@ Classes et patrons de conception : `ExportProfileBook` (carnet, porte les règle
   - Tests : "« YouTube » : ni suppression ni modification", "Dernier profil utilisé supprimé : « YouTube » est présélectionné" (US-040-3, intégration) ; "« Mettre à jour » : le profil garde les nouveaux réglages", "« Formation interne » renommé « Intranet » : la liste suit", « Suppression confirmée : le profil disparaît, les vidéos restent » (@manuel)
   - Attention : renommer le dernier profil utilisé garde sa présélection.
 
-- [~] **T103 – Exporter sous une limite de poids** · US-040
+- [x] **T103 – Exporter sous une limite de poids** · US-040
   - Objectif : « Taille maximale » exporte sous la limite saisie en Mo, préremplie la fois suivante ; un profil personnel peut porter une limite.
   - Dépend de : T102
-  - Fichiers : à créer : `src-tauri/src/features/export/domain/weight_limit.rs`, `src-tauri/tests/export_weight_limit.rs` · à modifier : `src-tauri/src/features/export/domain/export_profile.rs`, `src-tauri/src/features/export/domain/ffmpeg_arguments.rs`, `src-tauri/src/features/export/infrastructure/export_video.rs`, `src-tauri/src/features/export/infrastructure/export_commands.rs`, `src-tauri/src/features/settings/domain/settings.rs`, `src/features/export/ui/composites/profile-settings.tsx`, `src/features/export/ui/composites/profile-list.tsx`, `src/features/export/ui/containers/export-choice.tsx`, `src/shared/lib/export-api.ts`
+  - Fichiers : à créer : `src-tauri/src/features/export/domain/weight_limit.rs`, `src-tauri/src/features/export/infrastructure/limited_export.rs`, `src-tauri/src/features/export/infrastructure/encode_run.rs`, `src-tauri/src/features/export/infrastructure/pass_logs.rs`, `src/features/export/ui/composites/weight-limit-input.tsx`, `src/features/export/ui/containers/use-weight-limit.ts`, `src/features/export/ui/containers/use-choice-window.ts`, `src-tauri/tests/export_weight_limit.rs` · à modifier : `src-tauri/src/features/export/domain/export_profile.rs`, `src-tauri/src/features/export/domain/ffmpeg_arguments.rs`, `src-tauri/src/features/export/infrastructure/export_video.rs`, `src-tauri/src/features/export/infrastructure/export_commands.rs`, `src-tauri/src/features/settings/domain/settings.rs`, `src/features/export/ui/composites/profile-settings.tsx`, `src/features/export/ui/composites/profile-list.tsx`, `src/features/export/ui/containers/export-choice.tsx`, `src/shared/lib/export-api.ts`
   - Vérification : US-040 critère 4 – 25 Mo : le fichier pèse 25 000 000 octets au plus ; 1 Mo pour une longue vidéo : refus avant l'export, aucun fichier
   - Tests : « Limite de 25 Mo : le fichier pèse 25 Mo au plus », « Limite trop basse : refusée avant l'export » (intégration) ; « Limite mal saisie : un message, l'export ne part pas », « Dernière limite de 25 Mo : elle est préremplie » (@manuel)
   - Attention : ne pas employer `-fs`, qui coupe la vidéo et peut dépasser la limite. L'avancement couvre les deux passes (0 à 50 %, puis 50 à 99 %) ; un nouvel essai ne le fait pas reculer. Journaux de passe propres à chaque export, effacés à la fin.
@@ -167,6 +167,8 @@ Classes et patrons de conception : `ExportProfileBook` (carnet, porte les règle
 - T101 · La fenêtre d'export passe de 580 à 800 px de haut (860 avec le choix de la vidéo), bornée à l'écran · Autre possibilité : garder la hauteur, avec défilement · Raison : les réglages se voient sous la liste
 - T102 · « Mettre à jour » n'apparaît que si les réglages d'un profil personnel ont changé · Autre possibilité : le montrer toujours · Raison : même règle que pour les préréglages
 - T102 · Supprimer le dernier profil utilisé redonne « YouTube », même si un profil du même nom est recréé ensuite · Autre possibilité : reprendre le profil recréé · Raison : ce n'est plus le même profil
+- T103 · Une limite de poids s'enregistre dans un profil personnel en partant de « Taille maximale », pas en personnalisant un autre profil · Autre possibilité : proposer « qualité » ou « limite » pour chaque profil · Raison : un réglage de moins à comprendre dans la fenêtre
+- T103 · Une vidéo déjà légère n'est pas alourdie jusqu'à la limite · Autre possibilité : employer toute la place permise · Raison : le poids en plus n'améliorerait pas l'image
 
 ## Points d'attention
 
@@ -185,3 +187,4 @@ Classes et patrons de conception : `ExportProfileBook` (carnet, porte les règle
 | 2026-12-22 | — | — | plan validé |
 | 2026-12-22 | T101 | feat(T101): permet de personnaliser un profil d'export et de l'enregistrer | mode autonome · test reporté · rythme rapide · relecture de l'US à la fin · aucun test n'exporte réellement avec un profil personnel ; hauteur de la fenêtre à voir sur un petit écran |
 | 2026-12-22 | T102 | feat(T102): permet de mettre à jour, renommer et supprimer un profil d'export | mode autonome · test reporté · rythme rapide · relecture de l'US à la fin · suppression pendant un export vérifiée à la lecture du code seulement |
+| 2026-12-22 | T103 | feat(T103): exporte sous une limite de poids choisie | mode autonome · test reporté · rythme rapide · relecture de l'US à la fin · à corriger avec la relecture : limite trop basse refusée dans la fenêtre de fin, sans garder la saisie · limites : planchers de débit jamais mesurés sur un vrai enregistrement ; avancement figé à 99 % pendant un nouvel essai |

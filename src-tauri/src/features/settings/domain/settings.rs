@@ -75,6 +75,14 @@ pub struct Settings {
         skip_serializing_if = "Option::is_none"
     )]
     pub last_export_profile: Option<String>,
+    /// La dernière limite de poids de « Taille maximale », en Mo (US-040). Facultative ; lue avec
+    /// tolérance, comme le dernier profil.
+    #[serde(
+        default,
+        deserialize_with = "megabytes_or_nothing",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub last_export_limit: Option<u32>,
     /// « Vérifier les mises à jour au lancement » (US-041). Actif au départ : absent d'un fichier, il vaut
     /// vrai, et il n'est écrit que coupé. Même version de format.
     #[serde(default = "checked_by_default", skip_serializing_if = "is_checked")]
@@ -85,6 +93,15 @@ pub struct Settings {
 fn text_or_nothing<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<String>, D::Error> {
     let value = serde_json::Value::deserialize(deserializer)?;
     Ok(value.as_str().map(str::to_string))
+}
+
+/// Un nombre entier de Mo, 1 au moins, sinon rien.
+fn megabytes_or_nothing<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<u32>, D::Error> {
+    let value = serde_json::Value::deserialize(deserializer)?;
+    let megabytes = value.as_u64().and_then(|number| u32::try_from(number).ok());
+    Ok(megabytes.filter(|number| *number >= 1))
 }
 
 fn is_unchecked(value: &bool) -> bool {
@@ -115,6 +132,7 @@ impl Default for Settings {
             shortcuts: ShortcutMap::default(),
             caption_style: CaptionStyle::default(),
             last_export_profile: None,
+            last_export_limit: None,
             check_updates_at_startup: checked_by_default(),
         }
     }
@@ -224,6 +242,30 @@ mod tests {
             read.into_valid().unwrap().last_export_profile.as_deref(),
             Some("archive")
         );
+    }
+
+    #[test]
+    fn the_last_export_limit_is_read_with_tolerance() {
+        let old: Settings = serde_json::from_str(OLD_FILE).unwrap();
+        assert_eq!(old.last_export_limit, None);
+
+        for (value, expected) in [
+            ("25", Some(25)),
+            ("0", None),
+            ("-5", None),
+            ("1.5", None),
+            (r#""25""#, None),
+            ("99999999999", None),
+            ("null", None),
+        ] {
+            let text = OLD_FILE.replace('}', &format!(r#","last_export_limit":{value}}}"#));
+            let read = serde_json::from_str::<Settings>(&text)
+                .unwrap()
+                .into_valid()
+                .expect("fichier gardé");
+            assert_eq!(read.last_export_limit, expected, "{value}");
+            assert!(read.onboarding_done, "{value}");
+        }
     }
 
     #[test]

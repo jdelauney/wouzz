@@ -1,10 +1,15 @@
-// Les réglages du profil, sous la liste : définition, qualité de l'image, qualité du son, puis le nom
-// sous lequel les enregistrer. Présentation seule : les valeurs et les gestes viennent de l'écran.
+// Les réglages du profil, sous la liste : définition, qualité de l'image ou limite de poids, qualité du
+// son, puis le nom sous lequel les enregistrer. Présentation seule : les valeurs et les gestes viennent de l'écran.
 
 import { type KeyboardEvent, useEffect, useId, useRef } from "react";
 import type { ProfileSettings as Settings } from "@/shared/lib/export-api";
 import { Button } from "@/shared/ui/button";
 import { Slider } from "@/shared/ui/slider";
+import {
+  WeightLimitError,
+  type WeightLimitField,
+  WeightLimitInput,
+} from "./weight-limit-input";
 
 const DEFINITIONS: { id: Settings["definition"]; label: string }[] = [
   { id: "original", label: "D'origine" },
@@ -28,6 +33,11 @@ interface ProfileSettingsProps {
   nameError: string | null;
   isSaving: boolean;
   onSave: () => void;
+  /**
+   * La limite de poids qui remplace la qualité de l'image : son champ, ou « in-list » quand il est
+   * déjà sur la ligne du profil. Absente : la jauge.
+   */
+  weightLimit?: WeightLimitField | "in-list";
   /** « Mettre à jour » : absent sans profil personnel modifié. */
   update?: ProfileUpdate;
 }
@@ -52,10 +62,14 @@ export function ProfileSettings(props: ProfileSettingsProps) {
         onSelect={(definition) => onChange({ ...settings, definition })}
         hint="L'image n'est jamais agrandie."
       />
-      <QualityGauge
-        value={settings.quality}
-        onChange={(quality) => onChange({ ...settings, quality })}
-      />
+      {props.weightLimit === undefined ? (
+        <QualityGauge
+          value={settings.quality}
+          onChange={(quality) => onChange({ ...settings, quality })}
+        />
+      ) : (
+        <WeightLimitRow field={props.weightLimit} />
+      )}
       <Choices
         legend="Qualité du son"
         name="sound"
@@ -65,6 +79,24 @@ export function ProfileSettings(props: ProfileSettingsProps) {
       />
       {props.update && <UpdateRow {...props.update} />}
       <NameField {...props} />
+    </div>
+  );
+}
+
+function WeightLimitRow({ field }: { field: WeightLimitField | "in-list" }) {
+  return (
+    <div>
+      <div className="flex min-h-(--cible) items-center gap-3 text-sm">
+        <span className="w-32 shrink-0 font-semibold">Limite de poids</span>
+        {field === "in-list" ? (
+          <span className="text-(--texte-secondaire)">
+            À saisir à côté de « Taille maximale », dans la liste.
+          </span>
+        ) : (
+          <WeightLimitInput field={field} label="Limite de poids, en Mo" />
+        )}
+      </div>
+      {field !== "in-list" && <WeightLimitError field={field} />}
     </div>
   );
 }

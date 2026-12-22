@@ -4,134 +4,27 @@
 // Échap vaut « Annuler » : rien n'est exporté.
 
 import { useCallback, useEffect, useState } from "react";
-import {
-  answerExportChoice,
-  type ExportChoice,
-  type ExportChoiceState,
-  type ExportSource,
-  type ExportToolState,
-  fetchExportChoice,
-  listenExportToolState,
-  openExportToolSources,
-  type SavedProfiles,
-  startExportToolDownload,
+import type {
+  ExportProfile,
+  ExportSource,
+  SavedProfiles,
 } from "@/shared/lib/export-api";
-import { notifyWindowReady } from "@/shared/lib/recording-api";
 import { ExportChoiceDialog } from "../composites/export-choice-dialog";
 import { ExportToolDialog } from "../composites/export-tool-dialog";
 import type { RowEditing } from "../composites/profile-row";
 import { ProfileSettings } from "../composites/profile-settings";
+import {
+  useChoiceAnswer,
+  useChoiceState,
+  useLasting,
+  useToolActions,
+  useToolState,
+} from "./use-choice-window";
 import { useProfileEditor } from "./use-profile-editor";
 import { useProfileRows, useProfiles } from "./use-profiles";
+import { useWeightLimit, type WeightLimitState } from "./use-weight-limit";
 
 const SEARCH_NOTICE_DELAY = 300;
-const UNKNOWN_FAILURE =
-  "Le choix n'a pas pu être envoyé. Fermez la fenêtre, puis réessayez.";
-
-function logFailure(what: string) {
-  return (error: unknown) => console.error(`choix du profil : ${what}`, error);
-}
-
-// Lit les profils auprès du cœur, puis le prévient : il montre la fenêtre une fois la liste affichée.
-function useChoiceState(onLoaded: (state: ExportChoiceState) => void) {
-  const [state, setState] = useState<ExportChoiceState | null>(null);
-
-  useEffect(() => {
-    let isCancelled = false;
-    fetchExportChoice()
-      .then((fetched) => {
-        if (isCancelled || fetched === null) return;
-        onLoaded(fetched);
-        setState(fetched);
-      })
-      .catch(logFailure("profils introuvables"));
-    return () => {
-      isCancelled = true;
-    };
-  }, [onLoaded]);
-
-  useEffect(() => {
-    if (state === null) return;
-    notifyWindowReady().catch(logFailure("le cœur n'a pas été prévenu"));
-  }, [state]);
-
-  return state;
-}
-
-// L'étape de l'outil : écoutée dès l'ouverture, avant tout clic, pour ne manquer aucun changement.
-// L'état lu avec les profils sert de départ.
-function useToolState(initial: ExportToolState | null) {
-  const [tool, setTool] = useState<ExportToolState | null>(null);
-
-  useEffect(() => {
-    let isCancelled = false;
-    let stopListening: (() => void) | undefined;
-    listenExportToolState(setTool)
-      .then((stop) => {
-        if (isCancelled) return stop();
-        stopListening = stop;
-      })
-      .catch(logFailure("étapes du téléchargement illisibles"));
-    return () => {
-      isCancelled = true;
-      stopListening?.();
-    };
-  }, []);
-
-  return tool ?? initial;
-}
-
-// Les actions propres à l'annonce de l'outil ; un lien qui ne s'ouvre pas le dit dans la carte.
-function useToolActions() {
-  const [sourcesError, setSourcesError] = useState<string | null>(null);
-
-  const download = useCallback(() => {
-    startExportToolDownload().catch(logFailure("lancement impossible"));
-  }, []);
-
-  const openSources = useCallback(() => {
-    setSourcesError(null);
-    openExportToolSources().catch((failure) => {
-      logFailure("sources non ouvertes")(failure);
-      setSourcesError(typeof failure === "string" ? failure : null);
-    });
-  }, []);
-
-  return { sourcesError, download, openSources };
-}
-
-// Envoie la réponse une seule fois ; refusée, elle laisse la fenêtre ouverte avec le message du cœur.
-function useChoiceAnswer() {
-  const [isAnswering, setIsAnswering] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const answer = useCallback((choice: ExportChoice | null) => {
-    setIsAnswering(true);
-    answerExportChoice(choice).catch((failure) => {
-      logFailure("réponse impossible")(failure);
-      setError(typeof failure === "string" ? failure : UNKNOWN_FAILURE);
-      setIsAnswering(false);
-    });
-  }, []);
-
-  return { isAnswering, error, answer };
-}
-
-// Vrai seulement quand `isActive` dure : une attente très courte ne fait rien clignoter.
-function useLasting(isActive: boolean, delay: number) {
-  const [isLasting, setIsLasting] = useState(false);
-
-  useEffect(() => {
-    if (!isActive) return;
-    const timer = setTimeout(() => setIsLasting(true), delay);
-    return () => {
-      clearTimeout(timer);
-      setIsLasting(false);
-    };
-  }, [isActive, delay]);
-
-  return isLasting;
-}
 
 /** Le profil enregistré ou mis à jour devient le profil choisi, et reçoit le clavier. */
 function keptSelection(
@@ -162,21 +55,84 @@ function useEscape(rows: RowEditing, onClose: () => void) {
   }, [isEditing, cancel, onClose]);
 }
 
-export function ExportChoiceWindow() {
+interface PersonalizationProps {
+  selected: ExportProfile | undefined;
+  editor: ReturnType<typeof useProfileEditor>;
+  limit: WeightLimitState;
+}
+
+// Les réglages ouverts par « Personnaliser ».
+function Personalization({ selected, editor, limit }: PersonalizationProps) {
+  if (!editor.isOpen || !editor.settings) return null;
+  const limitField = limit.isMaximum ? "in-list" : limit.field;
+  return (
+    <ProfileSettings
+      settings={editor.settings}
+      onChange={editor.setDraft}
+      name={editor.name}
+      onNameChange={editor.changeName}
+      nameError={editor.nameError}
+      isSaving={editor.isSaving}
+      onSave={editor.save}
+      weightLimit={limit.isLimited ? limitField : undefined}
+      update={
+        selected && editor.canUpdate
+          ? {
+              profileName: selected.label,
+              error: editor.updateError,
+              isBusy: editor.isUpdating,
+              onUpdate: editor.update,
+            }
+          : undefined
+      }
+    />
+  );
+}
+
+// Le profil choisi, la liste après ses changements, ses réglages et sa limite de poids.
+function useProfileChoice() {
   const [profile, setProfile] = useState("");
-  const [source, setSource] = useState<ExportSource>("original");
+  const list = useProfiles(setProfile);
   const state = useChoiceState(
     useCallback((loaded) => setProfile(loaded.selected), []),
   );
-  const list = useProfiles(setProfile);
   const profiles = list.changed ?? state?.profiles ?? [];
   const selected = profiles.find((one) => one.id === profile);
+  const limit = useWeightLimit(selected, state?.lastLimit);
   const editor = useProfileEditor(
     selected,
     (saved) => list.keep(saved.profiles, keptSelection(saved, "enregistré")),
-    (saved) => list.keep(saved.profiles, keptSelection(saved, "mis à jour")),
+    {
+      limit,
+      onUpdated: (saved) =>
+        list.keep(saved.profiles, keptSelection(saved, "mis à jour")),
+    },
   );
-  const rows = useProfileRows(list.keep, () => editor.setDraft(null));
+  // Un autre profil repart de ses propres valeurs.
+  const select = (id: string) => {
+    if (id === profile) return;
+    setProfile(id);
+    editor.reset();
+  };
+  const rows = useProfileRows(list.keep, editor.reset);
+
+  return {
+    state,
+    list,
+    profiles,
+    profile,
+    select,
+    selected,
+    limit,
+    editor,
+    rows,
+  };
+}
+
+export function ExportChoiceWindow() {
+  const [source, setSource] = useState<ExportSource>("original");
+  const choice = useProfileChoice();
+  const { state, editor, limit, rows, profile } = choice;
   const { isAnswering, error, answer } = useChoiceAnswer();
   const tool = useToolState(state?.tool ?? null);
   const toolActions = useToolActions();
@@ -188,6 +144,15 @@ export function ExportChoiceWindow() {
     rows,
     useCallback(() => answer(null), [answer]),
   );
+
+  const exportChoice = () => {
+    rows.cancel();
+    // Une limite refusée : l'export ne part pas.
+    if (!limit.check()) return;
+    setIsSent(true);
+    const settings = editor.adjusted;
+    answer({ profile, source, ...(settings && { settings }) });
+  };
 
   if (state === null) return null;
 
@@ -208,39 +173,21 @@ export function ExportChoiceWindow() {
   return (
     <main className="grid h-screen w-screen place-items-center">
       <ExportChoiceDialog
-        profiles={profiles}
+        profiles={choice.profiles}
         selectedId={profile}
-        // Un autre profil repart de ses propres valeurs.
-        onSelectProfile={(id) => {
-          setProfile(id);
-          editor.setDraft(null);
-        }}
+        onSelectProfile={choice.select}
         editing={rows}
-        focusRequest={list.focusRequest}
-        notice={list.notice}
+        maximumField={limit.maximumField}
+        focusRequest={choice.list.focusRequest}
+        notice={choice.list.notice}
         isPersonalizing={editor.isOpen}
         onTogglePersonalize={editor.toggle}
         personalization={
-          editor.isOpen &&
-          editor.settings && (
-            <ProfileSettings
-              settings={editor.settings}
-              onChange={editor.setDraft}
-              name={editor.name}
-              onNameChange={editor.changeName}
-              nameError={editor.nameError}
-              isSaving={editor.isSaving}
-              onSave={editor.save}
-              update={
-                selected && editor.canUpdate
-                  ? {
-                      profileName: selected.label,
-                      error: editor.updateError,
-                      isBusy: editor.isUpdating,
-                      onUpdate: editor.update,
-                    }
-                  : undefined
-              }
+          editor.isOpen && (
+            <Personalization
+              selected={choice.selected}
+              editor={editor}
+              limit={limit}
             />
           )
         }
@@ -250,15 +197,7 @@ export function ExportChoiceWindow() {
         isAnswering={isAnswering}
         isSearchShown={isSearchShown}
         error={error}
-        onExport={() => {
-          rows.cancel();
-          setIsSent(true);
-          answer({
-            profile,
-            source,
-            ...(editor.adjusted && { settings: editor.adjusted }),
-          });
-        }}
+        onExport={exportChoice}
         onCancel={() => answer(null)}
       />
     </main>

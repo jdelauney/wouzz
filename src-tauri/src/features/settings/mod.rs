@@ -277,6 +277,15 @@ impl SettingsService {
         self.update(|settings| settings.last_export_profile = Some(profile_id.to_string()))
     }
 
+    /// La dernière limite de poids de « Taille maximale », en Mo.
+    pub fn last_export_limit(&self) -> Option<u32> {
+        self.snapshot().last_export_limit
+    }
+
+    pub fn save_last_export_limit(&self, megabytes: u32) -> io::Result<()> {
+        self.update(|settings| settings.last_export_limit = Some(megabytes))
+    }
+
     /// Écrit d'abord, retient ensuite : si le fichier ne peut pas être écrit, la mémoire reste telle quelle.
     fn update(&self, change: impl FnOnce(&mut Settings)) -> io::Result<()> {
         let _writing = self.writing.lock().unwrap_or_else(PoisonError::into_inner);

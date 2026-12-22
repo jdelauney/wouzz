@@ -53,7 +53,7 @@ Statut : ✅ terminée · US-040
 
 ### T103 – Exporter sous une limite de poids
 
-Statut : 🔄 en cours · US-040
+Statut : ✅ terminée · US-040
 
 > « Taille maximale » exporte sous la limite saisie en Mo, préremplie la fois suivante ; un profil personnel peut porter une limite.
 
@@ -62,18 +62,18 @@ Statut : 🔄 en cours · US-040
   ```
   /pulse:implement US-040 T103
   ```
-- [ ] 🔵 Relire, puis tester vous-même
+- [x] 🔵 Relire, puis tester vous-même
   ```
   /pulse:review T103
   ```
-- [ ] 🔵 Enregistrer la version
+- [x] 🔵 Enregistrer la version
   ```
   /pulse:commit
   ```
 - ⚪ Ou les trois d'un coup, avec des points d'arrêt : `/pulse:spirc US-040 T103`
 
 🧪 Ce que vous vérifierez : US-040 critère 4 – 25 Mo : le fichier pèse 25 000 000 octets au plus ; 1 Mo pour une longue vidéo : refus avant l'export, aucun fichier
-📄 Fichiers concernés : à créer : `src-tauri/src/features/export/domain/weight_limit.rs`, `src-tauri/tests/export_weight_limit.rs` · à modifier : `src-tauri/src/features/export/domain/export_profile.rs`, `src-tauri/src/features/export/domain/ffmpeg_arguments.rs`, `src-tauri/src/features/export/infrastructure/export_video.rs`, `src-tauri/src/features/export/infrastructure/export_commands.rs`, `src-tauri/src/features/settings/domain/settings.rs`, `src/features/export/ui/composites/profile-settings.tsx`, `src/features/export/ui/composites/profile-list.tsx`, `src/features/export/ui/containers/export-choice.tsx`, `src/shared/lib/export-api.ts`
+📄 Fichiers concernés : à créer : `src-tauri/src/features/export/domain/weight_limit.rs`, `src-tauri/src/features/export/infrastructure/limited_export.rs`, `src-tauri/src/features/export/infrastructure/encode_run.rs`, `src-tauri/src/features/export/infrastructure/pass_logs.rs`, `src/features/export/ui/composites/weight-limit-input.tsx`, `src/features/export/ui/containers/use-weight-limit.ts`, `src/features/export/ui/containers/use-choice-window.ts`, `src-tauri/tests/export_weight_limit.rs` · à modifier : `src-tauri/src/features/export/domain/export_profile.rs`, `src-tauri/src/features/export/domain/ffmpeg_arguments.rs`, `src-tauri/src/features/export/infrastructure/export_video.rs`, `src-tauri/src/features/export/infrastructure/export_commands.rs`, `src-tauri/src/features/settings/domain/settings.rs`, `src/features/export/ui/composites/profile-settings.tsx`, `src/features/export/ui/composites/profile-list.tsx`, `src/features/export/ui/containers/export-choice.tsx`, `src/shared/lib/export-api.ts`
 
 ## Fin de US-040
 

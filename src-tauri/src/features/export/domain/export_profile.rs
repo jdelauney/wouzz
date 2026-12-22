@@ -117,6 +117,18 @@ impl ExportProfile {
         audio_arguments: COPY_SOUND,
     };
 
+    /// La qualité s'ajuste à la limite que le créateur saisit : sans elle, ce profil ne s'exporte pas.
+    pub const MAX_SIZE: Self = Self {
+        id: "max-size",
+        label: "Taille maximale",
+        usage: "Pour ne pas dépasser un poids",
+        effect: "Même définition ; la qualité s'ajuste à la limite. L'export dure plus longtemps.",
+        frame_limit: None,
+        crf: 18,
+        encoder_arguments: &["-c:v", "libx264", "-pix_fmt", "yuv420p"],
+        audio_arguments: COPY_SOUND,
+    };
+
     /// Tous les profils fournis, dans l'ordre de la liste montrée au créateur.
     pub const ALL: &'static [Self] = &[
         Self::YOUTUBE,
@@ -124,6 +136,7 @@ impl ExportProfile {
         Self::ARCHIVE,
         Self::COURSE,
         Self::SOCIAL,
+        Self::MAX_SIZE,
     ];
 
     /// Le profil de cet identifiant ; `None` pour tout mot inconnu.
@@ -139,6 +152,7 @@ impl ExportProfile {
             crf: self.crf,
             encoder_arguments: self.encoder_arguments,
             audio_arguments: self.audio_arguments,
+            limit: None,
         }
     }
 
@@ -152,6 +166,7 @@ impl ExportProfile {
             } else {
                 SoundQuality::High
             },
+            max_megabytes: None,
         }
     }
 }
