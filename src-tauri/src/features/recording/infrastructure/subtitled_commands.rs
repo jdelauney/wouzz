@@ -20,6 +20,7 @@ use crate::features::captions::infrastructure::subtitled_video::{
     SubtitledControl, SubtitledError, create_subtitled_video_styled,
 };
 use crate::features::captions::jobs::CaptionStatus;
+use crate::features::export::export_jobs::ExportJobs;
 use crate::features::recording::finish::VideoFolder;
 use crate::features::settings::SettingsService;
 
@@ -40,6 +41,9 @@ pub async fn create_subtitled_video(
         .recorded_path(id)
         .ok_or_else(not_a_finish_window)?;
     let video = ready_video(&finish, id)?;
+    if window.state::<ExportJobs>().is_running(id) {
+        return Err("Attendez la fin de l'export, ou annulez-le.".into());
+    }
     let cancel = begin_creation(&finish, id, &recorded)?;
     let (first, bubble) = captions_and_bubble(&window, &finish, id, recorded);
     let control = subtitled_control(&window, &finish, id, cancel);

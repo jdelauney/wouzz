@@ -75,6 +75,11 @@ impl SubtitledVersions {
         };
     }
 
+    /// Une création tourne pour cette fenêtre.
+    pub fn is_creating(&self, window: u32) -> bool {
+        matches!(self.versions().get(&window), Some(Version::Creating { .. }))
+    }
+
     /// Le fichier de la version créée pour cette fenêtre.
     pub fn created_path(&self, window: u32) -> Option<PathBuf> {
         match self.versions().get(&window) {

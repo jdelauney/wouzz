@@ -2,6 +2,7 @@ import type { CaptionStatus, FinishedVideo } from "@/shared/lib/finish-api";
 import { FinishButton } from "../elements/finish-button";
 import { FinishGlyph } from "../elements/finish-glyph";
 import type { SubtitledVersion } from "./subtitled-version";
+import type { VideoExport } from "./video-export";
 
 const DETAIL_VALUE = "font-mono text-sm font-medium text-(--texte)";
 
@@ -109,28 +110,13 @@ interface TranscribingNoticeProps {
   onCancel: () => void;
 }
 
-// L'avancement se lit comme une barre de progression, sans annonce à chaque pourcent.
 function TranscribingNotice({ percent, onCancel }: TranscribingNoticeProps) {
   return (
-    <div className="mt-4 flex items-center gap-3 rounded-(--rayon-controle) bg-(--surface-relevee) py-2 pr-2 pl-4">
-      <span
-        aria-hidden="true"
-        className="size-5 shrink-0 rounded-full border-2 border-(--filet) border-t-(--accent) [animation:finish-spin_800ms_linear_infinite]"
-      />
-      <p
-        role="progressbar"
-        aria-label="Transcription"
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={percent}
-        className="flex-1 text-base text-(--texte)"
-      >
-        Transcription… {percent} %
-      </p>
-      <FinishButton variant="secondary" onClick={onCancel}>
-        Annuler
-      </FinishButton>
-    </div>
+    <ProgressNotice
+      label="Transcription"
+      percent={percent}
+      onCancel={onCancel}
+    />
   );
 }
 
@@ -167,8 +153,59 @@ interface CreatingNoticeProps {
   onCancel: () => void;
 }
 
-// Comme la transcription : une barre de progression sans annonce à chaque pourcent, et « Annuler ».
 function CreatingNotice({ percent, onCancel }: CreatingNoticeProps) {
+  return (
+    <ProgressNotice
+      label="Version sous-titrée"
+      percent={percent}
+      onCancel={onCancel}
+    />
+  );
+}
+
+interface ExportNoticeProps {
+  state: VideoExport;
+  onCancel: () => void;
+}
+
+// L'export : « Export YouTube… 45 % » avec « Annuler », puis le résultat ; la vidéo reste intacte.
+export function ExportNotice({ state, onCancel }: ExportNoticeProps) {
+  switch (state.kind) {
+    case "exporting":
+      return (
+        <ProgressNotice
+          label="Export YouTube"
+          percent={state.percent}
+          onCancel={onCancel}
+        />
+      );
+    case "exported":
+      return state.openError === null ? (
+        <CaptionsResult
+          text={`Vidéo exportée : « ${state.fileName} »`}
+          hasCheck
+        />
+      ) : (
+        <CaptionsResult text={state.openError} isProblem />
+      );
+    case "cancelled":
+      return <CaptionsResult text="Export annulé. La vidéo est intacte." />;
+    case "failed":
+      return <CaptionsResult text={state.message} isProblem />;
+    default:
+      return null;
+  }
+}
+
+interface ProgressNoticeProps {
+  /** Le travail en cours, sans points de suspension (« Transcription »). */
+  label: string;
+  percent: number;
+  onCancel: () => void;
+}
+
+// Un travail long : une barre de progression (sans annonce à chaque pourcent) et « Annuler ».
+function ProgressNotice({ label, percent, onCancel }: ProgressNoticeProps) {
   return (
     <div className="mt-4 flex items-center gap-3 rounded-(--rayon-controle) bg-(--surface-relevee) py-2 pr-2 pl-4">
       <span
@@ -177,13 +214,13 @@ function CreatingNotice({ percent, onCancel }: CreatingNoticeProps) {
       />
       <p
         role="progressbar"
-        aria-label="Version sous-titrée"
+        aria-label={label}
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={percent}
         className="flex-1 text-base text-(--texte)"
       >
-        Version sous-titrée… {percent} %
+        {label}… {percent} %
       </p>
       <FinishButton variant="secondary" onClick={onCancel}>
         Annuler
@@ -214,7 +251,7 @@ function CaptionsResult({
       {isProblem && (
         <FinishGlyph name="alert" className="mt-0.5 size-4 text-(--erreur)" />
       )}
-      {text}
+      <span className="min-w-0 wrap-anywhere">{text}</span>
     </p>
   );
 }

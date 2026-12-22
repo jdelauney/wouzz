@@ -5,7 +5,9 @@ import {
   fetchFinishedVideo,
   listenVideoReady,
 } from "@/shared/lib/finish-api";
+import type { VideoExportController } from "../composites/video-export";
 import { type Captions, useCaptions } from "./use-captions";
+import { useExport } from "./use-export";
 import {
   type SubtitledVersionController,
   useSubtitledVersion,
@@ -25,6 +27,8 @@ export interface FinishedVideoController extends VideoRename {
   captions: Captions;
   /** La version sous-titrée : création, résultat, « Ouvrir ». */
   subtitled: SubtitledVersionController;
+  /** L'export selon un profil : avancement, résultat, « Annuler ». */
+  videoExport: VideoExportController;
   open: () => void;
   reveal: () => void;
   openFolder: () => void;
@@ -95,6 +99,7 @@ export function useFinishedVideo(): FinishedVideoController {
 
   const captions = useCaptions();
   const subtitled = useSubtitledVersion();
+  const videoExport = useExport();
 
   return {
     ...renaming,
@@ -103,6 +108,7 @@ export function useFinishedVideo(): FinishedVideoController {
     message,
     captions,
     subtitled,
+    videoExport,
     close: closeFinishWindow,
   };
 }

@@ -5,27 +5,27 @@
 
 ### T97 – Exporter la vidéo en « YouTube » depuis la fenêtre de fin
 
-Statut : ⬜ à faire · US-039
+Statut : ✅ terminée · US-039
 
 > « Exporter… » crée « <nom> (YouTube).mp4 » avec le `ffmpeg` déjà installé, montre « Export YouTube… 45 % » et s'annule.
 
 - ⚠️ Action de votre part : Tests : « Export réussi : l'original n'a pas changé », "Second export « YouTube » : le premier n'est pas écrasé" (US-039-1), « Export annulé à 30 % : aucun fichier à moitié écrit » (intégration) ; « Export « YouTube » : un second fichier apparaît, lisible et synchronisé », « Outil déjà installé et utilisable : l'export part aussitôt » (@manuel)
-- [ ] 🔵 Réaliser
+- [x] 🔵 Réaliser
   ```
   /pulse:implement US-039 T97
   ```
-- [ ] 🔵 Relire, puis tester vous-même
+- [x] 🔵 Relire, puis tester vous-même
   ```
   /pulse:review T97
   ```
-- [ ] 🔵 Enregistrer la version
+- [x] 🔵 Enregistrer la version
   ```
   /pulse:commit
   ```
 - ⚪ Ou les trois d'un coup, avec des points d'arrêt : `/pulse:spirc US-039 T97`
 
 🧪 Ce que vous vérifierez : US-039 critère 1 – un second MP4 apparaît, lisible, avec la voix synchronisée · critère 3 – « Annuler » à 30 % : aucun fichier « (YouTube) » ne reste
-📄 Fichiers concernés : à créer : `src-tauri/src/features/export/mod.rs`, `src-tauri/src/features/export/domain/export_profile.rs`, `src-tauri/src/features/export/domain/export_name.rs`, `src-tauri/src/features/export/domain/ffmpeg_arguments.rs`, `src-tauri/src/features/export/infrastructure/ffmpeg_locator.rs`, `src-tauri/src/features/export/infrastructure/ffmpeg_process.rs`, `src-tauri/src/features/export/infrastructure/export_video.rs`, `src-tauri/src/features/export/infrastructure/export_commands.rs`, `src/shared/lib/export-api.ts`, `src/features/recording/ui/containers/use-export.ts`, `src-tauri/tests/export_video.rs` · à modifier : `src-tauri/src/lib.rs`, `src-tauri/Cargo.toml`, `src/features/recording/ui/composites/finish-actions.tsx`, `src/features/recording/ui/composites/finish-status.tsx`, `src/features/recording/ui/composites/finish-card.tsx`, `src/features/recording/ui/containers/finish.tsx`
+📄 Fichiers concernés : à créer : `src-tauri/src/features/export/mod.rs`, `src-tauri/src/features/export/domain/export_profile.rs`, `src-tauri/src/features/export/domain/export_name.rs`, `src-tauri/src/features/export/domain/ffmpeg_arguments.rs`, `src-tauri/src/features/export/infrastructure/ffmpeg_locator.rs`, `src-tauri/src/features/export/infrastructure/ffmpeg_process.rs`, `src-tauri/src/features/export/infrastructure/export_video.rs`, `src-tauri/src/features/export/infrastructure/export_commands.rs`, `src/shared/lib/export-api.ts`, `src/features/recording/ui/containers/use-export.ts`, `src-tauri/tests/export_video.rs`, `src-tauri/src/features/export/export_jobs.rs`, `src/features/recording/ui/composites/video-export.ts` · à modifier : `src-tauri/src/features/recording/infrastructure/finish_window.rs`, `src-tauri/src/features/recording/infrastructure/subtitled_commands.rs`, `src-tauri/src/features/captions/subtitled_versions.rs`, `src/features/recording/ui/containers/use-finished-video.ts`, `src-tauri/src/lib.rs`, `src-tauri/Cargo.toml`, `src/features/recording/ui/composites/finish-actions.tsx`, `src/features/recording/ui/composites/finish-status.tsx`, `src/features/recording/ui/composites/finish-card.tsx`, `src/features/recording/ui/containers/finish.tsx`
 
 ### T98 – Choisir le profil et la vidéo à exporter
 
@@ -33,7 +33,6 @@ Statut : ⬜ à faire · US-039
 
 > « Exporter… » ouvre la liste des cinq profils, le dernier utilisé présélectionné ; « Vidéo d'origine » ou « Version sous-titrée » se choisit quand les deux existent.
 
-- ⚠️ Avant : terminer et enregistrer T97 – Exporter la vidéo en « YouTube » depuis la fenêtre de fin.
 - ⚠️ Action de votre part : Tests : « Vidéo plus petite que 720p : elle n'est pas agrandie » (intégration) ; « Profil « Léger » : le fichier est plus petit et l'écran reste lisible », « Profil « Archive » : aucune différence visible avec l'original », « Profil « Formation en ligne » : une vidéo 1080p passe en 720p », « Profil « Réseaux sociaux » : la vidéo est acceptée par LinkedIn », « Dernier export en « Archive » : « Archive » est présélectionné », « Les deux existent : la version sous-titrée est exportée », « Pas de version sous-titrée : aucun choix à faire » (@manuel)
 - [ ] 🔵 Réaliser
   ```

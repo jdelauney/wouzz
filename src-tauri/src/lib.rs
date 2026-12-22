@@ -4,6 +4,7 @@
 pub mod features {
     pub mod camera;
     pub mod captions;
+    pub mod export;
     pub mod input;
     pub mod overlay;
     pub mod prompter;
@@ -40,6 +41,11 @@ use features::captions::infrastructure::model_window::{
 };
 use features::captions::infrastructure::subtitled_files::clean_leftover_parts;
 use features::captions::{CaptionOption, CaptionService};
+use features::export::export_jobs::ExportJobs;
+use features::export::infrastructure::export_commands::{
+    cancel_export, export_finished_video, open_exported_video,
+};
+use features::export::infrastructure::export_video::clean_leftover_exports_in_background;
 use features::input::infrastructure::focus_watcher::UiaFocusWatcher;
 use features::input::infrastructure::hotkey::GlobalHotkeys;
 use features::input::infrastructure::keyboard_hook::KeyboardHook;
@@ -177,6 +183,9 @@ fn manage_recording(app: &tauri::App, notifier: &Arc<dyn Notifier>, bubble: Bubb
             eprintln!("nettoyage du dossier des vidéos impossible : {error}");
         }
     }
+    // Les exports interrompus (Wouzz quitté) ne laissent pas de fichier de travail.
+    clean_leftover_exports_in_background(app.state::<SettingsService>().video_folder());
+    app.manage(ExportJobs::default());
     // La fenêtre de fin génère elle-même les sous-titres d'une vidéo qui n'en a pas (US-013).
     let caption_service = captions.clone();
     app.manage(CaptionsPromptWindow::new(windows.clone()));
@@ -380,6 +389,9 @@ pub fn run() {
             create_subtitled_video,
             cancel_subtitled_video,
             open_subtitled_video,
+            export_finished_video,
+            cancel_export,
+            open_exported_video,
             open_finished_video,
             rename_finished_video,
             reveal_finished_video,
@@ -471,6 +483,9 @@ pub fn run() {
             // Une capture de raccourci jamais close : les raccourcis reviennent quand les Réglages perdent le focus ou se ferment.
             tauri::RunEvent::WindowEvent { label, event, .. } => {
                 features::settings::infrastructure::shortcut_commands::on_window_event(
+                    app, &label, &event,
+                );
+                features::export::infrastructure::export_commands::on_window_event(
                     app, &label, &event,
                 );
             }

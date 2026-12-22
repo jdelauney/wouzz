@@ -2,6 +2,7 @@ import type { Ref } from "react";
 import { FinishButton } from "../elements/finish-button";
 import { FinishGlyph } from "../elements/finish-glyph";
 import type { SubtitledVersion } from "./subtitled-version";
+import type { VideoExportController } from "./video-export";
 
 interface FinishActionsProps {
   /** Le bouton principal (« Ouvrir », ou « Ouvrir le dossier » si la vidéo a disparu) : il reçoit le focus. */
@@ -16,6 +17,7 @@ interface FinishActionsProps {
   /** Un `.srt` existe à côté de la vidéo : « Corriger les sous-titres » est proposé. */
   hasCaptions: boolean;
   onCorrectCaptions: () => void;
+  videoExport: VideoExportController;
   onOpen: () => void;
   onReveal: () => void;
   onOpenFolder: () => void;
@@ -35,11 +37,13 @@ export function FinishActions({
   onOpenSubtitled,
   hasCaptions,
   onCorrectCaptions,
+  videoExport,
   onOpen,
   onReveal,
   onOpenFolder,
 }: FinishActionsProps) {
   const isDisabled = isFinalizing || isBusy;
+  const isExporting = videoExport.state.kind === "exporting";
   return (
     <div className="mt-5 flex flex-wrap gap-2 border-t border-(--filet) pt-5">
       {isMissing ? (
@@ -79,7 +83,9 @@ export function FinishActions({
           ) : (
             <FinishButton
               variant="secondary"
-              disabled={isDisabled || subtitled.kind === "creating"}
+              disabled={
+                isDisabled || isExporting || subtitled.kind === "creating"
+              }
               onClick={onCreateSubtitled}
             >
               Créer une version sous-titrée
@@ -94,9 +100,41 @@ export function FinishActions({
               Corriger les sous-titres
             </FinishButton>
           )}
+          <ExportButtons
+            videoExport={videoExport}
+            isDisabled={isDisabled || subtitled.kind === "creating"}
+          />
         </>
       )}
     </div>
+  );
+}
+
+interface ExportButtonsProps {
+  videoExport: VideoExportController;
+  /** La vidéo n'est pas prête, ou une autre création tourne. */
+  isDisabled: boolean;
+}
+
+// « Exporter… », et « Ouvrir la vidéo exportée » une fois le fichier créé : on peut exporter de nouveau.
+function ExportButtons({ videoExport, isDisabled }: ExportButtonsProps) {
+  const { kind } = videoExport.state;
+  return (
+    <>
+      <FinishButton
+        variant="secondary"
+        disabled={isDisabled || kind === "exporting"}
+        onClick={videoExport.start}
+      >
+        Exporter…
+      </FinishButton>
+      {kind === "exported" && (
+        <FinishButton variant="secondary" onClick={videoExport.open}>
+          <FinishGlyph name="play" className={GLYPH} />
+          Ouvrir la vidéo exportée
+        </FinishButton>
+      )}
+    </>
   );
 }
 

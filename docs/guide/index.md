@@ -15,7 +15,7 @@ Prochaine commande à copier : toutes les US Indispensables sont terminées : la
 
 C'est la même que `/pulse:status`, sauf une fois le site en ligne ou quand des versions enregistrées ne sont pas encore envoyées : tapez alors `/pulse:status` pour l'étape à jour.
 
-Tâche à reprendre : **T97 – Exporter la vidéo en « YouTube » depuis la fenêtre de fin** (⬜ à faire), US `US-039`, dans [enregistrer-une-video/US-039-exporter-la-video-selon-un-profil.md](enregistrer-une-video/US-039-exporter-la-video-selon-un-profil.md).
+Tâche à reprendre : **T98 – Choisir le profil et la vidéo à exporter** (⬜ à faire), US `US-039`, dans [enregistrer-une-video/US-039-exporter-la-video-selon-un-profil.md](enregistrer-une-video/US-039-exporter-la-video-selon-un-profil.md).
 
 ## Avant de construire
 
@@ -62,8 +62,9 @@ Tâche à reprendre : **T97 – Exporter la vidéo en « YouTube » depuis la fe
 | enregistrer-une-video | US-036 – Lire son texte au prompteur | Essentiel | 7 | 7/7 | [enregistrer-une-video/US-036-lire-son-texte-au-prompteur.md](enregistrer-une-video/US-036-lire-son-texte-au-prompteur.md) |
 | camera-et-sous-titres | US-037 – Régler le cadre de la bulle caméra | Essentiel | 3 | 3/3 | [camera-et-sous-titres/US-037-regler-le-cadre-de-la-bulle.md](camera-et-sous-titres/US-037-regler-le-cadre-de-la-bulle.md) |
 | camera-et-sous-titres | US-038 – Agrandir la bulle caméra | Essentiel | 3 | 3/3 | [camera-et-sous-titres/US-038-agrandir-la-bulle.md](camera-et-sous-titres/US-038-agrandir-la-bulle.md) |
-| enregistrer-une-video | US-039 – Exporter la vidéo selon un profil | Essentiel | 4 | 0/4 | [enregistrer-une-video/US-039-exporter-la-video-selon-un-profil.md](enregistrer-une-video/US-039-exporter-la-video-selon-un-profil.md) |
+| enregistrer-une-video | US-039 – Exporter la vidéo selon un profil | Essentiel | 4 | 1/4 | [enregistrer-une-video/US-039-exporter-la-video-selon-un-profil.md](enregistrer-une-video/US-039-exporter-la-video-selon-un-profil.md) |
 | enregistrer-une-video | US-040 – Enregistrer ses profils d'export | Essentiel | 3 | 0/3 | [enregistrer-une-video/US-040-enregistrer-ses-profils-d-export.md](enregistrer-une-video/US-040-enregistrer-ses-profils-d-export.md) |
+| regler-et-memoriser | US-041 – Savoir qu'une nouvelle version existe | Essentiel | 3 | 0/3 | [regler-et-memoriser/US-041-savoir-qu-une-nouvelle-version-existe.md](regler-et-memoriser/US-041-savoir-qu-une-nouvelle-version-existe.md) |
 
 ## Conventions
 

@@ -4,6 +4,7 @@ import { CloseAction, FinishActions } from "./finish-actions";
 import {
   ActionError,
   CaptionsNotice,
+  ExportNotice,
   FinishStatus,
   SubtitledNotice,
 } from "./finish-status";
@@ -12,6 +13,7 @@ import type { NameFeedback } from "./name-feedback";
 import { RenameField } from "./rename-field";
 import type { SubtitledVersion } from "./subtitled-version";
 import { useFinishFocus } from "./use-finish-focus";
+import type { VideoExportController } from "./video-export";
 
 interface FinishCardProps {
   video: FinishedVideo;
@@ -36,6 +38,8 @@ interface FinishCardProps {
   /** Un `.srt` existe à côté de la vidéo : « Corriger les sous-titres » est proposé. */
   hasCaptions: boolean;
   onCorrectCaptions: () => void;
+  /** L'export de la vidéo selon un profil. */
+  videoExport: VideoExportController;
   onOpen: () => void;
   onReveal: () => void;
   onOpenFolder: () => void;
@@ -60,6 +64,7 @@ export function FinishCard({
   onOpenSubtitled,
   hasCaptions,
   onCorrectCaptions,
+  videoExport,
   onOpen,
   onReveal,
   onOpenFolder,
@@ -106,11 +111,13 @@ export function FinishCard({
           onOpenSubtitled={onOpenSubtitled}
           hasCaptions={hasCaptions}
           onCorrectCaptions={onCorrectCaptions}
+          videoExport={videoExport}
         />
         {/* Pendant la transcription, sa propre barre dit l'avancement : une seule à la fois. */}
         {captions?.kind !== "transcribing" && (
           <SubtitledNotice version={subtitled} onCancel={onCancelSubtitled} />
         )}
+        <ExportNotice state={videoExport.state} onCancel={videoExport.cancel} />
         {message !== null && !isMissing && <ActionError message={message} />}
         <CloseAction onClose={onClose} />
       </div>

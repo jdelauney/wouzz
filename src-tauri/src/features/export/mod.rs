@@ -1,0 +1,17 @@
+// Export d'une vidéo selon un profil (US-039) : un second MP4 à côté de l'original, encodé par le
+// `ffmpeg` installé sur le PC, lancé comme programme séparé. L'original n'est jamais ouvert en écriture.
+
+pub mod export_jobs;
+
+pub mod domain {
+    pub mod export_name;
+    pub mod export_profile;
+    pub mod ffmpeg_arguments;
+}
+
+pub mod infrastructure {
+    pub mod export_commands;
+    pub mod export_video;
+    pub mod ffmpeg_locator;
+    pub mod ffmpeg_process;
+}

@@ -1,0 +1,280 @@
+// US-039 (@integration) : l'export « YouTube » d'une vidéo, avec le vrai `ffmpeg` du PC. Les vidéos sont
+// des mires et un son fabriqués par `ffmpeg` dans un dossier temporaire : aucune donnée réelle, aucun
+// accès réseau. Sans `ffmpeg` utilisable (libx264 et aac), ces tests échouent en le disant.
+
+mod common;
+
+use std::ffi::OsString;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::thread;
+use std::time::Duration;
+
+use common::TempFolder;
+use wouzz_lib::features::export::domain::export_profile::ExportProfile;
+use wouzz_lib::features::export::infrastructure::export_video::{
+    ExportControl, ExportError, clean_leftover_exports, export_video,
+};
+use wouzz_lib::features::export::infrastructure::ffmpeg_locator::FfmpegLocator;
+use wouzz_lib::features::export::infrastructure::ffmpeg_process::{FfmpegProcess, drain_lines};
+
+const NAME: &str = "TCD – épisode 1.mp4";
+
+fn ffmpeg() -> PathBuf {
+    FfmpegLocator::for_app().find().expect(
+        "FFmpeg introuvable : ces tests exigent un ffmpeg avec libx264 et aac, dans le PATH ou dans %LOCALAPPDATA%\\Wouzz\\ffmpeg",
+    )
+}
+
+/// Une mire animée de `seconds` secondes, avec ou sans son.
+fn make_video(path: &Path, size: &str, seconds: u32, has_sound: bool) {
+    fs::create_dir_all(path.parent().expect("dossier")).expect("dossier de test");
+    let mut command = Command::new(ffmpeg());
+    command.args(["-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i"]);
+    command.arg(format!("testsrc2=size={size}:rate=30:duration={seconds}"));
+    if has_sound {
+        command.args(["-f", "lavfi", "-i"]);
+        command.arg(format!(
+            "sine=frequency=440:sample_rate=48000:duration={seconds}"
+        ));
+        command.args(["-c:a", "aac"]);
+    }
+    command.args([
+        "-c:v",
+        "libx264",
+        "-preset",
+        "ultrafast",
+        "-pix_fmt",
+        "yuv444p",
+    ]);
+    let status = command.arg(path).status().expect("ffmpeg lancé");
+    assert!(status.success(), "vidéo de test non fabriquée");
+}
+
+/// Ce que `ffmpeg -i` dit d'un fichier (durée et pistes).
+fn describe(path: &Path) -> String {
+    let output = Command::new(ffmpeg())
+        .args(["-hide_banner", "-i"])
+        .arg(path)
+        .output()
+        .expect("ffmpeg lancé");
+    String::from_utf8_lossy(&output.stderr).into_owned()
+}
+
+/// La ligne `Duration: …` sans le reste : deux fichiers synchrones ont la même, au dixième près.
+fn duration_seconds(description: &str) -> f64 {
+    let clock = description
+        .split("Duration: ")
+        .nth(1)
+        .and_then(|rest| rest.split(',').next())
+        .expect("durée annoncée");
+    clock.split(':').fold(0.0, |total, part| {
+        total * 60.0 + part.parse::<f64>().expect("nombre")
+    })
+}
+
+/// Les fichiers du dossier, cachés ou non : un `.part` oublié se verrait ici.
+fn file_names(folder: &Path) -> Vec<String> {
+    let mut names: Vec<String> = fs::read_dir(folder)
+        .expect("dossier")
+        .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
+        .collect();
+    names.sort();
+    names
+}
+
+fn export(video: &Path) -> Result<PathBuf, ExportError> {
+    export_video(
+        &ffmpeg(),
+        video,
+        &ExportProfile::YOUTUBE,
+        ExportControl::none(),
+    )
+}
+
+// US-039-1 – Export réussi : l'original n'a pas changé
+#[test]
+fn us_039_1_export_reussi_l_original_n_a_pas_change() {
+    let folder = TempFolder::new();
+    let video = folder.0.join(NAME);
+    make_video(&video, "321x241", 3, true);
+    let original = fs::read(&video).expect("original lu");
+
+    let exported = export(&video).expect("export");
+
+    assert_eq!(exported, folder.0.join("TCD – épisode 1 (YouTube).mp4"));
+    assert_eq!(fs::read(&video).expect("original relu"), original);
+    assert_eq!(
+        file_names(&folder.0),
+        ["TCD – épisode 1 (YouTube).mp4", NAME],
+        "aucun fichier de travail"
+    );
+    let description = describe(&exported);
+    for expected in [
+        "h264 (High)",
+        "yuv420p",
+        "320x240",
+        "30 fps",
+        "aac",
+        "48000 Hz",
+    ] {
+        assert!(description.contains(expected), "{expected} : {description}");
+    }
+    let gap = duration_seconds(&description) - duration_seconds(&describe(&video));
+    assert!(gap.abs() < 0.2, "durée gardée : {gap}");
+}
+
+// US-039-1 – Second export « YouTube » : le premier n'est pas écrasé
+#[test]
+fn us_039_1_second_export_youtube_le_premier_n_est_pas_ecrase() {
+    let folder = TempFolder::new();
+    let video = folder.0.join(NAME);
+    make_video(&video, "320x240", 1, true);
+    let first = export(&video).expect("premier export");
+    let first_bytes = fs::read(&first).expect("premier lu");
+
+    let second = export(&video).expect("second export");
+
+    assert_eq!(second, folder.0.join("TCD – épisode 1 (YouTube) 2.mp4"));
+    assert_eq!(fs::read(&first).expect("premier relu"), first_bytes);
+}
+
+// US-039-3 – Export annulé à 30 % : aucun fichier à moitié écrit
+#[test]
+fn us_039_3_export_annule_a_30_pour_cent_aucun_fichier_a_moitie_ecrit() {
+    let folder = TempFolder::new();
+    let video = folder.0.join(NAME);
+    make_video(&video, "1280x720", 40, true);
+    let original = fs::read(&video).expect("original lu");
+    let cancel = Arc::new(AtomicBool::new(false));
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let (raised, sink) = (Arc::clone(&cancel), Arc::clone(&seen));
+    let progress = Box::new(move |percent: u8| {
+        sink.lock().expect("avancement").push(percent);
+        if percent >= 30 {
+            raised.store(true, Ordering::Relaxed);
+        }
+    });
+
+    let result = export_video(
+        &ffmpeg(),
+        &video,
+        &ExportProfile::YOUTUBE,
+        ExportControl { cancel, progress },
+    );
+
+    assert_eq!(result, Err(ExportError::Cancelled));
+    let seen = seen.lock().expect("avancement");
+    assert!(seen.iter().any(|percent| *percent >= 30), "{seen:?}");
+    assert!(seen.windows(2).all(|pair| pair[0] < pair[1]), "{seen:?}");
+    // Rien ne réapparaît après coup : aucun programme n'écrit encore.
+    thread::sleep(Duration::from_secs(1));
+    assert_eq!(file_names(&folder.0), [NAME]);
+    assert_eq!(fs::read(&video).expect("original relu"), original);
+}
+
+// US-039-1 – Vidéo sans son : exportée sans piste son
+#[test]
+fn us_039_1_video_sans_son_exportee_sans_piste_son() {
+    let folder = TempFolder::new();
+    let video = folder.0.join("Muette.mp4");
+    make_video(&video, "320x240", 1, false);
+
+    let exported = export(&video).expect("export");
+
+    let description = describe(&exported);
+    assert!(description.contains("Video: h264"), "{description}");
+    assert!(!description.contains("Audio:"), "{description}");
+}
+
+// US-039-1 – Nom avec accents, espaces et apostrophe : exporté normalement
+#[test]
+fn us_039_1_nom_avec_accents_espaces_et_apostrophe() {
+    let folder = TempFolder::new();
+    let video = folder.0.join("L'été d'Émile & Zoé (démo 100%).mp4");
+    make_video(&video, "320x240", 1, true);
+
+    let exported = export(&video).expect("export");
+
+    assert_eq!(
+        exported,
+        folder
+            .0
+            .join("L'été d'Émile & Zoé (démo 100%) (YouTube).mp4")
+    );
+    assert!(exported.is_file());
+}
+
+// US-039-3 – Export en échec : aucun fichier à moitié écrit, original intact
+#[test]
+fn us_039_3_export_en_echec_aucun_fichier_a_moitie_ecrit() {
+    let folder = TempFolder::new();
+    let video = folder.0.join(NAME);
+    fs::create_dir_all(&folder.0).expect("dossier de test");
+    fs::write(&video, b"pas une video").expect("faux fichier");
+
+    let result = export(&video);
+
+    assert_eq!(result, Err(ExportError::Failed));
+    assert_eq!(file_names(&folder.0), [NAME]);
+    assert_eq!(fs::read(&video).expect("original"), b"pas une video");
+    let message = ExportError::Failed.message();
+    assert!(!message.contains('\\') && !message.contains(".part"));
+}
+
+// US-039-3 – Wouzz quitté pendant un export : FFmpeg s'arrête avec lui, le reste est nettoyé au lancement
+#[test]
+fn us_039_3_wouzz_quitte_ffmpeg_s_arrete_et_le_reste_est_nettoye() {
+    let folder = TempFolder::new();
+    fs::create_dir_all(&folder.0).expect("dossier de test");
+    let part = folder.0.join(".Tuto (YouTube).mp4.part");
+    let kept = folder.0.join("Tuto (YouTube).mp4");
+    fs::write(&kept, b"export fini").expect("export existant");
+    // Un export sans fin : seul l'arrêt du programme l'interrompt.
+    let mut arguments: Vec<OsString> = [
+        "-hide_banner",
+        "-loglevel",
+        "error",
+        "-re",
+        "-f",
+        "lavfi",
+        "-i",
+        "testsrc2=size=320x240",
+        "-c:v",
+        "libx264",
+        "-f",
+        "mpegts",
+    ]
+    .map(OsString::from)
+    .to_vec();
+    arguments.push(part.clone().into());
+    let mut process = FfmpegProcess::spawn(&ffmpeg(), &arguments).expect("lancé");
+    let (output, errors) = process.take_output();
+    let readers = [drain_lines(output, |_| {}), drain_lines(errors, |_| {})];
+    for _ in 0..200 {
+        if fs::metadata(&part).is_ok_and(|data| data.len() > 0) {
+            break;
+        }
+        thread::sleep(Duration::from_millis(50));
+    }
+    assert!(part.is_file(), "ffmpeg écrit");
+
+    // La fermeture du Job Object, comme à la fin de Wouzz.
+    drop(process);
+    for reader in readers {
+        reader
+            .join()
+            .expect("sorties fermées : plus aucun programme");
+    }
+    thread::sleep(Duration::from_millis(500));
+    let size = fs::metadata(&part).expect("reste").len();
+    thread::sleep(Duration::from_secs(1));
+    assert_eq!(fs::metadata(&part).expect("reste").len(), size, "arrêté");
+
+    clean_leftover_exports(&folder.0);
+
+    assert_eq!(file_names(&folder.0), ["Tuto (YouTube).mp4"]);
+}

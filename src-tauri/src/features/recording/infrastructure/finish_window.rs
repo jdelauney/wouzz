@@ -23,7 +23,7 @@ use crate::features::captions::CaptionService;
 use crate::features::captions::editing_session::CaptionOriginStore;
 use crate::features::captions::jobs::{CaptionJobs, CaptionStatus};
 use crate::features::captions::subtitled_versions::SubtitledVersions;
-use crate::features::recording::finish::FinishDesk;
+use crate::features::recording::finish::{FinishDesk, OpenRefused, VideoFolder};
 use crate::features::recording::{
     FinishedVideo, RecordingControls, RecordingService, ScreenTarget,
 };
@@ -98,6 +98,23 @@ impl FinishWindows {
     /// Le fichier de la vidéo de cette fenêtre de fin ; `None` si la fenêtre est fermée.
     pub fn current_video(&self, id: u32) -> Option<PathBuf> {
         self.desk.current_path(id)
+    }
+
+    /// La vidéo de cette fenêtre de fin, à condition qu'elle soit prête (pour l'export) : son numéro et
+    /// son fichier d'aujourd'hui.
+    pub fn ready_video_of_window(&self, label: &str) -> Option<(u32, PathBuf)> {
+        self.video_of_window(label)
+            .filter(|(id, _)| self.desk.is_ready(*id))
+    }
+
+    /// Une version sous-titrée est en cours de création depuis cette fenêtre.
+    pub fn is_creating_subtitled(&self, id: u32) -> bool {
+        self.subtitled.is_creating(id)
+    }
+
+    /// Ouvre un fichier que le cœur a créé, dans le lecteur par défaut.
+    pub fn open_file(&self, path: &Path) -> Result<(), OpenRefused> {
+        self.folder.open(path)
     }
 
     /// Ouvre la fenêtre cachée, protégée, puis la montre sans lui donner le focus.
@@ -268,7 +285,7 @@ pub(super) fn window_label(id: u32) -> String {
 }
 
 /// Le numéro d'une vidéo d'après le nom de sa fenêtre (`finish-3` donne 3).
-pub(super) fn video_id_of(label: &str) -> Option<u32> {
+pub fn video_id_of(label: &str) -> Option<u32> {
     label.strip_prefix(FINISH_PREFIX)?.parse().ok()
 }
 

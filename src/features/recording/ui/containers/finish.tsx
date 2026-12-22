@@ -35,6 +35,7 @@ export function Finish() {
         onOpenSubtitled={controller.subtitled.open}
         hasCaptions={controller.captions.status?.kind === "created"}
         onCorrectCaptions={controller.correctCaptions}
+        videoExport={controller.videoExport}
         isRenaming={controller.isRenaming}
         nameFeedback={controller.nameFeedback}
         onRename={controller.rename}
