@@ -103,7 +103,7 @@ use features::tray::{
     panel_choose_microphone, panel_choose_preset, panel_resize, panel_snapshot, quit_from_panel,
 };
 use features::updates::infrastructure::update_commands::{
-    available_update, check_at_launch, open_update_page,
+    available_update, check_at_launch, check_for_updates, open_update_page, update_state,
 };
 use features::zoom::LiveZoomState;
 use features::zoom::infrastructure::magnifier::Magnifier;
@@ -462,7 +462,9 @@ pub fn run() {
             bubble_look,
             report_camera_choice_missing,
             available_update,
-            open_update_page
+            open_update_page,
+            update_state,
+            check_for_updates
         ])
         .setup(setup)
         .build(tauri::generate_context!())

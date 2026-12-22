@@ -52,6 +52,10 @@ impl UpdateService {
         }
     }
 
+    pub fn installed_version(&self) -> AppVersion {
+        self.installed
+    }
+
     pub fn status(&self) -> UpdateStatus {
         self.state().status
     }

@@ -143,7 +143,7 @@ Classes et patrons de conception : `AppVersion` (valeur) · `UpdateStatus` (éta
   - Tests : « Version plus récente publiée : elle est annoncée avec sa page de téléchargement » (integration, US-041-1) ; « Comparaison de la version installée et de la version publiée » (integration, US-041-2) ; « Réponse illisible : la vérification échoue proprement » (integration, US-041-3).
   - Attention : adresse ouverte construite par le cœur ; corps borné ; l'événement s'écoute avant la lecture de l'état ; la variable de développement est compilée en debug seulement.
 
-- [~] **T105 – Vérifier à la demande dans « À propos »** · US-041
+- [x] **T105 – Vérifier à la demande dans « À propos »** · US-041
   - Objectif : une rubrique « À propos » montre la version installée, vérifie à la demande et répond toujours clairement, avec le lien si une version existe.
   - Dépend de : T104
   - Fichiers : à créer : `src/features/settings/ui/containers/about-pane.tsx`, `src/features/settings/ui/sections/about-section.tsx` (présentation séparée, comme les autres rubriques) · à modifier : `src-tauri/tests/update_check.rs`, `src/features/settings/ui/categories.ts`, `src/features/settings/ui/containers/settings.tsx`, `src/features/settings/ui/containers/settings.test.tsx`, `src-tauri/src/features/settings/infrastructure/settings_window.rs`, `src-tauri/src/features/updates/mod.rs`, `src-tauri/src/features/updates/infrastructure/update_commands.rs`, `src-tauri/src/lib.rs`, `src/shared/lib/updates-api.ts`
@@ -188,3 +188,4 @@ Classes et patrons de conception : `AppVersion` (valeur) · `UpdateStatus` (éta
 |---|---|---|---|
 | 2026-12-22 | — | — | plan validé |
 | 2026-12-22 | T104 | feat(T104): annonce une nouvelle version dans le panneau | rythme rapide · relecture de l'US à la fin · mode autonome · test reporté · compilé et testé avec T105 et T106 ensemble |
+| 2026-12-22 | T105 | feat(T105): vérifie les mises à jour depuis « À propos » | rythme rapide · relecture de l'US à la fin · mode autonome · test reporté · écart : `about-section.tsx` créé, présentation séparée |

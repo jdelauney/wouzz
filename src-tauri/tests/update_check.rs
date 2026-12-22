@@ -3,6 +3,9 @@
 
 use std::io::{Read, Write};
 use std::net::TcpListener;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::{Arc, Mutex};
 use std::thread;
 
 use wouzz_lib::features::captions::infrastructure::winhttp_source::WinHttpSource;
@@ -11,7 +14,7 @@ use wouzz_lib::features::updates::domain::update_status::UpdateStatus;
 use wouzz_lib::features::updates::infrastructure::github_release::{
     GithubRelease, release_page_url,
 };
-use wouzz_lib::features::updates::{CheckOrigin, UpdateService};
+use wouzz_lib::features::updates::{CheckOrigin, ReleaseSource, UpdateService};
 
 const OK: &str = "HTTP/1.1 200 OK";
 
@@ -125,4 +128,55 @@ fn unreadable_answer_at_launch_leaves_nothing_to_show() {
     let status = service.check(CheckOrigin::Launch);
 
     assert_eq!(status, UpdateStatus::Idle);
+}
+
+/// Une source dont la première demande attend le feu vert du test ; elle échoue toujours.
+struct HeldSource {
+    started: Sender<()>,
+    release: Mutex<Receiver<()>>,
+    calls: Arc<AtomicUsize>,
+}
+
+impl ReleaseSource for HeldSource {
+    fn latest_version(&self) -> Option<AppVersion> {
+        // Une seconde demande (à ne pas faire) reviendrait aussitôt, au lieu de bloquer le test.
+        if self.calls.fetch_add(1, Ordering::SeqCst) == 0 {
+            self.started.send(()).expect("test à l'écoute");
+            self.release
+                .lock()
+                .expect("feu vert")
+                .recv()
+                .expect("feu vert");
+        }
+        None
+    }
+}
+
+// US-041 (T105) – Une seule vérification à la fois ; la demande du créateur obtient une réponse
+#[test]
+fn request_during_launch_check_asks_once_and_reports_the_failure() {
+    let (started, has_started) = channel();
+    let (release, released) = channel();
+    let calls = Arc::new(AtomicUsize::new(0));
+    let source = HeldSource {
+        started,
+        release: Mutex::new(released),
+        calls: Arc::clone(&calls),
+    };
+    let service = Arc::new(UpdateService::new(version("0.2.0"), Box::new(source)));
+    let at_launch = Arc::clone(&service);
+    let launch = thread::spawn(move || at_launch.check(CheckOrigin::Launch));
+    has_started
+        .recv()
+        .expect("vérification du lancement partie");
+
+    let asked = service.check(CheckOrigin::OnDemand);
+    release.send(()).expect("source en attente");
+
+    assert_eq!(asked, UpdateStatus::Checking);
+    assert_eq!(
+        launch.join().expect("fil du lancement"),
+        UpdateStatus::Failed
+    );
+    assert_eq!(calls.load(Ordering::SeqCst), 1);
 }

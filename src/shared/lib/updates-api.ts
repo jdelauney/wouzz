@@ -5,20 +5,45 @@ import { listen } from "@tauri-apps/api/event";
 // la fenêtre appelante, et construit seul l'adresse de la page de téléchargement.
 
 // Nom de l'événement envoyé après une vérification (voir `update_commands.rs`).
-const UPDATE_NOTICE_EVENT = "update-notice";
+const UPDATE_STATE_EVENT = "update-state";
+
+/** La version installée et le résultat de la dernière vérification (`idle` : rien à dire). */
+export type UpdateState = { installed: string } & (
+  | { status: "idle" | "checking" | "upToDate" | "failed" }
+  | { status: "available"; version: string }
+);
+
+/** Écoute le résultat des vérifications ; renvoie la fonction qui arrête l'écoute. */
+export function listenUpdateState(
+  onChange: (state: UpdateState) => void,
+): Promise<() => void> {
+  return listen<UpdateState>(UPDATE_STATE_EVENT, (event) =>
+    onChange(event.payload),
+  );
+}
 
 /** La version plus récente publiée (« 0.3.0 »), ou `null` s'il n'y a rien à annoncer. */
 export function fetchAvailableUpdate(): Promise<string | null> {
   return invoke<string | null>("available_update");
 }
 
-/** Écoute le résultat des vérifications ; renvoie la fonction qui arrête l'écoute. */
+/** La version à annoncer après chaque vérification, `null` s'il n'y en a pas. */
 export function listenAvailableUpdate(
   onChange: (version: string | null) => void,
 ): Promise<() => void> {
-  return listen<string | null>(UPDATE_NOTICE_EVENT, (event) =>
-    onChange(event.payload),
+  return listenUpdateState((state) =>
+    onChange(state.status === "available" ? state.version : null),
   );
+}
+
+/** La version installée et le dernier résultat connu (réservé aux Réglages). */
+export function fetchUpdateState(): Promise<UpdateState> {
+  return invoke<UpdateState>("update_state");
+}
+
+/** Demande une vérification (réservé aux Réglages). `checking` : une autre est déjà en cours. */
+export function checkForUpdates(): Promise<UpdateState> {
+  return invoke<UpdateState>("check_for_updates");
 }
 
 /** Ouvre la page de téléchargement de la version annoncée, dans le navigateur. */
