@@ -1,6 +1,6 @@
 // L'outil d'export quand le PC n'en a pas : l'archive officielle de FFmpeg, figée dans le code, lue en
 // HTTPS une seule fois. L'ordre ne change jamais : fichier partiel, taille bornée, empreinte contrôlée
-// (`ModelDownloader`, le téléchargement contrôlé de US-012), PUIS extraction, contrôle des encodeurs, et
+// (`ModelDownloader`, le téléchargement contrôlé de US-012), PUIS extraction, contrôle de l'outil, et
 // enfin mise en place par renommage dans `%LOCALAPPDATA%\Wouzz\ffmpeg\`. Tout se passe dans un dossier
 // de travail neuf, effacé à la sortie : un arrêt à n'importe quelle étape ne laisse aucun `ffmpeg`
 // incomplet à reprendre.
@@ -114,11 +114,13 @@ impl FfmpegInstaller {
         fs::create_dir(&extracted).map_err(|error| unusable("dossier d'extraction", &error))?;
         self.extract(&downloader.model_path(), &extracted, cancel)?;
         let (program, license) = self.extracted_files(&extracted)?;
-        if !is_usable(&program, FIRST_CHECK_LIMIT) {
-            return Err(unusable("contrôle des encodeurs", &"refusé"));
-        }
+        let is_usable = is_usable(&program, FIRST_CHECK_LIMIT, cancel);
+        // D'abord l'abandon : un contrôle interrompu ne dit rien de l'outil.
         if cancel.load(Ordering::Relaxed) {
             return Err(InstallError::CANCELLED);
+        }
+        if !is_usable {
+            return Err(unusable("contrôle de l'outil", &"refusé"));
         }
         self.place(&program, &license)
     }

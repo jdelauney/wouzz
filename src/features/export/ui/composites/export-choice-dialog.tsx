@@ -21,6 +21,8 @@ interface ExportChoiceDialogProps {
   onSelectSource: (source: ExportSource) => void;
   /** Réponse envoyée : « Exporter » attend pour ne pas partir deux fois ; « Annuler » reste possible. */
   isAnswering: boolean;
+  /** La recherche de l'outil d'export dure assez pour être annoncée. */
+  isSearchShown: boolean;
   /** Le refus du cœur, sinon `null`. */
   error: string | null;
   onExport: () => void;
@@ -61,7 +63,11 @@ export function ExportChoiceDialog(props: ExportChoiceDialogProps) {
           {error}
         </p>
       )}
-      <div className="flex flex-wrap justify-end gap-2">
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        {/* Toujours présente, pour que les lecteurs d'écran annoncent le texte qui y arrive. */}
+        <p role="status" className="mr-auto text-sm text-(--texte-secondaire)">
+          {props.isSearchShown ? "Recherche de l'outil d'export…" : ""}
+        </p>
         <Button
           type="button"
           variant="ghost"

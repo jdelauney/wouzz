@@ -84,6 +84,7 @@ Le cœur Rust fait tout le travail lourd et garde toutes les données sur le PC.
 - **Nommage** : front en kebab-case avec suffixes du catalogue Pulse (`item-card.tsx`, `presets.schema.ts`) ; Rust en snake_case (imposé par le langage : `click_wave.rs`, `preset_rules.rs`), un module par fichier. Rôle lisible dans le nom : `*_rules.rs`, `*_repository.rs`, `*_adapter.rs`.
 - **Tests** : Rust dans le même fichier (`#[cfg(test)] mod tests`) et `src-tauri/tests/` pour l'intégration ; front à côté du fichier testé (`item-card.test.tsx`).
 - **Dépendances** : `domain/` n'importe ni `windows`, ni `tauri`, ni le système de fichiers.
+- **Travaux longs sans état gardé** (`subtitled_video.rs`, `export_video.rs`) : des fonctions libres qui reçoivent tout en paramètre (outil, vidéo, réglages, arrêt, avancement) ; une structure seulement quand un état ou une ressource est à tenir (`FfmpegProcess`, `ExportJobs`).
 
 ## Commandes du projet
 

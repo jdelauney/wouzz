@@ -16,6 +16,7 @@ use std::time::{Duration, Instant};
 pub use super::export_error::ExportError;
 use super::export_error::FailureSigns;
 use super::ffmpeg_process::{FfmpegProcess, drain_lines};
+use super::output_check::is_whole;
 use crate::features::captions::infrastructure::file_flags::set_hidden;
 use crate::features::export::domain::export_choice::ExportSource;
 use crate::features::export::domain::export_name::ExportName;
@@ -147,14 +148,24 @@ fn encode(
     if cancel.load(Ordering::Relaxed) {
         return Err(ExportError::Cancelled);
     }
-    match status {
-        Ok(status) if status.success() => Ok(()),
-        other => {
-            log_failure(&format!("ffmpeg s'est arrêté : {other:?}"));
-            let exit_code = other.ok().and_then(|status| status.code());
-            Err(failure_signs(exit_code, video).diagnosis())
-        }
+    // Le code 0 ne suffit pas : le fichier est relu avant d'être publié.
+    let has_succeeded = status.as_ref().is_ok_and(ExitStatus::success);
+    if has_succeeded
+        && is_whole(
+            ffmpeg,
+            part,
+            clock.duration.load(Ordering::Relaxed),
+            &cancel,
+        )
+    {
+        return Ok(());
     }
+    if cancel.load(Ordering::Relaxed) {
+        return Err(ExportError::Cancelled);
+    }
+    log_failure(&format!("export refusé, ffmpeg : {status:?}"));
+    let exit_code = status.ok().and_then(|status| status.code());
+    Err(failure_signs(exit_code.filter(|code| *code != 0), video).diagnosis())
 }
 
 /// Relevés tant que le fichier de travail est là : l'effacer libère de la place.

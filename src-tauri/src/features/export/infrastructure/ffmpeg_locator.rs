@@ -5,19 +5,20 @@
 
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
-use std::thread;
 use std::time::{Duration, Instant};
 
-use super::ffmpeg_process::{FfmpegProcess, drain_lines};
+use super::ffmpeg_process::run_reading;
 use crate::features::captions::local_data_folder;
 
 pub(super) const PROGRAM_NAME: &str = "ffmpeg.exe";
 pub(super) const LOCAL_FOLDER_NAME: &str = "ffmpeg";
 /// Les encodeurs sans lesquels un profil ne s'exporte pas.
 const REQUIRED_ENCODERS: [&str; 2] = ["libx264", "aac"];
+/// La réduction des profils s'en sert ; elle manque avant FFmpeg 4.3.
+const REQUIRED_SCALE_OPTION: &str = "force_divisible_by";
 const CHECK_LIMIT: Duration = Duration::from_secs(10);
-const CHECK_TICK: Duration = Duration::from_millis(20);
 
 pub struct FfmpegLocator {
     path_variable: OsString,
@@ -39,10 +40,12 @@ impl FfmpegLocator {
     }
 
     /// Le premier `ffmpeg` qui sait encoder tous les profils ; `None` s'il n'y en a pas.
-    pub fn find(&self) -> Option<PathBuf> {
+    /// `cancel` levé : la recherche s'arrête et ne rend rien.
+    pub fn find(&self, cancel: &AtomicBool) -> Option<PathBuf> {
         self.candidates()
             .into_iter()
-            .find(|path| is_usable(path, CHECK_LIMIT))
+            .take_while(|_| !cancel.load(Ordering::Relaxed))
+            .find(|path| is_usable(path, CHECK_LIMIT, cancel))
     }
 
     /// Les `ffmpeg.exe` présents, dans l'ordre de préférence.
@@ -77,41 +80,43 @@ fn searched_path(path_variable: OsString, dev_ignore: Option<OsString>) -> OsStr
     }
 }
 
-/// `-encoders` doit citer exactement chaque encodeur requis, dans le délai (10 s à chaque export).
-pub(super) fn is_usable(program: &Path, limit: Duration) -> bool {
-    encoder_list(program, limit).is_some_and(|lines| has_required_encoders(&lines))
+/// L'outil doit citer chaque encodeur requis et l'option de taille requise, le tout dans le délai (10 s
+/// à chaque export). Un abandon (`cancel`) arrête le contrôle aussitôt ; l'outil n'est alors pas retenu.
+pub(super) fn is_usable(program: &Path, limit: Duration, cancel: &AtomicBool) -> bool {
+    let deadline = Instant::now() + limit;
+    let keeps_waiting = || !cancel.load(Ordering::Relaxed) && Instant::now() < deadline;
+    let cites = |arguments: &[&str], is_enough: fn(&[String]) -> bool| {
+        lines_of(program, arguments, keeps_waiting).is_some_and(|lines| is_enough(&lines))
+    };
+    cites(&["-hide_banner", "-encoders"], has_required_encoders)
+        && cites(&["-hide_banner", "-h", "filter=scale"], has_required_option)
 }
 
-fn encoder_list(program: &Path, limit: Duration) -> Option<Vec<String>> {
-    let arguments = ["-hide_banner", "-encoders"].map(OsString::from);
-    let mut process = FfmpegProcess::spawn(program, &arguments).ok()?;
+/// Les lignes écrites par `ffmpeg` avec ces arguments ; `None` s'il n'a pas réussi à temps.
+fn lines_of(
+    program: &Path,
+    arguments: &[&str],
+    keeps_waiting: impl FnMut() -> bool,
+) -> Option<Vec<String>> {
+    let arguments: Vec<OsString> = arguments.iter().map(OsString::from).collect();
     let lines = Arc::new(Mutex::new(Vec::new()));
     let sink = Arc::clone(&lines);
-    let (output, errors) = process.take_output();
-    let readers = [
-        drain_lines(output, move |line| {
-            sink.lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .push(line.to_string());
-        }),
-        drain_lines(errors, |_| {}),
-    ];
-    let started = Instant::now();
-    let status = loop {
-        match process.try_finished() {
-            Ok(None) if started.elapsed() < limit => thread::sleep(CHECK_TICK),
-            status => break status.ok().flatten(),
-        }
+    let keep = move |line: &str| {
+        sink.lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push(line.to_string());
     };
-    // Trop lent : la fermeture du Job Object l'arrête, ce qui ferme aussi ses sorties.
-    drop(process);
-    for reader in readers {
-        let _ = reader.join();
-    }
-    status.filter(|status| status.success())?;
+    run_reading(program, &arguments, keep, keeps_waiting).filter(|status| status.success())?;
     Some(std::mem::take(
         &mut *lines.lock().unwrap_or_else(PoisonError::into_inner),
     ))
+}
+
+/// L'aide du filtre `scale` nomme chaque option en début de ligne.
+fn has_required_option(lines: &[String]) -> bool {
+    lines
+        .iter()
+        .any(|line| line.split_whitespace().next() == Some(REQUIRED_SCALE_OPTION))
 }
 
 /// Chaque ligne d'un encodeur est « drapeaux nom description » : le nom est le deuxième champ.
@@ -138,6 +143,18 @@ mod tests {
         assert!(has_required_encoders(&lines(&["libx264", "aac"])));
         assert!(!has_required_encoders(&lines(&["libx264rgb", "aac"])));
         assert!(!has_required_encoders(&lines(&["libx264", "aac_mf"])));
+    }
+
+    #[test]
+    fn the_scale_option_must_be_listed_by_name() {
+        let help = |line: &str| vec![line.to_string()];
+        assert!(has_required_option(&help(
+            "   force_divisible_by <int>  ..FV....... round"
+        )));
+        assert!(!has_required_option(&help(
+            "   force_original_aspect_ratio <int>  see force_divisible_by"
+        )));
+        assert!(!has_required_option(&help("Unknown filter 'scale'.")));
     }
 
     #[test]

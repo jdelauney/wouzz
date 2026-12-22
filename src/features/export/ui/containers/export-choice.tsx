@@ -19,6 +19,7 @@ import { notifyWindowReady } from "@/shared/lib/recording-api";
 import { ExportChoiceDialog } from "../composites/export-choice-dialog";
 import { ExportToolDialog } from "../composites/export-tool-dialog";
 
+const SEARCH_NOTICE_DELAY = 300;
 const UNKNOWN_FAILURE =
   "Le choix n'a pas pu être envoyé. Fermez la fenêtre, puis réessayez.";
 
@@ -111,6 +112,22 @@ function useChoiceAnswer() {
   return { isAnswering, error, answer };
 }
 
+// Vrai seulement quand `isActive` dure : une attente très courte ne fait rien clignoter.
+function useLasting(isActive: boolean, delay: number) {
+  const [isLasting, setIsLasting] = useState(false);
+
+  useEffect(() => {
+    if (!isActive) return;
+    const timer = setTimeout(() => setIsLasting(true), delay);
+    return () => {
+      clearTimeout(timer);
+      setIsLasting(false);
+    };
+  }, [isActive, delay]);
+
+  return isLasting;
+}
+
 export function ExportChoiceWindow() {
   const [profile, setProfile] = useState("");
   const [source, setSource] = useState<ExportSource>("original");
@@ -120,6 +137,9 @@ export function ExportChoiceWindow() {
   const { isAnswering, error, answer } = useChoiceAnswer();
   const tool = useToolState(state?.tool ?? null);
   const toolActions = useToolActions();
+  // Après « Exporter », le cœur cherche l'outil ; un « Annuler » n'a rien à annoncer.
+  const [isSent, setIsSent] = useState(false);
+  const isSearchShown = useLasting(isSent && isAnswering, SEARCH_NOTICE_DELAY);
 
   // « Annuler » reste possible après « Exporter » : pendant la recherche de l'outil, puis son étape.
   useEffect(() => {
@@ -156,8 +176,12 @@ export function ExportChoiceWindow() {
         hasSubtitled={state.hasSubtitled}
         onSelectSource={setSource}
         isAnswering={isAnswering}
+        isSearchShown={isSearchShown}
         error={error}
-        onExport={() => answer({ profile, source })}
+        onExport={() => {
+          setIsSent(true);
+          answer({ profile, source });
+        }}
         onCancel={() => answer(null)}
       />
     </main>

@@ -19,11 +19,11 @@ const FAILURES: Record<ExportToolProblem, { title: string; text: string }> = {
   },
   unavailable: {
     title: "Archive introuvable",
-    text: "L'archive de FFmpeg n'est pas disponible à son adresse : son éditeur l'a peut-être retirée. Installez FFmpeg vous-même (avec libx264), puis relancez l'export.",
+    text: "L'archive de FFmpeg n'est pas disponible à son adresse : son éditeur l'a peut-être retirée. Installez FFmpeg vous-même (avec libx264), quittez puis relancez Wouzz, et exportez de nouveau.",
   },
   corrupted: {
     title: "Le téléchargement a échoué",
-    text: "Le fichier reçu n'est pas celui attendu : il a été effacé sans être lancé. Réessayez plus tard, ou installez FFmpeg vous-même.",
+    text: "Le fichier reçu n'est pas celui attendu : il a été effacé sans être lancé. Réessayez plus tard, ou installez FFmpeg vous-même, puis quittez et relancez Wouzz.",
   },
   disk: {
     title: "Écriture impossible",
@@ -31,7 +31,7 @@ const FAILURES: Record<ExportToolProblem, { title: string; text: string }> = {
   },
   install: {
     title: "L'outil n'a pas pu être installé",
-    text: "Vérifiez qu'il reste environ 250 Mo libres, puis relancez l'export, ou installez FFmpeg vous-même.",
+    text: "Vérifiez qu'il reste environ 250 Mo libres, puis relancez l'export, ou installez FFmpeg vous-même, puis quittez et relancez Wouzz.",
   },
 };
 

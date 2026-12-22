@@ -1,6 +1,7 @@
 // Ce qu'on dit à `ffmpeg` pour un export, et ce qu'on lit de lui : la liste de ses arguments, la durée
 // de la vidéo qu'il annonce et l'avancement de `-progress`. Règle pure : rien n'est lancé ici.
 
+use std::collections::HashMap;
 use std::ffi::OsString;
 use std::path::Path;
 
@@ -10,6 +11,8 @@ use super::export_profile::ExportProfile;
 /// réduction, jamais ajoutée.
 const EVEN_SIZE_FILTER: &str = "scale=trunc(iw/2)*2:trunc(ih/2)*2";
 const MICROSECONDS_PER_SECOND: f64 = 1_000_000.0;
+const SMALLEST_TOLERANCE_US: i64 = 100_000;
+const LARGEST_TOLERANCE_US: i64 = 500_000;
 
 /// Les arguments d'un export de `source` vers `work_file`, un par un : aucun interpréteur de commandes
 /// ne les relit. `-n` : un fichier existant n'est jamais écrasé. Le format est dit (`-f mp4`), la
@@ -46,6 +49,77 @@ fn scale_filter(profile: &ExportProfile) -> String {
         "scale=w='min(iw,if(gte(iw,ih),{long},{short}))':h='min(ih,if(gte(iw,ih),{short},{long}))'\
          :force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1"
     )
+}
+
+/// Lit les paquets des pistes exportées sans les décoder, une ligne par paquet sur la sortie
+/// (`framecrc`) : la seule durée qui trahit un fichier coupé, l'en-tête annonçant toujours la durée
+/// prévue.
+pub fn packet_arguments(file: &Path) -> Vec<OsString> {
+    let mut arguments = owned(&["-hide_banner", "-nostats", "-v", "error", "-i"]);
+    arguments.push(file.into());
+    arguments.extend(owned(&["-map", "0:v:0", "-map", "0:a:0?", "-c", "copy"]));
+    arguments.extend(owned(&["-f", "framecrc", "pipe:1"]));
+    arguments
+}
+
+/// Jusqu'où vont les paquets lus dans la sortie `framecrc` : `#tb <piste>: num/den` donne l'unité d'une
+/// piste, puis `piste, dts, pts, durée, taille, crc` un paquet.
+#[derive(Default)]
+pub struct PacketEnd {
+    /// Microsecondes par unité de temps, par numéro de piste.
+    units: HashMap<u32, f64>,
+    end_us: Option<i64>,
+}
+
+impl PacketEnd {
+    pub fn read(&mut self, line: &str) {
+        match line.strip_prefix("#tb ") {
+            Some(time_base) => self.read_unit(time_base),
+            None => self.read_packet(line),
+        }
+    }
+
+    /// La fin du dernier paquet, en microsecondes ; `None` si aucun paquet n'a été lu.
+    pub fn end_us(&self) -> Option<i64> {
+        self.end_us
+    }
+
+    fn read_unit(&mut self, time_base: &str) {
+        let unit = time_base.split_once(':').and_then(|(stream, fraction)| {
+            let (num, den) = fraction.trim().split_once('/')?;
+            let (num, den): (f64, f64) = (num.parse().ok()?, den.parse().ok()?);
+            Some((stream.parse().ok()?, num / den * MICROSECONDS_PER_SECOND))
+        });
+        if let Some((stream, unit)) = unit {
+            self.units.insert(stream, unit);
+        }
+    }
+
+    fn read_packet(&mut self, line: &str) {
+        let mut fields = line.split(',').map(str::trim);
+        let stream = fields.next().and_then(|field| field.parse::<u32>().ok());
+        let pts = fields.nth(1).and_then(|field| field.parse::<i64>().ok());
+        let duration = fields.next().and_then(|field| field.parse::<i64>().ok());
+        let (Some(stream), Some(pts), Some(duration)) = (stream, pts, duration) else {
+            return;
+        };
+        if let Some(unit) = self.units.get(&stream) {
+            let end = (pts.saturating_add(duration) as f64 * unit) as i64;
+            self.end_us = self.end_us.max(Some(end));
+        }
+    }
+}
+
+/// L'export va-t-il au bout de la vidéo ? Ses arrondis (cadence, amorce du son) retirent au plus
+/// quelques dizaines de millisecondes : on en tolère 500, ramenées au quart d'une vidéo très courte
+/// (sans descendre sous 100) pour qu'un fichier presque vide ne passe pas. Durée de la source inconnue
+/// (0) : il suffit que des paquets aient été lus.
+pub fn is_complete(end_us: Option<i64>, source_duration_us: i64) -> bool {
+    let Some(end_us) = end_us.filter(|end| *end > 0) else {
+        return false;
+    };
+    let tolerance = (source_duration_us / 4).clamp(SMALLEST_TOLERANCE_US, LARGEST_TOLERANCE_US);
+    source_duration_us <= 0 || end_us >= source_duration_us - tolerance
 }
 
 fn owned(values: &[&str]) -> Vec<OsString> {
@@ -92,5 +166,39 @@ mod tests {
         assert_eq!(percent_of(500, 100), 99);
         assert_eq!(percent_of(-10, 100), 0);
         assert_eq!(percent_of(10, 0), 0);
+    }
+
+    #[test]
+    fn the_last_packet_of_any_track_gives_the_end() {
+        let mut end = PacketEnd::default();
+        assert_eq!(end.end_us(), None);
+        for line in [
+            "#software: Lavf61.7.100",
+            "#tb 0: 1/15360",
+            "#tb 1: 1/44100",
+            "0,      -1024,          0,      512,     4960, 0x3ba85b1c",
+            "1,      67584,      67584,     1024,      180, 0xf2dd5fc1",
+            "0,      23552,      26112,      512,     1582, 0xb1501ac9, F=0x2",
+        ] {
+            end.read(line);
+        }
+        assert_eq!(end.end_us(), Some(1_733_333));
+    }
+
+    #[test]
+    fn a_shorter_export_is_incomplete() {
+        const MINUTE: i64 = 60_000_000;
+        assert!(is_complete(Some(MINUTE - 500_000), MINUTE));
+        assert!(!is_complete(Some(MINUTE - 500_001), MINUTE));
+        assert!(is_complete(Some(MINUTE + 1_000_000), MINUTE));
+        // Très courte : un quart de la durée, puis 100 ms au plus juste.
+        assert!(is_complete(Some(900_000), 1_000_000));
+        assert!(!is_complete(Some(700_000), 1_000_000));
+        assert!(is_complete(Some(100_000), 200_000));
+        assert!(!is_complete(Some(50_000), 200_000));
+        // Durée inconnue : des paquets suffisent.
+        assert!(is_complete(Some(1), 0));
+        assert!(!is_complete(None, 0));
+        assert!(!is_complete(Some(0), 0));
     }
 }

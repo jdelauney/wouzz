@@ -25,7 +25,7 @@ use wouzz_lib::features::export::infrastructure::ffmpeg_process::{FfmpegProcess,
 const NAME: &str = "TCD – épisode 1.mp4";
 
 fn ffmpeg() -> PathBuf {
-    FfmpegLocator::for_app().find().expect(
+    FfmpegLocator::for_app().find(&AtomicBool::new(false)).expect(
         "FFmpeg introuvable : ces tests exigent un ffmpeg avec libx264 et aac, dans le PATH ou dans %LOCALAPPDATA%\\Wouzz\\ffmpeg",
     )
 }
@@ -404,6 +404,88 @@ fn us_039_3_wouzz_quitte_ffmpeg_s_arrete_et_le_reste_est_nettoye() {
     clean_leftover_exports(&folder.0);
 
     assert_eq!(file_names(&folder.0), ["Tuto (YouTube).mp4"]);
+}
+
+/// Un faux `ffmpeg` : il fait travailler le vrai, puis abîme le fichier exporté et rend le code 0.
+const DAMAGING_FFMPEG: &str = r#"
+use std::{env, fs, process};
+fn main() {
+    let exe = env::current_exe().expect("chemin");
+    let real = fs::read_to_string(exe.with_file_name("real.txt")).expect("vrai ffmpeg");
+    let arguments: Vec<_> = env::args_os().skip(1).collect();
+    let status = process::Command::new(real).args(&arguments).status().expect("lancé");
+    if arguments.iter().any(|argument| argument == "-movflags") {
+        let output = arguments.last().expect("sortie");
+        let mut bytes = fs::read(output).expect("export");
+        if exe.with_file_name("unreadable").exists() {
+            bytes = b"illisible".to_vec();
+        } else {
+            bytes.truncate(bytes.len() / 2);
+        }
+        fs::write(output, bytes).expect("abîmé");
+        process::exit(0);
+    }
+    process::exit(status.code().unwrap_or(1));
+}
+"#;
+
+// US-039-3 – Export en échec : un fichier coupé ou illisible n'est pas publié, même avec le code 0
+#[test]
+fn us_039_3_sortie_tronquee_ou_illisible_jamais_publiee() {
+    let (tool, folder) = (TempFolder::new(), TempFolder::new());
+    fs::create_dir_all(&tool.0).expect("dossier de test");
+    let (source, program) = (tool.0.join("fake.rs"), tool.0.join("ffmpeg.exe"));
+    fs::write(&source, DAMAGING_FFMPEG).expect("source");
+    let status = Command::new("rustc")
+        .args(["--edition", "2024", "-C", "debuginfo=0", "-o"])
+        .arg(&program)
+        .arg(&source)
+        .status()
+        .expect("rustc lancé");
+    assert!(status.success(), "faux ffmpeg non compilé");
+    let real = ffmpeg().into_os_string().into_string().expect("chemin");
+    fs::write(tool.0.join("real.txt"), real).expect("vrai ffmpeg");
+    let video = folder.0.join(NAME);
+    make_video(&video, "320x240", 6, true);
+    let export_damaged = || {
+        export_video(
+            &program,
+            &video,
+            &ExportProfile::LIGHT,
+            ExportControl::none(),
+        )
+    };
+
+    assert_eq!(export_damaged(), Err(ExportError::Failed), "tronquée");
+    assert_eq!(file_names(&folder.0), [NAME]);
+
+    fs::write(tool.0.join("unreadable"), b"").expect("marque");
+    assert_eq!(export_damaged(), Err(ExportError::Failed), "illisible");
+    assert_eq!(file_names(&folder.0), [NAME]);
+}
+
+// US-039-1 – Son plus long que l'image, ou vidéo de quelques images : publiée normalement
+#[test]
+fn us_039_1_son_plus_long_ou_video_tres_courte_publiee() {
+    let folder = TempFolder::new();
+    fs::create_dir_all(&folder.0).expect("dossier de test");
+    for (name, image, sound) in [("Longue voix.mp4", "2", "5"), ("Eclair.mp4", "0.1", "0.1")] {
+        let video = folder.0.join(name);
+        let status = Command::new(ffmpeg())
+            .args(["-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i"])
+            .arg(format!("testsrc2=size=320x240:rate=30:duration={image}"))
+            .args(["-f", "lavfi", "-i"])
+            .arg(format!("sine=sample_rate=48000:duration={sound}"))
+            .args(["-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac"])
+            .arg(&video)
+            .status()
+            .expect("ffmpeg lancé");
+        assert!(status.success(), "vidéo de test non fabriquée");
+
+        for profile in [ExportProfile::YOUTUBE, ExportProfile::LIGHT] {
+            export_with(&video, profile).expect(name);
+        }
+    }
 }
 
 // US-039-3 – Vidéo supprimée avant l'export : un message le dit

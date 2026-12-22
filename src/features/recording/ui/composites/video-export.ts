@@ -19,6 +19,8 @@ export type VideoExport =
 /** L'export et ses actions. */
 export interface VideoExportController {
   state: VideoExport;
+  /** Un export de cette fenêtre a créé un fichier : il reste ouvrable après un échec ou un abandon. */
+  hasExportedFile: boolean;
   /** La fenêtre du choix est ouverte : « Exporter… » attend ; le résultat précédent reste affiché. */
   isChoosing: boolean;
   start: () => void;

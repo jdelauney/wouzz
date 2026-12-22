@@ -136,3 +136,28 @@ describe("fermer la fenêtre de fin pendant un export", () => {
     );
   });
 });
+
+describe("après un second export", () => {
+  beforeEach(() => vi.clearAllMocks());
+  afterEach(cleanup);
+
+  it.each([
+    ["annulé", () => Promise.resolve({ kind: "cancelled" as const })],
+    ["en échec", () => Promise.reject("Le disque est plein.")],
+  ])("%s, la première vidéo exportée reste ouvrable", async (_, second) => {
+    const view = await startExport();
+    await view.succeed();
+    vi.mocked(exportApi.exportFinishedVideo).mockImplementation(second);
+    vi.mocked(exportApi.listenExportProgress).mockResolvedValue(() => {});
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Exporter…" }));
+    });
+
+    expect(screen.queryByText(/Vidéo exportée :/)).toBeNull();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Ouvrir la vidéo exportée" }),
+    );
+    expect(exportApi.openExportedVideo).toHaveBeenCalledOnce();
+  });
+});

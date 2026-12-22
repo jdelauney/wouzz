@@ -11,6 +11,7 @@ use std::os::windows::process::CommandExt;
 use std::path::Path;
 use std::process::{Child, ChildStderr, ChildStdout, Command, ExitStatus, Stdio};
 use std::thread::{self, JoinHandle};
+use std::time::Duration;
 
 use windows::Win32::Foundation::HANDLE;
 use windows::Win32::System::JobObjects::{
@@ -84,6 +85,34 @@ impl Drop for FfmpegProcess {
             let _ = self.child.wait();
         }
     }
+}
+
+/// Temps entre deux regards sur un programme qu'on attend.
+const WAIT_TICK: Duration = Duration::from_millis(20);
+
+/// Lance `program` pour le lire : chaque ligne de sa sortie va à `on_line`. Attend sa fin tant que
+/// `keeps_waiting` le dit. `None` : pas lancé, ou abandonné (la fermeture du Job Object l'arrête).
+pub(super) fn run_reading(
+    program: &Path,
+    arguments: &[OsString],
+    on_line: impl FnMut(&str) + Send + 'static,
+    mut keeps_waiting: impl FnMut() -> bool,
+) -> Option<ExitStatus> {
+    let mut process = FfmpegProcess::spawn(program, arguments).ok()?;
+    let (output, errors) = process.take_output();
+    let readers = [drain_lines(output, on_line), drain_lines(errors, |_| {})];
+    let status = loop {
+        match process.try_finished() {
+            Ok(None) if keeps_waiting() => thread::sleep(WAIT_TICK),
+            status => break status.ok().flatten(),
+        }
+    };
+    // Avant d'attendre les lecteurs : plus aucun programme ne doit tenir les sorties.
+    drop(process);
+    for reader in readers {
+        let _ = reader.join();
+    }
+    status
 }
 
 /// Un Job Object dont la fermeture arrête tous les programmes qu'il contient.

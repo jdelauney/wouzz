@@ -28,6 +28,13 @@ function stateAfter(outcome: ExportOutcome, before: VideoExport): VideoExport {
   return { kind: "exported", fileName, weight, openError: null };
 }
 
+// L'échec d'« Ouvrir » se dit à la place du dernier résultat, sans masquer un export en cours.
+function afterOpenFailure(now: VideoExport, message: string): VideoExport {
+  if (now.kind === "exporting") return now;
+  if (now.kind === "exported") return { ...now, openError: message };
+  return { kind: "failed", message };
+}
+
 // Demande le choix puis suit l'export. L'écoute se pose avant le départ : un avancement annoncé tout
 // de suite n'est pas manqué. Un avancement qui arrive après la fin n'efface pas le résultat.
 async function runExport(
@@ -94,6 +101,9 @@ function useCloseQuestion(isExporting: boolean) {
 export function useExport(): VideoExportController {
   const [state, setState] = useState<VideoExport>({ kind: "idle" });
   const [isWaiting, setIsWaiting] = useState(false);
+  // Le cœur garde le dernier fichier créé, même après un export annulé ou en échec.
+  const [hasExportedFile, setHasExportedFile] = useState(false);
+  if (state.kind === "exported" && !hasExportedFile) setHasExportedFile(true);
   const { isAskingToClose, forget, cancelAndClose } = useCloseQuestion(
     state.kind === "exporting",
   );
@@ -115,15 +125,14 @@ export function useExport(): VideoExportController {
 
   const open = useCallback(() => {
     openExportedVideo().catch((error) =>
-      setState((now) =>
-        now.kind === "exported" ? { ...now, openError: messageOf(error) } : now,
-      ),
+      setState((now) => afterOpenFailure(now, messageOf(error))),
     );
   }, []);
 
   const isChoosing = isWaiting && state.kind !== "exporting";
   return {
     state,
+    hasExportedFile,
     isChoosing,
     start,
     cancel,

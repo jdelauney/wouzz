@@ -36,6 +36,9 @@ fn main() {
         println!(" V....D libx264              H.264");
     }
     println!(" A....D aac                  AAC");
+    if !exe.with_file_name("without-divisible-by").exists() {
+        println!("   force_divisible_by <int>        ..FV....... round the output size");
+    }
 }
 "#;
 
@@ -169,6 +172,7 @@ fn everything_in(folder: &Path) -> Vec<String> {
 
 const INSTALLED: [&str; 3] = ["ffmpeg", "ffmpeg/LICENSE", "ffmpeg/ffmpeg.exe"];
 
+// US-039-2 – Outil installé mais incomplet : Wouzz ne le reprend pas
 #[test]
 fn us_039_2_outil_installe_mais_incomplet_wouzz_ne_le_reprend_pas() {
     let (installed, data) = (TempFolder::new(), TempFolder::new());
@@ -177,7 +181,11 @@ fn us_039_2_outil_installe_mais_incomplet_wouzz_ne_le_reprend_pas() {
     fs::write(installed.0.join(INCOMPLETE_MARKER), b"").expect("marque");
     let before = everything_in(&installed.0);
 
-    assert_eq!(locator(&installed.0, &data).find(), None, "à télécharger");
+    assert_eq!(
+        locator(&installed.0, &data).find(&AtomicBool::new(false)),
+        None,
+        "à télécharger"
+    );
 
     let zip = archive(true);
     let server = Server::serving(zip.clone());
@@ -185,7 +193,10 @@ fn us_039_2_outil_installe_mais_incomplet_wouzz_ne_le_reprend_pas() {
 
     let expected = data.0.join("ffmpeg").join("ffmpeg.exe");
     assert_eq!(program, Ok(expected.clone()));
-    assert_eq!(locator(&installed.0, &data).find(), Some(expected));
+    assert_eq!(
+        locator(&installed.0, &data).find(&AtomicBool::new(false)),
+        Some(expected)
+    );
     assert_eq!(everything_in(&installed.0), before, "outil installé intact");
     assert_eq!(
         fs::read(installed.0.join("ffmpeg.exe")).expect("lecture"),
@@ -193,6 +204,34 @@ fn us_039_2_outil_installe_mais_incomplet_wouzz_ne_le_reprend_pas() {
     );
 }
 
+// US-039-2 – Outil installé mais incomplet : Wouzz ne le reprend pas
+// Avant FFmpeg 4.3 : les encodeurs sont là, mais pas l'option dont deux profils ont besoin.
+#[test]
+fn us_039_2_outil_trop_ancien_wouzz_ne_le_reprend_pas() {
+    let (installed, data) = (TempFolder::new(), TempFolder::new());
+    fs::create_dir_all(&installed.0).expect("dossier de test");
+    fs::write(installed.0.join("ffmpeg.exe"), fake_ffmpeg()).expect("outil installé");
+    let found = locator(&installed.0, &data).find(&AtomicBool::new(false));
+    assert_eq!(found, Some(installed.0.join("ffmpeg.exe")), "complet");
+
+    fs::write(installed.0.join("without-divisible-by"), b"").expect("marque");
+
+    let found = locator(&installed.0, &data).find(&AtomicBool::new(false));
+    assert_eq!(found, None, "à télécharger");
+}
+
+#[test]
+fn us_039_2_recherche_abandonnee_rien_n_est_retenu() {
+    let (installed, data) = (TempFolder::new(), TempFolder::new());
+    fs::create_dir_all(&installed.0).expect("dossier de test");
+    fs::write(installed.0.join("ffmpeg.exe"), fake_ffmpeg()).expect("outil installé");
+
+    let found = locator(&installed.0, &data).find(&AtomicBool::new(true));
+
+    assert_eq!(found, None);
+}
+
+// US-039-2 – Fichier reçu différent de celui attendu : refusé et effacé
 #[test]
 fn us_039_2_fichier_recu_different_refuse_et_efface() {
     let zip = archive(true);
@@ -249,11 +288,16 @@ fn us_039_2_second_passage_sans_telechargement() {
     let leftover = data.0.join("ffmpeg-download").join("extracted");
     fs::create_dir_all(&leftover).expect("reste");
     fs::write(leftover.join("ffmpeg.exe"), b"incomplet").expect("reste");
-    assert_eq!(locator(&no_path.0, &data).find(), None);
+    assert_eq!(
+        locator(&no_path.0, &data).find(&AtomicBool::new(false)),
+        None
+    );
 
     install(&server.installer("/tool.zip", spec_for(&zip), &data)).expect("installé");
 
-    let found = locator(&no_path.0, &data).find().expect("outil repris");
+    let found = locator(&no_path.0, &data)
+        .find(&AtomicBool::new(false))
+        .expect("outil repris");
     assert_eq!(fs::read(found).expect("programme"), fake_ffmpeg());
     assert_eq!(server.requests.load(Ordering::Relaxed), 1);
     assert_eq!(everything_in(&data.0), INSTALLED, "ni archive ni restes");

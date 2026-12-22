@@ -129,7 +129,7 @@ function ExportButtons({ videoExport, isDisabled }: ExportButtonsProps) {
       >
         Exporter…
       </FinishButton>
-      {kind === "exported" && (
+      {videoExport.hasExportedFile && kind !== "exporting" && (
         <FinishButton variant="secondary" onClick={videoExport.open}>
           <FinishGlyph name="play" className={GLYPH} />
           Ouvrir la vidéo exportée

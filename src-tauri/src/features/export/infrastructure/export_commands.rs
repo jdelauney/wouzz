@@ -149,23 +149,36 @@ impl ExportRequest {
         // Une vidéo disparue se dit avant de proposer un téléchargement.
         self.source_of(choice)?;
         self.remember(choice.profile);
-        let installed = FfmpegLocator::for_app().find();
+        let Some(ffmpeg) = self.tool(dialog)? else {
+            return Ok(None);
+        };
+        self.encode(&ffmpeg, choice).map(Some)
+    }
+
+    /// Le `ffmpeg` du PC, sinon celui que le créateur accepte de télécharger ; `None` s'il renonce à le
+    /// télécharger. La fenêtre du choix se ferme en sortant.
+    fn tool(&self, dialog: ChoiceDialog) -> Result<Option<PathBuf>, ExportError> {
+        let installed = FfmpegLocator::for_app().find(&self.cancel);
         // Le créateur a pu renoncer pendant la recherche : rien ne part, même avec un outil trouvé.
         if self.cancel.load(Ordering::Relaxed) {
             return Err(ExportError::Cancelled);
         }
-        let found = installed.or_else(|| dialog.install_tool(&FfmpegInstaller::for_app()));
-        drop(dialog);
-        let Some(ffmpeg) = found else {
-            return Ok(None);
-        };
+        Ok(installed.or_else(|| dialog.install_tool(&FfmpegInstaller::for_app())))
+    }
+
+    /// Encode la vidéo choisie et compare les poids.
+    fn encode(
+        &self,
+        ffmpeg: &Path,
+        choice: ExportChoice,
+    ) -> Result<(PathBuf, Option<ExportWeight>), ExportError> {
         // Relue après le choix et le téléchargement : renommée entre-temps, la vidéo est suivie.
         let source = self.source_of(choice)?;
         let source_bytes = file_size(&source);
         self.window.state::<ExportJobs>().start_encoding(self.id);
         announce(&self.window, choice.profile, 0);
         let exported = export_video(
-            &ffmpeg,
+            ffmpeg,
             &source,
             &choice.profile,
             self.control(choice.profile),
@@ -177,7 +190,7 @@ impl ExportRequest {
                     exported_bytes,
                     source_bytes,
                 });
-        Ok(Some((exported, weight)))
+        Ok((exported, weight))
     }
 
     fn source_of(&self, choice: ExportChoice) -> Result<PathBuf, ExportError> {

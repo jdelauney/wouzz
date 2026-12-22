@@ -100,6 +100,20 @@ describe("ExportChoiceWindow", () => {
     expect(api.answerExportChoice).toHaveBeenLastCalledWith(null);
   });
 
+  it("pendant la recherche de l'outil, un message annoncé après un court instant", async () => {
+    await showChoice(false);
+    vi.useFakeTimers();
+
+    fireEvent.click(screen.getByRole("button", { name: "Exporter" }));
+    expect(screen.getByRole("status").textContent).toBe("");
+    act(() => vi.advanceTimersByTime(300));
+
+    expect(screen.getByRole("status").textContent).toBe(
+      "Recherche de l'outil d'export…",
+    );
+    vi.useRealTimers();
+  });
+
   it("Échap referme le choix sans rien exporter", async () => {
     await showChoice(true);
 

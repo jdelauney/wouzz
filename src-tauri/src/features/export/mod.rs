@@ -20,4 +20,5 @@ pub mod infrastructure {
     pub mod ffmpeg_download;
     pub mod ffmpeg_locator;
     pub mod ffmpeg_process;
+    mod output_check;
 }
