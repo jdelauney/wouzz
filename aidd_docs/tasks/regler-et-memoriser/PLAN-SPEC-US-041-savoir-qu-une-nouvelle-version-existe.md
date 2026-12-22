@@ -190,3 +190,5 @@ Classes et patrons de conception : `AppVersion` (valeur) · `UpdateStatus` (éta
 | 2026-12-22 | T104 | feat(T104): annonce une nouvelle version dans le panneau | rythme rapide · relecture de l'US à la fin · mode autonome · test reporté · compilé et testé avec T105 et T106 ensemble |
 | 2026-12-22 | T105 | feat(T105): vérifie les mises à jour depuis « À propos » | rythme rapide · relecture de l'US à la fin · mode autonome · test reporté · écart : `about-section.tsx` créé, présentation séparée |
 | 2026-12-22 | T106 | feat(T106): permet de couper la vérification au lancement | rythme rapide · relecture de l'US à la fin · mode autonome · test reporté · écart : `CLAUDE.md` mis à jour à la demande de la personne ; tests et commentaire issus de la relecture inclus |
+| 2026-12-22 | — | — | audit de sécurité de fin : bon, 0 bloquant, 0 corrigé · `aidd_docs/securite/2026-12-22-US-041.md` |
+| 2026-12-22 | — | — | test groupé concluant · limite connue : test instable « Échap pendant la capture » (`shortcuts-pane.test.tsx`), hors de cette US |
