@@ -13,7 +13,7 @@
 | Groupe | Dossier | Objectif | US |
 |---|---|---|---|
 | Mettre le curseur en évidence | `aidd_docs/tasks/curseur-en-evidence/` | Le spectateur sait toujours où regarder et ce qui est fait | US-001, US-002, US-003, US-008, US-021, US-022, US-023 |
-| Enregistrer une vidéo | `aidd_docs/tasks/enregistrer-une-video/` | Obtenir une vidéo du tutoriel, effets et son compris | US-004, US-005, US-006, US-014, US-015, US-036, US-024 |
+| Enregistrer une vidéo | `aidd_docs/tasks/enregistrer-une-video/` | Obtenir une vidéo du tutoriel, effets et son compris | US-004, US-005, US-006, US-014, US-015, US-036, US-039, US-040, US-024 |
 | Démarrer sans configuration | `aidd_docs/tasks/demarrer-sans-configuration/` | Être prêt à enregistrer en un clic dès l'installation | US-007 |
 | Montrer en direct | `aidd_docs/tasks/montrer-en-direct/` | Attirer l'attention sur un détail pendant le tutoriel | US-009, US-010, US-030, US-035, US-019, US-020, US-025 |
 | Caméra et sous-titres | `aidd_docs/tasks/camera-et-sous-titres/` | Rendre le tutoriel plus humain et plus accessible | US-011, US-012, US-013, US-031, US-032, US-033, US-034, US-037, US-038, US-026 |
@@ -28,7 +28,7 @@ US-007 → US-001 → US-002 → US-003 → US-004 → US-005 → US-006. La der
 
 > L'ordre dans lequel les US se spécifient et se réalisent : d'abord ce dont les autres dépendent, puis par priorité (Indispensable, Essentiel, Optionnel), puis dans l'ordre du parcours.
 
-US-001 → US-002 → US-003 → US-004 → US-005 → US-007 → US-006 → US-008 → US-009 → US-010 → US-014 → US-015 → US-011 → US-012 → US-013 → US-027 → US-028 → US-029 → US-016 → US-017 → US-018 → US-030 → US-031 → US-032 → US-033 → US-034 → US-035 → US-036 → US-037 → US-038 → US-019 → US-020 → US-021 → US-022 → US-023 → US-024 → US-025 → US-026
+US-001 → US-002 → US-003 → US-004 → US-005 → US-007 → US-006 → US-008 → US-009 → US-010 → US-014 → US-015 → US-011 → US-012 → US-013 → US-027 → US-028 → US-029 → US-016 → US-017 → US-018 → US-030 → US-031 → US-032 → US-033 → US-034 → US-035 → US-036 → US-037 → US-038 → US-039 → US-040 → US-019 → US-020 → US-021 → US-022 → US-023 → US-024 → US-025 → US-026
 
 ---
 
@@ -58,6 +58,8 @@ US-001 → US-002 → US-003 → US-004 → US-005 → US-007 → US-006 → US-
 | US-014 | Ajouter le son du PC | créateur | Essentiel | S | US-005 | [US-014-ajouter-le-son-du-pc.md](../aidd_docs/tasks/enregistrer-une-video/US-014-ajouter-le-son-du-pc.md) |
 | US-015 | Mettre l'enregistrement en pause | créateur | Essentiel | S | US-004 | [US-015-mettre-l-enregistrement-en-pause.md](../aidd_docs/tasks/enregistrer-une-video/US-015-mettre-l-enregistrement-en-pause.md) |
 | US-036 | Lire son texte au prompteur | créateur | Essentiel | M | US-004, US-018 | [US-036-lire-son-texte-au-prompteur.md](../aidd_docs/tasks/enregistrer-une-video/US-036-lire-son-texte-au-prompteur.md) |
+| US-039 | Exporter la vidéo selon un profil | créateur | Essentiel | M | US-006 | [US-039-exporter-la-video-selon-un-profil.md](../aidd_docs/tasks/enregistrer-une-video/US-039-exporter-la-video-selon-un-profil.md) |
+| US-040 | Enregistrer ses profils d'export | créateur | Essentiel | M | US-039 | [US-040-enregistrer-ses-profils-d-export.md](../aidd_docs/tasks/enregistrer-une-video/US-040-enregistrer-ses-profils-d-export.md) |
 | US-024 | Choisir la qualité de la vidéo (720p à 4K, 30 ou 60 i/s) | créateur | Optionnel | S | US-004 | — (détaillée lors de sa spec) |
 
 ## Groupe – Démarrer sans configuration (`demarrer-sans-configuration`)
