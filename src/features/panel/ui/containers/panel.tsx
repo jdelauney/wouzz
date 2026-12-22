@@ -1,6 +1,6 @@
 // Le panneau de l'icône : la liste des préréglages (l'actif visible) en tête, l'interrupteur des effets, « Enregistrer » ou
 // « Arrêter », « Pause » pendant un enregistrement, « Afficher la frappe », « Son du PC »,
-// « Sous-titres », « Micro », « Bulle caméra », « Prompteur », « Réglages » puis « Quitter » en bas. Tout se pilote au clavier : Tab suit
+// « Sous-titres », « Micro », « Bulle caméra », l'annonce d'une nouvelle version s'il y en a une, « Prompteur », « Réglages » puis « Quitter » en bas. Tout se pilote au clavier : Tab suit
 // l'ordre de lecture, Espace ou Entrée active (boutons et interrupteurs natifs).
 // Aucun état métier ici : le cœur envoie un instantané à chaque changement (raccourci, barre,
 // menu ou panneau) et la page l'affiche ; chaque geste est une demande au cœur. La page mesure
@@ -12,6 +12,7 @@ import { type RefObject, useEffect, useRef, useState } from "react";
 import { MIC_LABEL_ID } from "@/features/panel/ui/composites/mic-select";
 import { PresetSelect } from "@/features/panel/ui/composites/preset-select";
 import { MicLevel } from "@/features/panel/ui/containers/mic-level";
+import { UpdateNotice } from "@/features/panel/ui/containers/update-notice";
 import { PanelToggles } from "@/features/panel/ui/sections/panel-toggles";
 import {
   chooseMicrophone,
@@ -148,6 +149,7 @@ export function Panel() {
             onChooseMicrophone={requestMicrophone}
             micGauge={<MicLevel labelId={MIC_LABEL_ID} />}
           />
+          <UpdateNotice />
           <Button
             type="button"
             variant="ghost"

@@ -15,6 +15,11 @@ vi.mock("@/shared/lib/panel-api", () => ({
   choosePreset: vi.fn(() => Promise.resolve()),
   openPrompter: vi.fn(() => Promise.resolve()),
 }));
+vi.mock("@/shared/lib/updates-api", () => ({
+  fetchAvailableUpdate: vi.fn(() => Promise.resolve(null)),
+  listenAvailableUpdate: vi.fn(() => Promise.resolve(() => {})),
+  openUpdatePage: vi.fn(() => Promise.resolve()),
+}));
 vi.mock("@/shared/lib/recording-api", () => ({
   notifyWindowReady: vi.fn(() => Promise.resolve()),
 }));
