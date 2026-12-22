@@ -208,7 +208,7 @@ Classes et patrons de conception : `ExportProfile` (valeur) · `ExportName` (val
 | Des réglages mal choisis (texte flou ou fichier lourd) | T98 | mesurer poids et netteté sur de vrais enregistrements, noter les valeurs retenues |
 | L'éditeur retire ou remplace l'archive 9.1 | T99 | l'empreinte refuse un remplacement ; un message invite à installer `ffmpeg` soi-même |
 | Portée exacte de la GPL quand l'app déclenche le téléchargement | T99 | Wouzz ne l'héberge ni ne l'embarque ; à faire valider par un juriste avant une diffusion large |
-| Un `ffmpeg` du PATH remplacé par un programme malveillant | T97 | limite connue : qui modifie le PATH contrôle déjà la session ; dossiers relatifs ignorés |
+| Un `ffmpeg` du PATH remplacé par un programme malveillant | T97 | limite connue : sur un PC partagé, un dossier du PATH créé à la racine (`C:\ffmpeg\bin`) est modifiable par les autres comptes ; dossiers relatifs ignorés ; installer FFmpeg dans son profil ou dans `Program Files` |
 
 ## Journal
 

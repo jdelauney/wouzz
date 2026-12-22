@@ -163,6 +163,8 @@ Le prompteur s'ouvre depuis le panneau. <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>
 
 Si « Sous-titres » est activé dans le panneau, le fichier `.srt` est créé à côté de la vidéo. « Corriger les sous-titres » ouvre le texte, et « Créer une version sous-titrée » produit une seconde vidéo, sans toucher à l'originale.
 
+« Exporter… » crée une copie de la vidéo selon un profil : YouTube, Léger, Archive, Formation en ligne, Réseaux sociaux ou Taille maximale (un poids en Mo à ne pas dépasser). « Personnaliser » permet d'enregistrer vos propres profils. L'export emploie [FFmpeg](https://ffmpeg.org) : Wouzz reprend celui du PC, ou propose de le télécharger.
+
 ### 4. Régler les effets
 
 Couleurs, tailles, durées, style des sous-titres et prompteur se règlent dans la fenêtre « Réglages ». Enregistrez l'ensemble comme préréglage pour le retrouver d'un clic dans le panneau.
@@ -177,14 +179,15 @@ Wouzz fonctionne entièrement sur votre PC : aucun compte, aucun serveur, aucune
 
 - **Accès à Internet** : limité aux cas ci-dessous, sans envoyer aucune de vos données. Comme lors de toute connexion, le site contacté voit l'adresse IP du PC.
   - **Modèle de sous-titres** : un téléchargement unique (environ 190 Mo, depuis Hugging Face), proposé à la première activation des sous-titres et jamais lancé sans votre accord.
+  - **Outil d'export (FFmpeg)** : un téléchargement unique (environ 120 Mo, depuis GitHub), seulement si le PC n'en a pas d'utilisable et jamais lancé sans votre accord.
   - **Mises à jour** : à chaque lancement, Wouzz demande à GitHub le numéro de la dernière version. Pour l'éviter, coupez « Vérifier les mises à jour au lancement » dans « Réglages », rubrique « À propos ».
 - **Mots de passe** : les champs de mot de passe reconnus ne sont jamais affichés. Coupez « Afficher la frappe » avant d'en saisir un dans un terminal, un bureau à distance ou une machine virtuelle, où Wouzz ne peut pas les reconnaître.
 - **Fenêtres de Wouzz** : le panneau, les réglages et le prompteur n'apparaissent jamais dans les vidéos. Seuls les effets et la bulle caméra y figurent.
 - **Désinstallation** : des données peuvent rester sur le PC. Pour tout effacer, désinstallez Wouzz, puis supprimez ces dossiers :
-  - `%APPDATA%\Wouzz` : réglages, préréglages et texte du prompteur ;
-  - `%LOCALAPPDATA%\Wouzz` : modèle de sous-titres, transcriptions de départ des vidéos corrigées et emplacement de ces vidéos ;
+  - `%APPDATA%\Wouzz` : réglages, préréglages, profils d'export et texte du prompteur ;
+  - `%LOCALAPPDATA%\Wouzz` : modèle de sous-titres, outil d'export s'il a été téléchargé, transcriptions de départ des vidéos corrigées et emplacement de ces vidéos ;
   - `%LOCALAPPDATA%\ch.wouzz.app` : données du composant Windows (WebView2) qui affiche les fenêtres ;
-  - `%TEMP%\Wouzz` : copie temporaire de la voix, normalement effacée après chaque transcription.
+  - `%TEMP%\Wouzz` : copie temporaire de la voix et fichiers de travail de l'export, normalement effacés après usage.
 
   Vos vidéos et leurs sous-titres, dans `Vidéos\Wouzz`, ne sont jamais supprimés.
 
