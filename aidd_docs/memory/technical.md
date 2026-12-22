@@ -44,3 +44,4 @@ La pile et ses règles générales sont dans la section « Stack technique » de
 - 2026-12-06 : fenêtres de contrôle exclues de la capture par `set_content_protected` (= `WDA_EXCLUDEFROMCAPTURE`, Windows 10 2004+) ; le calque n'est jamais protégé.
 - 2026-12-09 : début des sous-titres calé par le DTW de whisper-rs (0,1 à 0,6 s de la parole, temps de calcul inchangé) ; écartés : horodatage par jeton ou par mot seul (restent sur la grille des segments), décalage fixe.
 - 2026-12-11 : lecture du prompteur reprise du projet « prompter » ; deux écarts voulus : en Fondu le texte saute au paragraphe en cours, en mode Ligne les calques restent fixes.
+- 2026-12-22 : export par `ffmpeg` GPL avec `libx264`, programme séparé repris du PC s'il convient, sinon téléchargé une fois après accord – meilleur rapport qualité/poids, installeur léger ; écarté : version LGPL (encodage par la carte graphique, fichiers plus lourds). (US-039)

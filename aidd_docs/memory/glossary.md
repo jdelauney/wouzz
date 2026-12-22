@@ -59,4 +59,8 @@ Le texte de ce que dit le créateur, obtenu par transcription sur le PC, incrust
 
 **Préréglage** :
 Un ensemble nommé de réglages (effets actifs, couleurs, son, caméra) qu'on applique d'un clic.
-_À éviter_ : profil, preset, thème
+_À éviter_ : profil seul, preset, thème
+
+**Profil d'export** :
+Un ensemble nommé de réglages (définition, qualité de l'image et du son, limite de poids) pour la copie exportée d'une vidéo.
+_À éviter_ : préréglage d'export, format

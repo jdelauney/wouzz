@@ -18,7 +18,7 @@
 - Toute nouvelle idée passe d'abord par `docs/prd.md`.
 - Le comportement attendu est défini par les user stories : le référentiel `docs/user-stories.md` et un fichier par US dans `aidd_docs/tasks/<epic>/`.
 - Les mots du métier sont définis dans `glossary.md`.
-- 100 % local : aucune donnée du créateur envoyée, transcription comprise. Exceptions, en lecture et en HTTPS : le téléchargement unique du modèle de transcription, annoncé avec sa taille ; le numéro de la dernière version publiée, lu sur GitHub à chaque lancement (désactivable) ou à la demande.
+- 100 % local : aucune donnée du créateur envoyée, transcription comprise. Exceptions, en lecture et en HTTPS : le téléchargement unique du modèle de transcription, annoncé avec sa taille ; celui de l'outil d'export FFmpeg (GitHub), après accord et seulement si le PC n'en a pas d'utilisable ; le numéro de la dernière version publiée, lu sur GitHub à chaque lancement (désactivable) ou à la demande.
 - Les fenêtres de contrôle de Wouzz n'apparaissent jamais dans les vidéos ; les effets y sont incrustés pendant l'enregistrement.
 - L'affichage des touches ne révèle jamais un mot de passe.
 
