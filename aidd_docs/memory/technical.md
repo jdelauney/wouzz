@@ -33,6 +33,8 @@ La pile et ses règles générales sont dans la section « Stack technique » de
 - Tests : jsdom 31 écrit `0px` et non `0`, et Testing Library ne nettoie pas seule : ajouter `afterEach(cleanup)` dans les tests qui affichent un composant.
 - Un texte parasite à l'écran (`error && (`) a passé tous les tests : regarder chaque nouvel écran dans un navigateur, avec un faux cœur Tauri, avant de rendre la main.
 - Une tâche qui change une fonction publique du cœur lance aussi les tests d'intégration (`src-tauri/tests/`) : `cargo test --lib` seul a laissé passer 5 tests cassés en US-038.
+- whisper échoue avec « Could not create named generator Visual Studio 18 2026 » : le CMake de Strawberry Perl passe avant ; mettre `CMAKE=C:/Program Files/CMake/bin/cmake.exe`.
+- Dans un worktree, whisper échoue avec `FTK1011` (chemin de plus de 260 caractères) : compiler avec `CARGO_TARGET_DIR` vers un dossier court (`E:/tmp/<nom>`), à supprimer ensuite.
 - D'autres projets compilent sur le même disque (nexora…) : vérifier les `cargo.exe` en cours avant une suite complète, sinon délai dépassé et verrou bloqué.
 
 ## Décisions techniques
