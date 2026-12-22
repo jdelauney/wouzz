@@ -1,4 +1,4 @@
-// Exporte une vidéo : `ffmpeg` la lit et écrit un fichier de travail caché `.<nom>.part`, renommé à la
+// Exporte une vidéo : `ffmpeg` la lit et écrit un fichier de travail caché `.<nom>.export.part`, renommé à la
 // fin sans rien écraser. Annulé ou en échec, l'export efface son fichier de travail : aucun fichier à
 // moitié écrit, et l'original n'est jamais ouvert en écriture.
 //
@@ -20,10 +20,10 @@ use super::output_check::is_whole;
 use crate::features::captions::infrastructure::file_flags::set_hidden;
 use crate::features::export::domain::export_choice::ExportSource;
 use crate::features::export::domain::export_name::ExportName;
-use crate::features::export::domain::export_profile::ExportProfile;
 use crate::features::export::domain::ffmpeg_arguments::{
     export_arguments, parse_duration_us, parse_out_time_us, percent_of,
 };
+use crate::features::export::domain::profile_settings::ExportRecipe;
 use crate::features::recording::DiskSpace;
 use crate::features::recording::finish::MoveRefused;
 use crate::features::recording::infrastructure::disk_space::VolumeDiskSpace;
@@ -92,19 +92,19 @@ impl Drop for WorkFile {
 pub fn export_video(
     ffmpeg: &Path,
     video: &Path,
-    profile: &ExportProfile,
+    recipe: &ExportRecipe,
     control: ExportControl,
 ) -> Result<PathBuf, ExportError> {
-    let (target, part) = target_and_part(video, profile).ok_or(ExportError::VideoNotFound)?;
+    let (target, part) = target_and_part(video, &recipe.label).ok_or(ExportError::VideoNotFound)?;
     let work_file = WorkFile(part);
     let cancel = Arc::clone(&control.cancel);
-    encode(ffmpeg, video, profile, &work_file.0, control)?;
+    encode(ffmpeg, video, recipe, &work_file.0, control)?;
     publish(&work_file.0, &target, &cancel)?;
     Ok(target)
 }
 
 /// Le nom libre de l'export et son fichier de travail ; `None` si la vidéo n'est plus là.
-fn target_and_part(video: &Path, profile: &ExportProfile) -> Option<(PathBuf, PathBuf)> {
+fn target_and_part(video: &Path, label: &str) -> Option<(PathBuf, PathBuf)> {
     if !video.is_file() {
         return None;
     }
@@ -113,7 +113,7 @@ fn target_and_part(video: &Path, profile: &ExportProfile) -> Option<(PathBuf, Pa
     let is_taken = |name: &str| {
         folder.join(name).exists() || folder.join(ExportName::part_name(name)).exists()
     };
-    let name = ExportName::free_name(&stem, profile, &is_taken);
+    let name = ExportName::free_name(&stem, label, &is_taken);
     Some((
         folder.join(&name),
         folder.join(ExportName::part_name(&name)),
@@ -123,7 +123,7 @@ fn target_and_part(video: &Path, profile: &ExportProfile) -> Option<(PathBuf, Pa
 fn encode(
     ffmpeg: &Path,
     video: &Path,
-    profile: &ExportProfile,
+    recipe: &ExportRecipe,
     part: &Path,
     control: ExportControl,
 ) -> Result<(), ExportError> {
@@ -131,7 +131,7 @@ fn encode(
     if cancel.load(Ordering::Relaxed) {
         return Err(ExportError::Cancelled);
     }
-    let arguments = export_arguments(profile, video, part);
+    let arguments = export_arguments(recipe, video, part);
     let mut process = FfmpegProcess::spawn(ffmpeg, &arguments).map_err(|error| {
         log_failure(&format!("lancement de ffmpeg : {error}"));
         ExportError::Failed

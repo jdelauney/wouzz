@@ -16,6 +16,7 @@ vi.mock("@/shared/lib/export-api", () => ({
   listenExportToolState: vi.fn(() => Promise.resolve(() => {})),
   startExportToolDownload: vi.fn(() => Promise.resolve()),
   openExportToolSources: vi.fn(() => Promise.resolve()),
+  saveExportProfile: vi.fn(),
 }));
 vi.mock("@/shared/lib/recording-api", () => ({
   notifyWindowReady: vi.fn(() => Promise.resolve()),
@@ -26,6 +27,12 @@ const PROFILES = ["youtube", "archive"].map((id) => ({
   label: id === "youtube" ? "YouTube" : "Archive",
   usage: `Usage ${id}`,
   effect: `Effet ${id}`,
+  isPersonal: false,
+  settings: {
+    definition: "original" as const,
+    quality: 6,
+    sound: "high" as const,
+  },
 }));
 
 async function showChoice(hasSubtitled: boolean) {
@@ -40,7 +47,18 @@ async function showChoice(hasSubtitled: boolean) {
 }
 
 describe("ExportChoiceWindow", () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    // jsdom n'a pas de ResizeObserver, que la jauge de qualité demande.
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+  });
   afterEach(cleanup);
 
   it("dernier profil présélectionné, sans choix de vidéo s'il n'y a pas de version sous-titrée", async () => {
@@ -112,6 +130,37 @@ describe("ExportChoiceWindow", () => {
       "Recherche de l'outil d'export…",
     );
     vi.useRealTimers();
+  });
+
+  it("Entrée dans le nom enregistre sans exporter ; refusé, le message s'affiche et la saisie reste", async () => {
+    await showChoice(false);
+    vi.mocked(api.saveExportProfile).mockRejectedValue("Ce nom est déjà pris.");
+
+    fireEvent.click(screen.getByRole("button", { name: "Personnaliser" }));
+    fireEvent.click(screen.getByRole("radio", { name: "720p" }));
+    const name = screen.getByRole("textbox", { name: "Nom du profil" });
+    fireEvent.change(name, { target: { value: "Archive" } });
+    const isNotCancelled = fireEvent.keyDown(name, { key: "Enter" });
+
+    expect(isNotCancelled).toBe(false);
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "Ce nom est déjà pris.",
+    );
+    expect((name as HTMLInputElement).value).toBe("Archive");
+    expect(api.saveExportProfile).toHaveBeenCalledExactlyOnceWith({
+      profile: "archive",
+      name: "Archive",
+      settings: { definition: "720p", quality: 6, sound: "high" },
+    });
+    expect(api.answerExportChoice).not.toHaveBeenCalled();
+
+    // Sans enregistrer, les réglages ajustés servent à cet export.
+    fireEvent.click(screen.getByRole("button", { name: "Exporter" }));
+    expect(api.answerExportChoice).toHaveBeenCalledExactlyOnceWith({
+      profile: "archive",
+      source: "original",
+      settings: { definition: "720p", quality: 6, sound: "high" },
+    });
   });
 
   it("Échap referme le choix sans rien exporter", async () => {

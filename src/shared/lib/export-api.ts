@@ -27,11 +27,27 @@ export interface ExportProgress {
   percent: number;
 }
 
+/** Ce qui se règle dans un profil, en valeurs d'une liste fermée. */
+export interface ProfileSettings {
+  definition: "original" | "1080p" | "720p";
+  /** De 0 (« plus léger ») à 7 (« plus net »). */
+  quality: number;
+  sound: "light" | "normal" | "high";
+}
+
 export interface ExportProfile {
   id: string;
   label: string;
   usage: string;
   effect: string;
+  isPersonal: boolean;
+  settings: ProfileSettings;
+}
+
+/** La liste après un enregistrement, et l'identifiant du profil créé. */
+export interface SavedProfiles {
+  profiles: ExportProfile[];
+  selected: string;
 }
 
 /** La vidéo d'origine, ou sa version sous-titrée. */
@@ -67,6 +83,17 @@ export interface ExportToolState {
 export interface ExportChoice {
   profile: string;
   source: ExportSource;
+  /** Les réglages ajustés pour cet export seulement. */
+  settings?: ProfileSettings;
+}
+
+/** « Enregistrer ce profil » : `profile` est celui qu'on a personnalisé. Échoue avec un message lisible. */
+export function saveExportProfile(request: {
+  profile: string;
+  name: string;
+  settings: ProfileSettings;
+}): Promise<SavedProfiles> {
+  return invoke<SavedProfiles>("save_export_profile", { request });
 }
 
 /**

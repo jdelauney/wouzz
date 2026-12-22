@@ -13,11 +13,14 @@ import {
   fetchExportChoice,
   listenExportToolState,
   openExportToolSources,
+  type SavedProfiles,
   startExportToolDownload,
 } from "@/shared/lib/export-api";
 import { notifyWindowReady } from "@/shared/lib/recording-api";
 import { ExportChoiceDialog } from "../composites/export-choice-dialog";
 import { ExportToolDialog } from "../composites/export-tool-dialog";
+import { ProfileSettings } from "../composites/profile-settings";
+import { useProfileEditor } from "./use-profile-editor";
 
 const SEARCH_NOTICE_DELAY = 300;
 const UNKNOWN_FAILURE =
@@ -128,11 +131,38 @@ function useLasting(isActive: boolean, delay: number) {
   return isLasting;
 }
 
+// La liste proposée : celle lue à l'ouverture, puis celle rendue par chaque enregistrement.
+function useProfiles(onSelect: (id: string) => void) {
+  const [saved, setSaved] = useState<SavedProfiles | null>(null);
+  // Chaque enregistrement redonne le clavier au profil créé.
+  const [focusRequest, setFocusRequest] = useState(0);
+
+  const keep = (next: SavedProfiles) => {
+    setSaved(next);
+    onSelect(next.selected);
+    setFocusRequest((count) => count + 1);
+  };
+  const created = saved?.profiles.find((one) => one.id === saved.selected);
+
+  return {
+    saved: saved?.profiles,
+    keep,
+    focusRequest,
+    notice: created ? `Profil « ${created.label} » enregistré.` : "",
+  };
+}
+
 export function ExportChoiceWindow() {
   const [profile, setProfile] = useState("");
   const [source, setSource] = useState<ExportSource>("original");
   const state = useChoiceState(
     useCallback((loaded) => setProfile(loaded.selected), []),
+  );
+  const list = useProfiles(setProfile);
+  const profiles = list.saved ?? state?.profiles ?? [];
+  const editor = useProfileEditor(
+    profiles.find((one) => one.id === profile),
+    list.keep,
   );
   const { isAnswering, error, answer } = useChoiceAnswer();
   const tool = useToolState(state?.tool ?? null);
@@ -169,9 +199,31 @@ export function ExportChoiceWindow() {
   return (
     <main className="grid h-screen w-screen place-items-center">
       <ExportChoiceDialog
-        profiles={state.profiles}
+        profiles={profiles}
         selectedId={profile}
-        onSelectProfile={setProfile}
+        // Un autre profil repart de ses propres valeurs.
+        onSelectProfile={(id) => {
+          setProfile(id);
+          editor.setDraft(null);
+        }}
+        focusRequest={list.focusRequest}
+        notice={list.notice}
+        isPersonalizing={editor.isOpen}
+        onTogglePersonalize={editor.toggle}
+        personalization={
+          editor.isOpen &&
+          editor.settings && (
+            <ProfileSettings
+              settings={editor.settings}
+              onChange={editor.setDraft}
+              name={editor.name}
+              onNameChange={editor.changeName}
+              nameError={editor.nameError}
+              isSaving={editor.isSaving}
+              onSave={editor.save}
+            />
+          )
+        }
         source={source}
         hasSubtitled={state.hasSubtitled}
         onSelectSource={setSource}
@@ -180,7 +232,11 @@ export function ExportChoiceWindow() {
         error={error}
         onExport={() => {
           setIsSent(true);
-          answer({ profile, source });
+          answer({
+            profile,
+            source,
+            ...(editor.adjusted && { settings: editor.adjusted }),
+          });
         }}
         onCancel={() => answer(null)}
       />

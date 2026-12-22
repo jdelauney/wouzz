@@ -10,12 +10,13 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use serde::Serialize;
 use tauri::{Emitter, Manager, State, WindowEvent};
 
+use super::export_profiles_store::ExportProfilesStore;
 use super::export_video::{ExportControl, ExportError, export_video, source_file};
 use super::export_window::{ChoiceDialog, ChoiceQuestion, ExportChoiceWindow};
 use super::ffmpeg_download::FfmpegInstaller;
 use super::ffmpeg_locator::FfmpegLocator;
 use crate::features::export::domain::export_choice::ExportChoice;
-use crate::features::export::domain::export_profile::ExportProfile;
+use crate::features::export::domain::profile_settings::ExportRecipe;
 use crate::features::export::export_jobs::ExportJobs;
 use crate::features::recording::infrastructure::finish_window::{FinishWindows, video_id_of};
 use crate::features::settings::SettingsService;
@@ -57,7 +58,7 @@ pub struct ExportWeight {
 
 #[derive(Clone, Serialize)]
 struct ExportProgress {
-    profile: &'static str,
+    profile: String,
     percent: u8,
 }
 
@@ -108,7 +109,7 @@ impl ExportRequest {
         let Some(choice) = dialog.choice() else {
             return Ok((ExportOutcome::Dismissed, None));
         };
-        match self.export(choice, dialog) {
+        match self.export(&choice, dialog) {
             Ok(Some((path, weight))) => {
                 let file_name = path
                     .file_name()
@@ -123,8 +124,18 @@ impl ExportRequest {
 
     fn open_choice(&self) -> Result<ChoiceDialog, String> {
         let last_used = self.window.state::<SettingsService>().last_export_profile();
+        // Des profils illisibles n'empêchent pas d'exporter avec les fournis.
+        let book = self
+            .window
+            .state::<ExportProfilesStore>()
+            .load()
+            .unwrap_or_else(|error| {
+                eprintln!("export : profils personnels non lus : {error}");
+                Default::default()
+            });
         let question = ChoiceQuestion {
-            selected: ExportProfile::preselected(last_used.as_deref()),
+            selected: book.preselected(last_used.as_deref()).id,
+            book,
             has_subtitled: self.finish.subtitled_video(self.id).is_some(),
         };
         self.window
@@ -140,7 +151,7 @@ impl ExportRequest {
     /// export ; la fenêtre du choix reste ouverte tant qu'il manque.
     fn export(
         &self,
-        choice: ExportChoice,
+        choice: &ExportChoice,
         dialog: ChoiceDialog,
     ) -> Result<Option<(PathBuf, Option<ExportWeight>)>, ExportError> {
         if self.cancel.load(Ordering::Relaxed) {
@@ -148,7 +159,7 @@ impl ExportRequest {
         }
         // Une vidéo disparue se dit avant de proposer un téléchargement.
         self.source_of(choice)?;
-        self.remember(choice.profile);
+        self.remember(&choice.profile_id);
         let Some(ffmpeg) = self.tool(dialog)? else {
             return Ok(None);
         };
@@ -170,19 +181,15 @@ impl ExportRequest {
     fn encode(
         &self,
         ffmpeg: &Path,
-        choice: ExportChoice,
+        choice: &ExportChoice,
     ) -> Result<(PathBuf, Option<ExportWeight>), ExportError> {
         // Relue après le choix et le téléchargement : renommée entre-temps, la vidéo est suivie.
         let source = self.source_of(choice)?;
         let source_bytes = file_size(&source);
         self.window.state::<ExportJobs>().start_encoding(self.id);
-        announce(&self.window, choice.profile, 0);
-        let exported = export_video(
-            ffmpeg,
-            &source,
-            &choice.profile,
-            self.control(choice.profile),
-        )?;
+        announce(&self.window, &choice.recipe.label, 0);
+        let control = self.control(&choice.recipe);
+        let exported = export_video(ffmpeg, &source, &choice.recipe, control)?;
         let weight =
             source_bytes
                 .zip(file_size(&exported))
@@ -193,7 +200,7 @@ impl ExportRequest {
         Ok((exported, weight))
     }
 
-    fn source_of(&self, choice: ExportChoice) -> Result<PathBuf, ExportError> {
+    fn source_of(&self, choice: &ExportChoice) -> Result<PathBuf, ExportError> {
         let original = self
             .finish
             .current_video(self.id)
@@ -206,18 +213,19 @@ impl ExportRequest {
     }
 
     /// Un profil non mémorisé n'empêche pas l'export.
-    fn remember(&self, profile: ExportProfile) {
+    fn remember(&self, profile_id: &str) {
         let settings = self.window.state::<SettingsService>();
-        if let Err(error) = settings.save_last_export_profile(profile) {
+        if let Err(error) = settings.save_last_export_profile(profile_id) {
             eprintln!("export : dernier profil non gardé : {error}");
         }
     }
 
-    fn control(&self, profile: ExportProfile) -> ExportControl {
+    fn control(&self, recipe: &ExportRecipe) -> ExportControl {
         let window = self.window.clone();
+        let label = recipe.label.clone();
         ExportControl {
             cancel: Arc::clone(&self.cancel),
-            progress: Box::new(move |percent| announce(&window, profile, percent)),
+            progress: Box::new(move |percent| announce(&window, &label, percent)),
         }
     }
 }
@@ -226,9 +234,9 @@ fn file_size(path: &Path) -> Option<u64> {
     fs::metadata(path).ok().map(|data| data.len())
 }
 
-fn announce(window: &tauri::Window, profile: ExportProfile, percent: u8) {
+fn announce(window: &tauri::Window, label: &str, percent: u8) {
     let progress = ExportProgress {
-        profile: profile.label,
+        profile: label.to_string(),
         percent,
     };
     let _ = window.emit_to(window.label(), EVENT_EXPORT_PROGRESS, progress);

@@ -5,7 +5,8 @@
 //
 // Règle du projet : protégée AVANT d'être montrée (`ControlWindows::open_owned_hidden`) ; si elle ne
 // peut l'être, elle ne s'ouvre pas et rien n'est exporté. La page n'envoie qu'un identifiant de profil
-// et le mot qui désigne la vidéo.
+// le mot qui désigne la vidéo et, s'ils sont ajustés, des
+// réglages pris dans des listes fermées.
 
 use std::borrow::Cow;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -13,72 +14,52 @@ use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use tauri::{Manager, State, WindowEvent};
 
+use super::export_profile_commands::{ProfileView, profile_views};
 use super::export_tool_window::ToolState;
-use crate::features::export::domain::export_choice::ExportChoice;
-use crate::features::export::domain::export_profile::ExportProfile;
+use crate::features::export::domain::export_choice::{ChoiceRequest, ExportChoice};
+use crate::features::export::domain::export_profile_book::{ExportProfileBook, ListedProfile};
 use crate::features::recording::infrastructure::control_windows::{
     Anchor, ControlWindows, WindowSpec,
 };
 
 pub const EXPORT_CHOICE_LABEL: &str = "export-choice";
-const CHOICE_REFUSED: &str = "Ce choix n'est pas disponible. Fermez la fenêtre, puis réessayez.";
+pub(super) const CHOICE_REFUSED: &str =
+    "Ce choix n'est pas disponible. Fermez la fenêtre, puis réessayez.";
 /// Pendant l'attente, le drapeau d'abandon (fenêtre de fin fermée) est relu à ce rythme.
 const POLL: Duration = Duration::from_millis(200);
 const WIDTH: f64 = 560.0;
 // La fenêtre est fixe et transparente : sa hauteur contient la carte, avec ou sans le choix de la vidéo.
-const HEIGHT: f64 = 580.0;
-const HEIGHT_WITH_SOURCE: f64 = 660.0;
+const HEIGHT: f64 = 800.0;
+const HEIGHT_WITH_SOURCE: f64 = 860.0;
+/// Gardé libre autour de la fenêtre sur un petit écran ; la carte défile alors à l'intérieur.
+const SCREEN_MARGIN: f64 = 64.0;
 
-/// Ce qu'on demande au créateur : le profil présélectionné, et s'il a une version sous-titrée.
-#[derive(Clone, Copy, Debug)]
+/// Ce qu'on demande au créateur : les profils, celui présélectionné, et s'il a une version sous-titrée.
+#[derive(Clone, Debug)]
 pub struct ChoiceQuestion {
-    pub selected: ExportProfile,
+    pub book: ExportProfileBook,
+    pub selected: String,
     pub has_subtitled: bool,
-}
-
-/// Un profil tel que la page l'affiche.
-#[derive(Serialize)]
-pub struct ProfileView {
-    id: &'static str,
-    label: &'static str,
-    usage: &'static str,
-    effect: &'static str,
 }
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ChoiceState {
     profiles: Vec<ProfileView>,
-    selected: &'static str,
+    selected: String,
     has_subtitled: bool,
     /// L'étape de l'outil d'export, quand la fenêtre en est là.
     tool: Option<ToolState>,
 }
 
-/// Ce que la page envoie en cliquant « Exporter ».
-#[derive(Deserialize)]
-pub struct ChoiceRequest {
-    profile: String,
-    source: String,
-}
-
 impl ChoiceQuestion {
-    fn state(self) -> ChoiceState {
-        let profiles = ExportProfile::ALL
-            .iter()
-            .map(|profile| ProfileView {
-                id: profile.id,
-                label: profile.label,
-                usage: profile.usage,
-                effect: profile.effect,
-            })
-            .collect();
+    fn state(&self) -> ChoiceState {
         ChoiceState {
-            profiles,
-            selected: self.selected.id,
+            profiles: profile_views(&self.book),
+            selected: self.selected.clone(),
             has_subtitled: self.has_subtitled,
             tool: None,
         }
@@ -188,6 +169,7 @@ impl ExportChoiceWindow {
         cancel: Arc<AtomicBool>,
     ) -> Result<ChoiceDialog, String> {
         let (sender, replies) = mpsc::channel();
+        let has_subtitled = question.has_subtitled;
         *self.session() = Some(Session {
             question,
             tool: None,
@@ -201,8 +183,25 @@ impl ExportChoiceWindow {
             replies,
         };
         // Un échec lâche `dialog`, qui referme la session.
-        self.open_dialog(owner_label, question.has_subtitled)?;
+        self.open_dialog(owner_label, has_subtitled)?;
         Ok(dialog)
+    }
+
+    /// Un profil de la liste proposée ; `None` sans fenêtre ou une fois « Exporter » parti.
+    pub(super) fn offered_profile(&self, id: &str) -> Option<ListedProfile> {
+        self.session()
+            .as_ref()
+            .filter(|session| !session.is_answered && session.tool.is_none())?
+            .question
+            .book
+            .find(id)
+    }
+
+    /// La liste a changé : « Exporter » doit connaître le nouveau profil.
+    pub(super) fn offer(&self, book: ExportProfileBook) {
+        if let Some(session) = self.session().as_mut() {
+            session.question.book = book;
+        }
     }
 
     pub fn bring_to_front(&self) {
@@ -233,11 +232,7 @@ impl ExportChoiceWindow {
         let spec = WindowSpec {
             label: Cow::Borrowed(EXPORT_CHOICE_LABEL),
             width: WIDTH,
-            height: if has_subtitled {
-                HEIGHT_WITH_SOURCE
-            } else {
-                HEIGHT
-            },
+            height: height_on(&monitor, has_subtitled),
             anchor: Anchor::Center,
             is_interactive: true,
         };
@@ -288,12 +283,23 @@ impl ExportChoiceWindow {
         else {
             return Ok(());
         };
-        let has_subtitled = session.question.has_subtitled;
-        let choice = ExportChoice::parse(&request.profile, &request.source, has_subtitled)
+        let question = &session.question;
+        let choice = ExportChoice::parse(&question.book, request, question.has_subtitled)
             .ok_or(CHOICE_REFUSED)?;
         session.choose(choice);
         Ok(())
     }
+}
+
+/// La hauteur voulue, ramenée à celle de l'écran.
+fn height_on(monitor: &tauri::Monitor, has_subtitled: bool) -> f64 {
+    let wanted = if has_subtitled {
+        HEIGHT_WITH_SOURCE
+    } else {
+        HEIGHT
+    };
+    let screen = f64::from(monitor.work_area().size.height) / monitor.scale_factor();
+    wanted.min(screen - SCREEN_MARGIN)
 }
 
 /// Les profils à afficher ; `None` sans choix en cours, ou pour toute autre fenêtre.
@@ -333,7 +339,8 @@ mod tests {
         let cancel = Arc::new(AtomicBool::new(false));
         let session = Session {
             question: ChoiceQuestion {
-                selected: ExportProfile::YOUTUBE,
+                book: ExportProfileBook::default(),
+                selected: "youtube".to_string(),
                 has_subtitled: false,
             },
             tool: None,
@@ -358,7 +365,13 @@ mod tests {
     #[test]
     fn giving_up_after_the_choice_stops_the_export() {
         let (mut session, _replies, cancel) = session();
-        session.choose(ExportChoice::parse("youtube", "original", false).expect("choix"));
+        let request = ChoiceRequest {
+            profile: "youtube".to_string(),
+            source: "original".to_string(),
+            settings: None,
+        };
+        let book = &session.question.book;
+        session.choose(ExportChoice::parse(book, request, false).expect("choix"));
         assert!(!cancel.load(Ordering::Relaxed));
 
         assert!(session.abandon());

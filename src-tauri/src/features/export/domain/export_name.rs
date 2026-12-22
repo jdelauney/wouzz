@@ -1,21 +1,18 @@
 // Noms de l'export d'une vidéo : `<nom> (<profil>).mp4`, puis `<nom> (<profil>) 2.mp4` quand le nom
-// est pris, et son fichier de travail `.<nom>.part`. Règle pure : l'appelant dit quels noms existent.
+// est pris, et son fichier de travail `.<nom>.export.part`. Règle pure : l'appelant dit quels noms existent.
 
 use super::export_profile::ExportProfile;
 
 const EXTENSION: &str = "mp4";
+/// Reconnaît un fichier de travail quel que soit le profil, personnel compris (même supprimé depuis).
+const PART_SUFFIX: &str = ".export.part";
 
 pub struct ExportName;
 
 impl ExportName {
     /// Le premier nom libre pour la vidéo de nom `stem` (sans extension) : un fichier existant n'est
     /// jamais écrasé.
-    pub fn free_name(
-        stem: &str,
-        profile: &ExportProfile,
-        is_taken: &dyn Fn(&str) -> bool,
-    ) -> String {
-        let label = profile.label;
+    pub fn free_name(stem: &str, label: &str, is_taken: &dyn Fn(&str) -> bool) -> String {
         let first = format!("{stem} ({label}).{EXTENSION}");
         if !is_taken(&first) {
             return first;
@@ -28,14 +25,19 @@ impl ExportName {
 
     /// Le fichier de travail d'un export : jamais sous le nom final tant qu'il n'est pas complet.
     pub fn part_name(name: &str) -> String {
-        format!(".{name}.part")
+        format!(".{name}{PART_SUFFIX}")
     }
 
-    /// Vrai pour un fichier de travail d'export : `.<nom> (<profil>).mp4.part`, avec ou sans numéro.
+    /// Vrai pour un fichier de travail d'export, y compris l'ancienne forme `.<nom> (<profil fourni>).mp4.part`.
     pub fn is_part(file_name: &str) -> bool {
-        let stem = file_name
-            .strip_prefix('.')
-            .and_then(|rest| rest.strip_suffix(".part"))
+        let Some(named) = file_name.strip_prefix('.') else {
+            return false;
+        };
+        if let Some(name) = named.strip_suffix(PART_SUFFIX) {
+            return name.ends_with(".mp4");
+        }
+        let stem = named
+            .strip_suffix(".part")
             .and_then(|named| named.strip_suffix(".mp4"));
         stem.is_some_and(|stem| {
             ExportProfile::ALL
@@ -59,7 +61,11 @@ mod tests {
 
     #[test]
     fn only_export_work_files_are_recognized() {
-        for name in [".Tuto (YouTube).mp4.part", ".Tuto (YouTube) 12.mp4.part"] {
+        for name in [
+            ".Tuto (YouTube).mp4.part",
+            ".Tuto (YouTube) 12.mp4.part",
+            ".Tuto (Formation interne) 2.mp4.export.part",
+        ] {
             assert!(ExportName::is_part(name), "{name}");
         }
         for name in [

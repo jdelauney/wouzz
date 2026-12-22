@@ -4,7 +4,7 @@
 use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::features::camera::domain::bubble_placement::BubblePlace;
-use crate::features::export::domain::export_profile::ExportProfile;
+use crate::features::export::domain::export_profile_book::is_profile_id;
 use crate::features::input::domain::shortcut::ShortcutMap;
 use crate::features::recording::MicrophoneEntry;
 
@@ -141,9 +141,7 @@ impl Settings {
             microphone: self.microphone.filter(MicrophoneEntry::is_within_limits),
             camera_device: self.camera_device.filter(|name| is_valid_camera_name(name)),
             video_folder: self.video_folder.filter(|path| is_valid_folder_text(path)),
-            last_export_profile: self
-                .last_export_profile
-                .filter(|id| ExportProfile::by_id(id).is_some()),
+            last_export_profile: self.last_export_profile.filter(|id| is_profile_id(id)),
             ..self
         })
     }

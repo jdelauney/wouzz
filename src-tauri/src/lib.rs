@@ -46,6 +46,8 @@ use features::export::export_jobs::ExportJobs;
 use features::export::infrastructure::export_commands::{
     cancel_export, cancel_export_and_close, export_finished_video, open_exported_video,
 };
+use features::export::infrastructure::export_profile_commands::save_export_profile;
+use features::export::infrastructure::export_profiles_store::ExportProfilesStore;
 use features::export::infrastructure::export_tool_window::{
     open_export_tool_sources, start_export_tool_download,
 };
@@ -199,6 +201,7 @@ fn manage_recording(app: &tauri::App, notifier: &Arc<dyn Notifier>, bubble: Bubb
     clean_leftover_exports_in_background(app.state::<SettingsService>().video_folder());
     clean_leftover_download_in_background();
     app.manage(ExportJobs::default());
+    app.manage(ExportProfilesStore::in_app_data());
     app.manage(ExportChoiceWindow::new(windows.clone()));
     // La fenêtre de fin génère elle-même les sous-titres d'une vidéo qui n'en a pas (US-013).
     let caption_service = captions.clone();
@@ -411,6 +414,7 @@ pub fn run() {
             cancel_export_and_close,
             export_choice_state,
             answer_export_choice,
+            save_export_profile,
             start_export_tool_download,
             open_export_tool_sources,
             open_finished_video,

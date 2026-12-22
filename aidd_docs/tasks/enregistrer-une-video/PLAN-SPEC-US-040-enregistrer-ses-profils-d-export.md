@@ -129,15 +129,15 @@ Classes et patrons de conception : `ExportProfileBook` (carnet, porte les règle
 
 > US terminée quand : le créateur enregistre, retrouve, met à jour, renomme et supprime ses profils dans la fenêtre d'export, et une limite de poids est toujours respectée ou refusée.
 
-- [ ] **T101 – Personnaliser un profil et l'enregistrer** · US-040
+- [x] **T101 – Personnaliser un profil et l'enregistrer** · US-040
   - Objectif : « Personnaliser » ouvre les réglages sous la liste ; le créateur exporte une fois avec, ou les enregistre sous un nom et les retrouve aux exports suivants.
   - Dépend de : T100
-  - Fichiers : à créer : `src-tauri/src/features/export/domain/export_profile_book.rs`, `src-tauri/src/features/export/infrastructure/export_profiles_store.rs`, `src/features/export/ui/composites/profile-settings.tsx`, `src-tauri/tests/export_profiles.rs` · à modifier : `src-tauri/src/features/export/domain/export_profile.rs`, `src-tauri/src/features/export/domain/ffmpeg_arguments.rs`, `src-tauri/src/features/export/infrastructure/export_commands.rs`, `src-tauri/src/lib.rs`, `src/features/export/ui/containers/export-choice.tsx`, `src/features/export/ui/composites/profile-list.tsx`, `src/shared/lib/export-api.ts`, `docs/technical.md`
+  - Fichiers : à créer : `src-tauri/src/features/export/domain/export_profile_book.rs`, `src-tauri/src/features/export/domain/profile_settings.rs`, `src-tauri/src/features/export/infrastructure/export_profiles_store.rs`, `src-tauri/src/features/export/infrastructure/export_profile_commands.rs`, `src/features/export/ui/containers/use-profile-editor.ts`, `src/features/export/ui/composites/profile-settings.tsx`, `src-tauri/tests/export_profiles.rs` · à modifier : `src-tauri/src/features/export/domain/export_profile.rs`, `src-tauri/src/features/export/domain/ffmpeg_arguments.rs`, `src-tauri/src/features/export/infrastructure/export_commands.rs`, `src-tauri/src/lib.rs`, `src/features/export/ui/containers/export-choice.tsx`, `src/features/export/ui/composites/profile-list.tsx`, `src/shared/lib/export-api.ts`, `docs/technical.md`
   - Vérification : US-040 critère 1 – « YouTube » passé en 720p, enregistré sous « Formation interne », proposé après une relance · critère 2 – nom vide ou déjà pris : message, rien d'écrasé
   - Tests : « Nom refusé : un message, rien d'écrasé », « 20 profils personnels : le 21e est refusé » (intégration) ; "« YouTube » réduit à 720p et enregistré : « Formation interne » est proposé", « Wouzz relancé : le profil est toujours là », « Export avec un profil personnel : la vidéo porte son nom », « Réglages non enregistrés : ils servent une seule fois » (@manuel)
   - Attention : 20 profils **personnels**, contre 19 pour les préréglages. Regarder l'écran dans un navigateur avec un faux cœur Tauri avant de rendre la main.
 
-- [ ] **T102 – Mettre à jour, renommer et supprimer un profil personnel** · US-040
+- [~] **T102 – Mettre à jour, renommer et supprimer un profil personnel** · US-040
   - Objectif : un profil personnel se met à jour, se renomme dans la liste et se supprime après confirmation ; un profil fourni ne propose rien de tout cela.
   - Dépend de : T101
   - Fichiers : à créer : `src/features/export/ui/composites/profile-row.tsx` · à modifier : `src-tauri/src/features/export/domain/export_profile_book.rs`, `src-tauri/src/features/export/infrastructure/export_commands.rs`, `src-tauri/src/lib.rs`, `src/features/export/ui/composites/profile-list.tsx`, `src/features/export/ui/containers/export-choice.tsx`, `src/shared/lib/export-api.ts`, `src-tauri/tests/export_profiles.rs`
@@ -159,6 +159,13 @@ Classes et patrons de conception : `ExportProfileBook` (carnet, porte les règle
 |---|---|---|---|---|
 | Profil de départ | Un profil personnel garde les réglages propres au profil fourni dont il part | Une copie de « YouTube » reste conforme aux conseils de YouTube | T101 | accepté |
 
+## Choix faits par Pulse
+
+- T101 · Des réglages ajustés mais non enregistrés donnent une vidéo au nom du profil choisi (« (Léger) ») · Autre possibilité : ajouter « personnalisé » au nom · Raison : la spec n'en dit rien, et le nom reste court
+- T101 · « Réseaux sociaux » personnalisé passe au cran de qualité juste au-dessus du sien · Autre possibilité : une jauge à 15 crans · Raison : huit crans restent lisibles, et l'écart va vers plus de netteté
+- T101 · Un profil peut s'appeler « sous-titres » · Autre possibilité : refuser ce nom · Raison : Wouzz retrouve la version sous-titrée par son emplacement, pas par son nom ; aucun fichier n'est écrasé
+- T101 · La fenêtre d'export passe de 580 à 800 px de haut (860 avec le choix de la vidéo), bornée à l'écran · Autre possibilité : garder la hauteur, avec défilement · Raison : les réglages se voient sous la liste
+
 ## Points d'attention
 
 | Risque | Tâche | Ce qu'on prévoit |
@@ -174,3 +181,4 @@ Classes et patrons de conception : `ExportProfileBook` (carnet, porte les règle
 | Date | Tâche | Commit | Remarque (écart, limite connue, idée pour plus tard) |
 |---|---|---|---|
 | 2026-12-22 | — | — | plan validé |
+| 2026-12-22 | T101 | feat(T101): permet de personnaliser un profil d'export et de l'enregistrer | mode autonome · test reporté · rythme rapide · relecture de l'US à la fin · aucun test n'exporte réellement avec un profil personnel ; hauteur de la fenêtre à voir sur un petit écran |

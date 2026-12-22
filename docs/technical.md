@@ -105,6 +105,7 @@ Le cœur Rust fait tout le travail lourd et garde toutes les données sur le PC.
 - Qui peut lire, créer, modifier, supprimer quoi : la session Windows du créateur seule (droits du système de fichiers).
 - Où ce contrôle est vérifié : par Windows (aucun serveur, aucun partage). Règles propres : les fenêtres de contrôle sont exclues de la capture ; l'affichage des touches se coupe dans un champ de mot de passe (vérifié dans le cœur Rust, pas dans l'interface).
 - Sauvegarde et restauration : aucune automatique ; un fichier de réglages abîmé est remplacé par le préréglage « Tutoriel » (US-016).
+- **Profils d'export personnels (US-040)** : `%APPDATA%\Wouzz\export-profiles.json` (version 1, 20 au plus), relu à chaque ouverture du choix ; fichier abîmé mis de côté en `export-profiles.json.abime`, entrée invalide ignorée seule. La page envoie un identifiant, un nom et des valeurs de listes fermées ; le cœur les contrôle. Dans `settings.json`, `last_export_profile` vaut un identifiant fourni ou `personal:<nom>` ; disparu, « YouTube ».
 
 ## Secrets et variables d'environnement
 

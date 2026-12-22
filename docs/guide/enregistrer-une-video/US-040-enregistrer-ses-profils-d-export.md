@@ -5,37 +5,36 @@
 
 ### T101 – Personnaliser un profil et l'enregistrer
 
-Statut : ⬜ à faire · US-040
+Statut : ✅ terminée · US-040
 
 > « Personnaliser » ouvre les réglages sous la liste ; le créateur exporte une fois avec, ou les enregistre sous un nom et les retrouve aux exports suivants.
 
 - ⚠️ Action de votre part : Tests : « Nom refusé : un message, rien d'écrasé », « 20 profils personnels : le 21e est refusé » (intégration) ; "« YouTube » réduit à 720p et enregistré : « Formation interne » est proposé", « Wouzz relancé : le profil est toujours là », « Export avec un profil personnel : la vidéo porte son nom », « Réglages non enregistrés : ils servent une seule fois » (@manuel)
-- [ ] 🔵 Réaliser
+- [x] 🔵 Réaliser
   ```
   /pulse:implement US-040 T101
   ```
-- [ ] 🔵 Relire, puis tester vous-même
+- [x] 🔵 Relire, puis tester vous-même
   ```
   /pulse:review T101
   ```
-- [ ] 🔵 Enregistrer la version
+- [x] 🔵 Enregistrer la version
   ```
   /pulse:commit
   ```
 - ⚪ Ou les trois d'un coup, avec des points d'arrêt : `/pulse:spirc US-040 T101`
 
 🧪 Ce que vous vérifierez : US-040 critère 1 – « YouTube » passé en 720p, enregistré sous « Formation interne », proposé après une relance · critère 2 – nom vide ou déjà pris : message, rien d'écrasé
-📄 Fichiers concernés : à créer : `src-tauri/src/features/export/domain/export_profile_book.rs`, `src-tauri/src/features/export/infrastructure/export_profiles_store.rs`, `src/features/export/ui/composites/profile-settings.tsx`, `src-tauri/tests/export_profiles.rs` · à modifier : `src-tauri/src/features/export/domain/export_profile.rs`, `src-tauri/src/features/export/domain/ffmpeg_arguments.rs`, `src-tauri/src/features/export/infrastructure/export_commands.rs`, `src-tauri/src/lib.rs`, `src/features/export/ui/containers/export-choice.tsx`, `src/features/export/ui/composites/profile-list.tsx`, `src/shared/lib/export-api.ts`, `docs/technical.md`
+📄 Fichiers concernés : à créer : `src-tauri/src/features/export/domain/export_profile_book.rs`, `src-tauri/src/features/export/domain/profile_settings.rs`, `src-tauri/src/features/export/infrastructure/export_profiles_store.rs`, `src-tauri/src/features/export/infrastructure/export_profile_commands.rs`, `src/features/export/ui/containers/use-profile-editor.ts`, `src/features/export/ui/composites/profile-settings.tsx`, `src-tauri/tests/export_profiles.rs` · à modifier : `src-tauri/src/features/export/domain/export_profile.rs`, `src-tauri/src/features/export/domain/ffmpeg_arguments.rs`, `src-tauri/src/features/export/infrastructure/export_commands.rs`, `src-tauri/src/lib.rs`, `src/features/export/ui/containers/export-choice.tsx`, `src/features/export/ui/composites/profile-list.tsx`, `src/shared/lib/export-api.ts`, `docs/technical.md`
 
 ### T102 – Mettre à jour, renommer et supprimer un profil personnel
 
-Statut : ⬜ à faire · US-040
+Statut : 🔄 en cours · US-040
 
 > un profil personnel se met à jour, se renomme dans la liste et se supprime après confirmation ; un profil fourni ne propose rien de tout cela.
 
-- ⚠️ Avant : terminer et enregistrer T101 – Personnaliser un profil et l'enregistrer.
 - ⚠️ Action de votre part : Tests : "« YouTube » : ni suppression ni modification", "Dernier profil utilisé supprimé : « YouTube » est présélectionné" (US-040-3, intégration) ; "« Mettre à jour » : le profil garde les nouveaux réglages", "« Formation interne » renommé « Intranet » : la liste suit", « Suppression confirmée : le profil disparaît, les vidéos restent » (@manuel)
-- [ ] 🔵 Réaliser
+- [x] 🔵 Réaliser
   ```
   /pulse:implement US-040 T102
   ```

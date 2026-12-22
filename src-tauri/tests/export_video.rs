@@ -88,7 +88,7 @@ fn file_names(folder: &Path) -> Vec<String> {
 }
 
 fn export_with(video: &Path, profile: ExportProfile) -> Result<PathBuf, ExportError> {
-    export_video(&ffmpeg(), video, &profile, ExportControl::none())
+    export_video(&ffmpeg(), video, &profile.recipe(), ExportControl::none())
 }
 
 fn export(video: &Path) -> Result<PathBuf, ExportError> {
@@ -289,7 +289,7 @@ fn us_039_3_export_annule_a_30_pour_cent_aucun_fichier_a_moitie_ecrit() {
     let result = export_video(
         &ffmpeg(),
         &video,
-        &ExportProfile::YOUTUBE,
+        &ExportProfile::YOUTUBE.recipe(),
         ExportControl { cancel, progress },
     );
 
@@ -451,7 +451,7 @@ fn us_039_3_sortie_tronquee_ou_illisible_jamais_publiee() {
         export_video(
             &program,
             &video,
-            &ExportProfile::LIGHT,
+            &ExportProfile::LIGHT.recipe(),
             ExportControl::none(),
         )
     };

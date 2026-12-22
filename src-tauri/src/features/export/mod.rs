@@ -7,12 +7,16 @@ pub mod domain {
     pub mod export_choice;
     pub mod export_name;
     pub mod export_profile;
+    pub mod export_profile_book;
     pub mod ffmpeg_arguments;
+    pub mod profile_settings;
 }
 
 pub mod infrastructure {
     pub mod export_commands;
     pub mod export_error;
+    pub mod export_profile_commands;
+    pub mod export_profiles_store;
     pub mod export_tool_window;
     pub mod export_video;
     pub mod export_window;

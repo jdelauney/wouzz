@@ -1,4 +1,4 @@
-import type { FormEvent } from "react";
+import type { FormEvent, ReactNode } from "react";
 import type { ExportProfile, ExportSource } from "@/shared/lib/export-api";
 import { Button } from "@/shared/ui/button";
 import "@/features/recording/ui/recording.css";
@@ -27,10 +27,18 @@ interface ExportChoiceDialogProps {
   error: string | null;
   onExport: () => void;
   onCancel: () => void;
+  focusRequest: number;
+  /** Annonce d'un profil enregistré, sinon vide. */
+  notice: string;
+  isPersonalizing: boolean;
+  onTogglePersonalize: () => void;
+  /** Les réglages du profil, montrés sous la liste. */
+  personalization: ReactNode;
 }
 
-// Présentation seule : « titre, profils, vidéo, boutons à droite ». Entrée exporte (formulaire) ; Échap
-// vaut « Annuler » (géré par l'écran qui l'emploie).
+// Présentation seule : « titre, profils, réglages, vidéo, boutons à droite ». Entrée exporte
+// (formulaire) ; Échap vaut « Annuler » (géré par l'écran qui l'emploie). Sur une petite hauteur, la
+// liste et les réglages défilent : les boutons restent visibles.
 export function ExportChoiceDialog(props: ExportChoiceDialogProps) {
   const { isAnswering, error } = props;
   const submit = (event: FormEvent) => {
@@ -42,19 +50,39 @@ export function ExportChoiceDialog(props: ExportChoiceDialogProps) {
       role="dialog"
       aria-labelledby="export-choice-title"
       onSubmit={submit}
-      className="flex w-130 max-w-full flex-col gap-3 rounded-(--rayon-carte) bg-(--surface) p-5 text-(--texte) [animation:bar-enter_var(--duree-moyenne)_var(--courbe-entree)] [box-shadow:var(--ombre-flottante)]"
+      className="flex max-h-[calc(100vh-1rem)] w-130 max-w-full flex-col gap-3 overflow-y-auto [color-scheme:dark] rounded-(--rayon-carte) bg-(--surface) p-5 text-(--texte) [animation:bar-enter_var(--duree-moyenne)_var(--courbe-entree)] [box-shadow:var(--ombre-flottante)]"
     >
       <h1
         id="export-choice-title"
-        className="text-lg leading-tight font-semibold"
+        className="shrink-0 text-lg leading-tight font-semibold"
       >
         Exporter la vidéo
       </h1>
-      <ProfileList
-        profiles={props.profiles}
-        selectedId={props.selectedId}
-        onSelect={props.onSelectProfile}
-      />
+      {/* Des blocs ordinaires portent le défilement : un `fieldset` flexible ne rétrécit pas. La liste
+          cède sa place la première (`shrink-100000`), les réglages ensuite. */}
+      <div className="min-h-24 shrink-100000 overflow-y-auto [scrollbar-width:thin]">
+        <ProfileList
+          profiles={props.profiles}
+          selectedId={props.selectedId}
+          onSelect={props.onSelectProfile}
+          focusRequest={props.focusRequest}
+          isShrunk={props.isPersonalizing}
+        />
+      </div>
+      <Button
+        type="button"
+        variant="outline"
+        aria-expanded={props.isPersonalizing}
+        onClick={props.onTogglePersonalize}
+        className={`${BUTTON_CLASSES} shrink-0 self-start`}
+      >
+        Personnaliser
+      </Button>
+      {props.personalization && (
+        <div className="min-h-28 shrink overflow-y-auto pr-1 pb-1 [scrollbar-width:thin]">
+          {props.personalization}
+        </div>
+      )}
       {props.hasSubtitled && (
         <SourceChoice source={props.source} onSelect={props.onSelectSource} />
       )}
@@ -63,10 +91,16 @@ export function ExportChoiceDialog(props: ExportChoiceDialogProps) {
           {error}
         </p>
       )}
-      <div className="flex flex-wrap items-center justify-end gap-2">
+      {/* Collés en bas : même sur une fenêtre très basse, « Exporter » reste visible. */}
+      <div className="sticky -bottom-5 -mb-5 flex shrink-0 flex-wrap items-center justify-end gap-2 bg-(--surface) pb-5">
         {/* Toujours présente, pour que les lecteurs d'écran annoncent le texte qui y arrive. */}
-        <p role="status" className="mr-auto text-sm text-(--texte-secondaire)">
-          {props.isSearchShown ? "Recherche de l'outil d'export…" : ""}
+        <p
+          role="status"
+          className="mr-auto min-w-0 flex-1 text-sm wrap-anywhere text-(--texte-secondaire)"
+        >
+          {props.isSearchShown
+            ? "Recherche de l'outil d'export…"
+            : props.notice}
         </p>
         <Button
           type="button"
@@ -91,7 +125,7 @@ interface SourceChoiceProps {
 
 function SourceChoice({ source, onSelect }: SourceChoiceProps) {
   return (
-    <fieldset className="flex flex-wrap gap-x-5 border-t border-(--filet) pt-3">
+    <fieldset className="flex shrink-0 flex-wrap gap-x-5 border-t border-(--filet) pt-3">
       <legend className="sr-only">Vidéo à exporter</legend>
       {SOURCES.map((choice) => (
         <label
