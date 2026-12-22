@@ -52,6 +52,12 @@
       "permissions": []
     },
     {
+      "identifier": "export-choice",
+      "description": "Choix du profil d'export : elle n'écoute aucun événement et ne se déplace pas ; ses commandes (état, réponse) sont celles de l'app, réservées à cette fenêtre par son nom",
+      "windows": ["export-choice"],
+      "permissions": []
+    },
+    {
       "identifier": "captions-editor",
       "description": "Éditeur des sous-titres : écouter la demande de fermeture (Alt + F4) et déplacer la fenêtre, rien d'autre ; ses commandes (état, enregistrer, fermer) sont celles de l'app, réservées à cette fenêtre par son nom",
       "windows": ["captions-editor"],

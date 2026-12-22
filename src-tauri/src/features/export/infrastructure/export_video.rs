@@ -13,8 +13,10 @@ use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
+pub use super::export_error::ExportError;
 use super::ffmpeg_process::{FfmpegProcess, drain_lines};
 use crate::features::captions::infrastructure::file_flags::set_hidden;
+use crate::features::export::domain::export_choice::ExportSource;
 use crate::features::export::domain::export_name::ExportName;
 use crate::features::export::domain::export_profile::ExportProfile;
 use crate::features::export::domain::ffmpeg_arguments::{
@@ -35,38 +37,18 @@ const REMOVE_WAIT: Duration = Duration::from_millis(100);
 const QUIT_GRACE: Duration = Duration::from_secs(5);
 const TICK: Duration = Duration::from_millis(50);
 
-/// Ce qui empêche d'exporter. Le détail technique va au journal.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ExportError {
-    /// Aucun `ffmpeg` utilisable sur le PC.
-    NoTool,
-    VideoNotFound,
-    /// `ffmpeg` n'a pas pu encoder la vidéo.
-    Failed,
-    /// Le fichier fini n'a pas pu prendre son nom.
-    CannotWrite,
-    Cancelled,
-}
-
-impl ExportError {
-    /// Le message du créateur : sans chemin ni sortie de `ffmpeg`, avec une piste.
-    pub fn message(self) -> &'static str {
-        match self {
-            Self::NoTool => {
-                "Wouzz n'a pas trouvé FFmpeg (avec libx264) sur ce PC. Installez-le, puis réessayez. La vidéo est intacte."
-            }
-            Self::VideoNotFound => {
-                "La vidéo est introuvable. Vérifiez qu'elle est toujours dans son dossier."
-            }
-            Self::Failed => {
-                "L'export n'a pas abouti. La vidéo est intacte. Vérifiez la place sur le disque, puis réessayez."
-            }
-            Self::CannotWrite => {
-                "La vidéo exportée n'a pas pu être écrite. La vidéo d'origine est intacte."
-            }
-            Self::Cancelled => "Export annulé. La vidéo est intacte.",
-        }
-    }
+/// Le fichier à lire selon le choix, contrôlé au moment de partir : la version sous-titrée a pu être
+/// supprimée pendant que la fenêtre de choix était ouverte.
+pub fn source_file(
+    source: ExportSource,
+    original: PathBuf,
+    subtitled: Option<PathBuf>,
+) -> Result<PathBuf, ExportError> {
+    let (file, missing) = match source {
+        ExportSource::Original => (Some(original), ExportError::VideoNotFound),
+        ExportSource::Subtitled => (subtitled, ExportError::SubtitledNotFound),
+    };
+    file.filter(|path| path.is_file()).ok_or(missing)
 }
 
 /// Ce qu'on donne à l'export : de quoi demander l'arrêt, et où dire l'avancement (0 à 99).

@@ -7,6 +7,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use crate::features::camera::domain::bubble_placement::BubblePlace;
+use crate::features::export::domain::export_profile::ExportProfile;
 use crate::features::input::domain::shortcut::ShortcutMap;
 use crate::features::recording::MicrophoneEntry;
 use domain::appearance::Section;
@@ -256,6 +257,16 @@ impl SettingsService {
     /// Garde le style des sous-titres : écrit d'abord, retient ensuite.
     pub fn save_caption_style(&self, style: CaptionStyle) -> io::Result<()> {
         self.update(|settings| settings.caption_style = style)
+    }
+
+    /// L'identifiant du dernier profil d'export utilisé ; `None` avant le premier export.
+    pub fn last_export_profile(&self) -> Option<String> {
+        self.snapshot().last_export_profile
+    }
+
+    /// Garde le dernier profil d'export : écrit d'abord, retient ensuite.
+    pub fn save_last_export_profile(&self, profile: ExportProfile) -> io::Result<()> {
+        self.update(|settings| settings.last_export_profile = Some(profile.id.to_string()))
     }
 
     /// Écrit d'abord, retient ensuite : si le fichier ne peut pas être écrit, la mémoire reste telle quelle.

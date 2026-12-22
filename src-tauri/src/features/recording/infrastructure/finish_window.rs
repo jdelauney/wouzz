@@ -112,6 +112,13 @@ impl FinishWindows {
         self.subtitled.is_creating(id)
     }
 
+    /// La version sous-titrée créée depuis cette fenêtre, tant que son fichier est là.
+    pub fn subtitled_video(&self, id: u32) -> Option<PathBuf> {
+        self.subtitled
+            .created_path(id)
+            .filter(|path| path.is_file())
+    }
+
     /// Ouvre un fichier que le cœur a créé, dans le lecteur par défaut.
     pub fn open_file(&self, path: &Path) -> Result<(), OpenRefused> {
         self.folder.open(path)

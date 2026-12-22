@@ -43,7 +43,8 @@ export function FinishActions({
   onOpenFolder,
 }: FinishActionsProps) {
   const isDisabled = isFinalizing || isBusy;
-  const isExporting = videoExport.state.kind === "exporting";
+  const isExporting =
+    videoExport.isChoosing || videoExport.state.kind === "exporting";
   return (
     <div className="mt-5 flex flex-wrap gap-2 border-t border-(--filet) pt-5">
       {isMissing ? (
@@ -123,7 +124,7 @@ function ExportButtons({ videoExport, isDisabled }: ExportButtonsProps) {
     <>
       <FinishButton
         variant="secondary"
-        disabled={isDisabled || kind === "exporting"}
+        disabled={isDisabled || videoExport.isChoosing || kind === "exporting"}
         onClick={videoExport.start}
       >
         Exporter…

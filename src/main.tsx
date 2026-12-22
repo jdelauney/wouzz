@@ -7,6 +7,7 @@ import { CameraWarningWindow } from "@/app/camera-warning/camera-warning";
 import { CaptionModelWindow } from "@/app/caption-model/caption-model";
 import { CaptionsEditorWindow } from "@/app/captions-editor/captions-editor";
 import { CaptionsPromptWindow } from "@/app/captions-prompt/captions-prompt";
+import { ExportChoiceWindow } from "@/app/export-choice/export-choice";
 import { FinishWindow } from "@/app/finish/finish";
 import { MicWarningWindow } from "@/app/mic-warning/mic-warning";
 import { OnboardingWindow } from "@/app/onboarding/onboarding";
@@ -30,6 +31,7 @@ const CONTROL_SCREENS: Record<string, React.ComponentType> = {
   "caption-model": CaptionModelWindow,
   "captions-prompt": CaptionsPromptWindow,
   "captions-editor": CaptionsEditorWindow,
+  "export-choice": ExportChoiceWindow,
   onboarding: OnboardingWindow,
   panel: PanelWindow,
   prompter: PrompterWindow,

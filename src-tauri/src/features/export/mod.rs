@@ -4,6 +4,7 @@
 pub mod export_jobs;
 
 pub mod domain {
+    pub mod export_choice;
     pub mod export_name;
     pub mod export_profile;
     pub mod ffmpeg_arguments;
@@ -11,7 +12,9 @@ pub mod domain {
 
 pub mod infrastructure {
     pub mod export_commands;
+    pub mod export_error;
     pub mod export_video;
+    pub mod export_window;
     pub mod ffmpeg_locator;
     pub mod ffmpeg_process;
 }

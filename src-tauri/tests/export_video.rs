@@ -1,4 +1,4 @@
-// US-039 (@integration) : l'export « YouTube » d'une vidéo, avec le vrai `ffmpeg` du PC. Les vidéos sont
+// US-039 (@integration) : l'export d'une vidéo selon un profil, avec le vrai `ffmpeg` du PC. Les vidéos sont
 // des mires et un son fabriqués par `ffmpeg` dans un dossier temporaire : aucune donnée réelle, aucun
 // accès réseau. Sans `ffmpeg` utilisable (libx264 et aac), ces tests échouent en le disant.
 
@@ -14,9 +14,10 @@ use std::thread;
 use std::time::Duration;
 
 use common::TempFolder;
+use wouzz_lib::features::export::domain::export_choice::ExportSource;
 use wouzz_lib::features::export::domain::export_profile::ExportProfile;
 use wouzz_lib::features::export::infrastructure::export_video::{
-    ExportControl, ExportError, clean_leftover_exports, export_video,
+    ExportControl, ExportError, clean_leftover_exports, export_video, source_file,
 };
 use wouzz_lib::features::export::infrastructure::ffmpeg_locator::FfmpegLocator;
 use wouzz_lib::features::export::infrastructure::ffmpeg_process::{FfmpegProcess, drain_lines};
@@ -86,18 +87,144 @@ fn file_names(folder: &Path) -> Vec<String> {
     names
 }
 
-fn export(video: &Path) -> Result<PathBuf, ExportError> {
-    export_video(
-        &ffmpeg(),
-        video,
-        &ExportProfile::YOUTUBE,
-        ExportControl::none(),
-    )
+fn export_with(video: &Path, profile: ExportProfile) -> Result<PathBuf, ExportError> {
+    export_video(&ffmpeg(), video, &profile, ExportControl::none())
 }
 
-// US-039-1 – Export réussi : l'original n'a pas changé
+fn export(video: &Path) -> Result<PathBuf, ExportError> {
+    export_with(video, ExportProfile::YOUTUBE)
+}
+
+/// La taille `LxH` de l'image, telle que `ffmpeg` l'annonce.
+fn frame_size(path: &Path) -> String {
+    let description = describe(path);
+    let video = description
+        .lines()
+        .find(|line| line.contains("Video:"))
+        .expect("piste image");
+    video
+        .split([' ', ','])
+        .find(|word| {
+            word.split_once('x').is_some_and(|(width, height)| {
+                width.parse::<u32>().is_ok() && height.parse::<u32>().is_ok()
+            })
+        })
+        .expect("taille annoncée")
+        .to_string()
+}
+
+/// Le son tel qu'il est dans le fichier, paquet par paquet : identique s'il a été recopié.
+fn sound_fingerprint(path: &Path) -> Vec<u8> {
+    let output = Command::new(ffmpeg())
+        .args(["-hide_banner", "-loglevel", "error", "-i"])
+        .arg(path)
+        .args(["-map", "0:a:0", "-c", "copy", "-f", "md5", "-"])
+        .output()
+        .expect("ffmpeg lancé");
+    assert!(output.status.success(), "son illisible");
+    output.stdout
+}
+
+// US-039-1 – Export réussi : l'original n'a pas changé (profil « Léger »)
 #[test]
-fn us_039_1_export_reussi_l_original_n_a_pas_change() {
+fn us_039_1_export_leger_reussi_l_original_n_a_pas_change() {
+    let folder = TempFolder::new();
+    let video = folder.0.join(NAME);
+    make_video(&video, "640x480", 3, true);
+    let original = fs::read(&video).expect("original lu");
+
+    let exported = export_with(&video, ExportProfile::LIGHT).expect("export");
+
+    assert_eq!(exported, folder.0.join("TCD – épisode 1 (Léger).mp4"));
+    assert_eq!(fs::read(&video).expect("original relu"), original);
+    assert_eq!(file_names(&folder.0), ["TCD – épisode 1 (Léger).mp4", NAME]);
+    assert_eq!(frame_size(&exported), "640x480", "définition gardée");
+}
+
+// US-039-1 – Vidéo plus petite que 720p : elle n'est pas agrandie
+#[test]
+fn us_039_1_video_plus_petite_que_720p_elle_n_est_pas_agrandie() {
+    let folder = TempFolder::new();
+    for (size, expected) in [("640x480", "640x480"), ("321x241", "320x240")] {
+        let video = folder.0.join(format!("Petite {size}.mp4"));
+        make_video(&video, size, 1, true);
+
+        for profile in [ExportProfile::COURSE, ExportProfile::SOCIAL] {
+            let exported = export_with(&video, profile).expect("export");
+
+            assert_eq!(frame_size(&exported), expected, "{size} {}", profile.id);
+        }
+    }
+}
+
+// US-039-1 – Les bornes suivent l'orientation : paysage, portrait et écran très large
+#[test]
+fn us_039_1_grande_video_reduite_sans_deformation_selon_son_orientation() {
+    let folder = TempFolder::new();
+    let cases = [
+        ("1920x1080", ExportProfile::COURSE, "1280x720"),
+        ("1080x1920", ExportProfile::COURSE, "720x1280"),
+        ("2560x1440", ExportProfile::SOCIAL, "1920x1080"),
+        ("1440x2560", ExportProfile::SOCIAL, "1080x1920"),
+        ("3440x1440", ExportProfile::COURSE, "1280x536"),
+    ];
+    for (size, profile, expected) in cases {
+        let video = folder.0.join(format!("Grande {size}.mp4"));
+        make_video(&video, size, 1, false);
+
+        let exported = export_with(&video, profile).expect("export");
+
+        assert_eq!(frame_size(&exported), expected, "{size} {}", profile.id);
+    }
+}
+
+// US-039-1 – Chaque profil donne son fichier ; hors « YouTube », le son est recopié tel quel
+#[test]
+fn us_039_1_chaque_profil_donne_son_fichier() {
+    let folder = TempFolder::new();
+    let video = folder.0.join(NAME);
+    make_video(&video, "640x360", 2, true);
+    let sound = sound_fingerprint(&video);
+
+    for profile in ExportProfile::ALL {
+        let exported = export_with(&video, *profile).expect(profile.id);
+
+        let name = format!("TCD – épisode 1 ({}).mp4", profile.label);
+        assert_eq!(exported, folder.0.join(name));
+        let description = describe(&exported);
+        assert!(description.contains("yuv420p"), "{description}");
+        if *profile != ExportProfile::YOUTUBE {
+            assert_eq!(sound_fingerprint(&exported), sound, "{}", profile.id);
+        }
+    }
+    assert_eq!(file_names(&folder.0).len(), 6, "aucun fichier de travail");
+}
+
+// US-039 – Version sous-titrée supprimée après l'ouverture du choix : un message, aucun export
+#[test]
+fn us_039_1_version_sous_titree_supprimee_apres_le_choix() {
+    let folder = TempFolder::new();
+    fs::create_dir_all(&folder.0).expect("dossier de test");
+    let original = folder.0.join(NAME);
+    let subtitled = folder.0.join("TCD – épisode 1 (sous-titres).mp4");
+    fs::write(&original, b"originale").expect("vidéo");
+    fs::write(&subtitled, b"sous-titree").expect("version");
+    let pick = |source| source_file(source, original.clone(), Some(subtitled.clone()));
+    assert_eq!(pick(ExportSource::Subtitled), Ok(subtitled.clone()));
+    assert_eq!(pick(ExportSource::Original), Ok(original.clone()));
+
+    fs::remove_file(&subtitled).expect("supprimée depuis l'Explorateur");
+
+    assert_eq!(
+        pick(ExportSource::Subtitled),
+        Err(ExportError::SubtitledNotFound)
+    );
+    assert_eq!(file_names(&folder.0), [NAME]);
+}
+
+// US-039-1 – Réglages du profil « YouTube », original inchangé
+#[test]
+fn us_039_1_export_youtube_suit_les_reglages_conseilles() {
     let folder = TempFolder::new();
     let video = folder.0.join(NAME);
     make_video(&video, "321x241", 3, true);

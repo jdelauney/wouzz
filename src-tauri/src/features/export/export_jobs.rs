@@ -1,5 +1,6 @@
-// Les exports des fenêtres de fin : un à la fois par fenêtre, en cours ou terminé. La page ne donne
-// jamais de chemin : le cœur garde ici celui du fichier créé, pour « Ouvrir la vidéo exportée ».
+// Les exports des fenêtres de fin : un seul à la fois dans toute l'application, du choix du profil à
+// la fin de l'encodage ; les fichiers déjà créés sont gardés par fenêtre. La page ne donne jamais de
+// chemin : le cœur garde ici celui du fichier créé, pour « Ouvrir la vidéo exportée ».
 // Rien ici ne dépend de Tauri.
 
 use std::collections::HashMap;
@@ -7,67 +8,85 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-enum Job {
-    /// En cours : le drapeau d'arrêt que l'export surveille.
-    Running(Arc<AtomicBool>),
-    Done(PathBuf),
+/// L'export qui occupe la place : sa fenêtre et le drapeau d'arrêt qu'il surveille.
+struct Running {
+    window: u32,
+    cancel: Arc<AtomicBool>,
+    /// La fenêtre est fermée : le résultat ne sera plus gardé.
+    is_closed: bool,
+}
+
+#[derive(Default)]
+struct Jobs {
+    running: Option<Running>,
+    done: HashMap<u32, PathBuf>,
 }
 
 #[derive(Clone, Default)]
 pub struct ExportJobs {
-    jobs: Arc<Mutex<HashMap<u32, Job>>>,
+    jobs: Arc<Mutex<Jobs>>,
 }
 
 impl ExportJobs {
-    /// L'export commence pour cette fenêtre. Rend le drapeau d'arrêt ; `None` s'il y en a déjà un en
-    /// cours. Après un export terminé, un nouveau est permis.
+    /// Prend la place pour cette fenêtre. Rend le drapeau d'arrêt ; `None` si un export est déjà en
+    /// préparation ou en cours, quelle que soit sa fenêtre.
     pub fn begin(&self, window: u32) -> Option<Arc<AtomicBool>> {
         let mut jobs = self.jobs();
-        if matches!(jobs.get(&window), Some(Job::Running(_))) {
+        if jobs.running.is_some() {
             return None;
         }
         let cancel = Arc::new(AtomicBool::new(false));
-        jobs.insert(window, Job::Running(Arc::clone(&cancel)));
+        jobs.running = Some(Running {
+            window,
+            cancel: Arc::clone(&cancel),
+            is_closed: false,
+        });
         Some(cancel)
     }
 
     pub fn is_running(&self, window: u32) -> bool {
-        matches!(self.jobs().get(&window), Some(Job::Running(_)))
+        matches!(&self.jobs().running, Some(running) if running.window == window)
     }
 
-    /// « Annuler » : le drapeau d'arrêt se lève, s'il y a un export en cours.
+    /// « Annuler » : le drapeau d'arrêt se lève, si l'export en cours est celui de cette fenêtre.
     pub fn cancel(&self, window: u32) {
-        if let Some(Job::Running(cancel)) = self.jobs().get(&window) {
-            cancel.store(true, Ordering::Relaxed);
+        if let Some(running) = &self.jobs().running
+            && running.window == window
+        {
+            running.cancel.store(true, Ordering::Relaxed);
         }
     }
 
-    /// L'export est terminé ; une fenêtre fermée entre-temps n'est plus suivie.
+    /// L'export de cette fenêtre est terminé (ou abandonné) : la place se libère. Sans fichier créé,
+    /// celui d'un export précédent reste ouvrable.
     pub fn finish(&self, window: u32, created: Option<PathBuf>) {
         let mut jobs = self.jobs();
-        if !jobs.contains_key(&window) {
+        let Some(running) = jobs.running.take_if(|running| running.window == window) else {
             return;
-        }
-        match created {
-            Some(path) => jobs.insert(window, Job::Done(path)),
-            None => jobs.remove(&window),
         };
+        if let Some(path) = created.filter(|_| !running.is_closed) {
+            jobs.done.insert(window, path);
+        }
     }
 
     pub fn exported_path(&self, window: u32) -> Option<PathBuf> {
-        match self.jobs().get(&window) {
-            Some(Job::Done(path)) => Some(path.clone()),
-            _ => None,
+        self.jobs().done.get(&window).cloned()
+    }
+
+    /// La fenêtre est fermée : son export s'arrête et efface son fichier de travail. La place n'est
+    /// libérée qu'à la fin réelle de cet arrêt (`finish`).
+    pub fn forget(&self, window: u32) {
+        self.cancel(window);
+        let mut jobs = self.jobs();
+        jobs.done.remove(&window);
+        if let Some(running) = jobs.running.as_mut()
+            && running.window == window
+        {
+            running.is_closed = true;
         }
     }
 
-    /// La fenêtre est fermée : l'export en cours s'arrête et efface son fichier de travail.
-    pub fn forget(&self, window: u32) {
-        self.cancel(window);
-        self.jobs().remove(&window);
-    }
-
-    fn jobs(&self) -> MutexGuard<'_, HashMap<u32, Job>> {
+    fn jobs(&self) -> MutexGuard<'_, Jobs> {
         self.jobs.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
@@ -77,16 +96,34 @@ mod tests {
     use super::*;
 
     #[test]
-    fn one_export_at_a_time_and_closing_the_window_cancels_it() {
+    fn one_export_at_a_time_in_the_whole_application() {
+        let exports = ExportJobs::default();
+        assert!(exports.begin(1).is_some());
+
+        assert!(exports.begin(1).is_none(), "la même fenêtre");
+        assert!(exports.begin(2).is_none(), "une autre fenêtre");
+        exports.cancel(2);
+        exports.finish(2, None);
+        assert!(exports.is_running(1), "la fenêtre 2 ne touche à rien");
+
+        exports.finish(1, Some(PathBuf::from("Tuto (YouTube).mp4")));
+        assert!(exports.begin(2).is_some());
+        // Un choix refermé sans exporter garde le fichier déjà créé.
+        exports.finish(2, None);
+        assert!(exports.exported_path(1).is_some());
+    }
+
+    #[test]
+    fn closing_the_window_cancels_its_export_and_keeps_the_place_until_it_stops() {
         let exports = ExportJobs::default();
         let cancel = exports.begin(1).expect("export");
 
-        assert!(exports.begin(1).is_none(), "un seul à la fois");
         exports.forget(1);
-        exports.finish(1, Some(PathBuf::from("Tuto (YouTube).mp4")));
 
         assert!(cancel.load(Ordering::Relaxed), "fermer = annuler");
+        assert!(exports.begin(2).is_none(), "l'arrêt n'est pas fini");
+        exports.finish(1, Some(PathBuf::from("Tuto (YouTube).mp4")));
         assert_eq!(exports.exported_path(1), None, "fenêtre oubliée");
-        assert!(exports.begin(1).is_some());
+        assert!(exports.begin(2).is_some());
     }
 }

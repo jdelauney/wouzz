@@ -1,9 +1,10 @@
 // Le contenu du fichier de réglages (`%APPDATA%\Wouzz\settings.json`) et les règles de sa lecture :
 // une valeur hors de ses bornes fait repartir du défaut, sauf les réglages qui se ramènent seuls.
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::features::camera::domain::bubble_placement::BubblePlace;
+use crate::features::export::domain::export_profile::ExportProfile;
 use crate::features::input::domain::shortcut::ShortcutMap;
 use crate::features::recording::MicrophoneEntry;
 
@@ -66,6 +67,20 @@ pub struct Settings {
         skip_serializing_if = "CaptionStyle::is_default"
     )]
     pub caption_style: CaptionStyle,
+    /// Le dernier profil d'export utilisé (US-039). Facultatif : absent d'un fichier d'avant l'export.
+    /// Lu avec tolérance : une valeur inconnue est oubliée (« YouTube »), le reste est gardé.
+    #[serde(
+        default,
+        deserialize_with = "text_or_nothing",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub last_export_profile: Option<String>,
+}
+
+/// Le texte lu, ou rien pour une valeur d'un autre type : elle ne fait pas refuser le fichier.
+fn text_or_nothing<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<String>, D::Error> {
+    let value = serde_json::Value::deserialize(deserializer)?;
+    Ok(value.as_str().map(str::to_string))
 }
 
 fn is_unchecked(value: &bool) -> bool {
@@ -87,6 +102,7 @@ impl Default for Settings {
             preset_modified: false,
             shortcuts: ShortcutMap::default(),
             caption_style: CaptionStyle::default(),
+            last_export_profile: None,
         }
     }
 }
@@ -112,6 +128,9 @@ impl Settings {
             microphone: self.microphone.filter(MicrophoneEntry::is_within_limits),
             camera_device: self.camera_device.filter(|name| is_valid_camera_name(name)),
             video_folder: self.video_folder.filter(|path| is_valid_folder_text(path)),
+            last_export_profile: self
+                .last_export_profile
+                .filter(|id| ExportProfile::by_id(id).is_some()),
             ..self
         })
     }
@@ -165,6 +184,28 @@ mod tests {
         let read = settings.or_default_if_invalid();
         assert_eq!((read.camera_device, read.video_folder), (None, None));
         assert!(read.onboarding_done);
+    }
+
+    #[test]
+    fn an_old_or_unknown_export_profile_keeps_the_other_settings() {
+        let old: Settings = serde_json::from_str(OLD_FILE).unwrap();
+        assert_eq!(old.last_export_profile, None);
+
+        for value in [r#""4k""#, "42", "null"] {
+            let text = OLD_FILE.replace('}', &format!(r#","last_export_profile":{value}}}"#));
+            let read = serde_json::from_str::<Settings>(&text)
+                .unwrap()
+                .into_valid()
+                .expect("fichier gardé");
+            assert_eq!(read.last_export_profile, None, "{value}");
+            assert!(read.onboarding_done, "{value}");
+        }
+        let text = OLD_FILE.replace('}', r#","last_export_profile":"archive"}"#);
+        let read = serde_json::from_str::<Settings>(&text).unwrap();
+        assert_eq!(
+            read.into_valid().unwrap().last_export_profile.as_deref(),
+            Some("archive")
+        );
     }
 
     #[test]

@@ -127,9 +127,20 @@ impl ControlWindows {
         spec: &WindowSpec,
         monitor: &Monitor,
     ) -> Result<WebviewWindow, String> {
+        self.open_owned_hidden(spec, monitor, None)
+    }
+
+    /// Comme `open_hidden`, pour une fenêtre rattachée à une autre : toujours au-dessus d'elle, et
+    /// détruite par Windows avec elle.
+    pub(crate) fn open_owned_hidden(
+        &self,
+        spec: &WindowSpec,
+        monitor: &Monitor,
+        owner: Option<&WebviewWindow>,
+    ) -> Result<WebviewWindow, String> {
         let label = &*spec.label;
         self.signals.reset(label);
-        let window =
+        let builder =
             WebviewWindowBuilder::new(&self.app, label, WebviewUrl::App("index.html".into()))
                 .title("Wouzz")
                 .inner_size(spec.width, spec.height)
@@ -142,9 +153,13 @@ impl ControlWindows {
                 .focused(false)
                 .focusable(spec.is_interactive)
                 .content_protected(capture_protection_enabled())
-                .visible(false)
-                .build()
-                .map_err(|error| format!("création de la fenêtre « {} » : {error}", spec.label))?;
+                .visible(false);
+        let window = match owner {
+            Some(owner) => builder.owner(owner),
+            None => Ok(builder),
+        }
+        .and_then(|builder| builder.build())
+        .map_err(|error| format!("création de la fenêtre « {} » : {error}", spec.label))?;
         let prepared = protect_and_place(&window, spec, monitor);
         if let Err(reason) = prepared {
             let _ = window.destroy();

@@ -29,27 +29,27 @@ Statut : ✅ terminée · US-039
 
 ### T98 – Choisir le profil et la vidéo à exporter
 
-Statut : ⬜ à faire · US-039
+Statut : ✅ terminée · US-039
 
 > « Exporter… » ouvre la liste des cinq profils, le dernier utilisé présélectionné ; « Vidéo d'origine » ou « Version sous-titrée » se choisit quand les deux existent.
 
 - ⚠️ Action de votre part : Tests : « Vidéo plus petite que 720p : elle n'est pas agrandie » (intégration) ; « Profil « Léger » : le fichier est plus petit et l'écran reste lisible », « Profil « Archive » : aucune différence visible avec l'original », « Profil « Formation en ligne » : une vidéo 1080p passe en 720p », « Profil « Réseaux sociaux » : la vidéo est acceptée par LinkedIn », « Dernier export en « Archive » : « Archive » est présélectionné », « Les deux existent : la version sous-titrée est exportée », « Pas de version sous-titrée : aucun choix à faire » (@manuel)
-- [ ] 🔵 Réaliser
+- [x] 🔵 Réaliser
   ```
   /pulse:implement US-039 T98
   ```
-- [ ] 🔵 Relire, puis tester vous-même
+- [x] 🔵 Relire, puis tester vous-même
   ```
   /pulse:review T98
   ```
-- [ ] 🔵 Enregistrer la version
+- [x] 🔵 Enregistrer la version
   ```
   /pulse:commit
   ```
 - ⚪ Ou les trois d'un coup, avec des points d'arrêt : `/pulse:spirc US-039 T98`
 
 🧪 Ce que vous vérifierez : US-039 critère 1 – chaque profil donne son fichier ; « Formation en ligne » donne du 720p ; la version sous-titrée exportée montre les sous-titres
-📄 Fichiers concernés : à créer : `src-tauri/src/features/export/infrastructure/export_window.rs`, `src/app/export-choice/export-choice.tsx`, `src/features/export/ui/containers/export-choice.tsx`, `src/features/export/ui/composites/profile-list.tsx` · à modifier : `src-tauri/src/features/export/domain/export_profile.rs`, `src-tauri/src/features/export/domain/ffmpeg_arguments.rs`, `src-tauri/src/features/export/infrastructure/export_commands.rs`, `src-tauri/src/features/settings/domain/settings.rs`, `src-tauri/capabilities/default.json`, `src-tauri/src/lib.rs`, `src/shared/lib/export-api.ts`, `src-tauri/tests/export_video.rs`
+📄 Fichiers concernés : à créer : `src-tauri/src/features/export/infrastructure/export_window.rs`, `src/app/export-choice/export-choice.tsx`, `src/features/export/ui/containers/export-choice.tsx`, `src/features/export/ui/composites/profile-list.tsx`, `src-tauri/src/features/export/domain/export_choice.rs`, `src-tauri/src/features/export/infrastructure/export_error.rs`, `src/features/export/ui/composites/export-choice-dialog.tsx`, `src/features/export/ui/containers/export-choice.test.tsx` · à modifier : `src-tauri/src/features/export/export_jobs.rs`, `src-tauri/src/features/export/mod.rs`, `src-tauri/src/features/export/infrastructure/export_video.rs`, `src-tauri/src/features/recording/infrastructure/control_windows.rs`, `src-tauri/src/features/recording/infrastructure/finish_window.rs`, `src-tauri/src/features/settings/mod.rs`, `src/main.tsx`, `src/features/recording/ui/containers/use-export.ts`, `src/features/recording/ui/composites/video-export.ts`, `src/features/recording/ui/composites/finish-actions.tsx`, `src/features/recording/ui/composites/finish-status.tsx`, `src-tauri/src/features/export/domain/export_profile.rs`, `src-tauri/src/features/export/domain/ffmpeg_arguments.rs`, `src-tauri/src/features/export/infrastructure/export_commands.rs`, `src-tauri/src/features/settings/domain/settings.rs`, `src-tauri/capabilities/default.json`, `src-tauri/src/lib.rs`, `src/shared/lib/export-api.ts`, `src-tauri/tests/export_video.rs`
 
 ### T99 – Télécharger l'outil d'export s'il manque
 
@@ -57,7 +57,6 @@ Statut : ⬜ à faire · US-039
 
 > sans `ffmpeg` utilisable, la fenêtre annonce FFmpeg, sa licence GPL, son éditeur et sa taille ; après accord, elle le télécharge une fois, puis l'export démarre.
 
-- ⚠️ Avant : terminer et enregistrer T98 – Choisir le profil et la vidéo à exporter.
 - ⚠️ Action de votre part : Tests : « Outil installé mais incomplet : Wouzz ne le reprend pas », « Fichier reçu différent de celui attendu : refusé et effacé » (intégration, sécurité) ; « Aucun outil : le téléchargement est annoncé avec sa taille », « PC hors ligne : un message, aucun fichier » (@manuel)
 - [ ] 🔵 Réaliser
   ```

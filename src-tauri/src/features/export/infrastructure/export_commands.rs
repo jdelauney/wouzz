@@ -4,60 +4,171 @@
 
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicBool, Ordering};
 
+use serde::Serialize;
 use tauri::{Emitter, Manager, State, WindowEvent};
 
-use super::export_video::{ExportControl, ExportError, export_video};
+use super::export_video::{ExportControl, ExportError, export_video, source_file};
+use super::export_window::{ChoiceQuestion, ExportChoiceWindow};
 use super::ffmpeg_locator::FfmpegLocator;
+use crate::features::export::domain::export_choice::ExportChoice;
 use crate::features::export::domain::export_profile::ExportProfile;
 use crate::features::export::export_jobs::ExportJobs;
 use crate::features::recording::infrastructure::finish_window::{FinishWindows, video_id_of};
+use crate::features::settings::SettingsService;
 
-/// L'avancement de l'export (0 à 99), annoncé à la fenêtre qui l'a lancé.
+/// L'avancement de l'export, annoncé à la fenêtre qui l'a lancé.
 const EVENT_EXPORT_PROGRESS: &str = "export-progress";
 const NOT_A_FINISH_WINDOW: &str = "Cette fenêtre ne permet pas d'exporter une vidéo.";
+const ALREADY_EXPORTING: &str =
+    "Un export est déjà en cours ou en préparation : attendez sa fin, ou annulez-le.";
+const CHOICE_NOT_SHOWN: &str = "Le choix du profil n'a pas pu s'ouvrir. Réessayez.";
 
-/// « Exporter… » : `<nom> (YouTube).mp4` à côté de la vidéo. Rend le nom du fichier créé, `None` si le
-/// créateur a annulé, ou un message pour lui.
+/// Ce que « Exporter… » a donné.
+#[derive(Serialize)]
+#[serde(
+    tag = "kind",
+    rename_all = "lowercase",
+    rename_all_fields = "camelCase"
+)]
+pub enum ExportOutcome {
+    /// Le créateur a refermé le choix : rien n'a été lancé.
+    Dismissed,
+    Cancelled,
+    Exported {
+        file_name: String,
+    },
+}
+
+#[derive(Clone, Serialize)]
+struct ExportProgress {
+    profile: &'static str,
+    percent: u8,
+}
+
+/// « Exporter… » : ouvre le choix du profil, puis écrit `<nom> (<profil>).mp4` à côté de la vidéo.
 #[tauri::command]
 pub async fn export_finished_video(
     window: tauri::Window,
     finish: State<'_, FinishWindows>,
     exports: State<'_, ExportJobs>,
-) -> Result<Option<String>, String> {
-    let (id, video) = finish
+) -> Result<ExportOutcome, String> {
+    let (id, _) = finish
         .ready_video_of_window(window.label())
         .ok_or_else(|| ExportError::VideoNotFound.message().to_string())?;
     if finish.is_creating_subtitled(id) {
         return Err("Attendez la fin de la version sous-titrée, ou annulez-la.".into());
     }
-    let cancel = exports.begin(id).ok_or("Un export est déjà en cours.")?;
-    let control = export_control(window, cancel);
-    let exported = tauri::async_runtime::spawn_blocking(move || run_export(video, control))
+    let Some(cancel) = exports.begin(id) else {
+        window.state::<ExportChoiceWindow>().bring_to_front();
+        return Err(ALREADY_EXPORTING.into());
+    };
+    let job = ExportRequest {
+        id,
+        window,
+        finish: finish.inner().clone(),
+        cancel,
+    };
+    // Le choix s'attend et l'encodage dure : tout se passe sur un fil de travail.
+    let exported = tauri::async_runtime::spawn_blocking(move || job.run())
         .await
-        .unwrap_or(Err(ExportError::Failed));
-    exports.finish(id, exported.clone().ok());
-    match exported {
-        Ok(path) => Ok(path
-            .file_name()
-            .map(|name| name.to_string_lossy().into_owned())),
-        Err(ExportError::Cancelled) => Ok(None),
-        Err(error) => Err(error.message().to_string()),
+        .unwrap_or_else(|_| Err(ExportError::Failed.message().to_string()));
+    let created = exported.as_ref().ok().and_then(|(_, path)| path.clone());
+    exports.finish(id, created);
+    exported.map(|(outcome, _)| outcome)
+}
+
+/// Un export demandé par une fenêtre de fin, qui tient la place jusqu'à sa fin.
+struct ExportRequest {
+    id: u32,
+    window: tauri::Window,
+    finish: FinishWindows,
+    cancel: Arc<AtomicBool>,
+}
+
+impl ExportRequest {
+    /// Rend ce qui s'est passé et le fichier créé, ou un message pour le créateur.
+    fn run(self) -> Result<(ExportOutcome, Option<PathBuf>), String> {
+        let Some(choice) = self.ask_choice()? else {
+            return Ok((ExportOutcome::Dismissed, None));
+        };
+        match self.export(choice) {
+            Ok(path) => {
+                let file_name = path
+                    .file_name()
+                    .map_or_else(String::new, |name| name.to_string_lossy().into_owned());
+                Ok((ExportOutcome::Exported { file_name }, Some(path)))
+            }
+            Err(ExportError::Cancelled) => Ok((ExportOutcome::Cancelled, None)),
+            Err(error) => Err(error.message().to_string()),
+        }
+    }
+
+    fn ask_choice(&self) -> Result<Option<ExportChoice>, String> {
+        let last_used = self.window.state::<SettingsService>().last_export_profile();
+        let question = ChoiceQuestion {
+            selected: ExportProfile::preselected(last_used.as_deref()),
+            has_subtitled: self.finish.subtitled_video(self.id).is_some(),
+        };
+        self.window
+            .state::<ExportChoiceWindow>()
+            .ask(self.window.label(), question, &self.cancel)
+            .map_err(|reason| {
+                eprintln!("export : choix du profil : {reason}");
+                CHOICE_NOT_SHOWN.to_string()
+            })
+    }
+
+    /// La vidéo est relue après le choix : renommée entre-temps, elle est suivie. L'outil est cherché à
+    /// chaque export.
+    fn export(&self, choice: ExportChoice) -> Result<PathBuf, ExportError> {
+        if self.cancel.load(Ordering::Relaxed) {
+            return Err(ExportError::Cancelled);
+        }
+        let original = self
+            .finish
+            .current_video(self.id)
+            .ok_or(ExportError::VideoNotFound)?;
+        let source = source_file(
+            choice.source,
+            original,
+            self.finish.subtitled_video(self.id),
+        )?;
+        self.remember(choice.profile);
+        announce(&self.window, choice.profile, 0);
+        let ffmpeg = FfmpegLocator::for_app().find().ok_or(ExportError::NoTool)?;
+        export_video(
+            &ffmpeg,
+            &source,
+            &choice.profile,
+            self.control(choice.profile),
+        )
+    }
+
+    /// Un profil non mémorisé n'empêche pas l'export.
+    fn remember(&self, profile: ExportProfile) {
+        let settings = self.window.state::<SettingsService>();
+        if let Err(error) = settings.save_last_export_profile(profile) {
+            eprintln!("export : dernier profil non gardé : {error}");
+        }
+    }
+
+    fn control(&self, profile: ExportProfile) -> ExportControl {
+        let window = self.window.clone();
+        ExportControl {
+            cancel: Arc::clone(&self.cancel),
+            progress: Box::new(move |percent| announce(&window, profile, percent)),
+        }
     }
 }
 
-/// L'outil est cherché à chaque export, sur le fil de travail : son contrôle peut durer.
-fn run_export(video: PathBuf, control: ExportControl) -> Result<PathBuf, ExportError> {
-    let ffmpeg = FfmpegLocator::for_app().find().ok_or(ExportError::NoTool)?;
-    export_video(&ffmpeg, &video, &ExportProfile::YOUTUBE, control)
-}
-
-fn export_control(window: tauri::Window, cancel: Arc<AtomicBool>) -> ExportControl {
-    let progress = Box::new(move |percent: u8| {
-        let _ = window.emit_to(window.label(), EVENT_EXPORT_PROGRESS, percent);
-    });
-    ExportControl { cancel, progress }
+fn announce(window: &tauri::Window, profile: ExportProfile, percent: u8) {
+    let progress = ExportProgress {
+        profile: profile.label,
+        percent,
+    };
+    let _ = window.emit_to(window.label(), EVENT_EXPORT_PROGRESS, progress);
 }
 
 /// « Annuler » : l'export s'arrête, son fichier de travail est effacé, la vidéo reste intacte.
@@ -85,8 +196,8 @@ pub async fn open_exported_video(
     })
 }
 
-/// Une fenêtre de fin fermée annule son export : son numéro vient de son nom, la vidéo pouvant déjà
-/// être oubliée.
+/// Une fenêtre de fin fermée annule son export (et referme son choix du profil) : son numéro vient de
+/// son nom, la vidéo pouvant déjà être oubliée.
 pub fn on_window_event(app: &tauri::AppHandle, label: &str, event: &WindowEvent) {
     if !matches!(event, WindowEvent::Destroyed) {
         return;

@@ -174,7 +174,7 @@ export function ExportNotice({ state, onCancel }: ExportNoticeProps) {
     case "exporting":
       return (
         <ProgressNotice
-          label="Export YouTube"
+          label={`Export ${state.profile}`}
           percent={state.percent}
           onCancel={onCancel}
         />

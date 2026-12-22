@@ -1,24 +1,60 @@
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 
-// Les appels d'export de la fenêtre de fin vers le cœur Rust. La page ne donne jamais de chemin : le
-// cœur connaît la vidéo, et reconnaît la fenêtre à son nom (voir `export_commands.rs`).
+// Les appels d'export vers le cœur Rust, depuis la fenêtre de fin et la fenêtre du choix. La page ne
+// donne jamais de chemin : le cœur connaît la vidéo, et reconnaît chaque fenêtre à son nom (voir
+// `export_commands.rs` et `export_window.rs`).
 
 const EXPORT_PROGRESS_EVENT = "export-progress";
 
-/**
- * « Exporter… » : le cœur écrit `<nom> (YouTube).mp4` à côté de la vidéo. Rend le nom du fichier créé,
- * ou `null` si le créateur a annulé ; échoue avec un message lisible par le créateur.
- */
-export function exportFinishedVideo(): Promise<string | null> {
-  return invoke<string | null>("export_finished_video");
+/** Ce que « Exporter… » a donné : choix refermé, export annulé, ou fichier créé. */
+export type ExportOutcome =
+  | { kind: "dismissed" }
+  | { kind: "cancelled" }
+  | { kind: "exported"; fileName: string };
+
+/** L'avancement d'un export (0 à 99) et le nom de son profil. */
+export interface ExportProgress {
+  profile: string;
+  percent: number;
 }
 
-/** Écoute l'avancement de l'export (0 à 99), sur cette fenêtre seulement. */
+export interface ExportProfile {
+  id: string;
+  label: string;
+  usage: string;
+  effect: string;
+}
+
+/** La vidéo d'origine, ou sa version sous-titrée. */
+export type ExportSource = "original" | "subtitled";
+
+/** Ce que la fenêtre du choix affiche. */
+export interface ExportChoiceState {
+  profiles: ExportProfile[];
+  /** L'identifiant du profil présélectionné (le dernier utilisé). */
+  selected: string;
+  hasSubtitled: boolean;
+}
+
+export interface ExportChoice {
+  profile: string;
+  source: ExportSource;
+}
+
+/**
+ * « Exporter… » : le cœur ouvre le choix du profil, puis écrit `<nom> (<profil>).mp4` à côté de la
+ * vidéo. Échoue avec un message lisible par le créateur.
+ */
+export function exportFinishedVideo(): Promise<ExportOutcome> {
+  return invoke<ExportOutcome>("export_finished_video");
+}
+
+/** Écoute l'avancement de l'export, sur cette fenêtre seulement. */
 export function listenExportProgress(
-  onChange: (percent: number) => void,
+  onChange: (progress: ExportProgress) => void,
 ): Promise<() => void> {
-  return getCurrentWebviewWindow().listen<number>(
+  return getCurrentWebviewWindow().listen<ExportProgress>(
     EXPORT_PROGRESS_EVENT,
     (event) => onChange(event.payload),
   );
@@ -32,4 +68,14 @@ export function cancelExport(): Promise<void> {
 /** « Ouvrir » la vidéo exportée depuis cette fenêtre, dans le lecteur par défaut. */
 export function openExportedVideo(): Promise<void> {
   return invoke<void>("open_exported_video");
+}
+
+/** Les profils à proposer ; `null` sans choix en cours. */
+export function fetchExportChoice(): Promise<ExportChoiceState | null> {
+  return invoke<ExportChoiceState | null>("export_choice_state");
+}
+
+/** « Exporter » (un choix) ou « Annuler » (`null`, ou Échap). */
+export function answerExportChoice(choice: ExportChoice | null): Promise<void> {
+  return invoke<void>("answer_export_choice", { choice });
 }

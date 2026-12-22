@@ -1,6 +1,7 @@
 import { useCallback, useState } from "react";
 import {
   cancelExport,
+  type ExportOutcome,
   exportFinishedVideo,
   listenExportProgress,
   openExportedVideo,
@@ -17,37 +18,44 @@ function messageOf(error: unknown): string {
     : "L'export n'a pas abouti. La vidéo est intacte.";
 }
 
-// Exporte la vidéo en suivant l'avancement, puis l'ouvre. L'écoute se pose avant le départ : un
-// avancement annoncé tout de suite n'est pas manqué.
+// Le choix refermé ne change rien : le résultat d'un export précédent reste affiché.
+function stateAfter(outcome: ExportOutcome, before: VideoExport): VideoExport {
+  if (outcome.kind === "dismissed") return before;
+  if (outcome.kind === "cancelled") return { kind: "cancelled" };
+  return { kind: "exported", fileName: outcome.fileName, openError: null };
+}
+
+// Demande le choix puis suit l'export. L'écoute se pose avant le départ : un avancement annoncé tout
+// de suite n'est pas manqué. Un avancement qui arrive après la fin n'efface pas le résultat.
+async function runExport(
+  setState: (change: (now: VideoExport) => VideoExport) => void,
+): Promise<void> {
+  let isOver = false;
+  const stopListening = await listenExportProgress(({ profile, percent }) => {
+    if (!isOver) setState(() => ({ kind: "exporting", profile, percent }));
+  }).catch((error) => {
+    console.error("fenêtre de fin : avancement illisible", error);
+    return () => {};
+  });
+  try {
+    const outcome = await exportFinishedVideo();
+    isOver = true;
+    setState((now) => stateAfter(outcome, now));
+  } catch (error) {
+    isOver = true;
+    setState(() => ({ kind: "failed", message: messageOf(error) }));
+  } finally {
+    stopListening();
+  }
+}
+
 export function useExport(): VideoExportController {
   const [state, setState] = useState<VideoExport>({ kind: "idle" });
+  const [isWaiting, setIsWaiting] = useState(false);
 
   const start = useCallback(() => {
-    setState({ kind: "exporting", percent: 0 });
-    // Un avancement qui arrive après la fin n'efface pas le résultat.
-    listenExportProgress((percent) =>
-      setState((now) =>
-        now.kind === "exporting" ? { kind: "exporting", percent } : now,
-      ),
-    )
-      .catch((error) => {
-        console.error("fenêtre de fin : avancement illisible", error);
-        return () => {};
-      })
-      .then((stopListening) =>
-        exportFinishedVideo()
-          .then((fileName) =>
-            setState(
-              fileName === null
-                ? { kind: "cancelled" }
-                : { kind: "exported", fileName, openError: null },
-            ),
-          )
-          .catch((error) =>
-            setState({ kind: "failed", message: messageOf(error) }),
-          )
-          .finally(stopListening),
-      );
+    setIsWaiting(true);
+    runExport(setState).finally(() => setIsWaiting(false));
   }, []);
 
   const cancel = useCallback(() => {
@@ -64,5 +72,6 @@ export function useExport(): VideoExportController {
     );
   }, []);
 
-  return { state, start, cancel, open };
+  const isChoosing = isWaiting && state.kind !== "exporting";
+  return { state, isChoosing, start, cancel, open };
 }

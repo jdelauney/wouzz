@@ -25,19 +25,27 @@ pub fn export_arguments(profile: &ExportProfile, source: &Path, work_file: &Path
     ]);
     arguments.push(source.into());
     // La première image, et le son s'il y en a un (`?` : une vidéo sans son s'exporte aussi).
-    arguments.extend(owned(&[
-        "-map",
-        "0:v:0",
-        "-map",
-        "0:a:0?",
-        "-vf",
-        EVEN_SIZE_FILTER,
-    ]));
+    arguments.extend(owned(&["-map", "0:v:0", "-map", "0:a:0?", "-vf"]));
+    arguments.push(scale_filter(profile).into());
     arguments.extend(owned(profile.video_arguments));
     arguments.extend(owned(profile.audio_arguments));
     arguments.extend(owned(&["-movflags", "+faststart", "-f", "mp4"]));
     arguments.push(work_file.into());
     arguments
+}
+
+/// La réduction à la définition du profil : proportions gardées, dimensions paires, jamais
+/// d'agrandissement (la boîte visée est bornée par la taille de la vidéo). `setsar=1` garde des pixels
+/// carrés malgré l'arrondi.
+fn scale_filter(profile: &ExportProfile) -> String {
+    let Some(limit) = profile.frame_limit else {
+        return EVEN_SIZE_FILTER.to_string();
+    };
+    let (long, short) = (limit.long_side, limit.short_side);
+    format!(
+        "scale=w='min(iw,if(gte(iw,ih),{long},{short}))':h='min(ih,if(gte(iw,ih),{short},{long}))'\
+         :force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1"
+    )
 }
 
 fn owned(values: &[&str]) -> Vec<OsString> {
