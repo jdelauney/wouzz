@@ -177,6 +177,15 @@ impl SettingsService {
         self.update(|settings| settings.captions_enabled = is_enabled)
     }
 
+    pub fn check_updates_at_startup(&self) -> bool {
+        self.snapshot().check_updates_at_startup
+    }
+
+    /// Garde le choix « Vérifier les mises à jour au lancement » : écrit d'abord, retient ensuite.
+    pub fn save_check_updates_at_startup(&self, is_enabled: bool) -> io::Result<()> {
+        self.update(|settings| settings.check_updates_at_startup = is_enabled)
+    }
+
     pub fn microphone(&self) -> Option<MicrophoneEntry> {
         self.snapshot().microphone
     }

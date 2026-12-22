@@ -1,5 +1,5 @@
 // Les rubriques de la fenêtre Réglages, dans l'ordre de la barre latérale : « Préréglages » en tête (US-017),
-// puis une rubrique par effet (spec d'US-016).
+// puis une rubrique par effet (spec d'US-016), « À propos » en dernier (US-041).
 
 export type CategoryId =
   | "presets"
@@ -13,7 +13,8 @@ export type CategoryId =
   | "captions"
   | "prompter"
   | "recording"
-  | "shortcuts";
+  | "shortcuts"
+  | "about";
 
 export type Category = { id: CategoryId; title: string };
 
@@ -30,4 +31,5 @@ export const CATEGORIES: readonly Category[] = [
   { id: "prompter", title: "Prompteur" },
   { id: "recording", title: "Enregistrement" },
   { id: "shortcuts", title: "Raccourcis" },
+  { id: "about", title: "À propos" },
 ];

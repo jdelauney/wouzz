@@ -1,9 +1,10 @@
-// La fenêtre Réglages : une barre latérale à douze rubriques (« Préréglages » en tête), la rubrique ouverte à droite, une ligne
+// La fenêtre Réglages : une barre latérale à treize rubriques (« Préréglages » en tête), la rubrique ouverte à droite, une ligne
 // d'état « Wouzz est actif » en bas. Les réglages de chaque rubrique arrivent avec les tâches
 // suivantes (T53 à T56) ; les huit rubriques sont réglables : « Anneau », « Effets de clic »,
 // « Affichage des touches », « Projecteur », « Zoom », « Annotations », « Bulle caméra » (caméra et forme),
 // « Sous-titres », « Prompteur » (préférences partagées avec la fenêtre du prompteur)
-// et « Enregistrement » (dossier des vidéos) ; « Raccourcis » (US-018) attribue un raccourci à chaque action.
+// et « Enregistrement » (dossier des vidéos) ; « Raccourcis » (US-018) attribue un raccourci à chaque action ;
+// « À propos » (US-041) montre la version installée et vérifie les mises à jour.
 // Chaque valeur du curseur est envoyée au cœur (l'effet suit en direct) ; le fichier n'est écrit qu'à la
 // fin du geste (relâchement, clic sur une pastille, « Rétablir »).
 // Pendant un enregistrement, la page ne propose aucun réglage : « Arrêtez l'enregistrement pour
@@ -18,6 +19,7 @@ import {
 } from "@/features/settings/ui/categories";
 import { SettingsSidebar } from "@/features/settings/ui/composites/settings-sidebar";
 import { SettingsTitleBar } from "@/features/settings/ui/composites/settings-title-bar";
+import { AboutPane } from "@/features/settings/ui/containers/about-pane";
 import { CameraPane } from "@/features/settings/ui/containers/camera-pane";
 import { CaptionsPane } from "@/features/settings/ui/containers/captions-pane";
 import { flushPendingWrites } from "@/features/settings/ui/containers/pending-writes";
@@ -186,6 +188,7 @@ const PANES: Record<CategoryId, PaneRender> = {
     <RecordingPane onReset={() => api.reset("recording")} />
   ),
   shortcuts: () => <ShortcutsPane />,
+  about: () => <AboutPane />,
 };
 
 type PaneContentProps = {

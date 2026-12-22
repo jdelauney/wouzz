@@ -135,26 +135,26 @@ Classes et patrons de conception : `AppVersion` (valeur) · `UpdateStatus` (éta
 
 > US terminée quand : après un lancement, le créateur voit dans le panneau qu'une version plus récente existe et ouvre sa page d'un clic ; dans « À propos », il lit sa version, vérifie à la demande et peut couper la vérification au lancement.
 
-- [ ] **T104 – Annoncer la nouvelle version dans le panneau** · US-041
+- [x] **T104 – Annoncer la nouvelle version dans le panneau** · US-041
   - Objectif : au lancement, Wouzz vérifie sans rien retarder ; si une version plus récente existe, le panneau montre « Version 0.3.0 disponible » et ouvre sa page de téléchargement.
   - Dépend de : —
-  - Fichiers : à créer : `src-tauri/src/features/updates/mod.rs`, `src-tauri/src/features/updates/domain/app_version.rs`, `src-tauri/src/features/updates/domain/update_status.rs`, `src-tauri/src/features/updates/infrastructure/github_release.rs`, `src-tauri/src/features/updates/infrastructure/update_commands.rs`, `src-tauri/tests/update_check.rs`, `src/shared/lib/updates-api.ts`, `src/features/panel/ui/containers/update-notice.tsx` · à modifier : `src-tauri/src/lib.rs`, `src/features/panel/ui/containers/panel.tsx` · écart justifié : plus de 3 fichiers, car c'est la première tranche visible d'un module neuf
+  - Fichiers : à créer : `src-tauri/src/features/updates/mod.rs`, `src-tauri/src/features/updates/domain/app_version.rs`, `src-tauri/src/features/updates/domain/update_status.rs`, `src-tauri/src/features/updates/infrastructure/github_release.rs`, `src-tauri/src/features/updates/infrastructure/update_commands.rs`, `src-tauri/tests/update_check.rs`, `src/shared/lib/updates-api.ts`, `src/features/panel/ui/containers/update-notice.tsx` · à modifier : `src-tauri/src/lib.rs`, `src/features/panel/ui/containers/panel.tsx`, `src/features/panel/ui/containers/panel.test.tsx` · écart justifié : plus de 3 fichiers, car c'est la première tranche visible d'un module neuf ; `panel.test.tsx` reçoit le faux cœur des mises à jour
   - Vérification : US-041 critères 1 et 3 – `WOUZZ_DEV_INSTALLED_VERSION=0.1.0` puis lancement : le panneau annonce la version publiée (0.2.0) et le clic ouvre sa page ; sans connexion : aucun message.
   - Tests : « Version plus récente publiée : elle est annoncée avec sa page de téléchargement » (integration, US-041-1) ; « Comparaison de la version installée et de la version publiée » (integration, US-041-2) ; « Réponse illisible : la vérification échoue proprement » (integration, US-041-3).
   - Attention : adresse ouverte construite par le cœur ; corps borné ; l'événement s'écoute avant la lecture de l'état ; la variable de développement est compilée en debug seulement.
 
-- [ ] **T105 – Vérifier à la demande dans « À propos »** · US-041
+- [x] **T105 – Vérifier à la demande dans « À propos »** · US-041
   - Objectif : une rubrique « À propos » montre la version installée, vérifie à la demande et répond toujours clairement, avec le lien si une version existe.
   - Dépend de : T104
-  - Fichiers : à créer : `src/features/settings/ui/containers/about-pane.tsx` · à modifier : `src/features/settings/ui/categories.ts`, `src/features/settings/ui/containers/settings.tsx`, `src/features/settings/ui/containers/settings.test.tsx`, `src-tauri/src/features/settings/infrastructure/settings_window.rs`, `src-tauri/src/features/updates/mod.rs`, `src-tauri/src/features/updates/infrastructure/update_commands.rs`, `src-tauri/src/lib.rs`, `src/shared/lib/updates-api.ts`
+  - Fichiers : à créer : `src/features/settings/ui/containers/about-pane.tsx`, `src/features/settings/ui/sections/about-section.tsx` (présentation séparée, comme les autres rubriques) · à modifier : `src-tauri/tests/update_check.rs`, `src/features/settings/ui/categories.ts`, `src/features/settings/ui/containers/settings.tsx`, `src/features/settings/ui/containers/settings.test.tsx`, `src-tauri/src/features/settings/infrastructure/settings_window.rs`, `src-tauri/src/features/updates/mod.rs`, `src-tauri/src/features/updates/infrastructure/update_commands.rs`, `src-tauri/src/lib.rs`, `src/shared/lib/updates-api.ts`
   - Vérification : US-041 critères 1, 2 et 3 – « Vérifier les mises à jour » donne « Wouzz est à jour », la version disponible avec son lien, ou « Impossible de vérifier les mises à jour. Vérifiez votre connexion, puis réessayez. » ; les treize rubriques se voient sans défilement.
   - Tests : treize rubriques (`settings.test.tsx`) ; hauteur 728 (`settings_window.rs`) ; une seule vérification à la fois (service) ; le reste est `@manuel`.
   - Attention : commande `async` ; pendant un enregistrement, la rubrique suit la règle des autres (aucun réglage proposé).
 
-- [ ] **T106 – Désactiver la vérification au lancement** · US-041
+- [x] **T106 – Désactiver la vérification au lancement** · US-041
   - Objectif : un interrupteur « Vérifier les mises à jour au lancement », actif au départ et gardé d'un lancement à l'autre, avec sa phrase sur l'accès à Internet ; les documents du projet disent la même chose.
   - Dépend de : T105
-  - Fichiers : à modifier : `src-tauri/src/features/settings/domain/settings.rs`, `src-tauri/src/features/settings/mod.rs`, `src-tauri/src/features/updates/infrastructure/update_commands.rs`, `src-tauri/src/lib.rs`, `src/shared/lib/updates-api.ts`, `src/features/settings/ui/containers/about-pane.tsx`, `README.md`, `docs/technical.md`, `docs/prd.md`, `aidd_docs/memory/project.md`
+  - Fichiers : à créer : `src/features/settings/ui/containers/use-startup-check.ts` · à modifier : `src-tauri/tests/settings_store.rs`, `src-tauri/src/features/settings/infrastructure/appearance_commands.rs` (contrôle de la fenêtre partagé), `src/features/settings/ui/composites/switch-field.tsx` (phrase sous l'interrupteur), `src/features/settings/ui/sections/about-section.tsx`, `src/features/settings/ui/containers/settings.test.tsx`, `src-tauri/src/features/settings/domain/settings.rs`, `src-tauri/src/features/settings/mod.rs`, `src-tauri/src/features/updates/infrastructure/update_commands.rs`, `src-tauri/src/lib.rs`, `src/shared/lib/updates-api.ts`, `src/features/settings/ui/containers/about-pane.tsx`, `README.md`, `docs/technical.md`, `docs/prd.md`, `aidd_docs/memory/project.md`
   - Vérification : US-041 critère 4 – interrupteur coupé, Wouzz relancé avec une ancienne version simulée : le panneau n'annonce rien ; « Vérifier les mises à jour » marche toujours.
   - Tests : ancien fichier de réglages sans ce choix : vérification active ; choix coupé relu après relance (`settings.rs`, `src-tauri/tests/settings_store.rs`).
   - Attention : premier réglage actif par défaut du projet : `#[serde(default = "…")]` obligatoire, sinon un ancien fichier le lirait coupé.
@@ -166,6 +166,11 @@ Classes et patrons de conception : `AppVersion` (valeur) · `UpdateStatus` (éta
 | Simuler une ancienne version | variable `WOUZZ_DEV_INSTALLED_VERSION`, en développement seulement, absente de l'installeur | sans elle, l'annonce ne peut pas se tester avant la prochaine publication | T104 | accepté |
 | Hauteur des Réglages | 728 px au lieu de 680 | garder tout le menu visible, comme vous l'avez demandé le 2026-12-19 | T105 | accepté |
 | Adresse ouverte | construite par Wouzz, jamais reprise de la réponse de GitHub | une réponse falsifiée ne peut pas faire ouvrir autre chose | T104 | exigé par la sécurité |
+
+## Choix faits par Pulse
+
+- T105 · libellé « Version installée » devant le numéro · Autre possibilité : « Wouzz 0.2.0 » seul · Raison : la spec ne fixe pas le libellé, celui-ci suit les autres rubriques.
+- T106 · message « Ce réglage n'a pas pu être enregistré. » si le fichier ne s'écrit pas · Autre possibilité : le message des autres rubriques (« Le réglage est appliqué, mais… ») · Raison : ici, l'interrupteur revient à sa vraie valeur, donc rien n'est appliqué.
 
 ## Points d'attention
 
@@ -182,3 +187,8 @@ Classes et patrons de conception : `AppVersion` (valeur) · `UpdateStatus` (éta
 | Date | Tâche | Commit | Remarque (écart, limite connue, idée pour plus tard) |
 |---|---|---|---|
 | 2026-12-22 | — | — | plan validé |
+| 2026-12-22 | T104 | feat(T104): annonce une nouvelle version dans le panneau | rythme rapide · relecture de l'US à la fin · mode autonome · test reporté · compilé et testé avec T105 et T106 ensemble |
+| 2026-12-22 | T105 | feat(T105): vérifie les mises à jour depuis « À propos » | rythme rapide · relecture de l'US à la fin · mode autonome · test reporté · écart : `about-section.tsx` créé, présentation séparée |
+| 2026-12-22 | T106 | feat(T106): permet de couper la vérification au lancement | rythme rapide · relecture de l'US à la fin · mode autonome · test reporté · écart : `CLAUDE.md` mis à jour à la demande de la personne ; tests et commentaire issus de la relecture inclus |
+| 2026-12-22 | — | — | audit de sécurité de fin : bon, 0 bloquant, 0 corrigé · `aidd_docs/securite/2026-12-22-US-041.md` |
+| 2026-12-22 | — | — | test groupé concluant, critère 3 (sans connexion) confirmé par la personne · limite connue : test instable « Échap pendant la capture » (`shortcuts-pane.test.tsx`), hors de cette US |

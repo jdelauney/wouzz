@@ -164,3 +164,17 @@ fn a_lock_released_during_the_retries_is_read_normally() {
     assert!(!loaded.was_damaged);
     assert!(loaded.settings.onboarding_done, "relu après la reprise");
 }
+
+// US-041 (T106) – Vérification au lancement coupée : le choix est relu après une relance
+#[test]
+fn disabled_update_check_is_read_back_after_relaunch() {
+    let folder = TempFolder::new();
+    assert!(folder.service().check_updates_at_startup());
+
+    folder
+        .service()
+        .save_check_updates_at_startup(false)
+        .expect("écriture");
+
+    assert!(!folder.service().check_updates_at_startup());
+}

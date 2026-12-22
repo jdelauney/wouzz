@@ -49,6 +49,16 @@ vi.mock("@/shared/lib/shortcuts-api", () => ({
   endShortcutCapture: vi.fn(() => Promise.resolve()),
   assignShortcut: vi.fn(),
 }));
+vi.mock("@/shared/lib/updates-api", () => ({
+  fetchUpdateState: vi.fn(() =>
+    Promise.resolve({ installed: "0.2.0", status: "idle" }),
+  ),
+  listenUpdateState: vi.fn(() => Promise.resolve(() => {})),
+  checkForUpdates: vi.fn(),
+  fetchStartupCheck: vi.fn(() => Promise.resolve(true)),
+  chooseStartupCheck: vi.fn(() => Promise.resolve()),
+  openUpdatePage: vi.fn(),
+}));
 vi.mock("@/shared/lib/recording-api", () => ({
   notifyWindowReady: vi.fn(() => Promise.resolve()),
 }));
@@ -139,6 +149,7 @@ const EXPECTED_TITLES = [
   "Prompteur",
   "Enregistrement",
   "Raccourcis",
+  "À propos",
 ];
 
 describe("Settings", () => {
@@ -147,14 +158,14 @@ describe("Settings", () => {
   });
   afterEach(cleanup);
 
-  it("la barre latérale montre les douze rubriques, « Préréglages » ouverte en tête, et la ligne d'état", async () => {
+  it("la barre latérale montre les treize rubriques, « Préréglages » ouverte en tête, et la ligne d'état", async () => {
     await showSettings(false);
 
     const items = screen.getAllByRole("button", {
       name: new RegExp(`^(${EXPECTED_TITLES.join("|")})$`),
     });
     expect(items.map((item) => item.textContent)).toEqual(EXPECTED_TITLES);
-    expect(CATEGORIES).toHaveLength(12);
+    expect(CATEGORIES).toHaveLength(13);
     expect(
       screen
         .getByRole("button", { name: "Préréglages" })
@@ -195,12 +206,12 @@ describe("Settings", () => {
     press("Effets de clic", "ArrowUp");
     press("Anneau", "ArrowUp");
     press("Préréglages", "ArrowUp");
-    expect(screen.getByRole("heading", { name: "Raccourcis" })).toBeDefined();
+    expect(screen.getByRole("heading", { name: "À propos" })).toBeDefined();
 
-    press("Raccourcis", "Home");
+    press("À propos", "Home");
     expect(screen.getByRole("heading", { name: "Préréglages" })).toBeDefined();
     press("Préréglages", "End");
-    expect(screen.getByRole("heading", { name: "Raccourcis" })).toBeDefined();
+    expect(screen.getByRole("heading", { name: "À propos" })).toBeDefined();
   });
 
   it("Tab atteint chaque rubrique : aucune n'est exclue de l'ordre du clavier", async () => {

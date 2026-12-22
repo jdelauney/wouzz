@@ -80,6 +80,7 @@ Wouzz enregistre vos tutoriels sous Windows 11 et guide l'œil du spectateur : c
 - **Préréglages** : jusqu'à 20, « Tutoriel » compris, à enregistrer, choisir, mettre à jour, renommer ou supprimer.
 - **Raccourcis** utilisables dans toutes les applications et personnalisables, avec une alerte s'ils sont déjà pris.
 - **Réglages appliqués aussitôt**, avec un bouton « Rétablir » pour revenir aux valeurs du préréglage.
+- **Mises à jour annoncées** : le panneau et la rubrique « À propos » des Réglages signalent une nouvelle version, avec un lien vers sa page de téléchargement ; Wouzz n'installe rien de lui-même.
 - **100 % local** : aucun compte, aucun serveur, et les fenêtres de contrôle de Wouzz n'apparaissent jamais dans les vidéos.
 
 <a id="installation"></a>
@@ -174,7 +175,9 @@ Couleurs, tailles, durées, style des sous-titres et prompteur se règlent dans 
 
 Wouzz fonctionne entièrement sur votre PC : aucun compte, aucun serveur, aucune donnée envoyée.
 
-- **Seul accès à Internet** : le téléchargement unique du modèle de sous-titres (environ 190 Mo, depuis Hugging Face), proposé à la première activation des sous-titres et jamais lancé sans votre accord.
+- **Accès à Internet** : limité aux cas ci-dessous, sans envoyer aucune de vos données. Comme lors de toute connexion, le site contacté voit l'adresse IP du PC.
+  - **Modèle de sous-titres** : un téléchargement unique (environ 190 Mo, depuis Hugging Face), proposé à la première activation des sous-titres et jamais lancé sans votre accord.
+  - **Mises à jour** : à chaque lancement, Wouzz demande à GitHub le numéro de la dernière version. Pour l'éviter, coupez « Vérifier les mises à jour au lancement » dans « Réglages », rubrique « À propos ».
 - **Mots de passe** : les champs de mot de passe reconnus ne sont jamais affichés. Coupez « Afficher la frappe » avant d'en saisir un dans un terminal, un bureau à distance ou une machine virtuelle, où Wouzz ne peut pas les reconnaître.
 - **Fenêtres de Wouzz** : le panneau, les réglages et le prompteur n'apparaissent jamais dans les vidéos. Seuls les effets et la bulle caméra y figurent.
 - **Désinstallation** : des données peuvent rester sur le PC. Pour tout effacer, désinstallez Wouzz, puis supprimez ces dossiers :

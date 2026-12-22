@@ -1,6 +1,6 @@
 // Télécharger un fichier attendu une seule fois : le modèle de transcription, et l'archive de l'outil
-// d'export (`export/infrastructure/ffmpeg_download.rs`). Les seuls accès réseau de Wouzz : des lectures
-// de fichiers publics, qui n'envoient aucune donnée du créateur. Rien n'est gardé tant que le fichier
+// d'export (`export/infrastructure/ffmpeg_download.rs`). Accès réseau en lecture seule :
+// des fichiers publics, sans envoyer aucune donnée du créateur. Rien n'est gardé tant que le fichier
 // n'est pas complet ET que son empreinte SHA-256 n'est pas la bonne : écriture dans un fichier
 // temporaire du même dossier, puis remplacement d'un coup ; sinon le temporaire est effacé.
 // `ModelSource` est le port de la lecture ; `WinHttpSource` est son adaptateur (WinHTTP de Windows).

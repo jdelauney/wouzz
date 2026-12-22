@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -37,8 +38,12 @@ const ZOOM_CAPSULE = /^Enregistrer un raccourci : Zoom en direct/;
 
 async function startZoomCapture() {
   render(<ShortcutsPane />);
-  fireEvent.click(await screen.findByRole("button", { name: ZOOM_CAPSULE }));
-  await screen.findByText("Pressez votre raccourci…");
+  const capsule = await screen.findByRole("button", { name: ZOOM_CAPSULE });
+  // `act` attend aussi la pose de l'écoute du clavier : le texte seul peut s'afficher juste avant elle.
+  await act(async () => {
+    fireEvent.click(capsule);
+  });
+  expect(screen.getByText("Pressez votre raccourci…")).toBeDefined();
 }
 
 function press(init: KeyboardEventInit & { keyCode?: number }) {

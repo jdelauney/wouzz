@@ -11,6 +11,7 @@ pub mod features {
     pub mod recording;
     pub mod settings;
     pub mod tray;
+    pub mod updates;
     pub mod zoom;
 }
 
@@ -113,6 +114,10 @@ use features::settings::preset_service::PresetService;
 use features::tray::{
     MenuCaptureGuard, PanelWindow, StartupStatus, close_panel, panel_action,
     panel_choose_microphone, panel_choose_preset, panel_resize, panel_snapshot, quit_from_panel,
+};
+use features::updates::infrastructure::update_commands::{
+    available_update, check_at_launch, check_for_updates, choose_startup_check, open_update_page,
+    startup_check_choice, update_state,
 };
 use features::zoom::LiveZoomState;
 use features::zoom::infrastructure::magnifier::Magnifier;
@@ -297,6 +302,8 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     // Pendant le zoom en direct, la bulle se réduit pour garder à l'écran sa taille et sa place normales.
     camera.follow_zoom(app.state::<LiveZoomState>().watch());
     app.manage(camera);
+    // La vérification des mises à jour part avant que le panneau puisse s'ouvrir : son service est là.
+    check_at_launch(app.handle());
     start_menu_protection(app);
     let hotkey = start_hotkey(app, notifier.as_ref());
     // L'accueil (premier lancement) montre l'icône à « Terminer » ; sinon elle est là tout de suite.
@@ -480,7 +487,13 @@ pub fn run() {
             video_folder_view,
             pick_video_folder,
             bubble_look,
-            report_camera_choice_missing
+            report_camera_choice_missing,
+            available_update,
+            open_update_page,
+            update_state,
+            check_for_updates,
+            startup_check_choice,
+            choose_startup_check
         ])
         .setup(setup)
         .build(tauri::generate_context!())
