@@ -4,9 +4,8 @@
 // crée, la protège de la capture, la rattache à sa fenêtre de fin et rend le choix du créateur.
 //
 // Règle du projet : protégée AVANT d'être montrée (`ControlWindows::open_owned_hidden`) ; si elle ne
-// peut l'être, elle ne s'ouvre pas et rien n'est exporté. La page n'envoie qu'un identifiant de profil
-// le mot qui désigne la vidéo et, s'ils sont ajustés, des
-// réglages pris dans des listes fermées.
+// peut l'être, elle ne s'ouvre pas et rien n'est exporté. La page n'envoie qu'un identifiant de profil,
+// le mot qui désigne la vidéo et, s'ils sont ajustés, des réglages pris dans des listes fermées.
 
 use std::borrow::Cow;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -15,7 +14,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use serde::Serialize;
-use tauri::{Manager, State, WindowEvent};
+use tauri::{LogicalSize, Manager, State, WindowEvent};
 
 use super::export_profile_commands::{ProfileView, profile_views};
 use super::export_tool_window::ToolState;
@@ -93,6 +92,17 @@ pub(super) struct Session {
 }
 
 impl Session {
+    /// Faux une fois « Exporter » parti, et pendant l'étape de l'outil.
+    fn accepts_choice(&self) -> bool {
+        !self.is_answered && self.tool.is_none()
+    }
+
+    /// La limite est refusée : un autre choix est attendu, et « Annuler » ne fait que refermer.
+    fn reopen(&mut self) {
+        self.is_answered = false;
+        self.tool = None;
+    }
+
     fn choose(&mut self, choice: ExportChoice) {
         self.is_answered = true;
         let _ = self.reply.send(Reply::Chosen(choice));
@@ -196,7 +206,7 @@ impl ExportChoiceWindow {
     pub(super) fn offered_profile(&self, id: &str) -> Option<ListedProfile> {
         self.session()
             .as_ref()
-            .filter(|session| !session.is_answered && session.tool.is_none())?
+            .filter(|session| session.accepts_choice())?
             .question
             .book
             .find(id)
@@ -206,6 +216,34 @@ impl ExportChoiceWindow {
     pub(super) fn offer(&self, book: ExportProfileBook) {
         if let Some(session) = self.session().as_mut() {
             session.question.book = book;
+        }
+    }
+
+    /// De retour aux profils : la fenêtre, resserrée autour de l'outil, reprend sa taille.
+    pub(super) fn leave_tool(&self) {
+        let has_subtitled = {
+            let mut session = self.session();
+            let Some(session) = session.as_mut() else {
+                return;
+            };
+            if session.tool.take().is_none() {
+                return;
+            }
+            session.question.has_subtitled
+        };
+        let Some(window) = self.controls.app.get_webview_window(EXPORT_CHOICE_LABEL) else {
+            return;
+        };
+        if let Ok(Some(monitor)) = window.current_monitor() {
+            let height = height_on(&monitor, has_subtitled);
+            let _ = window.set_size(LogicalSize::new(WIDTH, height));
+            let _ = window.center();
+        }
+    }
+
+    pub(super) fn reopen(&self) {
+        if let Some(session) = self.session().as_mut() {
+            session.reopen();
         }
     }
 
@@ -282,10 +320,7 @@ impl ExportChoiceWindow {
         };
         let mut session = self.session();
         // Sans fenêtre, ou déjà répondue, un choix est ignoré.
-        let Some(session) = session
-            .as_mut()
-            .filter(|session| !session.is_answered && session.tool.is_none())
-        else {
+        let Some(session) = session.as_mut().filter(|session| session.accepts_choice()) else {
             return Ok(());
         };
         let question = &session.question;
@@ -383,5 +418,37 @@ mod tests {
         assert!(session.abandon());
 
         assert!(cancel.load(Ordering::Relaxed));
+    }
+
+    #[test]
+    fn a_refused_limit_accepts_another_choice_and_giving_up_then_cancels_nothing() {
+        let (mut session, replies, cancel) = session();
+        let choose = |session: &mut Session| {
+            let request = ChoiceRequest {
+                profile: "youtube".to_string(),
+                source: "original".to_string(),
+                settings: None,
+            };
+            let book = &session.question.book;
+            let choice = ExportChoice::parse(book, request, false).expect("choix");
+            session.choose(choice);
+        };
+        choose(&mut session);
+        assert!(!session.accepts_choice(), "un seul envoi à la fois");
+
+        session.reopen();
+        assert!(session.accepts_choice());
+        choose(&mut session);
+        assert_eq!(
+            replies
+                .try_iter()
+                .filter(|reply| matches!(reply, Reply::Chosen(_)))
+                .count(),
+            2
+        );
+
+        session.reopen();
+        assert!(!session.abandon(), "rien n'est en cours");
+        assert!(!cancel.load(Ordering::Relaxed));
     }
 }

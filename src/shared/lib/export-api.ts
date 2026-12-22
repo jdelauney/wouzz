@@ -8,6 +8,7 @@ import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 const EXPORT_PROGRESS_EVENT = "export-progress";
 const EXPORT_TOOL_STATE_EVENT = "export-tool-state";
 const EXPORT_CLOSE_REQUESTED_EVENT = "export-close-requested";
+const EXPORT_LIMIT_CHECK_EVENT = "export-limit-check";
 
 /** Ce que « Exporter… » a donné : choix refermé, export annulé, ou fichier créé. */
 export type ExportOutcome =
@@ -86,6 +87,11 @@ export interface ExportToolState {
   problem: ExportToolProblem | null;
   sizeMegabytes: number;
 }
+
+/** Après « Exporter » avec une limite de poids : la vidéo est lue, puis la limite parfois refusée. */
+export type ExportLimitCheck =
+  | { kind: "checking" }
+  | { kind: "refused"; message: string };
 
 export interface ExportChoice {
   profile: string;
@@ -168,6 +174,16 @@ export function listenExportToolState(
 ): Promise<() => void> {
   return getCurrentWebviewWindow().listen<ExportToolState>(
     EXPORT_TOOL_STATE_EVENT,
+    (event) => onChange(event.payload),
+  );
+}
+
+/** Écoute la vérification de la limite de poids, sur cette fenêtre seulement. */
+export function listenExportLimitCheck(
+  onChange: (check: ExportLimitCheck) => void,
+): Promise<() => void> {
+  return getCurrentWebviewWindow().listen<ExportLimitCheck>(
+    EXPORT_LIMIT_CHECK_EVENT,
     (event) => onChange(event.payload),
   );
 }

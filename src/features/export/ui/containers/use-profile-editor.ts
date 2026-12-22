@@ -54,6 +54,8 @@ function useDraft(profile: ExportProfile | undefined, limit: WeightLimitState) {
       setIsOpen((current) => !current);
       reset();
     },
+    /** Sans remise à zéro : ce qui est saisi reste. */
+    open: () => setIsOpen(true),
     close: () => {
       setIsOpen(false);
       reset();
@@ -136,8 +138,16 @@ export function useProfileEditor(
     );
   };
 
+  // Un autre profil repart de ses valeurs, sans le refus du précédent.
+  const reset = () => {
+    draft.reset();
+    saving.clear();
+    updating.clear();
+  };
+
   return {
     ...draft,
+    reset,
     setDraft,
     name,
     changeName,

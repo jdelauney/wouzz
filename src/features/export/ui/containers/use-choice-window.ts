@@ -1,13 +1,15 @@
-// La fenêtre du choix et le cœur : ce qu'elle lit à l'ouverture, les étapes de l'outil d'export et la
-// réponse envoyée.
+// La fenêtre du choix et le cœur : ce qu'elle lit à l'ouverture, les étapes de l'outil d'export et de
+// la vérification de la limite, et la réponse envoyée.
 
 import { useCallback, useEffect, useState } from "react";
 import {
   answerExportChoice,
   type ExportChoice,
   type ExportChoiceState,
+  type ExportLimitCheck,
   type ExportToolState,
   fetchExportChoice,
+  listenExportLimitCheck,
   listenExportToolState,
   openExportToolSources,
   startExportToolDownload,
@@ -47,27 +49,57 @@ export function useChoiceState(onLoaded: (state: ExportChoiceState) => void) {
   return state;
 }
 
-// L'étape de l'outil : écoutée dès l'ouverture, avant tout clic, pour ne manquer aucun changement.
-// L'état lu avec les profils sert de départ.
-export function useToolState(initial: ExportToolState | null) {
-  const [tool, setTool] = useState<ExportToolState | null>(null);
-
+// Une écoute du cœur, le temps de la fenêtre.
+function useCoreEvent<T>(
+  listen: (onChange: (value: T) => void) => Promise<() => void>,
+  onChange: (value: T) => void,
+  what: string,
+) {
   useEffect(() => {
     let isCancelled = false;
     let stopListening: (() => void) | undefined;
-    listenExportToolState(setTool)
+    listen(onChange)
       .then((stop) => {
         if (isCancelled) return stop();
         stopListening = stop;
       })
-      .catch(logFailure("étapes du téléchargement illisibles"));
+      .catch(logFailure(what));
     return () => {
       isCancelled = true;
       stopListening?.();
     };
-  }, []);
+  }, [listen, onChange, what]);
+}
 
-  return tool ?? initial;
+// Les étapes après « Exporter », écoutées dès l'ouverture, avant tout clic, pour n'en manquer aucune.
+// L'état lu avec les profils sert de départ à celle de l'outil. La vérification de la limite ramène
+// aux profils.
+export function useCoreSteps(initialTool: ExportToolState | null) {
+  // `undefined` : rien reçu depuis l'ouverture.
+  const [tool, setTool] = useState<ExportToolState | null>();
+  const [check, setCheck] = useState<ExportLimitCheck | null>(null);
+  const onCheck = useCallback((next: ExportLimitCheck) => {
+    setTool(null);
+    setCheck(next);
+  }, []);
+  const forgetCheck = useCallback(() => setCheck(null), []);
+
+  useCoreEvent(
+    listenExportToolState,
+    setTool,
+    "étapes du téléchargement illisibles",
+  );
+  useCoreEvent(
+    listenExportLimitCheck,
+    onCheck,
+    "vérification de la limite illisible",
+  );
+
+  return {
+    tool: tool === undefined ? initialTool : tool,
+    check,
+    forgetCheck,
+  };
 }
 
 // Les actions propres à l'annonce de l'outil ; un lien qui ne s'ouvre pas le dit dans la carte.
@@ -103,7 +135,10 @@ export function useChoiceAnswer() {
     });
   }, []);
 
-  return { isAnswering, error, answer };
+  /** Le cœur attend un nouveau choix : la page redevient utilisable. */
+  const release = useCallback(() => setIsAnswering(false), []);
+
+  return { isAnswering, error, answer, release };
 }
 
 // Vrai seulement quand `isActive` dure : une attente très courte ne fait rien clignoter.

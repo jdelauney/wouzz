@@ -5,10 +5,12 @@
 
 import { useCallback, useEffect, useState } from "react";
 import type {
+  ExportChoice,
   ExportProfile,
   ExportSource,
   SavedProfiles,
 } from "@/shared/lib/export-api";
+import { MAX_SIZE_PROFILE_ID } from "@/shared/lib/export-api";
 import { ExportChoiceDialog } from "../composites/export-choice-dialog";
 import { ExportToolDialog } from "../composites/export-tool-dialog";
 import type { RowEditing } from "../composites/profile-row";
@@ -16,15 +18,17 @@ import { ProfileSettings } from "../composites/profile-settings";
 import {
   useChoiceAnswer,
   useChoiceState,
+  useCoreSteps,
   useLasting,
   useToolActions,
-  useToolState,
 } from "./use-choice-window";
 import { useProfileEditor } from "./use-profile-editor";
 import { useProfileRows, useProfiles } from "./use-profiles";
 import { useWeightLimit, type WeightLimitState } from "./use-weight-limit";
 
-const SEARCH_NOTICE_DELAY = 300;
+const WAITING_NOTICE_DELAY = 300;
+const SEARCHING_TOOL = "Recherche de l'outil d'export…";
+const CHECKING_LIMIT = "Vérification de la limite…";
 
 /** Le profil enregistré ou mis à jour devient le profil choisi, et reçoit le clavier. */
 function keptSelection(
@@ -114,7 +118,19 @@ function useProfileChoice() {
     setProfile(id);
     editor.reset();
   };
-  const rows = useProfileRows(list.keep, editor.reset);
+  const rows = useProfileRows({
+    keep: list.keep,
+    selectedId: profile,
+    onDeselected: editor.reset,
+  });
+
+  // La limite envoyée est refusée : retour sur son profil, message sous son champ.
+  const refuseLimit = (sentId: string, message: string) => {
+    select(sentId);
+    // Le champ d'un profil personnel n'est visible que dans ses réglages.
+    if (sentId !== MAX_SIZE_PROFILE_ID) editor.open();
+    limit.refuse(message);
+  };
 
   return {
     state,
@@ -126,19 +142,63 @@ function useProfileChoice() {
     limit,
     editor,
     rows,
+    refuseLimit,
   };
+}
+
+// Deux attentes après « Exporter », chacune annoncée seulement si elle dure.
+function useWaitingNotice(isWaiting: boolean, isChecking: boolean) {
+  const isSearchShown = useLasting(
+    isWaiting && !isChecking,
+    WAITING_NOTICE_DELAY,
+  );
+  const isCheckShown = useLasting(
+    isWaiting && isChecking,
+    WAITING_NOTICE_DELAY,
+  );
+  if (isCheckShown) return CHECKING_LIMIT;
+  return isSearchShown ? SEARCHING_TOOL : null;
+}
+
+// Ce qui suit « Exporter » : l'attente, l'outil, et le refus d'une limite, après lequel on peut
+// choisir de nouveau.
+function useExportRequest(choice: ReturnType<typeof useProfileChoice>) {
+  const { isAnswering, error, answer, release } = useChoiceAnswer();
+  const steps = useCoreSteps(choice.state?.tool ?? null);
+  // Le profil envoyé ; `null` tant que « Exporter » n'est pas parti.
+  const [sentId, setSentId] = useState<string | null>(null);
+  const waiting = useWaitingNotice(
+    sentId !== null && isAnswering,
+    steps.check?.kind === "checking",
+  );
+
+  // Dans un effet, après ceux de la liste : revenue de l'étape de l'outil, elle prend d'abord le
+  // clavier, puis le champ refusé le reprend.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: un seul traitement par annonce du cœur
+  useEffect(() => {
+    if (steps.check?.kind !== "refused" || sentId === null) return;
+    choice.refuseLimit(sentId, steps.check.message);
+    setSentId(null);
+    release();
+  }, [steps.check]);
+
+  const send = (request: ExportChoice) => {
+    steps.forgetCheck();
+    choice.limit.forgetRefusal();
+    setSentId(request.profile);
+    answer(request);
+  };
+
+  return { tool: steps.tool, waiting, isAnswering, error, answer, send };
 }
 
 export function ExportChoiceWindow() {
   const [source, setSource] = useState<ExportSource>("original");
   const choice = useProfileChoice();
   const { state, editor, limit, rows, profile } = choice;
-  const { isAnswering, error, answer } = useChoiceAnswer();
-  const tool = useToolState(state?.tool ?? null);
+  const request = useExportRequest(choice);
+  const { tool, answer } = request;
   const toolActions = useToolActions();
-  // Après « Exporter », le cœur cherche l'outil ; un « Annuler » n'a rien à annoncer.
-  const [isSent, setIsSent] = useState(false);
-  const isSearchShown = useLasting(isSent && isAnswering, SEARCH_NOTICE_DELAY);
 
   useEscape(
     rows,
@@ -149,9 +209,8 @@ export function ExportChoiceWindow() {
     rows.cancel();
     // Une limite refusée : l'export ne part pas.
     if (!limit.check()) return;
-    setIsSent(true);
     const settings = editor.adjusted;
-    answer({ profile, source, ...(settings && { settings }) });
+    request.send({ profile, source, ...(settings && { settings }) });
   };
 
   if (state === null) return null;
@@ -194,9 +253,9 @@ export function ExportChoiceWindow() {
         source={source}
         hasSubtitled={state.hasSubtitled}
         onSelectSource={setSource}
-        isAnswering={isAnswering}
-        isSearchShown={isSearchShown}
-        error={error}
+        isAnswering={request.isAnswering}
+        waiting={request.waiting}
+        error={request.error}
         onExport={exportChoice}
         onCancel={() => answer(null)}
       />

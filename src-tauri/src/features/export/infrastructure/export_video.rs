@@ -6,7 +6,6 @@
 // Le travail est long : l'appelant le lance sur un fil à part.
 
 use std::fs;
-use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -15,14 +14,16 @@ use std::time::Duration;
 
 use super::encode_run::{Run, run_ffmpeg};
 pub use super::export_error::ExportError;
-use super::limited_export::LimitedExport;
+use super::limited_export::{LimitedExport, limit_plan};
 use super::output_check::check_output;
 use super::pass_logs::{clean_leftover_passes, passes_root};
+use super::retried_removal::remove_retrying;
 use crate::features::captions::infrastructure::file_flags::set_hidden;
 use crate::features::export::domain::export_choice::ExportSource;
 use crate::features::export::domain::export_name::ExportName;
 use crate::features::export::domain::ffmpeg_arguments::export_arguments;
 use crate::features::export::domain::profile_settings::ExportRecipe;
+use crate::features::export::domain::weight_limit::BitratePlan;
 use crate::features::recording::finish::MoveRefused;
 use crate::features::recording::infrastructure::system_context::videos_folder;
 use crate::features::recording::infrastructure::video_folder::wouzz_folder;
@@ -31,9 +32,6 @@ use crate::features::recording::infrastructure::video_move::move_without_replaci
 /// Le renommage final peut buter sur un antivirus ou un indexeur qui regarde le fichier neuf.
 const RENAME_ATTEMPTS: u32 = 20;
 const RENAME_WAIT: Duration = Duration::from_millis(500);
-/// Un `ffmpeg` qu'on vient d'arrêter relâche son fichier avec un léger retard.
-const REMOVE_ATTEMPTS: u32 = 50;
-const REMOVE_WAIT: Duration = Duration::from_millis(100);
 
 /// Le fichier à lire selon le choix, contrôlé au moment de partir : la version sous-titrée a pu être
 /// supprimée pendant que la fenêtre de choix était ouverte.
@@ -73,15 +71,10 @@ struct WorkFile(PathBuf);
 
 impl Drop for WorkFile {
     fn drop(&mut self) {
-        for _ in 0..REMOVE_ATTEMPTS {
-            match fs::remove_file(&self.0) {
-                Ok(()) => return,
-                // Publié, ou jamais créé : rien à effacer.
-                Err(error) if error.kind() == io::ErrorKind::NotFound => return,
-                Err(_) => thread::sleep(REMOVE_WAIT),
-            }
+        // Publié, ou jamais créé : absent, donc rien à faire.
+        if remove_retrying(|| fs::remove_file(&self.0)).is_err() {
+            log_failure("fichier de travail restant non effacé");
         }
-        log_failure("fichier de travail restant non effacé");
     }
 }
 
@@ -92,10 +85,28 @@ pub fn export_video(
     recipe: &ExportRecipe,
     control: ExportControl,
 ) -> Result<PathBuf, ExportError> {
+    export_planned_video(ffmpeg, video, recipe, None, control)
+}
+
+/// Comme `export_video`, avec le débit déjà calculé pour la limite de poids : la vidéo n'est pas
+/// mesurée deux fois. Sans `plan`, un profil à limite la mesure ici.
+pub(super) fn export_planned_video(
+    ffmpeg: &Path,
+    video: &Path,
+    recipe: &ExportRecipe,
+    plan: Option<BitratePlan>,
+    control: ExportControl,
+) -> Result<PathBuf, ExportError> {
     let (target, part) = target_and_part(video, &recipe.label).ok_or(ExportError::VideoNotFound)?;
     let work_file = WorkFile(part);
     let cancel = Arc::clone(&control.cancel);
-    encode(ffmpeg, video, recipe, &work_file.0, control)?;
+    let run = Encoding {
+        ffmpeg,
+        video,
+        recipe,
+        part: &work_file.0,
+    };
+    run.encode(plan, control)?;
     publish(&work_file.0, &target, &cancel)?;
     Ok(target)
 }
@@ -117,41 +128,53 @@ fn target_and_part(video: &Path, label: &str) -> Option<(PathBuf, PathBuf)> {
     ))
 }
 
-/// Écrit le fichier de travail, sous la limite de poids du profil s'il en a une.
-fn encode(
-    ffmpeg: &Path,
-    video: &Path,
-    recipe: &ExportRecipe,
-    part: &Path,
-    mut control: ExportControl,
-) -> Result<(), ExportError> {
-    let cancel = Arc::clone(&control.cancel);
-    // Un nouvel essai repart de zéro : l'avancement annoncé ne recule pas pour autant.
-    let mut announced = 0;
-    let mut progress = |percent: u8| {
-        if percent > announced {
-            announced = percent;
-            (control.progress)(percent);
-        }
-    };
-    if let Some(limit) = recipe.limit {
-        let limited = LimitedExport {
-            ffmpeg,
-            video,
-            part,
-            recipe,
-            passes_root: &control.passes_root,
-            cancel: &cancel,
+/// Ce qu'un export encode, et vers quel fichier de travail.
+struct Encoding<'a> {
+    ffmpeg: &'a Path,
+    video: &'a Path,
+    recipe: &'a ExportRecipe,
+    part: &'a Path,
+}
+
+impl Encoding<'_> {
+    /// Écrit le fichier de travail, sous la limite de poids du profil s'il en a une.
+    fn encode(
+        &self,
+        plan: Option<BitratePlan>,
+        mut control: ExportControl,
+    ) -> Result<(), ExportError> {
+        let cancel = Arc::clone(&control.cancel);
+        // Un nouvel essai repart de zéro : l'avancement annoncé ne recule pas pour autant.
+        let mut announced = 0;
+        let mut progress = |percent: u8| {
+            if percent > announced {
+                announced = percent;
+                (control.progress)(percent);
+            }
         };
-        return limited.encode(limit, &mut progress);
+        if let Some(limit) = self.recipe.limit {
+            let plan = match plan {
+                Some(plan) => plan,
+                None => limit_plan(self.ffmpeg, self.video, self.recipe, limit, &cancel)?,
+            };
+            let limited = LimitedExport {
+                ffmpeg: self.ffmpeg,
+                video: self.video,
+                part: self.part,
+                recipe: self.recipe,
+                passes_root: &control.passes_root,
+                cancel: &cancel,
+            };
+            return limited.encode(plan, &mut progress);
+        }
+        let run = Run {
+            arguments: export_arguments(self.recipe, self.video, self.part),
+            folder: None,
+            work_file: Some(self.part),
+        };
+        let finished = run_ffmpeg(self.ffmpeg, &run, &cancel, &mut progress)?;
+        check_output(self.ffmpeg, self.video, self.part, finished, &cancel)
     }
-    let run = Run {
-        arguments: export_arguments(recipe, video, part),
-        folder: None,
-        work_file: Some(part),
-    };
-    let finished = run_ffmpeg(ffmpeg, &run, &cancel, &mut progress)?;
-    check_output(ffmpeg, video, part, finished, &cancel)
 }
 
 /// Le fichier de travail prend son nom, sans écraser personne.

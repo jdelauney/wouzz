@@ -12,7 +12,9 @@ use std::sync::{Arc, Mutex};
 
 use common::TempFolder;
 use wouzz_lib::features::export::domain::export_profile::ExportProfile;
-use wouzz_lib::features::export::domain::profile_settings::{ExportRecipe, ProfileSettings};
+use wouzz_lib::features::export::domain::profile_settings::{
+    ExportRecipe, ProfileSettings, SoundQuality,
+};
 use wouzz_lib::features::export::infrastructure::export_video::{
     ExportControl, ExportError, export_video,
 };
@@ -182,6 +184,68 @@ fn us_040_4_limite_trop_basse_refusee_avant_l_export() {
 }
 
 #[test]
+fn a_video_without_sound_is_exported_under_its_limit() {
+    let folder = TempFolder::new();
+    fs::create_dir_all(&folder.0).expect("dossier de test");
+    let video = folder.0.join(NAME);
+    let status = Command::new(ffmpeg())
+        .args(["-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i"])
+        .arg("testsrc2=size=320x240:rate=30:duration=20,noise=alls=60:allf=t+u")
+        .args([
+            "-c:v",
+            "libx264",
+            "-preset",
+            "ultrafast",
+            "-pix_fmt",
+            "yuv420p",
+        ])
+        .arg(&video)
+        .status()
+        .expect("ffmpeg lancé");
+    assert!(status.success(), "vidéo de test non fabriquée");
+    assert!(size(&video) > MEGABYTE);
+    // 1 Mo pour 20 s avec le son « élevé » demandé : refusé si son débit était réservé.
+    let profile = ExportProfile::MAX_SIZE;
+    let recipe = ProfileSettings {
+        max_megabytes: Some(1),
+        sound: SoundQuality::High,
+        ..profile.default_settings()
+    }
+    .recipe(profile, profile.label);
+    let (logs, seen) = (TempFolder::new(), Arc::new(Seen::default()));
+
+    let exported = export_video(&ffmpeg(), &video, &recipe, control(&logs, &seen)).expect("export");
+
+    assert!(size(&exported) <= MEGABYTE, "{}", size(&exported));
+}
+
+#[test]
+fn a_light_video_already_under_the_limit_is_not_refused_as_too_low() {
+    let folder = TempFolder::new();
+    fs::create_dir_all(&folder.0).expect("dossier de test");
+    let video = folder.0.join(NAME);
+    // Une image fixe d'une minute : bien moins de 1 Mo, et un débit sous le plancher.
+    let status = Command::new(ffmpeg())
+        .args(["-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i"])
+        .arg("color=c=blue:size=320x240:rate=30:duration=60")
+        .args([
+            "-c:v",
+            "libx264",
+            "-preset",
+            "ultrafast",
+            "-pix_fmt",
+            "yuv420p",
+        ])
+        .arg(&video)
+        .status()
+        .expect("ffmpeg lancé");
+    assert!(status.success(), "vidéo de test non fabriquée");
+    assert!(size(&video) < MEGABYTE);
+
+    export_under(&video, 1);
+}
+
+#[test]
 fn a_video_already_under_the_limit_is_not_inflated() {
     let folder = TempFolder::new();
     let video = folder.0.join(NAME);
@@ -327,8 +391,32 @@ fn logs_left_by_an_interrupted_export_are_removed_at_launch() {
     let root = passes_root(&logs);
     fs::create_dir_all(root.join("123-0")).expect("reste");
     fs::write(root.join("123-0").join("passe-0.log.mbtree"), b"reste").expect("journal");
+    let others = ["123", "123-a", "Mes photos", "a-1"];
+    for other in others {
+        fs::create_dir_all(root.join(other)).expect("autre dossier");
+    }
 
     clean_leftover_passes(&root);
 
-    assert!(names(&root).is_empty());
+    assert_eq!(names(&root), others);
+}
+
+#[test]
+fn a_root_replaced_by_a_junction_is_not_followed() {
+    let (target, links) = (TempFolder::new(), TempFolder::new());
+    fs::create_dir_all(target.0.join("123-0")).expect("cible");
+    fs::create_dir_all(&links.0).expect("dossier de test");
+    let junction = links.0.join("export-passes");
+    // Une jonction se crée sans droit d'administrateur.
+    let status = Command::new("cmd")
+        .args(["/C", "mklink", "/J"])
+        .args([&junction, &target.0])
+        .status()
+        .expect("mklink lancé");
+    assert!(status.success(), "jonction non créée");
+
+    clean_leftover_passes(&junction);
+
+    assert_eq!(names(&target.0), ["123-0"]);
+    fs::remove_dir(&junction).expect("jonction retirée");
 }

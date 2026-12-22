@@ -49,15 +49,20 @@ export function useWeightLimit(
 ) {
   const typed = useTypedLimits(profile, lastLimit);
   const [isChecked, setIsChecked] = useState(false);
+  // Le refus du cœur pour la saisie envoyée : effacé dès qu'on retape.
+  const [refusal, setRefusal] = useState<string | null>(null);
   const [focusRequest, setFocusRequest] = useState(0);
   const megabytes = parseMegabytes(typed.text);
   const isInvalid = typed.isLimited && megabytes === undefined;
 
   const field: WeightLimitField = {
     text: typed.text,
-    error: isChecked && isInvalid ? INVALID_LIMIT : null,
+    error: refusal ?? (isChecked && isInvalid ? INVALID_LIMIT : null),
     focusRequest,
-    onChange: typed.type,
+    onChange: (text) => {
+      setRefusal(null);
+      typed.type(text);
+    },
     // Une saisie vide n'est signalée qu'au moment de s'en servir.
     onBlur: () => setIsChecked(typed.text !== ""),
   };
@@ -87,8 +92,15 @@ export function useWeightLimit(
       setFocusRequest((count) => count + 1);
       return false;
     },
+    /** Le message s'affiche sous le champ, qui reprend le clavier ; la saisie reste. */
+    refuse: (message: string) => {
+      setRefusal(message);
+      setFocusRequest((count) => count + 1);
+    },
+    forgetRefusal: () => setRefusal(null),
     reset: () => {
       typed.forget();
+      setRefusal(null);
       setIsChecked(false);
       setFocusRequest(0);
     },

@@ -11,14 +11,17 @@ use serde::Serialize;
 use tauri::{Emitter, Manager, State, WindowEvent};
 
 use super::export_profiles_store::ExportProfilesStore;
-use super::export_video::{ExportControl, ExportError, export_video, source_file};
+use super::export_video::{ExportControl, ExportError, export_planned_video, source_file};
 use super::export_window::{ChoiceDialog, ChoiceQuestion, ExportChoiceWindow};
 use super::ffmpeg_download::FfmpegInstaller;
 use super::ffmpeg_locator::FfmpegLocator;
+use super::limit_check::until_accepted;
+use super::limited_export::limit_plan;
 use super::pass_logs::passes_root;
 use crate::features::export::domain::export_choice::ExportChoice;
 use crate::features::export::domain::export_profile::ExportProfile;
 use crate::features::export::domain::profile_settings::ExportRecipe;
+use crate::features::export::domain::weight_limit::BitratePlan;
 use crate::features::export::export_jobs::ExportJobs;
 use crate::features::recording::infrastructure::finish_window::{FinishWindows, video_id_of};
 use crate::features::settings::SettingsService;
@@ -104,6 +107,13 @@ struct ExportRequest {
     cancel: Arc<AtomicBool>,
 }
 
+/// Ce qu'un choix accepté donne à l'encodage.
+struct Prepared {
+    ffmpeg: PathBuf,
+    /// Le débit à viser sous la limite de poids ; `None` sans limite.
+    plan: Option<BitratePlan>,
+}
+
 impl ExportRequest {
     /// Rend ce qui s'est passé et le fichier créé, ou un message pour le créateur.
     fn run(self) -> Result<(ExportOutcome, Option<PathBuf>), String> {
@@ -111,7 +121,7 @@ impl ExportRequest {
         let Some(choice) = dialog.choice() else {
             return Ok((ExportOutcome::Dismissed, None));
         };
-        match self.export(&choice, dialog) {
+        match self.export(choice, dialog) {
             Ok(Some((path, weight))) => {
                 let file_name = path
                     .file_name()
@@ -150,13 +160,31 @@ impl ExportRequest {
             })
     }
 
-    /// `Ok(None)` : sans outil, le créateur a renoncé à le télécharger. L'outil est cherché à chaque
-    /// export ; la fenêtre du choix reste ouverte tant qu'il manque.
+    /// `Ok(None)` : le créateur a renoncé, à l'outil ou après un refus de sa limite. La fenêtre du choix
+    /// reste ouverte tant que l'outil manque ou que la limite n'est pas acceptée.
     fn export(
         &self,
-        choice: &ExportChoice,
+        choice: ExportChoice,
         dialog: ChoiceDialog,
     ) -> Result<Option<(PathBuf, Option<ExportWeight>)>, ExportError> {
+        let accepted = until_accepted(
+            choice,
+            |choice| self.prepare(choice, &dialog),
+            |refusal| dialog.choice_after_refusal(refusal),
+        )?;
+        let Some((choice, Some(prepared))) = accepted else {
+            return Ok(None);
+        };
+        drop(dialog);
+        self.encode(&prepared, &choice).map(Some)
+    }
+
+    /// Tout ce qui précède l'encodage ; `None` sans outil. L'outil est cherché à chaque choix.
+    fn prepare(
+        &self,
+        choice: &ExportChoice,
+        dialog: &ChoiceDialog,
+    ) -> Result<Option<Prepared>, ExportError> {
         if self.cancel.load(Ordering::Relaxed) {
             return Err(ExportError::Cancelled);
         }
@@ -166,12 +194,21 @@ impl ExportRequest {
         let Some(ffmpeg) = self.tool(dialog)? else {
             return Ok(None);
         };
-        self.encode(&ffmpeg, choice).map(Some)
+        let plan = match choice.recipe.limit {
+            Some(limit) => {
+                dialog.show_checking();
+                let source = self.source_of(choice)?;
+                let recipe = &choice.recipe;
+                Some(limit_plan(&ffmpeg, &source, recipe, limit, &self.cancel)?)
+            }
+            None => None,
+        };
+        Ok(Some(Prepared { ffmpeg, plan }))
     }
 
     /// Le `ffmpeg` du PC, sinon celui que le créateur accepte de télécharger ; `None` s'il renonce à le
-    /// télécharger. La fenêtre du choix se ferme en sortant.
-    fn tool(&self, dialog: ChoiceDialog) -> Result<Option<PathBuf>, ExportError> {
+    /// télécharger.
+    fn tool(&self, dialog: &ChoiceDialog) -> Result<Option<PathBuf>, ExportError> {
         let installed = FfmpegLocator::for_app().find(&self.cancel);
         // Le créateur a pu renoncer pendant la recherche : rien ne part, même avec un outil trouvé.
         if self.cancel.load(Ordering::Relaxed) {
@@ -183,16 +220,18 @@ impl ExportRequest {
     /// Encode la vidéo choisie et compare les poids.
     fn encode(
         &self,
-        ffmpeg: &Path,
+        prepared: &Prepared,
         choice: &ExportChoice,
     ) -> Result<(PathBuf, Option<ExportWeight>), ExportError> {
-        // Relue après le choix et le téléchargement : renommée entre-temps, la vidéo est suivie.
+        // Relue après la mesure : renommée entre-temps, la vidéo est suivie. Si son contenu a changé,
+        // le pesage du fichier avant publication garde la limite.
         let source = self.source_of(choice)?;
         let source_bytes = file_size(&source);
         self.window.state::<ExportJobs>().start_encoding(self.id);
         announce(&self.window, &choice.recipe.label, 0);
         let control = self.control(&choice.recipe);
-        let exported = export_video(ffmpeg, &source, &choice.recipe, control)?;
+        let Prepared { ffmpeg, plan } = prepared;
+        let exported = export_planned_video(ffmpeg, &source, &choice.recipe, *plan, control)?;
         self.remember_limit(choice);
         let weight =
             source_bytes

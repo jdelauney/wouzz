@@ -14,6 +14,8 @@ const CONTAINER_BPS: f64 = 10_000.0;
 /// Sous ces débits d'image, un écran enregistré devient illisible.
 const HD_720_FLOOR_BPS: u64 = 150_000;
 const FLOOR_BPS: u64 = 250_000;
+/// En dessous, `ffmpeg` n'a plus de débit à viser.
+const MIN_ENCODABLE_BPS: f64 = 1_000.0;
 
 /// Ce qu'on a mesuré dans la vidéo à exporter, paquet par paquet.
 #[derive(Clone, Copy, Debug)]
@@ -62,17 +64,31 @@ impl WeightLimit {
         }
         let seconds = source.duration_us as f64 / MICROSECONDS_PER_SECOND;
         let rate = |bytes: u64| bytes as f64 * BITS_PER_BYTE / seconds;
-        let sound = sound_bps.map_or_else(|| rate(source.audio_bytes), |bps| bps as f64);
-        let budget = rate(self.max_bytes()) * TARGET_SHARE - sound - CONTAINER_BPS;
+        // Sans piste son, rien n'est réservé, même si le profil demande un débit.
+        let sound = match sound_bps {
+            _ if source.audio_bytes == 0 => 0.0,
+            Some(bps) => bps as f64,
+            None => rate(source.audio_bytes),
+        };
+        let image = rate(source.video_bytes);
+        let limit_rate = rate(self.max_bytes());
+        let budget = limit_rate * TARGET_SHARE - sound - CONTAINER_BPS;
         let floor_bps = match frame_limit {
             Some(HD_720) => HD_720_FLOOR_BPS,
             _ => FLOOR_BPS,
         };
-        if budget < floor_bps as f64 {
+        // Une vidéo qui tient déjà sous la limite n'a pas à atteindre le plancher.
+        let already_fits = image + sound + CONTAINER_BPS <= limit_rate;
+        let lowest_budget = if already_fits {
+            MIN_ENCODABLE_BPS
+        } else {
+            floor_bps as f64
+        };
+        if budget < lowest_budget {
             return Err(LimitRefusal::TooLow);
         }
         // Une vidéo déjà légère n'est pas gonflée jusqu'à la limite.
-        let own_rate = rate(source.video_bytes).max(floor_bps as f64);
+        let own_rate = image.max(floor_bps as f64);
         Ok(BitratePlan {
             video_bps: budget.min(own_rate) as u64,
             floor_bps,
@@ -97,13 +113,13 @@ impl BitratePlan {
     }
 
     /// L'essai suivant : le débit baisse de ce que le fichier a pris en trop, marge comprise, sans
-    /// descendre sous la moitié du plancher.
+    /// descendre sous la moitié du plancher (ou du débit essayé, s'il était déjà plus bas).
     pub fn lighter(self, file_bytes: u64) -> Self {
         let target = self.limit.max_bytes() as f64 * TARGET_SHARE;
         let excess_bps = (file_bytes as f64 - target).max(0.0) * BITS_PER_BYTE / self.seconds;
         let video_bps = (self.video_bps as f64 - excess_bps) as u64;
         Self {
-            video_bps: video_bps.max(self.floor_bps / 2),
+            video_bps: video_bps.max(self.floor_bps.min(self.video_bps) / 2),
             ..self
         }
     }
@@ -169,6 +185,42 @@ mod tests {
         assert!(limit(1).plan(short, None, Some(HD_720)).is_ok());
         assert_eq!(
             limit(1).plan(short, None, None).map(|plan| plan.video_bps),
+            Err(LimitRefusal::TooLow)
+        );
+    }
+
+    #[test]
+    fn a_video_without_sound_reserves_nothing_for_it() {
+        // 1 Mo pour 20 s : 370 000 bit/s d'image, moins de 250 000 si le son « élevé » était retiré.
+        let silent = source(20, 50_000_000, 0);
+        let plan = limit(1).plan(silent, Some(384_000), None).expect("débit");
+        assert_eq!(plan.video_bps, 370_000);
+
+        let heard = source(20, 50_000_000, 1);
+        assert_eq!(
+            limit(1)
+                .plan(heard, Some(384_000), None)
+                .map(|plan| plan.video_bps),
+            Err(LimitRefusal::TooLow)
+        );
+    }
+
+    #[test]
+    fn a_video_already_under_the_limit_is_not_refused_below_the_floor() {
+        // 60 s, 600 000 octets (80 000 bit/s) : sous 1 Mo, et sous le plancher.
+        let light = source(60, 500_000, 100_000);
+        let plan = limit(1).plan(light, None, None).expect("débit");
+        // Le budget, sous le plancher : 126 666 − 13 333 − 10 000.
+        assert_eq!(plan.video_bps, 103_333);
+        assert!(plan.lighter(90_000_000).video_bps < plan.video_bps);
+
+        // Entre 95 % et 100 % de la limite : elle tient encore.
+        let close = source(60, 900_000, 0);
+        assert!(limit(1).plan(close, None, None).is_ok());
+        // Au-dessus : le plancher reste exigé.
+        let heavy = source(60, 1_000_000, 0);
+        assert_eq!(
+            limit(1).plan(heavy, None, None).map(|plan| plan.video_bps),
             Err(LimitRefusal::TooLow)
         );
     }

@@ -16,6 +16,7 @@ vi.mock(import("@/shared/lib/export-api"), async (importOriginal) => ({
   fetchExportChoice: vi.fn(),
   answerExportChoice: vi.fn(() => Promise.resolve()),
   listenExportToolState: vi.fn(() => Promise.resolve(() => {})),
+  listenExportLimitCheck: vi.fn(() => Promise.resolve(() => {})),
   startExportToolDownload: vi.fn(() => Promise.resolve()),
   openExportToolSources: vi.fn(() => Promise.resolve()),
   saveExportProfile: vi.fn(),
@@ -39,6 +40,43 @@ const PROFILES = ["youtube", "archive"].map((id) => ({
     sound: "high" as const,
   },
 }));
+
+const personal = (label: string, max_megabytes?: number) => ({
+  id: `personal:${label}`,
+  label,
+  usage: "Personnel",
+  effect: "Effet",
+  isPersonal: true,
+  settings: { ...PROFILES[0].settings, max_megabytes },
+});
+
+const MAXIMUM = { ...PROFILES[1], id: "max-size", label: "Taille maximale" };
+const TOO_LOW = "La limite est trop basse pour cette vidéo.";
+
+async function showProfiles(
+  profiles: api.ExportProfile[],
+  selected: string,
+  lastLimit?: number,
+) {
+  vi.mocked(api.fetchExportChoice).mockResolvedValue({
+    profiles,
+    selected,
+    lastLimit,
+    hasSubtitled: false,
+    tool: null,
+  });
+  render(<ExportChoiceWindow />);
+  await screen.findByRole("dialog");
+}
+
+/** Ce que le cœur annonce après « Exporter ». */
+function announce(check: api.ExportLimitCheck) {
+  const onChange = vi.mocked(api.listenExportLimitCheck).mock.calls[0]?.[0];
+  act(() => onChange?.(check));
+}
+
+const click = (name: string) =>
+  fireEvent.click(screen.getByRole("button", { name }));
 
 async function showChoice(hasSubtitled: boolean) {
   vi.mocked(api.fetchExportChoice).mockResolvedValue({
@@ -169,14 +207,6 @@ describe("ExportChoiceWindow", () => {
   });
 
   it("renommer le profil choisi : Échap annule sans fermer, puis la sélection suit le nouveau nom", async () => {
-    const personal = (label: string) => ({
-      id: `personal:${label}`,
-      label,
-      usage: "Personnel",
-      effect: "Effet",
-      isPersonal: true,
-      settings: PROFILES[0].settings,
-    });
     vi.mocked(api.fetchExportChoice).mockResolvedValue({
       profiles: [...PROFILES, personal("Formation")],
       selected: "personal:Formation",
@@ -259,6 +289,146 @@ describe("ExportChoiceWindow", () => {
       source: "original",
       settings: { ...PROFILES[1].settings, max_megabytes: 40 },
     });
+  });
+
+  it("limite refusée : message sous le champ, saisie gardée, effacé à la frappe, nouvel envoi accepté", async () => {
+    await showProfiles([...PROFILES, MAXIMUM], "max-size", 1);
+    const field = screen.getByRole("textbox", {
+      name: "Limite de poids de « Taille maximale », en Mo",
+    }) as HTMLInputElement;
+    const exporter = screen.getByRole("button", {
+      name: "Exporter",
+    }) as HTMLButtonElement;
+    vi.useFakeTimers();
+
+    click("Exporter");
+    announce({ kind: "checking" });
+    act(() => vi.advanceTimersByTime(300));
+    expect(screen.getByRole("status").textContent).toBe(
+      "Vérification de la limite…",
+    );
+    announce({ kind: "refused", message: TOO_LOW });
+    vi.useRealTimers();
+
+    const alert = screen.getByRole("alert");
+    expect(alert.textContent).toBe(TOO_LOW);
+    expect(field.getAttribute("aria-describedby")).toBe(alert.id);
+    expect(field.value).toBe("1");
+    expect(document.activeElement).toBe(field);
+    expect(exporter.disabled).toBe(false);
+    expect(screen.getByRole("status").textContent).toBe("");
+
+    fireEvent.change(field, { target: { value: "40" } });
+    expect(screen.queryByRole("alert")).toBeNull();
+    click("Exporter");
+    expect(api.answerExportChoice).toHaveBeenCalledTimes(2);
+    expect(api.answerExportChoice).toHaveBeenLastCalledWith({
+      profile: "max-size",
+      source: "original",
+      settings: { ...MAXIMUM.settings, max_megabytes: 40 },
+    });
+  });
+
+  it("limite d'un profil personnel refusée après le téléchargement : retour au choix, réglages ouverts", async () => {
+    await showProfiles(
+      [...PROFILES, personal("Messagerie", 1)],
+      "personal:Messagerie",
+    );
+    const onTool = vi.mocked(api.listenExportToolState).mock.calls[0]?.[0];
+    click("Exporter");
+    act(() =>
+      onTool?.({
+        phase: "installing",
+        percent: 0,
+        problem: null,
+        sizeMegabytes: 120,
+      }),
+    );
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    announce({ kind: "checking" });
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    announce({ kind: "refused", message: TOO_LOW });
+
+    const field = screen.getByRole("textbox", {
+      name: "Limite de poids, en Mo",
+    }) as HTMLInputElement;
+    expect(field.value).toBe("1");
+    expect(screen.getByRole("alert").textContent).toBe(TOO_LOW);
+    await waitFor(() => expect(document.activeElement).toBe(field));
+  });
+
+  // US-040-1 – « Mettre à jour » : le profil garde les nouveaux réglages
+  it("« Mettre à jour » : le profil reste choisi avec ses nouveaux réglages", async () => {
+    await showProfiles(
+      [...PROFILES, personal("Formation")],
+      "personal:Formation",
+    );
+    const updated = personal("Formation");
+    vi.mocked(api.updateExportProfile).mockResolvedValue({
+      profiles: [
+        ...PROFILES,
+        {
+          ...updated,
+          settings: { ...updated.settings, definition: "1080p" },
+        },
+      ],
+      selected: "personal:Formation",
+    });
+
+    click("Personnaliser");
+    fireEvent.click(screen.getByRole("radio", { name: "1080p" }));
+    click("Mettre à jour le profil Formation");
+
+    await waitFor(() =>
+      expect(screen.getByRole("status").textContent).toBe(
+        "Profil « Formation » mis à jour.",
+      ),
+    );
+    expect(api.updateExportProfile).toHaveBeenCalledExactlyOnceWith({
+      profile: "personal:Formation",
+      settings: {
+        definition: "1080p",
+        quality: 6,
+        sound: "high",
+        max_megabytes: undefined,
+      },
+    });
+    const radio = screen.getByRole("radio", { name: "Formation" });
+    expect((radio as HTMLInputElement).checked).toBe(true);
+  });
+
+  // US-040-3 – Suppression confirmée : le profil disparaît, les vidéos restent
+  it("suppression : la question nomme le profil et se lit avec le bouton, puis « YouTube » est choisi", async () => {
+    await showProfiles(
+      [...PROFILES, personal("Intranet")],
+      "personal:Intranet",
+    );
+    vi.mocked(api.deleteExportProfile).mockResolvedValue({
+      profiles: PROFILES,
+      selected: "youtube",
+    });
+
+    click("Supprimer le profil Intranet");
+    const cancel = screen.getByRole("button", {
+      name: "Annuler la suppression",
+    });
+    const described = cancel.getAttribute("aria-describedby") ?? "";
+    expect(document.getElementById(described)?.textContent).toBe(
+      "Supprimer le profil Intranet ?",
+    );
+    expect(api.deleteExportProfile).not.toHaveBeenCalled();
+    click("Supprimer");
+
+    const youtube = await screen.findByRole("radio", {
+      name: "YouTube",
+      checked: true,
+    });
+    expect(screen.queryByRole("radio", { name: "Intranet" })).toBeNull();
+    expect(document.activeElement).toBe(youtube);
+    expect(api.deleteExportProfile).toHaveBeenCalledExactlyOnceWith(
+      "personal:Intranet",
+    );
   });
 
   it("Échap referme le choix sans rien exporter", async () => {

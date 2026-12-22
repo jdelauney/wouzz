@@ -23,8 +23,8 @@ interface ExportChoiceDialogProps {
   onSelectSource: (source: ExportSource) => void;
   /** Réponse envoyée : « Exporter » attend pour ne pas partir deux fois ; « Annuler » reste possible. */
   isAnswering: boolean;
-  /** La recherche de l'outil d'export dure assez pour être annoncée. */
-  isSearchShown: boolean;
+  /** L'attente en cours, quand elle dure assez pour être annoncée, sinon `null`. */
+  waiting: string | null;
   /** Le refus du cœur, sinon `null`. */
   error: string | null;
   onExport: () => void;
@@ -106,9 +106,7 @@ export function ExportChoiceDialog(props: ExportChoiceDialogProps) {
           role="status"
           className="mr-auto min-w-0 flex-1 text-sm wrap-anywhere text-(--texte-secondaire)"
         >
-          {props.isSearchShown
-            ? "Recherche de l'outil d'export…"
-            : props.notice}
+          {props.waiting ?? props.notice}
         </p>
         <Button
           type="button"

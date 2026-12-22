@@ -7,12 +7,8 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::process;
 use std::sync::atomic::{AtomicU32, Ordering};
-use std::thread;
-use std::time::Duration;
 
-/// Un `ffmpeg` qu'on vient d'arrêter relâche ses fichiers avec un léger retard.
-const REMOVE_ATTEMPTS: u32 = 50;
-const REMOVE_WAIT: Duration = Duration::from_millis(100);
+use super::retried_removal::remove_retrying;
 
 static NEXT_FOLDER: AtomicU32 = AtomicU32::new(0);
 
@@ -46,25 +42,34 @@ impl PassFolder {
 
 impl Drop for PassFolder {
     fn drop(&mut self) {
-        for _ in 0..REMOVE_ATTEMPTS {
-            match fs::remove_dir_all(&self.0) {
-                Ok(()) => return,
-                Err(error) if error.kind() == io::ErrorKind::NotFound => return,
-                Err(_) => thread::sleep(REMOVE_WAIT),
-            }
+        if remove_retrying(|| fs::remove_dir_all(&self.0)).is_err() {
+            eprintln!("export : journaux de passe non effacés");
         }
-        eprintln!("export : journaux de passe non effacés");
     }
 }
 
-/// Efface les dossiers de passes qu'un export interrompu (Wouzz quitté) a laissés sous `root`.
+/// Le nom que `PassFolder::create` donne : `<numéro de Wouzz>-<numéro d'export>`.
+fn is_pass_folder(name: &str) -> bool {
+    let is_number = |text: &str| !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit());
+    name.split_once('-')
+        .is_some_and(|(process, export)| is_number(process) && is_number(export))
+}
+
+/// Efface les dossiers de passes qu'un export interrompu (Wouzz quitté) a laissés sous `root`. `%TEMP%`
+/// est ouvert à tous les programmes : une racine remplacée par un lien ou une jonction n'est pas suivie,
+/// et seuls les dossiers nommés par Wouzz sont effacés.
 pub fn clean_leftover_passes(root: &Path) {
+    // Sans suivre le lien : un lien et une jonction ne sont pas « des dossiers » ici.
+    if !fs::symlink_metadata(root).is_ok_and(|data| data.is_dir()) {
+        return;
+    }
     let Ok(entries) = fs::read_dir(root) else {
         return;
     };
     for entry in entries.flatten() {
         let is_folder = entry.file_type().is_ok_and(|kind| kind.is_dir());
-        if is_folder && fs::remove_dir_all(entry.path()).is_err() {
+        let is_ours = entry.file_name().to_str().is_some_and(is_pass_folder);
+        if is_folder && is_ours && fs::remove_dir_all(entry.path()).is_err() {
             eprintln!("export : journaux de passe non effacés");
         }
     }

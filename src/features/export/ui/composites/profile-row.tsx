@@ -58,20 +58,24 @@ export function ProfileRow(props: ProfileRowProps) {
   const { profile, editing } = props;
   const edit = editing.edit?.id === profile.id ? editing.edit : null;
   const openers = useOpenerFocus(edit?.mode);
+  const id = useId();
+  // Le refus, relié à ce qui a le clavier pour un lecteur d'écran.
+  const problemId = edit?.problem ? `${id}-problem` : undefined;
+  const editRow = edit && { profile, edit, editing, problemId };
   return (
     <div className="shrink-0">
-      {edit?.mode === "renaming" && (
-        <RenameRow profile={profile} edit={edit} editing={editing} />
-      )}
-      {edit?.mode === "confirming" && (
-        <DeleteRow profile={profile} edit={edit} editing={editing} />
-      )}
+      {editRow && edit.mode === "renaming" && <RenameRow {...editRow} />}
+      {editRow && edit.mode === "confirming" && <DeleteRow {...editRow} />}
       {edit === null && <ChoiceRow {...props} openers={openers} />}
       {profile.id === MAX_SIZE_PROFILE_ID && (
         <WeightLimitError field={props.maximumField} />
       )}
       {edit?.problem && (
-        <p role="alert" className="px-3 pt-1 text-sm text-(--erreur)">
+        <p
+          id={problemId}
+          role="alert"
+          className="px-3 pt-1 text-sm text-(--erreur)"
+        >
           {edit.problem}
         </p>
       )}
@@ -191,10 +195,12 @@ interface EditRowProps {
   profile: ExportProfile;
   edit: RowEdit;
   editing: RowEditing;
+  /** Le message de refus affiché sous la ligne, s'il y en a un. */
+  problemId: string | undefined;
 }
 
 // Pas de formulaire : la ligne est déjà dans celui de la fenêtre, qui exporte.
-function RenameRow({ profile, edit, editing }: EditRowProps) {
+function RenameRow({ profile, edit, editing, problemId }: EditRowProps) {
   const id = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState(profile.label);
@@ -222,6 +228,7 @@ function RenameRow({ profile, edit, editing }: EditRowProps) {
         autoComplete="off"
         spellCheck={false}
         aria-invalid={edit.problem !== null}
+        aria-describedby={problemId}
         onChange={(event) => setName(event.target.value)}
         onKeyDown={submitOnEnter}
         className="h-(--cible) min-w-40 flex-1 rounded-(--rayon-controle) border border-(--contour) bg-(--surface) px-3 text-sm text-(--texte) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus) aria-invalid:border-(--erreur)"
@@ -248,14 +255,17 @@ function RenameRow({ profile, edit, editing }: EditRowProps) {
   );
 }
 
-function DeleteRow({ profile, edit, editing }: EditRowProps) {
+function DeleteRow({ profile, edit, editing, problemId }: EditRowProps) {
+  const questionId = useId();
+  // La question, puis le refus : lus avec le bouton qui a le clavier.
+  const description = [questionId, problemId].filter(Boolean).join(" ");
   const cancelRef = useRef<HTMLButtonElement>(null);
   // Le clavier part d'« Annuler » : Entrée ne supprime jamais par mégarde.
   // biome-ignore lint/correctness/useExhaustiveDependencies: chaque refus redonne le focus
   useEffect(() => cancelRef.current?.focus(), [edit.problem]);
   return (
     <div className={EDIT_CLASSES}>
-      <p className="min-w-0 flex-1 text-sm wrap-anywhere">
+      <p id={questionId} className="min-w-0 flex-1 text-sm wrap-anywhere">
         {`Supprimer le profil ${profile.label} ?`}
       </p>
       <span className="flex shrink-0 items-center gap-2">
@@ -264,6 +274,7 @@ function DeleteRow({ profile, edit, editing }: EditRowProps) {
           variant="destructive"
           disabled={editing.isBusy}
           onClick={() => editing.remove(profile)}
+          aria-describedby={description}
           className={`${BUTTON_CLASSES} text-(--erreur)`}
         >
           Supprimer
@@ -274,6 +285,7 @@ function DeleteRow({ profile, edit, editing }: EditRowProps) {
           variant="ghost"
           onClick={editing.cancel}
           aria-label="Annuler la suppression"
+          aria-describedby={description}
           className={BUTTON_CLASSES}
         >
           Annuler

@@ -12,6 +12,7 @@ use super::encode_run::{Run, run_ffmpeg};
 use super::export_error::ExportError;
 use super::output_check::{check_output, diagnose, read_packets};
 use super::pass_logs::PassFolder;
+use super::retried_removal::remove_retrying;
 use crate::features::export::domain::ffmpeg_arguments::{Pass, pass_arguments};
 use crate::features::export::domain::profile_settings::ExportRecipe;
 use crate::features::export::domain::weight_limit::{
@@ -35,14 +36,42 @@ pub(super) struct LimitedExport<'a> {
     pub cancel: &'a AtomicBool,
 }
 
+/// Le débit à viser pour tenir sous `limit`, décidé avant d'encoder : la vidéo est mesurée.
+pub(super) fn limit_plan(
+    ffmpeg: &Path,
+    video: &Path,
+    recipe: &ExportRecipe,
+    limit: WeightLimit,
+    cancel: &AtomicBool,
+) -> Result<BitratePlan, ExportError> {
+    let Some(packets) = read_packets(ffmpeg, video, cancel) else {
+        if cancel.load(Ordering::Relaxed) {
+            return Err(ExportError::Cancelled);
+        }
+        let unread = Err(io::Error::other("vidéo illisible"));
+        return Err(diagnose(video, unread));
+    };
+    let source = SourceMeasure {
+        duration_us: packets.end_us().unwrap_or(0),
+        video_bytes: packets.stream_bytes(IMAGE_STREAM),
+        audio_bytes: packets.stream_bytes(SOUND_STREAM),
+    };
+    let sound = recipe.sound_bits_per_second();
+    limit
+        .plan(source, sound, recipe.frame_limit)
+        .map_err(|refusal| match refusal {
+            LimitRefusal::UnknownDuration => ExportError::UnknownDuration,
+            LimitRefusal::TooLow => ExportError::LimitTooLow,
+        })
+}
+
 impl LimitedExport<'_> {
-    /// Écrit le fichier de travail sous la limite. `progress` ne recule pas d'un essai à l'autre.
+    /// Écrit le fichier de travail selon `plan`. `progress` ne recule pas d'un essai à l'autre.
     pub fn encode(
         &self,
-        limit: WeightLimit,
+        plan: BitratePlan,
         progress: &mut dyn FnMut(u8),
     ) -> Result<(), ExportError> {
-        let plan = self.plan(limit)?;
         // Effacé en sortant, réussite, échec et annulation comprises.
         let passes = PassFolder::create(self.passes_root).map_err(|error| {
             eprintln!("export : dossier des passes : {error}");
@@ -51,29 +80,6 @@ impl LimitedExport<'_> {
         self.first_pass(plan, passes.path(), progress)?;
         progress(HALF);
         self.second_passes(plan, passes.path(), progress)
-    }
-
-    /// Le débit à viser, décidé avant d'encoder.
-    fn plan(&self, limit: WeightLimit) -> Result<BitratePlan, ExportError> {
-        let Some(packets) = read_packets(self.ffmpeg, self.video, self.cancel) else {
-            if self.cancel.load(Ordering::Relaxed) {
-                return Err(ExportError::Cancelled);
-            }
-            let unread = Err(io::Error::other("vidéo illisible"));
-            return Err(diagnose(self.video, unread));
-        };
-        let source = SourceMeasure {
-            duration_us: packets.end_us().unwrap_or(0),
-            video_bytes: packets.stream_bytes(IMAGE_STREAM),
-            audio_bytes: packets.stream_bytes(SOUND_STREAM),
-        };
-        let sound = self.recipe.sound_bits_per_second();
-        limit
-            .plan(source, sound, self.recipe.frame_limit)
-            .map_err(|refusal| match refusal {
-                LimitRefusal::UnknownDuration => ExportError::UnknownDuration,
-                LimitRefusal::TooLow => ExportError::LimitTooLow,
-            })
     }
 
     /// Ne garde que les statistiques de l'image.
@@ -113,7 +119,7 @@ impl LimitedExport<'_> {
                 return Ok(());
             }
             // `ffmpeg` n'écrase pas : l'essai trop lourd est retiré avant le suivant.
-            fs::remove_file(self.part).map_err(|error| {
+            remove_retrying(|| fs::remove_file(self.part)).map_err(|error| {
                 eprintln!("export : essai trop lourd non effacé : {error}");
                 ExportError::CannotWrite
             })?;

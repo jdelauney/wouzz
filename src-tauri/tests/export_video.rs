@@ -14,8 +14,13 @@ use std::thread;
 use std::time::Duration;
 
 use common::TempFolder;
-use wouzz_lib::features::export::domain::export_choice::ExportSource;
+use wouzz_lib::features::export::domain::export_choice::{
+    ChoiceRequest, ExportChoice, ExportSource,
+};
 use wouzz_lib::features::export::domain::export_profile::ExportProfile;
+use wouzz_lib::features::export::domain::export_profile_book::PersonalProfile;
+use wouzz_lib::features::export::domain::profile_settings::{Definition, ProfileSettings};
+use wouzz_lib::features::export::infrastructure::export_profiles_store::ExportProfilesStore;
 use wouzz_lib::features::export::infrastructure::export_video::{
     ExportControl, ExportError, clean_leftover_exports, export_video, source_file,
 };
@@ -186,7 +191,11 @@ fn us_039_1_chaque_profil_donne_son_fichier() {
     make_video(&video, "640x360", 2, true);
     let sound = sound_fingerprint(&video);
 
-    for profile in ExportProfile::ALL {
+    // « Taille maximale » ne s'exporte pas sans limite : ses tests sont dans `export_weight_limit.rs`.
+    let profiles = ExportProfile::ALL
+        .iter()
+        .filter(|profile| **profile != ExportProfile::MAX_SIZE);
+    for profile in profiles.clone() {
         let exported = export_with(&video, *profile).expect(profile.id);
 
         let name = format!("TCD – épisode 1 ({}).mp4", profile.label);
@@ -197,12 +206,47 @@ fn us_039_1_chaque_profil_donne_son_fichier() {
             assert_eq!(sound_fingerprint(&exported), sound, "{}", profile.id);
         }
     }
-    let expected = ExportProfile::ALL.len() + 1;
+    let expected = profiles.count() + 1;
     assert_eq!(
         file_names(&folder.0).len(),
         expected,
         "aucun fichier de travail"
     );
+}
+
+// US-040-1 – Export avec un profil personnel : la vidéo porte son nom
+#[test]
+fn us_040_1_export_avec_un_profil_personnel_la_video_porte_son_nom() {
+    let (folder, data) = (TempFolder::new(), TempFolder::new());
+    let video = folder.0.join(NAME);
+    make_video(&video, "1920x1080", 1, true);
+    let store = ExportProfilesStore::new(data.0.clone());
+    let settings = ProfileSettings {
+        definition: Definition::Hd,
+        ..ExportProfile::YOUTUBE.default_settings()
+    };
+    let (book, id) = store
+        .add(PersonalProfile {
+            name: "Formation interne".to_string(),
+            base: "youtube".to_string(),
+            settings,
+        })
+        .expect("enregistré");
+    let request = ChoiceRequest {
+        profile: id,
+        source: "original".to_string(),
+        settings: None,
+    };
+    let choice = ExportChoice::parse(&book, request, false).expect("choix");
+
+    let exported =
+        export_video(&ffmpeg(), &video, &choice.recipe, ExportControl::none()).expect("export");
+
+    assert_eq!(
+        exported,
+        folder.0.join("TCD – épisode 1 (Formation interne).mp4")
+    );
+    assert_eq!(frame_size(&exported), "1280x720");
 }
 
 // US-039 – Version sous-titrée supprimée après l'ouverture du choix : un message, aucun export

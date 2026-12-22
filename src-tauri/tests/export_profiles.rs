@@ -132,6 +132,27 @@ fn a_saved_profile_is_read_again_after_a_relaunch() {
     assert_eq!(found.settings, settings(Definition::Hd));
 }
 
+// US-040-1 – « Mettre à jour » : le profil garde les nouveaux réglages
+#[test]
+fn us_040_1_mettre_a_jour_le_profil_garde_les_nouveaux_reglages() {
+    let folder = TempFolder::new();
+    let store = ExportProfilesStore::new(folder.0.clone());
+    let (_, id) = store
+        .add(profile("Formation interne", Definition::Hd))
+        .expect("enregistré");
+
+    store
+        .update(&id, settings(Definition::FullHd))
+        .expect("mis à jour");
+
+    let book = ExportProfilesStore::new(folder.0.clone())
+        .load()
+        .expect("relu");
+    let found = book.find(&id).expect("même profil");
+    assert_eq!(found.settings, settings(Definition::FullHd));
+    assert_eq!(names(&store), ["Formation interne"]);
+}
+
 #[test]
 fn a_file_saved_without_limit_is_still_read_and_a_limit_is_kept() {
     let folder = TempFolder::new();
