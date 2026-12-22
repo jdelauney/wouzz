@@ -4,7 +4,7 @@
 
 ## En une phrase
 
-Wouzz est une app de bureau Windows 11 construite avec Rust et Tauri 2 (cœur natif + fenêtres de contrôle en React), distribuée par un installeur `.exe`, sans serveur ni service en ligne, pour un coût mensuel de 0 €.
+Wouzz est une app de bureau Windows 11 construite avec Rust et Tauri 2 (cœur natif + fenêtres de contrôle en React), distribuée par un installeur `.exe`, sans serveur ni compte (seuls accès réseau : ceux de « Services externes », en lecture), pour un coût mensuel de 0 €.
 
 ## Pile retenue
 
@@ -22,7 +22,7 @@ Wouzz est une app de bureau Windows 11 construite avec Rust et Tauri 2 (cœur na
 | Connexion des utilisateurs (ou aucune) | aucune | — |
 | Code serveur (ou aucun) | aucun | — |
 | Hébergement | aucun (app installée) ; code dans un dépôt GitHub public, licence MIT | — |
-| Services externes | aucun envoi de données : seul accès réseau, le téléchargement unique du modèle de transcription (Hugging Face, dépôt public `ggerganov/whisper.cpp`, en lecture, après accord du créateur, empreinte SHA-256 vérifiée) | — |
+| Services externes | aucun envoi de données ; accès réseau en lecture seulement : le téléchargement unique du modèle de transcription (Hugging Face, dépôt public `ggerganov/whisper.cpp`, après accord du créateur, empreinte SHA-256 vérifiée) ; le numéro de la dernière version publiée (API publique de GitHub, `releases/latest` du dépôt `jdelauney/wouzz`, sans jeton, à chaque lancement sauf si le créateur l'a désactivé, et à la demande ; US-041) | — |
 | Tests automatiques | Rust : `cargo test` (tests dans le fichier + `src-tauri/tests/`) ; front : Vitest + Testing Library (jsdom) ; bout en bout : aucun | Vitest 5.1.2 ; `@testing-library/react` 16.3.3 ; jsdom 31.0.1 |
 | Qualité | `cargo fmt`, `cargo clippy` ; Biome (lint + format du front, hors Markdown) ; `tsc` (types) | Biome 2.6.10 |
 | Installeur | Bundler NSIS de Tauri → `Wouzz_x.y.z_x64-setup.exe` signé avec le certificat auto-signé « CN=IA-PULSE » (avertissement SmartScreen maintenu) | — |
@@ -45,7 +45,7 @@ flowchart LR
   core --> settings[(%APPDATA%\Wouzz\*.json)]
 ```
 
-Le cœur Rust fait tout le travail lourd et garde toutes les données sur le PC. Les fenêtres de contrôle (React) lui parlent par les commandes et événements de Tauri, et sont protégées de la capture (`set_content_protected`, qui applique `WDA_EXCLUDEFROMCAPTURE`). Le calque d'effets, lui, n'est pas protégé : il est capturé avec l'écran. Aucun secret, aucun service en ligne.
+Le cœur Rust fait tout le travail lourd et garde toutes les données sur le PC. Les fenêtres de contrôle (React) lui parlent par les commandes et événements de Tauri, et sont protégées de la capture (`set_content_protected`, qui applique `WDA_EXCLUDEFROMCAPTURE`). Le calque d'effets, lui, n'est pas protégé : il est capturé avec l'écran. Aucun secret ; les seuls accès réseau sont ceux de « Services externes ».
 
 ## Organisation des fichiers
 
@@ -107,8 +107,8 @@ Le cœur Rust fait tout le travail lourd et garde toutes les données sur le PC.
 ## Secrets et variables d'environnement
 
 - Fichier local non versionné : aucun nécessaire ; modèle versionné aux valeurs vides : `.env.example` (vide).
-- Variables : aucune en production. En développement seulement (`npm run tauri dev`, jamais lue par l'installeur) : `WOUZZ_DISK_THRESHOLD_MB` (entier, en Mo) remplace les deux seuils d'espace libre de l'enregistrement (1 Go au démarrage, 500 Mo en cours), pour tester le disque plein à la main. `WOUZZ_DEV_CAPTURE_CONTROLS=1` lève la protection contre la capture des fenêtres de contrôle, pour en faire des captures d'écran ; compilée dans les versions de debug seulement (`cfg(debug_assertions)`), absente de l'installeur.
-- En production : sans objet (aucun service en ligne).
+- Variables : aucune en production. En développement seulement (`npm run tauri dev`, jamais lue par l'installeur) : `WOUZZ_DISK_THRESHOLD_MB` (entier, en Mo) remplace les deux seuils d'espace libre de l'enregistrement (1 Go au démarrage, 500 Mo en cours), pour tester le disque plein à la main. `WOUZZ_DEV_CAPTURE_CONTROLS=1` lève la protection contre la capture des fenêtres de contrôle, pour en faire des captures d'écran ; compilée dans les versions de debug seulement (`cfg(debug_assertions)`), absente de l'installeur. `WOUZZ_DEV_INSTALLED_VERSION` (« 0.1.0 ») fait passer Wouzz pour une ancienne version, pour voir l'annonce d'une mise à jour (US-041) ; compilée en debug seulement, elle aussi.
+- En production : sans objet (aucun secret ; les accès réseau de « Services externes » se font sans clé).
 
 ## Hébergement et mise en ligne
 

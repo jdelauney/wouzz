@@ -1,4 +1,4 @@
-// Télécharger le modèle de transcription une seule fois. Le seul accès réseau de Wouzz : une lecture
+// Télécharger le modèle de transcription une seule fois. Accès réseau en lecture seule : celle
 // d'un fichier public, qui n'envoie aucune donnée du créateur. Rien n'est gardé tant que le fichier
 // n'est pas complet ET que son empreinte SHA-256 n'est pas la bonne : écriture dans un fichier
 // temporaire du même dossier, puis remplacement d'un coup ; sinon le temporaire est effacé.

@@ -50,3 +50,13 @@ export function checkForUpdates(): Promise<UpdateState> {
 export function openUpdatePage(): Promise<void> {
   return invoke<void>("open_update_page");
 }
+
+/** « Vérifier les mises à jour au lancement » : le choix gardé. */
+export function fetchStartupCheck(): Promise<boolean> {
+  return invoke<boolean>("startup_check_choice");
+}
+
+/** Garde ce choix ; refusé avec un message si le fichier ne peut pas être écrit. */
+export function chooseStartupCheck(isEnabled: boolean): Promise<void> {
+  return invoke<void>("choose_startup_check", { isEnabled });
+}

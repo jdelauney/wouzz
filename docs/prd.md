@@ -63,7 +63,7 @@ La première version est la plus petite **réellement utilisable** par de vrais 
 
 ## 6. Contraintes
 
-- **Données personnelles** : vos vidéos contiennent votre écran, votre voix et votre visage. Tout reste sur le PC : aucun envoi réseau, transcription comprise. L'affichage des touches ne doit jamais révéler un mot de passe.
+- **Données personnelles** : vos vidéos contiennent votre écran, votre voix et votre visage. Tout reste sur le PC : aucune donnée du créateur n'est envoyée, transcription comprise ; les accès réseau, en lecture seulement, sont listés dans `docs/technical.md` (« Services externes »). L'affichage des touches ne doit jamais révéler un mot de passe.
 - **Budget mensuel pour les services** : non précisé : le coût de chaque option se montre au choix des outils (a priori aucun service en ligne).
 - **Délai** : aucune échéance.
 - **Appareils** : PC sous Windows 11, un ou plusieurs écrans.

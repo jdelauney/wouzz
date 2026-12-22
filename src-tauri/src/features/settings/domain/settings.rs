@@ -66,10 +66,22 @@ pub struct Settings {
         skip_serializing_if = "CaptionStyle::is_default"
     )]
     pub caption_style: CaptionStyle,
+    /// « Vérifier les mises à jour au lancement » (US-041). Actif au départ : absent d'un fichier, il vaut
+    /// vrai, et il n'est écrit que coupé. Même version de format.
+    #[serde(default = "checked_by_default", skip_serializing_if = "is_checked")]
+    pub check_updates_at_startup: bool,
 }
 
 fn is_unchecked(value: &bool) -> bool {
     !*value
+}
+
+fn checked_by_default() -> bool {
+    true
+}
+
+fn is_checked(value: &bool) -> bool {
+    *value
 }
 
 impl Default for Settings {
@@ -87,6 +99,7 @@ impl Default for Settings {
             preset_modified: false,
             shortcuts: ShortcutMap::default(),
             caption_style: CaptionStyle::default(),
+            check_updates_at_startup: checked_by_default(),
         }
     }
 }
@@ -140,6 +153,13 @@ mod tests {
         let settings = settings.or_default_if_invalid();
         assert!(settings.onboarding_done);
         assert_eq!(settings.microphone, None);
+    }
+
+    #[test]
+    fn old_settings_without_update_choice_keep_the_check_at_launch() {
+        let settings: Settings = serde_json::from_str(OLD_FILE).unwrap();
+        assert!(settings.or_default_if_invalid().check_updates_at_startup);
+        assert!(Settings::default().check_updates_at_startup);
     }
 
     #[test]

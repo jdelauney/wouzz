@@ -151,7 +151,7 @@ Classes et patrons de conception : `AppVersion` (valeur) · `UpdateStatus` (éta
   - Tests : treize rubriques (`settings.test.tsx`) ; hauteur 728 (`settings_window.rs`) ; une seule vérification à la fois (service) ; le reste est `@manuel`.
   - Attention : commande `async` ; pendant un enregistrement, la rubrique suit la règle des autres (aucun réglage proposé).
 
-- [~] **T106 – Désactiver la vérification au lancement** · US-041
+- [x] **T106 – Désactiver la vérification au lancement** · US-041
   - Objectif : un interrupteur « Vérifier les mises à jour au lancement », actif au départ et gardé d'un lancement à l'autre, avec sa phrase sur l'accès à Internet ; les documents du projet disent la même chose.
   - Dépend de : T105
   - Fichiers : à créer : `src/features/settings/ui/containers/use-startup-check.ts` · à modifier : `src-tauri/tests/settings_store.rs`, `src-tauri/src/features/settings/infrastructure/appearance_commands.rs` (contrôle de la fenêtre partagé), `src/features/settings/ui/composites/switch-field.tsx` (phrase sous l'interrupteur), `src/features/settings/ui/sections/about-section.tsx`, `src/features/settings/ui/containers/settings.test.tsx`, `src-tauri/src/features/settings/domain/settings.rs`, `src-tauri/src/features/settings/mod.rs`, `src-tauri/src/features/updates/infrastructure/update_commands.rs`, `src-tauri/src/lib.rs`, `src/shared/lib/updates-api.ts`, `src/features/settings/ui/containers/about-pane.tsx`, `README.md`, `docs/technical.md`, `docs/prd.md`, `aidd_docs/memory/project.md`
@@ -189,3 +189,4 @@ Classes et patrons de conception : `AppVersion` (valeur) · `UpdateStatus` (éta
 | 2026-12-22 | — | — | plan validé |
 | 2026-12-22 | T104 | feat(T104): annonce une nouvelle version dans le panneau | rythme rapide · relecture de l'US à la fin · mode autonome · test reporté · compilé et testé avec T105 et T106 ensemble |
 | 2026-12-22 | T105 | feat(T105): vérifie les mises à jour depuis « À propos » | rythme rapide · relecture de l'US à la fin · mode autonome · test reporté · écart : `about-section.tsx` créé, présentation séparée |
+| 2026-12-22 | T106 | feat(T106): permet de couper la vérification au lancement | rythme rapide · relecture de l'US à la fin · mode autonome · test reporté · écart : `CLAUDE.md` mis à jour à la demande de la personne ; tests et commentaire issus de la relecture inclus |

@@ -1,7 +1,8 @@
 // La rubrique « À propos » branchée sur le cœur : elle montre le dernier résultat connu, suit les
-// vérifications (celle du lancement comprise) et en demande une au clic.
+// vérifications (celle du lancement comprise), en demande une au clic et garde le choix du lancement.
 
 import { useEffect, useState } from "react";
+import { useStartupCheck } from "@/features/settings/ui/containers/use-startup-check";
 import { AboutSection } from "@/features/settings/ui/sections/about-section";
 import {
   checkForUpdates,
@@ -51,6 +52,7 @@ function useUpdateState() {
 
 export function AboutPane() {
   const [update, setUpdate] = useUpdateState();
+  const startup = useStartupCheck();
   if (update === null) return null;
   const { installed } = update;
 
@@ -67,5 +69,20 @@ export function AboutPane() {
       });
   }
 
-  return <AboutSection update={update} onCheck={check} onOpenPage={openPage} />;
+  return (
+    <>
+      <AboutSection
+        update={update}
+        isStartupCheckEnabled={startup.isEnabled}
+        onToggleStartupCheck={startup.choose}
+        onCheck={check}
+        onOpenPage={openPage}
+      />
+      {startup.problem && (
+        <p role="alert" className="mt-4 text-sm text-(--erreur)">
+          {startup.problem}
+        </p>
+      )}
+    </>
+  );
 }

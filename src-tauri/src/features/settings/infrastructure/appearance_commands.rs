@@ -48,7 +48,7 @@ pub struct AnnotationColorView {
 
 /// Seule la fenêtre des Réglages règle quelque chose, et jamais pendant un enregistrement. Son nom vient
 /// de Tauri, jamais de la page.
-pub(super) fn ensure_allowed(
+pub(crate) fn ensure_allowed(
     window: &tauri::Window,
     recording: &RecordingService,
 ) -> Result<(), String> {

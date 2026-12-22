@@ -55,6 +55,8 @@ vi.mock("@/shared/lib/updates-api", () => ({
   ),
   listenUpdateState: vi.fn(() => Promise.resolve(() => {})),
   checkForUpdates: vi.fn(),
+  fetchStartupCheck: vi.fn(() => Promise.resolve(true)),
+  chooseStartupCheck: vi.fn(() => Promise.resolve()),
   openUpdatePage: vi.fn(),
 }));
 vi.mock("@/shared/lib/recording-api", () => ({

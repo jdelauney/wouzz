@@ -20,7 +20,7 @@ Ce bloc est mis à jour par `/pulse:tech`. Détails (« Pile retenue », secrets
 <!-- pulse_pile:debut -->
 - App de bureau Windows 11 : Rust 1.100 + Tauri 2.13 (cœur natif) ; fenêtres de contrôle en React 19 + Vite 8 + Tailwind 4 + shadcn/ui, TypeScript 6.
 - Calque d'effets en Win32 + Direct2D (`windows` 0.101), hors WebView ; capture `windows-capture` 2.0.1 ; son `wasapi` 0.28 ; transcription `whisper-rs` 0.16.
-- 100 % local : aucun serveur, aucun compte, aucun service en ligne ; données en fichiers (`%APPDATA%\Wouzz\`, `Vidéos\Wouzz\`).
+- 100 % local : aucun serveur, aucun compte, aucune donnée du créateur envoyée ; seuls accès réseau, en lecture : le modèle de transcription (Hugging Face, une fois) et le numéro de la dernière version (GitHub, au lancement, désactivable, ou à la demande) ; données en fichiers (`%APPDATA%\Wouzz\`, `Vidéos\Wouzz\`).
 - Fenêtres de contrôle exclues de la capture (`set_content_protected`) ; le calque, lui, est capturé.
 - Installeur NSIS `.exe` (Tauri) ; dépôt GitHub public, licence MIT.
 
