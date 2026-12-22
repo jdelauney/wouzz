@@ -6,6 +6,7 @@ import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 // `export_commands.rs` et `export_window.rs`).
 
 const EXPORT_PROGRESS_EVENT = "export-progress";
+const EXPORT_TOOL_STATE_EVENT = "export-tool-state";
 
 /** Ce que « Exporter… » a donné : choix refermé, export annulé, ou fichier créé. */
 export type ExportOutcome =
@@ -35,6 +36,25 @@ export interface ExportChoiceState {
   /** L'identifiant du profil présélectionné (le dernier utilisé). */
   selected: string;
   hasSubtitled: boolean;
+  /** L'étape de l'outil d'export, sinon `null` : la fenêtre propose les profils. */
+  tool: ExportToolState | null;
+}
+
+/** Pourquoi l'outil d'export n'a pas pu être installé. */
+export type ExportToolProblem =
+  | "offline"
+  | "interrupted"
+  | "unavailable"
+  | "corrupted"
+  | "disk"
+  | "install";
+
+/** Le téléchargement de l'outil d'export, quand le PC n'en a aucun d'utilisable. */
+export interface ExportToolState {
+  phase: "announce" | "downloading" | "installing" | "failed";
+  percent: number;
+  problem: ExportToolProblem | null;
+  sizeMegabytes: number;
 }
 
 export interface ExportChoice {
@@ -78,4 +98,24 @@ export function fetchExportChoice(): Promise<ExportChoiceState | null> {
 /** « Exporter » (un choix) ou « Annuler » (`null`, ou Échap). */
 export function answerExportChoice(choice: ExportChoice | null): Promise<void> {
   return invoke<void>("answer_export_choice", { choice });
+}
+
+/** Écoute les étapes du téléchargement de l'outil d'export, sur cette fenêtre seulement. */
+export function listenExportToolState(
+  onChange: (state: ExportToolState) => void,
+): Promise<() => void> {
+  return getCurrentWebviewWindow().listen<ExportToolState>(
+    EXPORT_TOOL_STATE_EVENT,
+    (event) => onChange(event.payload),
+  );
+}
+
+/** « Télécharger » : rien ne part avant ce clic. « Annuler » passe par `answerExportChoice(null)`. */
+export function startExportToolDownload(): Promise<void> {
+  return invoke<void>("start_export_tool_download");
+}
+
+/** La page du code source de l'outil, ouverte dans le navigateur par le cœur (adresse fixe). */
+export function openExportToolSources(): Promise<void> {
+  return invoke<void>("open_export_tool_sources");
 }

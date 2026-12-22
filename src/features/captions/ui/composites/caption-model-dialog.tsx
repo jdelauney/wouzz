@@ -3,6 +3,7 @@ import {
   captionModelFailureText,
 } from "@/shared/lib/caption-model-api";
 import { Button } from "@/shared/ui/button";
+import { ProgressBar } from "@/shared/ui/progress-bar";
 import "@/features/recording/ui/recording.css";
 
 interface CaptionModelDialogProps {
@@ -31,27 +32,6 @@ function dialogText(state: CaptionModelState): {
     title: "Télécharger le modèle des sous-titres ?",
     text: `Pour écrire les sous-titres sur votre PC, Wouzz télécharge une seule fois un modèle de transcription (environ ${state.sizeMegabytes} Mo). Ensuite, tout fonctionne sans Internet. Aucune donnée de votre part n'est envoyée.`,
   };
-}
-
-function ProgressBar({ percent }: { percent: number }) {
-  return (
-    <div className="flex items-center gap-3">
-      <div
-        role="progressbar"
-        aria-label="Téléchargement du modèle"
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={percent}
-        className="h-2 flex-1 overflow-hidden rounded-full bg-(--filet)"
-      >
-        <div
-          className="h-full rounded-full bg-(--accent)"
-          style={{ width: `${percent}%` }}
-        />
-      </div>
-      <span className="w-10 text-right text-sm tabular-nums">{percent} %</span>
-    </div>
-  );
 }
 
 // Présentation seule : « titre, texte, [avancement], boutons à droite », comme les autres boîtes de
@@ -84,7 +64,9 @@ export function CaptionModelDialog({
       >
         {text}
       </p>
-      {state.phase === "downloading" && <ProgressBar percent={state.percent} />}
+      {state.phase === "downloading" && (
+        <ProgressBar label="Téléchargement du modèle" percent={state.percent} />
+      )}
       <div className="flex flex-wrap justify-end gap-2">
         <Button
           type="button"

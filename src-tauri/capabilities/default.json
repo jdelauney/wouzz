@@ -53,9 +53,9 @@
     },
     {
       "identifier": "export-choice",
-      "description": "Choix du profil d'export : elle n'écoute aucun événement et ne se déplace pas ; ses commandes (état, réponse) sont celles de l'app, réservées à cette fenêtre par son nom",
+      "description": "Choix du profil d'export : écouter les étapes du téléchargement de l'outil, rien d'autre ; ses commandes (état, réponse, télécharger, sources) sont celles de l'app, réservées à cette fenêtre par son nom",
       "windows": ["export-choice"],
-      "permissions": []
+      "permissions": ["core:event:allow-listen", "core:event:allow-unlisten"]
     },
     {
       "identifier": "captions-editor",

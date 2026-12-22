@@ -10,7 +10,8 @@ use serde::Serialize;
 use tauri::{Emitter, Manager, State, WindowEvent};
 
 use super::export_video::{ExportControl, ExportError, export_video, source_file};
-use super::export_window::{ChoiceQuestion, ExportChoiceWindow};
+use super::export_window::{ChoiceDialog, ChoiceQuestion, ExportChoiceWindow};
+use super::ffmpeg_download::FfmpegInstaller;
 use super::ffmpeg_locator::FfmpegLocator;
 use crate::features::export::domain::export_choice::ExportChoice;
 use crate::features::export::domain::export_profile::ExportProfile;
@@ -47,7 +48,7 @@ struct ExportProgress {
     percent: u8,
 }
 
-/// « Exporter… » : ouvre le choix du profil, puis écrit `<nom> (<profil>).mp4` à côté de la vidéo.
+/// « Exporter… » : ouvre le choix du profil (et propose l'outil d'export s'il manque), puis écrit `<nom> (<profil>).mp4` à côté de la vidéo.
 #[tauri::command]
 pub async fn export_finished_video(
     window: tauri::Window,
@@ -90,22 +91,24 @@ struct ExportRequest {
 impl ExportRequest {
     /// Rend ce qui s'est passé et le fichier créé, ou un message pour le créateur.
     fn run(self) -> Result<(ExportOutcome, Option<PathBuf>), String> {
-        let Some(choice) = self.ask_choice()? else {
+        let dialog = self.open_choice()?;
+        let Some(choice) = dialog.choice() else {
             return Ok((ExportOutcome::Dismissed, None));
         };
-        match self.export(choice) {
-            Ok(path) => {
+        match self.export(choice, dialog) {
+            Ok(Some(path)) => {
                 let file_name = path
                     .file_name()
                     .map_or_else(String::new, |name| name.to_string_lossy().into_owned());
                 Ok((ExportOutcome::Exported { file_name }, Some(path)))
             }
+            Ok(None) => Ok((ExportOutcome::Dismissed, None)),
             Err(ExportError::Cancelled) => Ok((ExportOutcome::Cancelled, None)),
             Err(error) => Err(error.message().to_string()),
         }
     }
 
-    fn ask_choice(&self) -> Result<Option<ExportChoice>, String> {
+    fn open_choice(&self) -> Result<ChoiceDialog, String> {
         let last_used = self.window.state::<SettingsService>().last_export_profile();
         let question = ChoiceQuestion {
             selected: ExportProfile::preselected(last_used.as_deref()),
@@ -113,36 +116,54 @@ impl ExportRequest {
         };
         self.window
             .state::<ExportChoiceWindow>()
-            .ask(self.window.label(), question, &self.cancel)
+            .open(self.window.label(), question, Arc::clone(&self.cancel))
             .map_err(|reason| {
                 eprintln!("export : choix du profil : {reason}");
                 CHOICE_NOT_SHOWN.to_string()
             })
     }
 
-    /// La vidéo est relue après le choix : renommée entre-temps, elle est suivie. L'outil est cherché à
-    /// chaque export.
-    fn export(&self, choice: ExportChoice) -> Result<PathBuf, ExportError> {
+    /// `Ok(None)` : sans outil, le créateur a renoncé à le télécharger. L'outil est cherché à chaque
+    /// export ; la fenêtre du choix reste ouverte tant qu'il manque.
+    fn export(
+        &self,
+        choice: ExportChoice,
+        dialog: ChoiceDialog,
+    ) -> Result<Option<PathBuf>, ExportError> {
         if self.cancel.load(Ordering::Relaxed) {
             return Err(ExportError::Cancelled);
         }
-        let original = self
-            .finish
-            .current_video(self.id)
-            .ok_or(ExportError::VideoNotFound)?;
-        let source = source_file(
-            choice.source,
-            original,
-            self.finish.subtitled_video(self.id),
-        )?;
+        // Une vidéo disparue se dit avant de proposer un téléchargement.
+        self.source_of(choice)?;
         self.remember(choice.profile);
+        let found = FfmpegLocator::for_app()
+            .find()
+            .or_else(|| dialog.install_tool(&FfmpegInstaller::for_app()));
+        drop(dialog);
+        let Some(ffmpeg) = found else {
+            return Ok(None);
+        };
+        // Relue après le choix et le téléchargement : renommée entre-temps, la vidéo est suivie.
+        let source = self.source_of(choice)?;
         announce(&self.window, choice.profile, 0);
-        let ffmpeg = FfmpegLocator::for_app().find().ok_or(ExportError::NoTool)?;
         export_video(
             &ffmpeg,
             &source,
             &choice.profile,
             self.control(choice.profile),
+        )
+        .map(Some)
+    }
+
+    fn source_of(&self, choice: ExportChoice) -> Result<PathBuf, ExportError> {
+        let original = self
+            .finish
+            .current_video(self.id)
+            .ok_or(ExportError::VideoNotFound)?;
+        source_file(
+            choice.source,
+            original,
+            self.finish.subtitled_video(self.id),
         )
     }
 

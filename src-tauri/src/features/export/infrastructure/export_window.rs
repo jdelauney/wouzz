@@ -1,5 +1,6 @@
 // La fenêtre « export-choice » : ouverte par « Exporter… », elle propose les profils et, quand elle
-// existe, la version sous-titrée. Son contenu est en React (`src/app/export-choice/`) ; ce fichier la
+// existe, la version sous-titrée ; sans outil d'export, elle reste ouverte pour le télécharger (voir
+// `export_tool_window.rs`). Son contenu est en React (`src/app/export-choice/`) ; ce fichier la
 // crée, la protège de la capture, la rattache à sa fenêtre de fin et rend le choix du créateur.
 //
 // Règle du projet : protégée AVANT d'être montrée (`ControlWindows::open_owned_hidden`) ; si elle ne
@@ -15,6 +16,7 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 use tauri::{Manager, State, WindowEvent};
 
+use super::export_tool_window::ToolState;
 use crate::features::export::domain::export_choice::ExportChoice;
 use crate::features::export::domain::export_profile::ExportProfile;
 use crate::features::recording::infrastructure::control_windows::{
@@ -52,6 +54,8 @@ pub struct ChoiceState {
     profiles: Vec<ProfileView>,
     selected: &'static str,
     has_subtitled: bool,
+    /// L'étape de l'outil d'export, quand la fenêtre en est là.
+    tool: Option<ToolState>,
 }
 
 /// Ce que la page envoie en cliquant « Exporter ».
@@ -76,21 +80,70 @@ impl ChoiceQuestion {
             profiles,
             selected: self.selected.id,
             has_subtitled: self.has_subtitled,
+            tool: None,
         }
     }
 }
 
-/// Une fenêtre ouverte : sa question, et où envoyer la réponse.
-struct Session {
+/// Ce que la page répond au fil qui attend.
+pub(super) enum Reply {
+    Chosen(ExportChoice),
+    /// « Télécharger » l'outil d'export.
+    Download,
+    /// « Annuler », « Fermer », Échap ou fenêtre fermée.
+    Abandoned,
+}
+
+/// Une fenêtre ouverte : sa question, son étape, et où envoyer la réponse.
+pub(super) struct Session {
     question: ChoiceQuestion,
-    answer: Sender<Option<ExportChoice>>,
+    /// `None` tant que la fenêtre propose les profils.
+    pub(super) tool: Option<ToolState>,
+    /// Le drapeau d'arrêt de l'export : « Annuler » pendant le téléchargement le lève.
+    cancel: Arc<AtomicBool>,
+    pub(super) reply: Sender<Reply>,
+}
+
+/// La fenêtre ouverte pour un export, vue du fil qui attend : elle se ferme quand il la lâche.
+pub struct ChoiceDialog {
+    pub(super) windows: ExportChoiceWindow,
+    pub(super) cancel: Arc<AtomicBool>,
+    replies: Receiver<Reply>,
+}
+
+impl ChoiceDialog {
+    /// Le choix du créateur ; `None` s'il renonce.
+    pub fn choice(&self) -> Option<ExportChoice> {
+        match self.wait_reply() {
+            Some(Reply::Chosen(choice)) => Some(choice),
+            _ => None,
+        }
+    }
+
+    /// Attend la page en relisant le drapeau d'arrêt (fenêtre de fin fermée).
+    pub(super) fn wait_reply(&self) -> Option<Reply> {
+        while !self.cancel.load(Ordering::Relaxed) {
+            match self.replies.recv_timeout(POLL) {
+                Ok(reply) => return Some(reply),
+                Err(RecvTimeoutError::Timeout) => {}
+                Err(RecvTimeoutError::Disconnected) => break,
+            }
+        }
+        None
+    }
+}
+
+impl Drop for ChoiceDialog {
+    fn drop(&mut self) {
+        self.windows.end_session();
+    }
 }
 
 /// Adaptateur Tauri du choix. Une copie est gérée par Tauri : les commandes de la fenêtre y trouvent la
 /// session en cours. Une seule à la fois : la place de l'export est prise avant d'ouvrir.
 #[derive(Clone)]
 pub struct ExportChoiceWindow {
-    controls: ControlWindows,
+    pub(super) controls: ControlWindows,
     session: Arc<Mutex<Option<Session>>>,
 }
 
@@ -102,28 +155,33 @@ impl ExportChoiceWindow {
         }
     }
 
-    fn session(&self) -> MutexGuard<'_, Option<Session>> {
+    pub(super) fn session(&self) -> MutexGuard<'_, Option<Session>> {
         self.session.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Ouvre la fenêtre rattachée à `owner_label` et attend : `Ok(None)` si le créateur renonce (ou si
-    /// `abandon` est levé), `Err` si la fenêtre n'a pas pu s'ouvrir. Bloque : hors du fil principal.
-    pub fn ask(
+    /// Ouvre la fenêtre rattachée à `owner_label` ; `Err` si elle n'a pas pu s'ouvrir. `cancel` est
+    /// le drapeau d'arrêt de l'export. Bloque : hors du fil principal.
+    pub fn open(
         &self,
         owner_label: &str,
         question: ChoiceQuestion,
-        abandon: &AtomicBool,
-    ) -> Result<Option<ExportChoice>, String> {
-        let (sender, receiver) = mpsc::channel();
+        cancel: Arc<AtomicBool>,
+    ) -> Result<ChoiceDialog, String> {
+        let (sender, replies) = mpsc::channel();
         *self.session() = Some(Session {
             question,
-            answer: sender,
+            tool: None,
+            cancel: Arc::clone(&cancel),
+            reply: sender,
         });
-        let choice = self
-            .open_dialog(owner_label, question.has_subtitled)
-            .map(|()| wait_for_answer(&receiver, abandon));
-        self.end_session();
-        choice
+        let dialog = ChoiceDialog {
+            windows: self.clone(),
+            cancel,
+            replies,
+        };
+        // Un échec lâche `dialog`, qui referme la session.
+        self.open_dialog(owner_label, question.has_subtitled)?;
+        Ok(dialog)
     }
 
     pub fn bring_to_front(&self) {
@@ -169,7 +227,7 @@ impl ExportChoiceWindow {
         let this = self.clone();
         window.on_window_event(move |event| {
             if matches!(event, WindowEvent::Destroyed) {
-                this.answer(None);
+                this.abandon();
             }
         });
         self.controls
@@ -179,43 +237,34 @@ impl ExportChoiceWindow {
             .map_err(|error| format!("focus du choix du profil : {error}"))
     }
 
-    /// Transmet la réponse à celui qui attend ; sans fenêtre ouverte, elle est ignorée.
-    fn answer(&self, choice: Option<ExportChoice>) {
+    /// Le créateur renonce. Pendant l'étape de l'outil, le drapeau d'arrêt se lève aussi : c'est lui
+    /// que le téléchargement surveille.
+    fn abandon(&self) {
         if let Some(session) = self.session().as_ref() {
-            let _ = session.answer.send(choice);
+            if session.tool.is_some() {
+                session.cancel.store(true, Ordering::Relaxed);
+            }
+            let _ = session.reply.send(Reply::Abandoned);
         }
     }
 
     /// La réponse de la page : contrôlée, refusée si un mot n'est pas dans la liste.
     fn receive(&self, request: Option<ChoiceRequest>) -> Result<(), String> {
         let Some(request) = request else {
-            self.answer(None);
+            self.abandon();
             return Ok(());
         };
-        let has_subtitled = self
-            .session()
-            .as_ref()
-            .is_some_and(|session| session.question.has_subtitled);
+        let session = self.session();
+        // Sans fenêtre, ou déjà passée à l'outil d'export, un choix est ignoré.
+        let Some(session) = session.as_ref().filter(|session| session.tool.is_none()) else {
+            return Ok(());
+        };
+        let has_subtitled = session.question.has_subtitled;
         let choice = ExportChoice::parse(&request.profile, &request.source, has_subtitled)
             .ok_or(CHOICE_REFUSED)?;
-        self.answer(Some(choice));
+        let _ = session.reply.send(Reply::Chosen(choice));
         Ok(())
     }
-}
-
-/// Attend la réponse, en relisant le drapeau d'abandon ; sans réponse possible, rien n'est exporté.
-fn wait_for_answer(
-    receiver: &Receiver<Option<ExportChoice>>,
-    abandon: &AtomicBool,
-) -> Option<ExportChoice> {
-    while !abandon.load(Ordering::Relaxed) {
-        match receiver.recv_timeout(POLL) {
-            Ok(choice) => return choice,
-            Err(RecvTimeoutError::Timeout) => {}
-            Err(RecvTimeoutError::Disconnected) => break,
-        }
-    }
-    None
 }
 
 /// Les profils à afficher ; `None` sans choix en cours, ou pour toute autre fenêtre.
@@ -227,10 +276,10 @@ pub fn export_choice_state(
     if window.label() != EXPORT_CHOICE_LABEL {
         return None;
     }
-    choices
-        .session()
-        .as_ref()
-        .map(|session| session.question.state())
+    choices.session().as_ref().map(|session| ChoiceState {
+        tool: session.tool,
+        ..session.question.state()
+    })
 }
 
 /// « Exporter » (un choix) ou « Annuler » (`None`, ou Échap).

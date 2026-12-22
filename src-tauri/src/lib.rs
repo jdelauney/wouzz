@@ -45,10 +45,14 @@ use features::export::export_jobs::ExportJobs;
 use features::export::infrastructure::export_commands::{
     cancel_export, export_finished_video, open_exported_video,
 };
+use features::export::infrastructure::export_tool_window::{
+    open_export_tool_sources, start_export_tool_download,
+};
 use features::export::infrastructure::export_video::clean_leftover_exports_in_background;
 use features::export::infrastructure::export_window::{
     ExportChoiceWindow, answer_export_choice, export_choice_state,
 };
+use features::export::infrastructure::ffmpeg_download::clean_leftover_download_in_background;
 use features::input::infrastructure::focus_watcher::UiaFocusWatcher;
 use features::input::infrastructure::hotkey::GlobalHotkeys;
 use features::input::infrastructure::keyboard_hook::KeyboardHook;
@@ -188,6 +192,7 @@ fn manage_recording(app: &tauri::App, notifier: &Arc<dyn Notifier>, bubble: Bubb
     }
     // Les exports interrompus (Wouzz quitté) ne laissent pas de fichier de travail.
     clean_leftover_exports_in_background(app.state::<SettingsService>().video_folder());
+    clean_leftover_download_in_background();
     app.manage(ExportJobs::default());
     app.manage(ExportChoiceWindow::new(windows.clone()));
     // La fenêtre de fin génère elle-même les sous-titres d'une vidéo qui n'en a pas (US-013).
@@ -398,6 +403,8 @@ pub fn run() {
             open_exported_video,
             export_choice_state,
             answer_export_choice,
+            start_export_tool_download,
+            open_export_tool_sources,
             open_finished_video,
             rename_finished_video,
             reveal_finished_video,

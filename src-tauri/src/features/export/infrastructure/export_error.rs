@@ -3,8 +3,6 @@
 /// Ce qui empêche d'exporter. Le détail technique va au journal.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ExportError {
-    /// Aucun `ffmpeg` utilisable sur le PC.
-    NoTool,
     VideoNotFound,
     /// La version sous-titrée choisie n'est plus là.
     SubtitledNotFound,
@@ -19,9 +17,6 @@ impl ExportError {
     /// Le message du créateur : sans chemin ni sortie de `ffmpeg`, avec une piste.
     pub fn message(self) -> &'static str {
         match self {
-            Self::NoTool => {
-                "Wouzz n'a pas trouvé FFmpeg (avec libx264) sur ce PC. Installez-le, puis réessayez. La vidéo est intacte."
-            }
             Self::VideoNotFound => {
                 "La vidéo est introuvable. Vérifiez qu'elle est toujours dans son dossier."
             }

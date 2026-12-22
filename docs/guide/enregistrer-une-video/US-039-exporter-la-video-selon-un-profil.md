@@ -53,27 +53,27 @@ Statut : ✅ terminée · US-039
 
 ### T99 – Télécharger l'outil d'export s'il manque
 
-Statut : ⬜ à faire · US-039
+Statut : ✅ terminée · US-039
 
 > sans `ffmpeg` utilisable, la fenêtre annonce FFmpeg, sa licence GPL, son éditeur et sa taille ; après accord, elle le télécharge une fois, puis l'export démarre.
 
 - ⚠️ Action de votre part : Tests : « Outil installé mais incomplet : Wouzz ne le reprend pas », « Fichier reçu différent de celui attendu : refusé et effacé » (intégration, sécurité) ; « Aucun outil : le téléchargement est annoncé avec sa taille », « PC hors ligne : un message, aucun fichier » (@manuel)
-- [ ] 🔵 Réaliser
+- [x] 🔵 Réaliser
   ```
   /pulse:implement US-039 T99
   ```
-- [ ] 🔵 Relire, puis tester vous-même
+- [x] 🔵 Relire, puis tester vous-même
   ```
   /pulse:review T99
   ```
-- [ ] 🔵 Enregistrer la version
+- [x] 🔵 Enregistrer la version
   ```
   /pulse:commit
   ```
 - ⚪ Ou les trois d'un coup, avec des points d'arrêt : `/pulse:spirc US-039 T99`
 
 🧪 Ce que vous vérifierez : US-039 critère 2 – `ffmpeg` ignoré par la variable de développement : l'annonce s'affiche, rien ne part avant « Télécharger », puis l'export aboutit ; au second export, plus de téléchargement
-📄 Fichiers concernés : à créer : `src-tauri/src/features/export/infrastructure/ffmpeg_download.rs`, `src-tauri/tests/ffmpeg_download.rs` · à modifier : `src-tauri/src/features/captions/infrastructure/model_download.rs`, `src-tauri/src/features/captions/infrastructure/winhttp_source.rs`, `src-tauri/src/features/export/infrastructure/ffmpeg_locator.rs`, `src-tauri/src/features/export/infrastructure/export_window.rs`, `src-tauri/src/features/export/infrastructure/export_commands.rs`, `src/features/export/ui/containers/export-choice.tsx`, `src/shared/lib/export-api.ts`, `docs/technical.md`
+📄 Fichiers concernés : à créer : `src-tauri/src/features/export/infrastructure/ffmpeg_download.rs`, `src-tauri/src/features/export/infrastructure/ffmpeg_archive.rs`, `src-tauri/src/features/export/infrastructure/export_tool_window.rs`, `src/features/export/ui/composites/export-tool-dialog.tsx`, `src/shared/ui/progress-bar.tsx`, `src-tauri/tests/ffmpeg_download.rs` · à modifier : `src-tauri/src/features/export/infrastructure/export_error.rs`, `src-tauri/src/features/export/mod.rs`, `src-tauri/src/lib.rs`, `src-tauri/capabilities/default.json`, `src/features/captions/ui/composites/caption-model-dialog.tsx`, `src/features/export/ui/containers/export-choice.test.tsx`, `src-tauri/src/features/export/infrastructure/ffmpeg_locator.rs`, `src-tauri/src/features/export/infrastructure/export_window.rs`, `src-tauri/src/features/export/infrastructure/export_commands.rs`, `src/features/export/ui/containers/export-choice.tsx`, `src/shared/lib/export-api.ts`, `docs/technical.md`
 
 ### T100 – Comparer les poids, confirmer la fermeture et expliquer les échecs
 
@@ -81,7 +81,6 @@ Statut : ⬜ à faire · US-039
 
 > à la fin, « 95 Mo au lieu de 310 Mo » ; fermer pendant un export demande confirmation ; disque plein ou vidéo supprimée : un message clair.
 
-- ⚠️ Avant : terminer et enregistrer T99 – Télécharger l'outil d'export s'il manque.
 - ⚠️ Action de votre part : Tests : « Vidéo supprimée avant l'export : un message le dit » (intégration) ; « Export terminé : le poids est comparé », « Échap pendant l'export : une confirmation est demandée », « Disque plein pendant l'export : un message clair » (@manuel)
 - [ ] 🔵 Réaliser
   ```

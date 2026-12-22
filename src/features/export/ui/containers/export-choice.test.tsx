@@ -1,4 +1,10 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as api from "@/shared/lib/export-api";
 import { ExportChoiceWindow } from "./export-choice";
@@ -6,6 +12,9 @@ import { ExportChoiceWindow } from "./export-choice";
 vi.mock("@/shared/lib/export-api", () => ({
   fetchExportChoice: vi.fn(),
   answerExportChoice: vi.fn(() => Promise.resolve()),
+  listenExportToolState: vi.fn(() => Promise.resolve(() => {})),
+  startExportToolDownload: vi.fn(() => Promise.resolve()),
+  openExportToolSources: vi.fn(() => Promise.resolve()),
 }));
 vi.mock("@/shared/lib/recording-api", () => ({
   notifyWindowReady: vi.fn(() => Promise.resolve()),
@@ -23,6 +32,7 @@ async function showChoice(hasSubtitled: boolean) {
     profiles: PROFILES,
     selected: "archive",
     hasSubtitled,
+    tool: null,
   });
   render(<ExportChoiceWindow />);
   await screen.findByRole("dialog");
@@ -54,6 +64,38 @@ describe("ExportChoiceWindow", () => {
       profile: "youtube",
       source: "subtitled",
     });
+  });
+
+  it("sans outil : l'annonce cite FFmpeg, sa licence et sa taille, rien ne part avant « Télécharger »", async () => {
+    await showChoice(false);
+    const onChange = vi.mocked(api.listenExportToolState).mock.calls[0]?.[0];
+
+    fireEvent.click(screen.getByRole("button", { name: "Exporter" }));
+    act(() =>
+      onChange?.({
+        phase: "announce",
+        percent: 0,
+        problem: null,
+        sizeMegabytes: 120,
+      }),
+    );
+
+    const dialog = screen.getByRole("alertdialog");
+    for (const word of ["FFmpeg 9.1", "GPL v3", "gyan.dev", "120 Mo"]) {
+      expect(dialog.textContent).toContain(word);
+    }
+    expect(api.startExportToolDownload).not.toHaveBeenCalled();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Voir le code source de FFmpeg" }),
+    );
+    expect(api.openExportToolSources).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole("button", { name: "Télécharger" }));
+    expect(api.startExportToolDownload).toHaveBeenCalledOnce();
+
+    // Annuler reste possible après la réponse « Exporter ».
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(api.answerExportChoice).toHaveBeenLastCalledWith(null);
   });
 
   it("Échap referme le choix sans rien exporter", async () => {

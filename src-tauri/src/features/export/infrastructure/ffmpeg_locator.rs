@@ -1,6 +1,7 @@
 // Cherche le `ffmpeg` utilisable du PC, à chaque export : d'abord le PATH, puis celui que Wouzz garde
 // dans `%LOCALAPPDATA%\Wouzz\ffmpeg\`. Seules les entrées absolues du PATH comptent et le dossier
 // courant est ignoré : un `ffmpeg.exe` posé à côté d'une vidéo n'est jamais lancé.
+// En développement, `WOUZZ_DEV_IGNORE_FFMPEG=1` fait ignorer le PATH (pour essayer le téléchargement).
 
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
@@ -11,8 +12,8 @@ use std::time::{Duration, Instant};
 use super::ffmpeg_process::{FfmpegProcess, drain_lines};
 use crate::features::captions::local_data_folder;
 
-const PROGRAM_NAME: &str = "ffmpeg.exe";
-const LOCAL_FOLDER_NAME: &str = "ffmpeg";
+pub(super) const PROGRAM_NAME: &str = "ffmpeg.exe";
+pub(super) const LOCAL_FOLDER_NAME: &str = "ffmpeg";
 /// Les encodeurs sans lesquels un profil ne s'exporte pas.
 const REQUIRED_ENCODERS: [&str; 2] = ["libx264", "aac"];
 const CHECK_LIMIT: Duration = Duration::from_secs(10);
@@ -33,12 +34,15 @@ impl FfmpegLocator {
 
     pub fn for_app() -> Self {
         let path_variable = std::env::var_os("PATH").unwrap_or_default();
+        let path_variable = searched_path(path_variable, dev_ignore_value());
         Self::new(&path_variable, local_data_folder().join(LOCAL_FOLDER_NAME))
     }
 
     /// Le premier `ffmpeg` qui sait encoder tous les profils ; `None` s'il n'y en a pas.
     pub fn find(&self) -> Option<PathBuf> {
-        self.candidates().into_iter().find(|path| is_usable(path))
+        self.candidates()
+            .into_iter()
+            .find(|path| is_usable(path, CHECK_LIMIT))
     }
 
     /// Les `ffmpeg.exe` présents, dans l'ordre de préférence.
@@ -52,12 +56,33 @@ impl FfmpegLocator {
     }
 }
 
-/// `-encoders` doit citer exactement chaque encodeur requis, en moins de 10 s.
-fn is_usable(program: &Path) -> bool {
-    encoder_list(program).is_some_and(|lines| has_required_encoders(&lines))
+#[cfg(debug_assertions)]
+fn dev_ignore_value() -> Option<OsString> {
+    std::env::var_os("WOUZZ_DEV_IGNORE_FFMPEG")
 }
 
-fn encoder_list(program: &Path) -> Option<Vec<String>> {
+/// La version installée ne lit pas la variable de développement.
+#[cfg(not(debug_assertions))]
+fn dev_ignore_value() -> Option<OsString> {
+    None
+}
+
+/// Le PATH à parcourir : aucun quand le développement demande de l'ignorer. L'outil que Wouzz a
+/// téléchargé reste cherché.
+fn searched_path(path_variable: OsString, dev_ignore: Option<OsString>) -> OsString {
+    if dev_ignore.is_some_and(|value| value == "1") {
+        OsString::new()
+    } else {
+        path_variable
+    }
+}
+
+/// `-encoders` doit citer exactement chaque encodeur requis, dans le délai (10 s à chaque export).
+pub(super) fn is_usable(program: &Path, limit: Duration) -> bool {
+    encoder_list(program, limit).is_some_and(|lines| has_required_encoders(&lines))
+}
+
+fn encoder_list(program: &Path, limit: Duration) -> Option<Vec<String>> {
     let arguments = ["-hide_banner", "-encoders"].map(OsString::from);
     let mut process = FfmpegProcess::spawn(program, &arguments).ok()?;
     let lines = Arc::new(Mutex::new(Vec::new()));
@@ -74,7 +99,7 @@ fn encoder_list(program: &Path) -> Option<Vec<String>> {
     let started = Instant::now();
     let status = loop {
         match process.try_finished() {
-            Ok(None) if started.elapsed() < CHECK_LIMIT => thread::sleep(CHECK_TICK),
+            Ok(None) if started.elapsed() < limit => thread::sleep(CHECK_TICK),
             status => break status.ok().flatten(),
         }
     };
@@ -113,6 +138,14 @@ mod tests {
         assert!(has_required_encoders(&lines(&["libx264", "aac"])));
         assert!(!has_required_encoders(&lines(&["libx264rgb", "aac"])));
         assert!(!has_required_encoders(&lines(&["libx264", "aac_mf"])));
+    }
+
+    #[test]
+    fn the_development_variable_ignores_the_path_only_when_set_to_one() {
+        let path = || OsString::from("C:\\outils");
+        assert_eq!(searched_path(path(), Some("1".into())), OsString::new());
+        assert_eq!(searched_path(path(), Some("0".into())), path());
+        assert_eq!(searched_path(path(), None), path());
     }
 
     #[test]
